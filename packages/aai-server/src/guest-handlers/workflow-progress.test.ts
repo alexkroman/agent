@@ -15,7 +15,7 @@ import { describe, expect, test } from "vitest";
 import { createTestOrchestrator, type TestFetch } from "../_orchestrator-test-utils.ts";
 import { bearerFor, deployAgent } from "../_request-test-utils.ts";
 import { fakeAdminDbOver } from "../_sql-test-utils.ts";
-import { MAX_WORKFLOW_PROGRESS_BODY_BYTES } from "./workflow-progress.ts";
+import { MAX_PROGRESS_KEY_LENGTH, MAX_WORKFLOW_PROGRESS_BODY_BYTES } from "./workflow-progress.ts";
 
 const MINE = "mine-agent";
 const THEIRS = "theirs-agent";
@@ -117,6 +117,8 @@ describe("POST /:slug/workflow-progress", () => {
       ["a fractional startIndex", { ...READ, startIndex: 1.5 }],
       ["a string startIndex", { ...READ, startIndex: "-1" }],
       ["a body that is not an object", "[]"],
+      ["an over-long run id", { ...TAIL, runId: "r".repeat(MAX_PROGRESS_KEY_LENGTH + 1) }],
+      ["an over-long namespace", { ...TAIL, namespace: "n".repeat(MAX_PROGRESS_KEY_LENGTH + 1) }],
     ])("400 on %s", async (_label, body) => {
       const p = await platform();
       const res = await callRoute(p.fetch, MINE, body, await bearerFor(p.store, MINE));

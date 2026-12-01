@@ -32,9 +32,31 @@ import type { SqlExec } from "../sql-exec.ts";
 const PROGRESS = "aai_platform.workflow_progress";
 const TAILS = "aai_platform.workflow_progress_tails";
 
+/**
+ * How many channels one run may open.
+ *
+ * The per-channel cap bounds ONE `(run, namespace)`, and the guest — untrusted
+ * agent code — names both, so without this a loop over fresh namespaces is
+ * unbounded rows in the platform's database. A template uses one or two (the
+ * narration, a transcript beside it); sixteen is room for that many times over.
+ */
+export const MAX_PROGRESS_NAMESPACES_PER_RUN = 16;
+
 /** One chunk as the route answers it: the index and the codec's text. */
 export type ProgressChunkRow = { idx: number; value: string };
 
+/**
+ * Append one chunk and answer its index, or `-1` when the write is REFUSED.
+ *
+ * Refused — nothing stored — when `(slug, runId)` is not a run in
+ * `workflow_runs`, or when the run already has
+ * {@link MAX_PROGRESS_NAMESPACES_PER_RUN} channels and this is a new one. The
+ * first is what keeps every row reachable by the retention sweep, which deletes
+ * progress WITH its run: a row under a run id that never existed would be kept
+ * until the agent is deleted. `-1` is the engine's own "not written" (the write
+ * site answers it when there is no store at all), and `stepReport` treats any
+ * failure as a lost line, so a refusal never fails a run.
+ */
 export async function writeProgress(
   sql: SqlExec,
   slug: string,
@@ -45,7 +67,21 @@ export async function writeProgress(
   const [row] = await sql(
     `with head as (
        insert into ${TAILS} (slug, run_id, namespace, tail)
-       values ($1, $2, $3, 0)
+       select $1, $2, $3, 0
+        where exists (
+                select 1 from aai_platform.workflow_runs r
+                 where r.slug = $1 and r.run_id = $2
+              )
+          and (
+                exists (
+                  select 1 from ${TAILS} t
+                   where t.slug = $1 and t.run_id = $2 and t.namespace = $3
+                )
+                or (
+                  select count(*) from ${TAILS} t
+                   where t.slug = $1 and t.run_id = $2
+                ) < $7
+              )
        on conflict (slug, run_id, namespace)
        do update set tail = ${TAILS}.tail + 1
        returning tail
@@ -71,10 +107,9 @@ export async function writeProgress(
           )
      )
      select idx from chunk`,
-    [slug, runId, namespace, value, STREAM_CAP, STREAM_SLACK],
+    [slug, runId, namespace, value, STREAM_CAP, STREAM_SLACK, MAX_PROGRESS_NAMESPACES_PER_RUN],
   );
-  if (!row) throw new Error("workflow progress write returned no index");
-  return Number(row.idx);
+  return row ? Number(row.idx) : -1;
 }
 
 export async function readProgress(

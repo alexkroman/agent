@@ -52,6 +52,15 @@ export const WORKFLOW_PROGRESS_ROUTE = PLATFORM_ROUTES.workflowProgress;
  */
 export const MAX_WORKFLOW_PROGRESS_BODY_BYTES = 262_144;
 
+/**
+ * Longest run id or namespace this route stores.
+ *
+ * A run id is the engine's own ULID-shaped string and a namespace a constant in
+ * an author's code; both are KEY columns here, and the guest chooses them, so an
+ * unbounded one is unbounded index bytes. Far above anything real.
+ */
+export const MAX_PROGRESS_KEY_LENGTH = 200;
+
 const METHODS = ["write", "read", "tail"] as const;
 
 type Method = (typeof METHODS)[number];
@@ -69,6 +78,17 @@ function startIndexOf(body: Record<string, unknown>): number | undefined {
   if (value === undefined || value === null) return undefined;
   if (typeof value !== "number" || !Number.isInteger(value)) {
     throw new HTTPException(400, { message: "startIndex must be an integer or null" });
+  }
+  return value;
+}
+
+/** A required key field, refused past {@link MAX_PROGRESS_KEY_LENGTH}. */
+function boundedKey(body: Record<string, unknown>, key: string): string {
+  const value = requiredString(body, key);
+  if (value.length > MAX_PROGRESS_KEY_LENGTH) {
+    throw new HTTPException(400, {
+      message: `${key} must be at most ${MAX_PROGRESS_KEY_LENGTH} characters`,
+    });
   }
   return value;
 }
@@ -117,10 +137,10 @@ export function createWorkflowProgressHandler(
 }
 
 function plan(method: Method, slug: string, body: Record<string, unknown>): PlatformCall {
-  const runId = requiredString(body, "runId");
+  const runId = boundedKey(body, "runId");
   // Required, never defaulted here: the client normalizes a blank namespace to
   // the default channel (`streamNamespace`), so one owner decides that rule.
-  const namespace = requiredString(body, "namespace");
+  const namespace = boundedKey(body, "namespace");
   switch (method) {
     case "write": {
       const value = chunkValue(body);

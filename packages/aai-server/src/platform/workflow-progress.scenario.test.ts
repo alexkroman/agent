@@ -39,7 +39,19 @@ describeWithPg("the platform's progress channel over a real Postgres", () => {
     await sql()("delete from aai_platform.agents");
     await seedAgent(SLUG);
     await seedAgent(OTHER);
+    for (const slug of [SLUG, OTHER]) {
+      for (const runId of RUNS) {
+        await sql()(
+          `insert into aai_platform.workflow_runs (slug, run_id, workflow, status, created_at)
+           values ($1, $2, 'digest', 'running', $3)`,
+          [slug, runId, Date.now()],
+        );
+      }
+    }
   });
+
+  /** Every run id a case writes to, registered as a real run on both slugs. */
+  const RUNS = ["wrun_1", "wrun_s", "wrun_c", "wrun_cap", "wrun_shared", "wrun_gone", "wrun_ns"];
 
   const write = (runId: string, value: string, slug = SLUG, namespace = NS) =>
     progress.writeProgress(sql(), slug, runId, namespace, value);
@@ -96,6 +108,27 @@ describeWithPg("the platform's progress channel over a real Postgres", () => {
     expect(await progress.progressTail(sql(), OTHER, "wrun_shared", NS)).toBe(-1);
     // And the neighbour's own sequence starts at 0, not after ours.
     expect(await write("wrun_shared", '"theirs"', OTHER)).toBe(0);
+  });
+
+  test("a write to a run id that is not a run is REFUSED, and stores nothing", async () => {
+    // The guest names the run id. Rows under one that never existed would
+    // escape the retention sweep, which deletes progress with its run.
+    expect(await write("wrun_never_started", '"x"')).toBe(-1);
+    const rows = await sql()(
+      `select 1 from aai_platform.workflow_progress where run_id = 'wrun_never_started'
+       union all
+       select 1 from aai_platform.workflow_progress_tails where run_id = 'wrun_never_started'`,
+    );
+    expect(rows).toEqual([]);
+  });
+
+  test("a run may open at most MAX_PROGRESS_NAMESPACES_PER_RUN channels", async () => {
+    const max = progress.MAX_PROGRESS_NAMESPACES_PER_RUN;
+    for (let i = 0; i < max; i++) expect(await write("wrun_ns", '"x"', SLUG, `ns-${i}`)).toBe(0);
+    // One more NEW channel is refused…
+    expect(await write("wrun_ns", '"x"', SLUG, "one-too-many")).toBe(-1);
+    // …while an existing one keeps taking writes.
+    expect(await write("wrun_ns", '"y"', SLUG, "ns-0")).toBe(1);
   });
 
   test("deleting an agent cascades to its progress", async () => {

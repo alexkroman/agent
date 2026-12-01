@@ -35,6 +35,12 @@
 -- retention sweep is redefined below with two more arms, for the reason it names
 -- every other child table — there is no cascade from `workflow_runs` to lean on.
 -- A deleted agent's rows go by the `slug` cascade.
+--
+-- The guest names the run id and the namespace, so the write statement
+-- (`aai-server/platform/workflow-progress.ts`) also REFUSES a run id that is not
+-- a row of `workflow_runs` — every stored row is therefore one the sweep reaches
+-- — and a sixteenth-plus channel per run. A per-channel cap alone bounds nothing
+-- when the channel name is the caller's.
 create table if not exists aai_platform.workflow_progress (
   slug text not null references aai_platform.agents (slug) on delete cascade,
   run_id text not null,
