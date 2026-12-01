@@ -120,6 +120,9 @@ export type AttachSessionOptions = {
     }) => void;
 };
 
+// @internal
+export function boundedStartIndex(from: number | undefined): number | undefined;
+
 // @public
 export const CARRIER_PARAM = "carrier";
 
@@ -187,9 +190,6 @@ type CreatePlatformSocketOptions = {
 
 // @internal
 export function createPlatformStateBackend(options: PlatformSessionStateOptions): SessionStateBackend;
-
-// @internal
-export function createPlatformStreams(opts: PlatformEndpoint): StreamStore;
 
 // @public
 type CreatePlatformWebSocket = (url: string, options: {
@@ -998,25 +998,6 @@ export const STREAM_CAP = 1000;
 
 // @internal
 export const STREAM_SLACK = 100;
-
-// @public
-export type StreamChunk = {
-    index: number;
-    value: unknown;
-};
-
-// @public
-export type StreamRead = {
-    namespace?: string | undefined;
-    startIndex?: number | undefined;
-};
-
-// @public
-export type StreamStore = {
-    write(runId: string, namespace: string, value: unknown): Promise<number>;
-    read(runId: string, options: StreamRead): Promise<StreamChunk[]>;
-    tail(runId: string, namespace: string): Promise<number>;
-};
 
 // @internal
 type SubagentRunner = (subagent: SpeakerDef, options: DelegateOptions, parent: ToolCallDefaults) => Promise<DelegateResult>;

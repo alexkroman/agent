@@ -26,7 +26,7 @@
  * @internal
  */
 
-import { STREAM_CAP, STREAM_SLACK } from "@alexkroman1/aai-runtime/internal";
+import { boundedStartIndex, STREAM_CAP, STREAM_SLACK } from "@alexkroman1/aai-runtime/internal";
 import type { SqlExec } from "../sql-exec.ts";
 
 const PROGRESS = "aai_platform.workflow_progress";
@@ -56,6 +56,17 @@ export type ProgressChunkRow = { idx: number; value: string };
  * until the agent is deleted. `-1` is the engine's own "not written" (the write
  * site answers it when there is no store at all), and `stepReport` treats any
  * failure as a lost line, so a refusal never fails a run.
+ *
+ * **The cap is a counter on the RUN ROW** (`workflow_runs.progress_channels`). A
+ * new channel takes a slot with a conditional `UPDATE … where progress_channels <
+ * cap`; an UPDATE that waited on a concurrent one re-checks that `where` against
+ * the row's newest version, so concurrent first writes to different namespaces
+ * serialize there and exactly `cap` get through. A `count(*)` over the tail rows
+ * could not do this — each statement reads its own snapshot, so N concurrent
+ * first writes all saw the old count. An unknown run id matches no row and is
+ * refused by the same statement. An EXISTING channel (the hot path) takes no slot
+ * and no run-row lock. Two first writes to the SAME new namespace may both take a
+ * slot, which errs toward the cap.
  */
 export async function writeProgress(
   sql: SqlExec,
@@ -65,23 +76,26 @@ export async function writeProgress(
   value: string,
 ): Promise<number> {
   const [row] = await sql(
-    `with head as (
+    `with fresh as (
+       select not exists (
+         select 1 from ${TAILS} t
+          where t.slug = $1 and t.run_id = $2 and t.namespace = $3
+       ) as is_new
+     ),
+     granted as (
+       update aai_platform.workflow_runs r
+          set progress_channels = r.progress_channels + 1
+         from fresh
+        where fresh.is_new
+          and r.slug = $1
+          and r.run_id = $2
+          and r.progress_channels < $7
+       returning 1
+     ),
+     head as (
        insert into ${TAILS} (slug, run_id, namespace, tail)
-       select $1, $2, $3, 0
-        where exists (
-                select 1 from aai_platform.workflow_runs r
-                 where r.slug = $1 and r.run_id = $2
-              )
-          and (
-                exists (
-                  select 1 from ${TAILS} t
-                   where t.slug = $1 and t.run_id = $2 and t.namespace = $3
-                )
-                or (
-                  select count(*) from ${TAILS} t
-                   where t.slug = $1 and t.run_id = $2
-                ) < $7
-              )
+       select $1, $2, $3, 0 from fresh
+        where not fresh.is_new or exists (select 1 from granted)
        on conflict (slug, run_id, namespace)
        do update set tail = ${TAILS}.tail + 1
        returning tail
@@ -91,20 +105,23 @@ export async function writeProgress(
        select $1, $2, $3, head.tail, $4 from head
        returning idx
      ),
+     gate as (
+       select head.tail - $5::bigint as floor from head
+        where exists (
+          select 1 from ${PROGRESS} e
+           where e.slug = $1
+             and e.run_id = $2
+             and e.namespace = $3
+             and e.idx = head.tail - $5::bigint - $6::bigint
+        )
+     ),
      dropped as (
        delete from ${PROGRESS} p
-        using head
+        using gate
         where p.slug = $1
           and p.run_id = $2
           and p.namespace = $3
-          and p.idx <= head.tail - $5::bigint
-          and exists (
-            select 1 from ${PROGRESS} e
-             where e.slug = $1
-               and e.run_id = $2
-               and e.namespace = $3
-               and e.idx = head.tail - $5::bigint - $6::bigint
-          )
+          and p.idx <= gate.floor
      )
      select idx from chunk`,
     [slug, runId, namespace, value, STREAM_CAP, STREAM_SLACK, MAX_PROGRESS_NAMESPACES_PER_RUN],
@@ -117,8 +134,10 @@ export async function readProgress(
   slug: string,
   runId: string,
   namespace: string,
-  startIndex: number | undefined,
+  cursor: number | undefined,
 ): Promise<ProgressChunkRow[]> {
+  // The guest is untrusted, so the clamp its client applies is applied again.
+  const startIndex = boundedStartIndex(cursor);
   const rows =
     startIndex !== undefined && startIndex < 0
       ? await sql(
@@ -138,9 +157,7 @@ export async function readProgress(
         );
   // `bigint` arrives as a STRING from the driver; the client checks for an
   // integer, so the conversion is owed here rather than left to it.
-  return rows.flatMap((row) =>
-    typeof row.value === "string" ? [{ idx: Number(row.idx), value: row.value }] : [],
-  );
+  return rows.map((row) => ({ idx: Number(row.idx), value: String(row.value) }));
 }
 
 export async function progressTail(

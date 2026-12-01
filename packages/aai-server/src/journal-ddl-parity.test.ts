@@ -147,6 +147,11 @@ const PLATFORM_ONLY_COLUMNS: Readonly<Record<string, string>> = {
   // (`workflow-queue-reconcile.ts`). A self-hosted engine runs no such pass, so
   // the column would be one nothing increments and nothing reads.
   "workflow_runs.reconciles": "the fleet-wide reconcile budget; no runtime sweep exists",
+  // The per-run progress-CHANNEL cap, counted on the run row so concurrent first
+  // writes serialize on it (`platform/workflow-progress.ts`). Platform-only: the
+  // guest naming the namespace is untrusted there, while a self-hosted database
+  // is its author's own and its store has no channel cap.
+  "workflow_runs.progress_channels": "the untrusted guest's progress-channel cap",
 };
 
 /** One parsed column, or a table-level `primary key (…)` clause. */

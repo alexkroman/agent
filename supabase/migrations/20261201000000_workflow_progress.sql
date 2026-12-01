@@ -39,8 +39,15 @@
 -- The guest names the run id and the namespace, so the write statement
 -- (`aai-server/platform/workflow-progress.ts`) also REFUSES a run id that is not
 -- a row of `workflow_runs` — every stored row is therefore one the sweep reaches
--- — and a sixteenth-plus channel per run. A per-channel cap alone bounds nothing
+-- — and a seventeenth channel per run. A per-channel cap alone bounds nothing
 -- when the channel name is the caller's.
+--
+-- The channel cap is counted on the RUN ROW (`progress_channels`, below): a new
+-- channel takes a slot with a conditional `update … where progress_channels <
+-- cap`, which a concurrent writer waits on and then re-checks against the row's
+-- newest version. A `count(*)` over the tail rows cannot enforce it — each
+-- statement reads its own snapshot, so concurrent first writes all see the old
+-- count and all get through.
 create table if not exists aai_platform.workflow_progress (
   slug text not null references aai_platform.agents (slug) on delete cascade,
   run_id text not null,
@@ -57,6 +64,11 @@ create table if not exists aai_platform.workflow_progress_tails (
   tail bigint not null,
   primary key (slug, run_id, namespace)
 );
+
+-- The per-run channel counter — see above. Platform-only: a self-hosted
+-- database belongs to its author, so the runtime's store has no channel cap.
+alter table aai_platform.workflow_runs
+  add column if not exists progress_channels integer not null default 0;
 
 -- Same posture as every other `aai_platform` table: RLS on, no policies.
 alter table aai_platform.workflow_progress enable row level security;

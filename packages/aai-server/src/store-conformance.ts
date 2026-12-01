@@ -244,6 +244,17 @@ export const STORE_CONTRACTS = [
     why: "SDK tier: both factories live in aai-runtime, so this registry cannot pair them — the shared case list is workflow/journal/conformance.ts there, with its own registry (JOURNAL_BACKENDS) and four arms, one of which is journal-conformance-platform.scenario.test.ts here",
   },
   {
+    // A run's PROGRESS channel — what `stepReport()` writes. It was the last
+    // `pendingTwin` debt: memory-only on every deployment, so a resumed run
+    // narrated into an empty log. Its twins are `createPostgresStreams` and the
+    // platform client; the same structural exemption as the journal's applies.
+    contract: "workflow-progress",
+    memory: "createMemoryStreams",
+    pg: "createPostgresStreams",
+    conformance: false,
+    why: "SDK tier: both factories live in aai-runtime, so this registry cannot pair them — the shared case list is workflow/streams-conformance.ts there, run over memory, the platform client and a real Postgres; the platform's own SQL is platform/workflow-progress.scenario.test.ts here",
+  },
+  {
     contract: "upload-bytes",
     memory: "createMemoryUploadBytes",
     pg: "createSupabaseUploadBytes",

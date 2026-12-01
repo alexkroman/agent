@@ -35,8 +35,15 @@
 
 import { isRecord } from "@alexkroman1/aai/utils";
 import { PLATFORM_ROUTES, type PlatformEndpoint, platformResult } from "../platform/index.ts";
-import { type StreamChunk, type StreamRead, type StreamStore, streamNamespace } from "./streams.ts";
-import { encodeChunk, toStreamChunk } from "./streams-postgres.ts";
+import {
+  boundedStartIndex,
+  encodeChunk,
+  type StreamChunk,
+  type StreamRead,
+  type StreamStore,
+  streamNamespace,
+  toStreamChunk,
+} from "./streams.ts";
 
 /**
  * How long one progress call may take.
@@ -91,14 +98,19 @@ function chunkOf(row: unknown): StreamChunk | undefined {
  * @internal
  */
 export function createPlatformStreams(opts: PlatformEndpoint): StreamStore {
+  // `write`/`tail` take the canonical namespace, as every store does; see
+  // `createPostgresStreams`.
   return {
     async write(runId: string, namespace: string, value: unknown): Promise<number> {
-      const answer = await call(opts, "write", {
-        runId,
-        namespace: streamNamespace(namespace),
-        value: encodeChunk(value),
-      });
-      return index(answer, "write");
+      const answer = index(
+        await call(opts, "write", { runId, namespace, value: encodeChunk(value) }),
+        "write",
+      );
+      // `-1` is the platform REFUSING the write — a run id it holds no run for,
+      // or a run past its channel cap. Thrown rather than returned so it is
+      // visible: `stepReport` swallows it (and logs it) as a lost line.
+      if (answer < 0) throw new Error("workflow-progress write refused by the platform");
+      return answer;
     },
 
     async read(runId: string, options: StreamRead): Promise<StreamChunk[]> {
@@ -107,7 +119,7 @@ export function createPlatformStreams(opts: PlatformEndpoint): StreamStore {
         namespace: streamNamespace(options.namespace),
         // `null` rather than absent, so the far side reads one spelling for
         // "every chunk still held" — the same answer as `0`.
-        startIndex: options.startIndex ?? null,
+        startIndex: boundedStartIndex(options.startIndex) ?? null,
       });
       if (!Array.isArray(rows)) return [];
       return rows.flatMap((row) => {
@@ -117,8 +129,7 @@ export function createPlatformStreams(opts: PlatformEndpoint): StreamStore {
     },
 
     async tail(runId: string, namespace: string): Promise<number> {
-      const answer = await call(opts, "tail", { runId, namespace: streamNamespace(namespace) });
-      return index(answer, "tail");
+      return index(await call(opts, "tail", { runId, namespace }), "tail");
     },
   };
 }

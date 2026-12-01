@@ -3,9 +3,9 @@
  * The guest's end of the PLATFORM wire: one credential pair, one URL builder, and
  * the six paths declared once.
  *
- * Five modules reach the platform over HTTP — `session-state-platform.ts`,
+ * Six modules reach the platform over HTTP — `session-state-platform.ts`,
  * `../uploads/platform.ts`, `workflow/journal/platform.ts`,
- * `workflow/keys-platform.ts` and
+ * `workflow/keys-platform.ts`, `workflow/streams-platform.ts` and
  * `workflow/platform-queue.ts` — and each had grown its own `{base, token, fetch?}`
  * options type, its own `` `${base.replace(/\/+$/, "")}/…` ``, and its own copy of
  * the path the platform serves it on. That last one is the expensive copy: the

@@ -405,19 +405,11 @@ export { MAX_WORKFLOW_RUN_LABEL_CHARS, normalizeRunLabel } from "./workflow/run-
 // BODY reads through `stepWebhookUrl`.
 export { handleWorkflowRequest, publishWorkflowWebhookUrl } from "./workflow/serve.ts";
 /**
- * A run's PROGRESS channel, for the platform's half of it: the cap and slack the
- * platform's SQL must drop by (so a run's retained window does not depend on
- * where it lives), and the client `aai-server`'s scenario suite drives through
- * its real route.
+ * The cap and slack a run's PROGRESS channel drops by, and the cursor clamp, for
+ * the platform's SQL: shared so a run's retained window — and what a cursor can
+ * ask of it — does not depend on where it lives.
  */
-export {
-  STREAM_CAP,
-  STREAM_SLACK,
-  type StreamChunk,
-  type StreamRead,
-  type StreamStore,
-} from "./workflow/streams.ts";
-export { createPlatformStreams } from "./workflow/streams-platform.ts";
+export { boundedStartIndex, STREAM_CAP, STREAM_SLACK } from "./workflow/streams.ts";
 // The upload store, its two blob backends, the part addressing and the table.
 // `aai-server` is the importer — its byte route, its record handlers and the
 // store conformance suite. They were the `uploads` capability's, and no public

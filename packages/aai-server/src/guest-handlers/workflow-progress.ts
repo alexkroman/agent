@@ -8,13 +8,7 @@
  * slug taken from the BEARER and never from the body, and every field read before
  * an admin connection is reserved.
  *
- * ## What it closes
- *
- * A deployed run's journal has been durable since `workflow-journal.ts`; its
- * narration lived in `createMemoryStreams` inside a sandbox that self-exits after
- * `AGENT_IDLE_EXIT_MS`. A run resumed in a fresh sandbox reported into an empty
- * log, so a progress page lost its history and `lastLine` answered `undefined`
- * for a run that had been narrating fine.
+ * Why the channel is durable at all: `aai-runtime`'s `workflow/streams-platform.ts`.
  *
  * @internal
  */
@@ -93,15 +87,6 @@ function boundedKey(body: Record<string, unknown>, key: string): string {
   return value;
 }
 
-/** A chunk's encoded value — the codec's text, never interpreted here. */
-function chunkValue(body: Record<string, unknown>): string {
-  const value = body.value;
-  if (typeof value !== "string") {
-    throw new HTTPException(400, { message: "value must be a string" });
-  }
-  return value;
-}
-
 export type WorkflowProgressHandlerOptions = { adminDb?: AdminDb | undefined };
 
 /**
@@ -143,7 +128,8 @@ function plan(method: Method, slug: string, body: Record<string, unknown>): Plat
   const namespace = boundedKey(body, "namespace");
   switch (method) {
     case "write": {
-      const value = chunkValue(body);
+      // The codec's text, never interpreted here; never `""` (the smallest is `"null"`).
+      const value = requiredString(body, "value");
       return (sql) => progress.writeProgress(sql, slug, runId, namespace, value);
     }
     case "read": {

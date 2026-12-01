@@ -27,24 +27,32 @@ function clientAnswering(result: unknown, status = 200) {
 }
 
 describe("createPlatformStreams", () => {
-  test("POSTs to the progress route, with the namespace normalized and the value encoded", async () => {
+  test("POSTs to the progress route with the value encoded", async () => {
     const { streams, requests } = clientAnswering(0);
-    expect(await streams.write("wrun_wire", "  ", new Uint8Array([7]))).toBe(0);
+    expect(await streams.write("wrun_wire", "default", new Uint8Array([7]))).toBe(0);
     expect(requests[0]?.url).toBe(`${BASE}/workflow-progress`);
     expect(requests[0]?.body).toEqual({
       method: "write",
       runId: "wrun_wire",
-      // Blank is the default channel — one owner of that rule, `streamNamespace`.
       namespace: "default",
       // TEXT, so the platform never sees a decoded author value.
       value: expect.stringContaining('"__type":"Uint8Array"'),
     });
   });
 
-  test("sends an absent startIndex as null, the one spelling for 'everything'", async () => {
+  test("a read sends an absent startIndex as null, and a blank namespace as the default", async () => {
     const { streams, requests } = clientAnswering([]);
-    await streams.read("wrun_wire", {});
-    expect(requests[0]?.body).toMatchObject({ method: "read", startIndex: null });
+    await streams.read("wrun_wire", { namespace: "" });
+    expect(requests[0]?.body).toMatchObject({
+      method: "read",
+      namespace: "default",
+      startIndex: null,
+    });
+  });
+
+  test("a write the platform REFUSES (-1) rejects, so stepReport sees a lost line", async () => {
+    const { streams } = clientAnswering(-1);
+    await expect(streams.write("wrun_wire", "default", "line")).rejects.toThrow(/refused/);
   });
 
   test("decodes the rows it can read and drops the ones it cannot", async () => {

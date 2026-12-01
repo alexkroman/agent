@@ -131,6 +131,34 @@ describeWithPg("the platform's progress channel over a real Postgres", () => {
     expect(await write("wrun_ns", '"y"', SLUG, "ns-0")).toBe(1);
   });
 
+  test("CONCURRENT first writes to new namespaces still open exactly the cap", async () => {
+    // The race a `count(*)` check lost: every statement saw the old count. The
+    // slot counter on the run row serializes them (pool of 4, so they overlap).
+    const max = progress.MAX_PROGRESS_NAMESPACES_PER_RUN;
+    const attempts = max * 3;
+    const answers = await Promise.all(
+      Array.from({ length: attempts }, (_, i) => write("wrun_ns", '"x"', SLUG, `race-${i}`)),
+    );
+    expect(answers.filter((a) => a === 0)).toHaveLength(max);
+    expect(answers.filter((a) => a === -1)).toHaveLength(attempts - max);
+    const [channels] = await sql()(
+      `select count(*)::int as n from aai_platform.workflow_progress_tails
+        where slug = $1 and run_id = 'wrun_ns'`,
+      [SLUG],
+    );
+    expect(channels?.n).toBe(max);
+  });
+
+  test("an extreme cursor is clamped, never a database error", async () => {
+    for (const v of ['"a"', '"b"']) await write("wrun_s", v);
+    const at = (start: number) =>
+      progress
+        .readProgress(sql(), SLUG, "wrun_s", NS, start)
+        .then((rows) => rows.map((r) => r.idx));
+    expect(await at(-1e20)).toEqual([0, 1]);
+    expect(await at(1e20)).toEqual([]);
+  });
+
   test("deleting an agent cascades to its progress", async () => {
     await write("wrun_gone", '"x"');
     await sql()("delete from aai_platform.agents where slug = $1", [SLUG]);

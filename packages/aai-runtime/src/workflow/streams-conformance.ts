@@ -114,6 +114,16 @@ export function streamConformance(arm: StreamArm): void {
       expect(indicesOf(await store.read(runId, { startIndex: -10 }))).toEqual([0, 1, 2]);
     });
 
+    test("an EXTREME cursor answers like any other, never an error", async () => {
+      // `?startIndex=` is public input; unclamped, `-1e20` reached Postgres as
+      // `limit 1e20` and broke the stream where memory answered every chunk.
+      const store = arm.streams();
+      const runId = arm.uid();
+      await writeAll(store, runId, ["a", "b"]);
+      expect(indicesOf(await store.read(runId, { startIndex: -1e20 }))).toEqual([0, 1]);
+      expect(await store.read(runId, { startIndex: 1e20 })).toEqual([]);
+    });
+
     test("namespaces are separate sequences, and an empty one IS the default", async () => {
       const store = arm.streams();
       const runId = arm.uid();

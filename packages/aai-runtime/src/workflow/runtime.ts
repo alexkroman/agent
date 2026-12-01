@@ -53,7 +53,7 @@ import { resolveStepConcurrency } from "./step-gate.ts";
 import { resolveStorageHome, type StorageHome } from "./storage-home.ts";
 import { createMemoryStreams, type StreamStore } from "./streams.ts";
 import { createPlatformStreams } from "./streams-platform.ts";
-import { createPostgresStreams } from "./streams-postgres.ts";
+import { createPostgresStreams, withMissingTableFallback } from "./streams-postgres.ts";
 
 /**
  * The client a runtime hands to tools, and the handle its teardown owes.
@@ -219,12 +219,20 @@ function selectKeyStore(home: StorageHome): {
  * NOT exported, like {@link selectJournal}: the boot line is the contract, and
  * `workflow/runtime.test.ts` asserts the choice through it.
  */
-function selectStreams(home: StorageHome): { streams: StreamStore; progressKind: string } {
+function selectStreams(
+  home: StorageHome,
+  logger: Logger,
+): { streams: StreamStore; progressKind: string } {
   if (home.kind === "platform") {
     return { streams: createPlatformStreams(home.platform), progressKind: "platform" };
   }
   if (home.kind === "postgres") {
-    return { streams: createPostgresStreams({ db: home.db }), progressKind: "postgres" };
+    // The tables are best-effort boot DDL, so a deployment that could not create
+    // them keeps progress in memory and WARNS rather than losing every line.
+    return {
+      streams: withMissingTableFallback(createPostgresStreams({ db: home.db }), logger),
+      progressKind: "postgres",
+    };
   }
   return {
     streams: createMemoryStreams(),
@@ -272,7 +280,7 @@ export function buildWorkflowClient(
     journalOption,
   );
   const { keys, keyStoreKind } = selectKeyStore(home);
-  const { streams, progressKind } = selectStreams(home);
+  const { streams, progressKind } = selectStreams(home, logger);
   logger.info?.("Workflows resolved", {
     workflows: Object.keys(workflows),
     // Which store is in play decides whether a correlation key survives a

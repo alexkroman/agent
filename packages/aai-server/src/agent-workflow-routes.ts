@@ -201,9 +201,7 @@ export function registerAgentWorkflowRoutes(
   );
 
   // A run's PROGRESS channel — what `stepReport()` writes and a page polls. Same
-  // bearer and slug-in-every-statement scoping as the journal, and the same gap
-  // one table over: the journal outlived its sandbox and the narration did not,
-  // so a resumed run reported into an empty log.
+  // bearer and slug-in-every-statement scoping as the journal.
   agents.post(
     WORKFLOW_PROGRESS_ROUTE,
     limit(MAX_WORKFLOW_PROGRESS_BODY_BYTES),
