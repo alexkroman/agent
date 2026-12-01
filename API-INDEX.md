@@ -22,7 +22,7 @@ of it — and want the import.
 - [Browser client](#browser-client) — 212 names
 - [Testing and evals](#testing-and-evals) — 269 names
 - [Hosting and tooling](#hosting-and-tooling) — 249 names
-- [Framework internals](#framework-internals) — 530 names
+- [Framework internals](#framework-internals) — 536 names
 
 ## Agent authoring
 
@@ -1549,6 +1549,8 @@ trace or a type error can be traced back to something.
 | `STEP_FETCH_PIPELINING` | const · `@internal` | `@alexkroman1/aai/host-internal` |  |  |
 | `STEP_SPEAK_TIMEOUT_MS` | const | `@alexkroman1/aai/internal` |  | How long one `stepSpeak` call may take before it is abandoned. |
 | `STEP_WEBHOOK_URL_UNAVAILABLE_MESSAGE` | const · `@internal` | `@alexkroman1/aai/host-internal` |  |  |
+| `STREAM_CAP` | const | `@alexkroman1/aai-runtime/internal` |  | How many chunks one namespace keeps before the oldest are dropped. |
+| `STREAM_SLACK` | const · `@internal` | `@alexkroman1/aai-runtime/internal` |  |  |
 | `STT_CONNECT_MAX_RETRIES` | const · `@internal` | `@alexkroman1/aai/host-internal` |  |  |
 | `STT_CONNECT_RETRY_DELAY_MS` | const · `@internal` | `@alexkroman1/aai/host-internal` |  |  |
 | `STT_CONNECT_TIMEOUT_MS` | const · `@internal` | `@alexkroman1/aai/host-internal` |  |  |
@@ -1590,6 +1592,9 @@ trace or a type error can be traced back to something.
 | `StepUsage` | interface | `@alexkroman1/aai-runtime/internal` |  | What one completed step reported. |
 | `StepWebhookMinter` | type · `@internal` | `@alexkroman1/aai/host-internal` |  |  |
 | `StoredSessionEvent` | type | `@alexkroman1/aai-runtime/internal` |  | One retained session event: its index in the session's log, and its JSON. |
+| `StreamChunk` | type | `@alexkroman1/aai-runtime/internal` |  | One chunk and where it sits in its namespace's sequence. |
+| `StreamRead` | type | `@alexkroman1/aai-runtime/internal` |  | Where to read from, and which channel. |
+| `StreamStore` | type | `@alexkroman1/aai-runtime/internal` |  | The progress channel, as the engine and the run API need it. |
 | `SttKind` | type | `@alexkroman1/aai/host-internal` |  | A catalog kind at one stage — the key set an opener table must cover. |
 | `TAIL_RESUME_MIN_UNHEARD_MS` | const · `@internal` | `@alexkroman1/aai/host-internal` |  |  |
 | `TELEPHONY_CARRIERS` | const | `@alexkroman1/aai/internal` |  | The same names as a VALUE, for the two readers that need the list at run time: `AgentConfigSchema`, which validates them because the declaration crosses the … |
@@ -1684,6 +1689,7 @@ trace or a type error can be traced back to something.
 | `createPlatformQueueSend` | function · `@internal` | `@alexkroman1/aai-runtime/internal` |  |  |
 | `createPlatformSocket` | function · `@internal` | `@alexkroman1/aai-runtime/internal` |  |  |
 | `createPlatformStateBackend` | function · `@internal` | `@alexkroman1/aai-runtime/internal` |  |  |
+| `createPlatformStreams` | function · `@internal` | `@alexkroman1/aai-runtime/internal` |  |  |
 | `createPostgresJournal` | function · `@internal` | `@alexkroman1/aai-runtime/internal` |  |  |
 | `createPostgresKeyStore` | function | `@alexkroman1/aai-runtime/internal` |  | An index in the workflow database. |
 | `createPostgresStateBackend` | function · `@internal` | `@alexkroman1/aai-runtime/internal` |  |  |

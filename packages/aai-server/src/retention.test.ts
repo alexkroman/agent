@@ -203,6 +203,14 @@ const RETENTION: Record<string, Verdict> = {
     why: "outstanding attempt charges for a run's steps",
   },
   workflow_hooks: { pruned: "run-sweep", why: "a run's `waitFor` windows and their tokens" },
+  workflow_progress: {
+    pruned: "run-sweep",
+    why: "a run's `stepReport()`/`stepEmit()` chunks, also capped per channel on every write",
+  },
+  workflow_progress_tails: {
+    pruned: "run-sweep",
+    why: "the last index per progress channel, which is what makes a write's index atomic",
+  },
   workflow_queue: {
     pruned: "unpruned",
     evidence: {

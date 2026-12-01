@@ -51,6 +51,9 @@ import { createRunNotifier, type RunNotifier } from "./notify.ts";
 import { createPlatformDispatch } from "./platform-dispatch.ts";
 import { resolveStepConcurrency } from "./step-gate.ts";
 import { resolveStorageHome, type StorageHome } from "./storage-home.ts";
+import { createMemoryStreams, type StreamStore } from "./streams.ts";
+import { createPlatformStreams } from "./streams-platform.ts";
+import { createPostgresStreams } from "./streams-postgres.ts";
 
 /**
  * The client a runtime hands to tools, and the handle its teardown owes.
@@ -99,15 +102,6 @@ function selectJournal(
 ): {
   journal: JournalStore | undefined;
   journalKind: string;
-  /**
-   * Does the chosen journal outlive this process?
-   *
-   * Carried rather than re-derived from `journalKind`, which is a sentence for a
-   * human. The one reader is the progress-store warning in
-   * {@link buildWorkflowClient}: a durable journal beside an in-memory `stepReport()`
-   * channel is the asymmetry worth saying out loud.
-   */
-  journalDurable: boolean;
   dispatch: ((runId: string, at?: number) => void | Promise<void>) | undefined;
   dispatchKind: string;
 } {
@@ -119,7 +113,6 @@ function selectJournal(
     return {
       journal: createPlatformJournal(home.platform),
       journalKind: "platform",
-      journalDurable: true,
       dispatch: createPlatformDispatch({ platform: home.platform, logger }),
       dispatchKind: "platform queue",
     };
@@ -145,7 +138,6 @@ function selectJournal(
     return {
       journal: createPostgresJournal({ db: home.db }),
       journalKind: "postgres",
-      journalDurable: true,
       ...localTimers,
     };
   }
@@ -163,7 +155,6 @@ function selectJournal(
     journalKind: supplied
       ? "memory (host-supplied — runs survive a rebuild, not a restart)"
       : "memory (in-process — runs do not survive a restart)",
-    journalDurable: false,
     ...localTimers,
   };
 }
@@ -214,26 +205,34 @@ function selectKeyStore(home: StorageHome): {
 }
 
 /**
- * What a run's PROGRESS channel is backed by — and today the answer is always
- * memory, which is a limitation stated rather than a choice made.
+ * What a run's PROGRESS channel — `stepReport()`, `lastLine`, the stream route a
+ * page polls — is backed by, for a resolved {@link StorageHome}.
  *
- * `createMemoryStreams` is the only {@link StreamStore} in the repo: the durable
- * journal has three backends and the stream store has one, so a deployed guest
- * gets a run that outlives its sandbox and a `stepReport()` channel that does not.
- * What that costs is not cosmetic — the same store answers `WorkflowClient.
- * lastLine` and backs the progress channel a page polls, so a run resumed in a
- * fresh sandbox narrates into an empty log and `lastLine` answers `undefined` for
- * a run that was reporting fine an hour earlier. From outside it reads as a
- * broken page rather than as a store that was never durable.
+ * The SAME home as the journal's, and that is the whole fix. This used to be
+ * memory on every deployment, so a guest got a run that outlived its sandbox and
+ * a narration that did not: a run resumed in a fresh sandbox reported into an
+ * empty log and `lastLine` answered `undefined` for a run that had been reporting
+ * fine — which reads as a broken page, not as a store that was never durable.
+ * A durable journal now always has a durable channel beside it, so the two cannot
+ * disagree and the boot line no longer needs the warning that said they did.
  *
- * The real fix is a platform-backed stream store — routes beside
- * `platform/workflow-journal.ts`, a client beside `workflow/journal/platform.ts`,
- * and a postgres twin for the self-hosted case. Until then the honest move is the
- * one the run store already makes: name it in the boot line, and WARN when the
- * journal beside it is durable, because that is the deployment where the two
- * disagree.
+ * NOT exported, like {@link selectJournal}: the boot line is the contract, and
+ * `workflow/runtime.test.ts` asserts the choice through it.
  */
-const PROGRESS_STORE_KIND = "memory (in-process — a resumed run narrates into an empty log)";
+function selectStreams(home: StorageHome): { streams: StreamStore; progressKind: string } {
+  if (home.kind === "platform") {
+    return { streams: createPlatformStreams(home.platform), progressKind: "platform" };
+  }
+  if (home.kind === "postgres") {
+    return { streams: createPostgresStreams({ db: home.db }), progressKind: "postgres" };
+  }
+  return {
+    streams: createMemoryStreams(),
+    // Spelled out for the journal memory arm's reason: a durability tradeoff
+    // absent from the log reads as a bug.
+    progressKind: "memory (in-process — a restart forgets every progress line)",
+  };
+}
 
 /**
  * Build `ctx.workflows` for one runtime, or `undefined` when the agent declares
@@ -267,12 +266,13 @@ export function buildWorkflowClient(
   // ONE resolution for both stores — the same function the upload store's record
   // home comes from, so the three cannot disagree (`storage-home.ts`).
   const home = resolveStorageHome(db);
-  const { journal, journalKind, journalDurable, dispatch, dispatchKind } = selectJournal(
+  const { journal, journalKind, dispatch, dispatchKind } = selectJournal(
     home,
     logger,
     journalOption,
   );
   const { keys, keyStoreKind } = selectKeyStore(home);
+  const { streams, progressKind } = selectStreams(home);
   logger.info?.("Workflows resolved", {
     workflows: Object.keys(workflows),
     // Which store is in play decides whether a correlation key survives a
@@ -290,11 +290,11 @@ export function buildWorkflowClient(
     // assumed, because a durability tradeoff absent from the log reads as a bug —
     // and because there is now a case where the answer is good.
     runStore: journalKind,
-    // What `stepReport()` writes into, which is a THIRD question from the two above
-    // and the only one whose answer is always the same — see
-    // `PROGRESS_STORE_KIND`. In the line rather than inferred from the run store,
-    // because the two now legitimately disagree on every deployed guest.
-    progress: PROGRESS_STORE_KIND,
+    // What `stepReport()` writes into, which is a THIRD question from the two
+    // above. It follows the same home — see `selectStreams` — and is in the line
+    // anyway, because it is what decides whether a resumed run's progress page
+    // still shows what it already narrated.
+    progress: progressKind,
     // WHERE a delivery goes, which is a different question from where a run is
     // stored and the one that decides whether a `ctx.sleep` ever comes back. A
     // durable journal behind in-process timers looks healthy and forgets every
@@ -313,24 +313,15 @@ export function buildWorkflowClient(
     // half of the failure and a boolean cannot show it.
     publicUrl: publicUrl ?? "(unset — publicWebhookUrl will throw)",
   });
-  // LOUD, and only where the two stores disagree. With a memory journal the runs
-  // and their narration are forgotten together, which the run-store line already
-  // says; a second warning there would train an author to ignore this one. With a
-  // durable journal the run survives a boot its progress log does not, and
-  // nothing else in the system can report that: from inside, a resumed run with
-  // an empty channel is indistinguishable from one that never narrated.
-  if (journalDurable) {
-    logger.warn?.("Workflow progress is not durable", {
-      runStore: journalKind,
-      progress: PROGRESS_STORE_KIND,
-      detail:
-        "report() and lastLine are in-process only — a run resumed in another " +
-        "process reports an empty progress log for work it already narrated",
-    });
-  }
   // Held so `stop` can reach it: the CLIENT is what the runtime hands to tools,
   // and the engine's timers are what a rebuild has to cancel.
-  const engine = createInProcessWorkflowEngine({ workflows, logger, journal, dispatch });
+  const engine = createInProcessWorkflowEngine({
+    workflows,
+    logger,
+    journal,
+    streams,
+    dispatch,
+  });
   const client = createWorkflowClient({
     workflows,
     keys,

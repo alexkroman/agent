@@ -57,10 +57,10 @@ describe("buildWorkflowClient", () => {
       // `DATABASE_URL` as the key index deliberately — an asymmetry is a trap
       // either way, a key pointing at a run that is gone or the reverse.
       runStore: "postgres",
-      // And what `stepReport()` writes into, which is a THIRD question and the only
-      // one whose answer never changes: there is no durable stream store, so a
-      // postgres journal here sits beside an in-process progress log.
-      progress: expect.stringContaining("memory"),
+      // And what `stepReport()` writes into, which is a THIRD question with the
+      // same answer: a postgres journal beside an in-process progress log meant a
+      // resumed run narrated into an empty one.
+      progress: "postgres",
       // WHERE a delivery goes, which decides whether a `ctx.sleep` ever comes
       // back. Reported beside the store rather than inferred from it: a durable
       // journal behind in-process timers looks healthy and forgets every wait —
@@ -88,7 +88,7 @@ describe("buildWorkflowClient", () => {
       workflows: ["digest"],
       keyStore: "memory (in-process — a caller's next call will not find this run)",
       runStore: expect.stringContaining("memory"),
-      progress: expect.stringContaining("memory"),
+      progress: "memory (in-process — a restart forgets every progress line)",
       deliveries: "in-process timers (suspended runs re-enqueued at boot)",
       stepConcurrency: 16,
       publicUrl: PUBLIC_URL,
@@ -260,36 +260,19 @@ describe("buildWorkflowClient", () => {
       expect(runStoreOf(undefined)).toBe("memory (in-process — runs do not survive a restart)");
     });
 
-    test("SAYS the progress channel is memory when the journal is durable", () => {
-      // The asymmetry nothing reported: a deployed guest gets a platform journal
-      // and, because no platform-backed stream store exists, an in-memory
-      // `stepReport()` channel. A run that outlives its sandbox therefore resumes
-      // with an empty progress log and `lastLine` answers `undefined` for a run
-      // that narrated fine before the boot — which reads as a broken page rather
-      // than as a store that was never durable. It cannot be FIXED here, so it is
-      // said out loud: in the boot line, and once at `warn`.
+    test("puts the progress channel on the platform beside the journal", () => {
+      // The asymmetry this used to WARN about: a deployed guest got a platform
+      // journal and an in-memory `stepReport()` channel, so a run that outlived
+      // its sandbox resumed with an empty progress log and `lastLine` answered
+      // `undefined`. The channel follows the journal's home now, so there is no
+      // asymmetry left to warn about — and the warning is gone with it.
       withPlatform();
       const logger = makeLogger();
       buildWorkflowClient({ workflows: { digest } }, unusedDb, PUBLIC_URL, logger);
       expect(logger.info).toHaveBeenCalledWith(
         "Workflows resolved",
-        expect.objectContaining({
-          runStore: "platform",
-          progress: expect.stringMatching(/memory/),
-        }),
+        expect.objectContaining({ runStore: "platform", progress: "platform" }),
       );
-      expect(logger.warn).toHaveBeenCalledWith(
-        "Workflow progress is not durable",
-        expect.objectContaining({ runStore: "platform" }),
-      );
-    });
-
-    test("does not WARN when the runs are in memory too, there being no asymmetry", () => {
-      // `aai dev` with nothing provisioned. The runs and their narration are
-      // equally forgotten on a restart, which the run-store line already says —
-      // a second warning there would train an author to ignore this one.
-      const logger = makeLogger();
-      buildWorkflowClient({ workflows: { digest } }, undefined, PUBLIC_URL, logger);
       expect(logger.warn).not.toHaveBeenCalled();
     });
 

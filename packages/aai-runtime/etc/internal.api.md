@@ -188,6 +188,9 @@ type CreatePlatformSocketOptions = {
 // @internal
 export function createPlatformStateBackend(options: PlatformSessionStateOptions): SessionStateBackend;
 
+// @internal
+export function createPlatformStreams(opts: PlatformEndpoint): StreamStore;
+
 // @public
 type CreatePlatformWebSocket = (url: string, options: {
     headers: Record<string, string>;
@@ -464,6 +467,7 @@ export const PLATFORM_ROUTES: {
     readonly workflowJournal: "/workflow-journal";
     readonly workflowEnqueue: "/workflow-enqueue";
     readonly workflowKeys: "/workflow-keys";
+    readonly workflowProgress: "/workflow-progress";
 };
 
 // @internal
@@ -987,6 +991,31 @@ type StorageHome<D = Db_2> = {
 export type StoredSessionEvent = {
     index: number;
     json: string;
+};
+
+// @public
+export const STREAM_CAP = 1000;
+
+// @internal
+export const STREAM_SLACK = 100;
+
+// @public
+export type StreamChunk = {
+    index: number;
+    value: unknown;
+};
+
+// @public
+export type StreamRead = {
+    namespace?: string | undefined;
+    startIndex?: number | undefined;
+};
+
+// @public
+export type StreamStore = {
+    write(runId: string, namespace: string, value: unknown): Promise<number>;
+    read(runId: string, options: StreamRead): Promise<StreamChunk[]>;
+    tail(runId: string, namespace: string): Promise<number>;
 };
 
 // @internal

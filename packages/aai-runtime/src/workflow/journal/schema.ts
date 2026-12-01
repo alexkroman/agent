@@ -1,7 +1,7 @@
 // Copyright 2026 the AAI authors. MIT license.
 /**
- * The workflow journal's SCHEMA: the five table names, their DDL, and the
- * best-effort boot call that applies it.
+ * The workflow journal's SCHEMA: the five journal tables and the two progress
+ * tables, their DDL, and the best-effort boot call that applies it.
  *
  * Split from `workflow/journal/postgres.ts` at the seam that file already had.
  * The store is a set of statements over these tables and never reasons about
@@ -43,6 +43,23 @@ export const WORKFLOW_STEP_TABLE = "aai_workflow_steps";
 export const WORKFLOW_ATTEMPT_TABLE = "aai_workflow_attempt_leases";
 export const WORKFLOW_SLEEP_TABLE = "aai_workflow_sleeps";
 export const WORKFLOW_HOOK_TABLE = "aai_workflow_hooks";
+
+/**
+ * A run's PROGRESS channel — what `stepReport()` writes — one row per chunk.
+ *
+ * Beside the journal rather than in it: a chunk is a courtesy to a reader, never
+ * read on replay, and capped (`workflow/streams.ts` has the argument). It lives
+ * in the same DDL because it is owed by the same deployments — any that has a
+ * durable journal — and a durable run beside an in-memory narration is the
+ * asymmetry this table closes: a resumed run narrated into an empty log.
+ */
+export const WORKFLOW_PROGRESS_TABLE = "aai_workflow_progress";
+
+/**
+ * The last index written per `(run, namespace)`, which is what makes a write's
+ * index ATOMIC: see {@link CREATE_PROGRESS_TAILS}.
+ */
+export const WORKFLOW_PROGRESS_TAIL_TABLE = "aai_workflow_progress_tails";
 
 /**
  * `input` is NULLABLE, matching `aai_platform.workflow_runs`.
@@ -139,7 +156,38 @@ const CREATE_HOOKS = (t: string) => `create table if not exists ${t} (
 )`;
 
 /**
- * The five tables, for whoever owns the database.
+ * One progress chunk. `value` is the typed-JSON codec's TEXT, stored as `text`
+ * rather than `jsonb`: nothing queries inside a chunk, and `jsonb` would reorder
+ * an author's object keys on the way through — a narration should come back as
+ * it was written.
+ */
+const CREATE_PROGRESS = (t: string) => `create table if not exists ${t} (
+  run_id text not null,
+  namespace text not null,
+  idx bigint not null,
+  value text not null,
+  primary key (run_id, namespace, idx)
+)`;
+
+/**
+ * One row per channel, holding its last index.
+ *
+ * The counter is a ROW rather than `max(idx) + 1` because a fan-out narrates from
+ * many steps at once: two `max + 1` reads race to the same index and one insert
+ * loses. An `insert … on conflict do update set tail = tail + 1 returning tail`
+ * takes the row lock, so concurrent writers are serialized onto distinct indices
+ * in one statement. It also outlives the cap's drops, which is what keeps an
+ * index meaning the same chunk to a reader holding a cursor.
+ */
+const CREATE_PROGRESS_TAILS = (t: string) => `create table if not exists ${t} (
+  run_id text not null,
+  namespace text not null,
+  tail bigint not null,
+  primary key (run_id, namespace)
+)`;
+
+/**
+ * The seven tables, for whoever owns the database.
  *
  * @internal
  */
@@ -152,6 +200,8 @@ export function workflowJournalDdl(schema?: string): string[] {
     CREATE_ATTEMPTS(q(WORKFLOW_ATTEMPT_TABLE)),
     CREATE_SLEEPS(q(WORKFLOW_SLEEP_TABLE)),
     CREATE_HOOKS(q(WORKFLOW_HOOK_TABLE)),
+    CREATE_PROGRESS(q(WORKFLOW_PROGRESS_TABLE)),
+    CREATE_PROGRESS_TAILS(q(WORKFLOW_PROGRESS_TAIL_TABLE)),
   ];
 }
 
