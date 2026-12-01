@@ -111,7 +111,7 @@ describeWithPg("the durable workflow journal over a real Postgres", () => {
     });
   }
 
-  test("the DDL applies and creates exactly the five tables the journal writes", async () => {
+  test("the DDL applies and creates exactly the journal's five tables and progress's two", async () => {
     expect(ddlApplied).toBe(true);
     const rows = await sql<{ table_name: string }>(
       "select table_name from information_schema.tables where table_schema = $1 order by 1",
@@ -120,6 +120,8 @@ describeWithPg("the durable workflow journal over a real Postgres", () => {
     expect(rows.map((r) => r.table_name)).toEqual([
       "aai_workflow_attempt_leases",
       "aai_workflow_hooks",
+      "aai_workflow_progress",
+      "aai_workflow_progress_tails",
       "aai_workflow_runs",
       "aai_workflow_sleeps",
       "aai_workflow_steps",
