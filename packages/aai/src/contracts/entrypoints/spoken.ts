@@ -28,6 +28,9 @@
  * `mintDigitCode`/`hashCode`/`codeMatches` join for the same reason: the promise
  * is behavioural (an unbiased draw, a read-back normalized by `spokenDigits`, a
  * constant-time compare), and the read-back is this capability's inbound half.
+ *
+ * `speakable` joins as outbound behaviour too: a web address never reaches the
+ * voice, and a markdown link keeps its label.
  */
 export {
   codeMatches,
@@ -37,6 +40,7 @@ export {
   mintDigitCode,
   type ResolveOneOptions,
   resolveOne,
+  speakable,
   spokenAlphanumeric,
   spokenDate,
   spokenDigits,

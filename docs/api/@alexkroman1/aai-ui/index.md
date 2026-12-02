@@ -30,7 +30,7 @@ exists so a component re-renders on its own slice rather than on every frame:
 | what was said | [useConversation](#useconversation), [useUserTranscript](#useusertranscript), [useConversationLog](#useconversationlog) (across sessions, persisted) |
 | the talk button | [useTapToTalk](#usetaptotalk) (tap on, tap off), [usePushToTalk](#usepushtotalk) (hold, for `turnTaking: { detection: "manual" }`) |
 | the agent's own `/api` routes | [useRoute](#useroute), [useRouteMutation](#useroutemutation), [routeFetch](#routefetch), [useClientRuns](#useclientruns) (a `clientRunsRoutes()` pair) |
-| what this browser remembers | [useStoredValue](#usestoredvalue) / [createStoredValue](#createstoredvalue), [phoneE164](#phonee164) |
+| what this browser remembers | [useStoredValue](#usestoredvalue) / [createStoredValue](#createstoredvalue), [phoneE164](#phonee164), [browserLocation](#browserlocation-1) |
 | what the agent projects | [useAgentState](#useagentstate) — pass the `slot.projected` the agent declared in `syncState`, and it selects that slot, types it AND supplies the frame rendered before the first push; [selectAgentState](#selectagentstate) is the same slot as a `useSessionSelector` selector |
 | tools, as they run | [useToolCallStart](#usetoolcallstart), [useToolResult](#usetoolresult), [useEvent](#useevent) |
 | a durable run | [useWorkflowSubmit](#useworkflowsubmit) (start one), [useWorkflowRun](#useworkflowrun) (watch one), [useWorkflowRuns](#useworkflowruns) / [useWorkflows](#useworkflows) (list), [useWorkflowProgress](#useworkflowprogress) / [useWorkflowStream](#useworkflowstream) (its output as it arrives) |
@@ -315,6 +315,45 @@ mountClient({ client: () => linkedSpeaker() ?? browserClientId() });
 
 A stored value that is not a valid client id (letters, digits, `-`, `_`, at
 most 64) is replaced. Where storage is unavailable the id lasts for this tab.
+
+***
+
+### browserLocation()
+
+```ts
+function browserLocation(options?: BrowserLocationOptions): BrowserLocation;
+```
+
+A handle on the browser's position for the session's `location` option.
+
+#### Parameters
+
+##### options?
+
+[`BrowserLocationOptions`](#browserlocationoptions)
+
+How stale a fix may get, and how long a read may take.
+
+#### Returns
+
+[`BrowserLocation`](#browserlocation)
+
+The handle: `current`, `refresh` and `request`.
+
+#### Example
+
+**Weather for where the person is, asked when they press start**
+
+```tsx
+import { browserLocation, mountClient } from "@alexkroman1/aai-ui";
+
+const here = browserLocation();
+void here.refresh(); // silent: only if they already allowed it
+
+mountClient({ location: here.current });
+// In the start button's handler, before `session.start()`:
+//   await here.request();
+```
 
 ***
 
@@ -5752,6 +5791,101 @@ label: string;
 ```
 
 The player's `aria-label`: what this audio IS — `"Summary read aloud"`.
+
+***
+
+### BrowserLocation
+
+```ts
+type BrowserLocation = {
+  current: () => string | undefined;
+  refresh: () => Promise<void>;
+  request: () => Promise<void>;
+};
+```
+
+**`Sealed`**
+
+The browser's position, read on your terms. See [browserLocation](#browserlocation-1).
+
+#### Properties
+
+##### current
+
+```ts
+readonly current: () => string | undefined;
+```
+
+The latest fix as `"lat,lng"` (four decimals, about 10 m), or `undefined`
+when there is none. Pass it as `mountClient({ location })` — a getter, so
+every connection attempt carries the newest fix.
+
+###### Returns
+
+`string` \| `undefined`
+
+##### refresh
+
+```ts
+readonly refresh: () => Promise<void>;
+```
+
+Read the position WITHOUT prompting: only when permission was already
+granted. Call it on page load.
+
+###### Returns
+
+`Promise`\<`void`\>
+
+##### request
+
+```ts
+readonly request: () => Promise<void>;
+```
+
+Call it from the gesture that starts a conversation, and await it before
+connecting. The first time, it shows the browser's prompt and waits for
+the answer, so this very connection already carries the fix; later, it
+refreshes a stale fix in the background without waiting. Once declined,
+it never asks again.
+
+###### Returns
+
+`Promise`\<`void`\>
+
+***
+
+### BrowserLocationOptions
+
+```ts
+type BrowserLocationOptions = {
+  maxAgeMs?: number;
+  timeoutMs?: number;
+};
+```
+
+**`Input`**
+
+Options for [browserLocation](#browserlocation-1).
+
+#### Properties
+
+##### maxAgeMs?
+
+```ts
+maxAgeMs?: number;
+```
+
+How old a fix may be before it is read again, in ms. Defaults to ten
+minutes: plenty for weather and "near me".
+
+##### timeoutMs?
+
+```ts
+timeoutMs?: number;
+```
+
+How long one read may take before it is given up on, in ms. Defaults to 8000.
 
 ***
 

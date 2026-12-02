@@ -22,8 +22,9 @@
  * @module zoned-time
  */
 
-import { isClockTime, isIsoDate } from "./calendar.ts";
+import { addDays, daysBetween, isClockTime, isIsoDate } from "./calendar.ts";
 import { omitUndefined } from "./omit-undefined.ts";
+import { spokenDate, spokenTime } from "./spoken-render.ts";
 
 /** The longest IANA zone name accepted (the longest real one is 32). */
 const MAX_TIME_ZONE_LENGTH = 64;
@@ -173,4 +174,172 @@ function wallUtc(t: number, timeZone: string | undefined): number {
 /** The zone's offset from UTC at `t` (minute-aligned `t`), in ms. */
 function offsetAt(t: number, timeZone: string | undefined): number {
   return wallUtc(t, timeZone) - t;
+}
+
+/**
+ * The next instant, after `now`, at which the clocks in `timeZone` read `time`
+ * (`"HH:MM"`, 24-hour) — "remind me at five": today at five, or tomorrow at
+ * five when five has already passed there.
+ *
+ * A model does not know the time, so a tool takes what the caller SAID
+ * (`"17:00"`) and this does the arithmetic, DST-safe through
+ * {@link zonedInstant}.
+ *
+ * @throws RangeError when `time` is not one `isClockTime` accepts, or the zone
+ * one {@link isTimeZone} refuses.
+ *
+ * @example
+ * ```ts
+ * import { nextClockTime } from "@alexkroman1/aai/experimental";
+ *
+ * const now = Date.UTC(2026, 5, 9, 1, 0); // 6 PM on the 8th in Los Angeles
+ * nextClockTime(now, "17:00", "America/Los_Angeles"); // 5 PM on the 9th there
+ * ```
+ *
+ * @public
+ */
+export function nextClockTime(now: Date | number, time: string, timeZone?: string): number {
+  const at = typeof now === "number" ? now : now.getTime();
+  const today = civilDateIn(at, timeZone);
+  const due = zonedInstant(today, time, timeZone);
+  return due > at ? due : zonedInstant(addDays(today, 1), time, timeZone);
+}
+
+/**
+ * How a recurring reminder or check repeats, always at the same wall-clock
+ * time in the caller's zone: every day, Monday to Friday, or once a week.
+ *
+ * @public
+ */
+export type Repeat = "daily" | "weekdays" | "weekly";
+
+/**
+ * A day of the week, lowercase, as a tool argument carries it.
+ *
+ * @public
+ */
+export type Weekday =
+  | "sunday"
+  | "monday"
+  | "tuesday"
+  | "wednesday"
+  | "thursday"
+  | "friday"
+  | "saturday";
+
+const WEEKDAY_NAMES: readonly Weekday[] = [
+  "sunday",
+  "monday",
+  "tuesday",
+  "wednesday",
+  "thursday",
+  "friday",
+  "saturday",
+];
+
+/** 0 (Sunday) to 6 for a `YYYY-MM-DD`. */
+const weekdayOf = (iso: string): number => new Date(`${iso}T00:00:00Z`).getUTCDay();
+
+/** `iso`, or the Monday after it when it falls on a weekend. */
+function onOrAfterWeekday(iso: string): string {
+  let day = iso;
+  while (weekdayOf(day) === 0 || weekdayOf(day) === 6) day = addDays(day, 1);
+  return day;
+}
+
+/**
+ * The first time a repeating schedule fires, given `due` — the first instant
+ * asked for (typically {@link nextClockTime}'s answer). `"weekdays"` moves a
+ * weekend `due` to Monday; `"weekly"` with `on` moves it to the next `on`
+ * (`due`'s own day when it already is one). The clock time is kept.
+ *
+ * @throws RangeError for a zone {@link isTimeZone} refuses.
+ *
+ * @example
+ * ```ts
+ * import { firstOccurrence, nextClockTime } from "@alexkroman1/aai/experimental";
+ *
+ * const tz = "America/New_York";
+ * // "Every Monday at 9", asked on a Saturday:
+ * firstOccurrence(nextClockTime(Date.now(), "09:00", tz), "weekly", tz, "monday");
+ * ```
+ *
+ * @public
+ */
+export function firstOccurrence(
+  due: number,
+  repeat: Repeat,
+  timeZone?: string,
+  on?: Weekday,
+): number {
+  let day = civilDateIn(due, timeZone);
+  if (repeat === "weekdays") day = onOrAfterWeekday(day);
+  else if (repeat === "weekly" && on !== undefined) {
+    const target = WEEKDAY_NAMES.indexOf(on);
+    while (weekdayOf(day) !== target) day = addDays(day, 1);
+  }
+  return zonedInstant(day, clockTimeIn(due, timeZone), timeZone);
+}
+
+/**
+ * The occurrence after `after` (an instant the schedule fired at), at the same
+ * wall-clock time in `timeZone` — so "every day at 8 AM" stays 8 AM across a
+ * DST change rather than drifting by the hour a fixed 24 h would.
+ *
+ * @throws RangeError for a zone {@link isTimeZone} refuses.
+ *
+ * @example
+ * ```ts
+ * import { nextOccurrence } from "@alexkroman1/aai/experimental";
+ *
+ * const friday8am = Date.UTC(2026, 5, 12, 15, 0); // 08:00 in Los Angeles
+ * nextOccurrence(friday8am, "weekdays", "America/Los_Angeles"); // Monday 08:00 there
+ * ```
+ *
+ * @public
+ */
+export function nextOccurrence(after: number, repeat: Repeat, timeZone?: string): number {
+  const day = addDays(civilDateIn(after, timeZone), repeat === "weekly" ? 7 : 1);
+  return zonedInstant(
+    repeat === "weekdays" ? onOrAfterWeekday(day) : day,
+    clockTimeIn(after, timeZone),
+    timeZone,
+  );
+}
+
+/**
+ * When `at` is, as a voice agent says it back to someone in `timeZone`:
+ * `"in 5 minutes"`, `"5:30 PM"`, `"tomorrow at 7 AM"`, `"Wednesday at 7 AM"`,
+ * or `"Monday, October 5 at 2 PM"` a week or more out.
+ *
+ * Under an hour away it says how long, since a clock time misleads there ("1
+ * PM" for a minute from 12:59). Days are counted on the caller's CALENDAR, not
+ * in 24 h blocks. The clock time is `spokenTime`'s, which drops `:00` on the
+ * hour so a TTS voice never reads "zero zero".
+ *
+ * @throws RangeError for a zone {@link isTimeZone} refuses.
+ *
+ * @example
+ * ```ts
+ * import { spokenWhen } from "@alexkroman1/aai/experimental";
+ *
+ * const now = Date.UTC(2026, 5, 8, 16, 0); // Monday 9 AM in Los Angeles
+ * spokenWhen(now, now + 10 * 60_000, "America/Los_Angeles"); // "in 10 minutes"
+ * spokenWhen(now, Date.UTC(2026, 5, 9, 14, 0), "America/Los_Angeles"); // "tomorrow at 7 AM"
+ * ```
+ *
+ * @public
+ */
+export function spokenWhen(now: Date | number, at: number, timeZone?: string): string {
+  const from = typeof now === "number" ? now : now.getTime();
+  const minutes = Math.ceil((at - from) / 60_000);
+  if (minutes < 60) return minutes <= 1 ? "in a minute" : `in ${minutes} minutes`;
+  const time = spokenTime(clockTimeIn(at, timeZone));
+  const day = civilDateIn(at, timeZone);
+  const days = daysBetween(civilDateIn(from, timeZone), day);
+  if (days === 0) return time;
+  if (days === 1) return `tomorrow at ${time}`;
+  // spokenDate is "Monday, June 8": its weekday is everything before the comma.
+  const date = spokenDate(day);
+  return `${days < 7 ? date.split(",")[0] : date} at ${time}`;
 }

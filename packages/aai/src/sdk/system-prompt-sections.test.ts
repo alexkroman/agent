@@ -72,6 +72,7 @@ describe("one rule, one section", () => {
       "finishing the allowed part of a blocked request",
       "Every allowed change comes BEFORE any transfer",
     ],
+    ["the line said when work is handed off", "a tool that hands the work OFF"],
   ])("the policy rule on %s lives in TOOLS only", (_label, marker) => {
     expect(sectionsContaining(marker)).toEqual(["PROMPT_TOOLS"]);
   });

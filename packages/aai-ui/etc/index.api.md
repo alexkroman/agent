@@ -99,6 +99,22 @@ export function AutoScroll(input: {
 export function browserClientId(platformUrl?: string): string;
 
 // @public @sealed
+export type BrowserLocation = {
+    readonly current: () => string | undefined;
+    readonly refresh: () => Promise<void>;
+    readonly request: () => Promise<void>;
+};
+
+// @public
+export function browserLocation(options?: BrowserLocationOptions): BrowserLocation;
+
+// @public @input
+export type BrowserLocationOptions = {
+    maxAgeMs?: number | undefined;
+    timeoutMs?: number | undefined;
+};
+
+// @public @sealed
 export type BrowserSession = {
     readonly [browserSessionBrand]: true;
     getSnapshot(): SessionSnapshot;

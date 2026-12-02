@@ -137,6 +137,16 @@ desk rendered `$150.00`.
   them needs no correction logic anywhere downstream, and it is why this belongs
   beside `spokenAlphanumeric`, which is what parses the read-back. Its retry is
   BOUNDED: the `for (;;)` it replaced turned a full code space into a hung call.
+- **`speakable(text)` takes web addresses OUT of text bound for a voice**: a
+  markdown link keeps its label, a bare URL goes with the `()` or trailing `:`
+  it leaves empty. `stepSayOnClient` (so `ctx.sayOnClient`) applies it to every
+  announcement, falling back to the text as given when nothing would be left.
+- **Reminder time, on `/experimental` beside `zoned-time.ts`**:
+  `nextClockTime(now, "17:00", tz)` (today or tomorrow, the caller's day),
+  `firstOccurrence`/`nextOccurrence` for a `"daily" | "weekdays" | "weekly"`
+  repeat at the same wall-clock time across DST, and `spokenWhen(now, at, tz)`
+  ("in 20 minutes", "tomorrow at 7 AM", "Monday, October 5 at 9 AM" a week out —
+  a bare weekday would name today).
 
 **Fixed ASCII shapes, no `Intl`** — the same rule `format.ts` argues at length,
 and it bites harder here. The `toLocaleDateString("en-US", …)` this replaced

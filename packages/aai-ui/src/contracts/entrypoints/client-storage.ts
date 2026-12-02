@@ -14,6 +14,9 @@
  */
 
 export {
+  type BrowserLocation,
+  type BrowserLocationOptions,
+  browserLocation,
   createLinkedClient,
   createStoredValue,
   type LinkedClient,

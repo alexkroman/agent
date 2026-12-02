@@ -54,6 +54,26 @@ describe("stepSayOnClient", () => {
     expect(new TextDecoder().decode(notice?.audio)).toBe("Reminder: feed Biscuit");
   });
 
+  test("never speaks a web address: it is taken out of the audio and data.said", async () => {
+    const notify = vi.fn<ClientNotifier>(async () => "acked");
+    publishClientNotifier(notify);
+    const said = await stepSayOnClient("speaker", {
+      id: "run-1",
+      event: "alert",
+      text: "Rain tomorrow, per the [forecast](https://weather.gov/x). More at https://a.co/x.",
+    });
+    expect(said).toBe("Rain tomorrow, per the forecast. More at.");
+    const [, notice] = notify.mock.calls[0] ?? [];
+    expect(notice?.data).toMatchObject({ said });
+    expect(new TextDecoder().decode(notice?.audio)).toBe(said);
+  });
+
+  test("text that is only an address is said as given rather than as nothing", async () => {
+    publishClientNotifier(vi.fn<ClientNotifier>(async () => "acked"));
+    const text = "https://example.com";
+    expect(await stepSayOnClient("speaker", { id: "run-1", event: "x", text })).toBe(text);
+  });
+
   test("synthesizes at the call's rate, then the agent's clientInbox rate, then stepSpeak's", async () => {
     publishClientNotifier(async () => "acked");
     await stepSayOnClient("speaker", { id: "a", event: "e", text: "one" });

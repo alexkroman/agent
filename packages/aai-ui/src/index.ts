@@ -30,7 +30,7 @@
  * | what was said | {@link useConversation}, {@link useUserTranscript}, {@link useConversationLog} (across sessions, persisted) |
  * | the talk button | {@link useTapToTalk} (tap on, tap off), {@link usePushToTalk} (hold, for `turnTaking: { detection: "manual" }`) |
  * | the agent's own `/api` routes | {@link useRoute}, {@link useRouteMutation}, {@link routeFetch}, {@link useClientRuns} (a `clientRunsRoutes()` pair) |
- * | what this browser remembers | {@link useStoredValue} / {@link createStoredValue}, {@link phoneE164} |
+ * | what this browser remembers | {@link useStoredValue} / {@link createStoredValue}, {@link phoneE164}, {@link browserLocation} |
  * | what the agent projects | {@link useAgentState} — pass the `slot.projected` the agent declared in `syncState`, and it selects that slot, types it AND supplies the frame rendered before the first push; {@link selectAgentState} is the same slot as a `useSessionSelector` selector |
  * | tools, as they run | {@link useToolCallStart}, {@link useToolResult}, {@link useEvent} |
  * | a durable run | {@link useWorkflowSubmit} (start one), {@link useWorkflowRun} (watch one), {@link useWorkflowRuns} / {@link useWorkflows} (list), {@link useWorkflowProgress} / {@link useWorkflowStream} (its output as it arrives) |
@@ -80,6 +80,12 @@ export { AGENT_STATE_LABELS } from "./agent-state-labels.ts";
 // `transcribe` callback to the dictation API — the key stays on a server, the
 // microphone is released on every way out, and a late answer lands nowhere.
 export { appendDictation } from "./append-dictation.ts";
+// The browser's own position as the session's `location`, asked on a gesture.
+export {
+  type BrowserLocation,
+  type BrowserLocationOptions,
+  browserLocation,
+} from "./browser-location.ts";
 // Pre-connection client-config lookup (name + greeting). `fetchClientConfig`
 // is the PUBLIC half — what a page with its own `component` calls, since both
 // mounts make this lookup only for the shell they render themselves. Its base

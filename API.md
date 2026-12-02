@@ -1303,6 +1303,9 @@ type FindOptions = {
     limit?: number;
 };
 
+// @public
+export function firstOccurrence(due: number, repeat: Repeat, timeZone?: string, on?: Weekday): number;
+
 // @public @sealed
 type GenerateFn = {
     <S extends StandardSchemaV1>(options: GenerateOptions & {
@@ -1440,6 +1443,12 @@ interface ModelTuning {
 }
 
 // @public
+export function nextClockTime(now: Date | number, time: string, timeZone?: string): number;
+
+// @public
+export function nextOccurrence(after: number, repeat: Repeat, timeZone?: string): number;
+
+// @public
 export function openAICompatibleLlm(options: OpenAICompatibleLlmOptions): LlmProvider;
 
 // @public
@@ -1500,6 +1509,9 @@ interface ProviderDescriptor<Kind extends string, Options> {
 
 // @public
 type RandomSource = () => number;
+
+// @public
+export type Repeat = "daily" | "weekdays" | "weekly";
 
 // @public @sealed
 interface RouteContext {
@@ -1620,6 +1632,9 @@ interface SpeechHandle {
 
 // @public
 type SpeechOutcome = "played" | "interrupted" | "dropped" | (string & {});
+
+// @public
+export function spokenWhen(now: Date | number, at: number, timeZone?: string): string;
 
 // @public
 interface StandardSchemaIssue {
@@ -1900,6 +1915,9 @@ type WaitForSchemaOptions<S extends StandardSchemaV1 = StandardSchemaV1> = {
 type WakeUpOptions = {
     correlationIds?: string[];
 };
+
+// @public
+export type Weekday = "sunday" | "monday" | "tuesday" | "wednesday" | "thursday" | "friday" | "saturday";
 
 // @public
 type WorkflowBody<I = unknown, R = unknown> = (input: I, ctx: WorkflowContext) => Promise<R> | R;
@@ -6120,6 +6138,9 @@ export interface SlotUpdateToolDef<P extends ToolInputSchema | undefined, T, R, 
 
 // @public
 export type SlotValueOf<S extends SessionSlot<string, unknown, unknown>> = S extends SessionSlot<string, infer T, unknown> ? DeepReadonly<T> : never;
+
+// @public
+export function speakable(text: string): string;
 
 // @public
 export function speaker<const N extends string, S extends StandardSchemaV1>(def: SpeakerDef<N> & {
@@ -22004,6 +22025,22 @@ export function AutoScroll(input: {
 
 // @public
 export function browserClientId(platformUrl?: string): string;
+
+// @public @sealed
+export type BrowserLocation = {
+    readonly current: () => string | undefined;
+    readonly refresh: () => Promise<void>;
+    readonly request: () => Promise<void>;
+};
+
+// @public
+export function browserLocation(options?: BrowserLocationOptions): BrowserLocation;
+
+// @public @input
+export type BrowserLocationOptions = {
+    maxAgeMs?: number | undefined;
+    timeoutMs?: number | undefined;
+};
 
 // @public @sealed
 export type BrowserSession = {

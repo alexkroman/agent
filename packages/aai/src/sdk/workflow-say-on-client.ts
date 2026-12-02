@@ -47,7 +47,7 @@ export type SayOnClientNotice = {
   id?: string | undefined;
   /** What the device should do with it, e.g. `"reminder"`. */
   event: string;
-  /** What to say. Also sent as `data.said`. */
+  /** What to say, with any web address taken out (`speakable`). Also sent as `data.said`. */
   text: string;
   /** Anything JSON-serializable the device reads alongside `event`; `said` is set on top. */
   data?: Record<string, unknown> | undefined;

@@ -463,6 +463,15 @@ export const PROMPT_LISTENING = `\
  * LedgerAgent (arXiv 2606.20529) reports the same residue as 70% of its
  * failures: lookups done, then a transfer at an edge case "instead of
  * continuing with the remaining policy-compliant write actions". UNMEASURED.
+ *
+ * **The hand-off bullet is the gap "Report RESULTS" left.** A tool that starts
+ * a durable run answers at once and the result lands minutes later, so
+ * "silent until the answer" means a turn with nothing said. Every app that hit
+ * this scripted its own line, and the scripts were the problem:
+ * `assembly-agent` returned "On it. I'll let you know when it's done." for
+ * every job, which answered "when's my next meeting?" as though it were an
+ * errand. The rule leaves the wording to the model, which knows what was
+ * asked, and names the two shapes that misfire. UNMEASURED.
  */
 export const PROMPT_TOOLS = `\
 ## TOOLS
@@ -492,6 +501,12 @@ export const PROMPT_TOOLS = `\
   will check that order now."
   Right: nothing, until the calls are done — then: "Your order's
   delivered. Both items can be exchanged."
+- The one exception: a tool that hands the work OFF — its result says
+  it started and the answer comes later. Then say one short line, in
+  the caller's own terms, of what is happening, and stop. Fit it to
+  what they asked: a question gets "Checking your calendar.", a
+  request gets "Sending that to Sam." Never a bare "On it", and never
+  "when it's done" for a question.
 - Never say an action is done unless a tool call returned success for
   it. Announcing an action is not performing it: if you say you're
   looking up, booking, changing, or cancelling something, make the

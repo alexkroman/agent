@@ -111,7 +111,18 @@ export {
   stepMcp,
   stubStepMcp,
 } from "./sdk/step-mcp.ts";
-export { civilDateIn, clockTimeIn, isTimeZone, zonedInstant } from "./sdk/zoned-time.ts";
+export {
+  civilDateIn,
+  clockTimeIn,
+  firstOccurrence,
+  isTimeZone,
+  nextClockTime,
+  nextOccurrence,
+  type Repeat,
+  spokenWhen,
+  type Weekday,
+  zonedInstant,
+} from "./sdk/zoned-time.ts";
 
 /** Options for {@link openAICompatibleLlm}. */
 export interface OpenAICompatibleLlmOptions {
