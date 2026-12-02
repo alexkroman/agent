@@ -5,7 +5,12 @@ import {
   PLAYBACK_DONE_POLL_MS,
   VOICE_CAPTURE_CONSTRAINTS,
 } from "../types.ts";
-import { assertGranted, releaseStreamOnFailure, workletCrash } from "./capture.ts";
+import {
+  assertGranted,
+  pinVoiceAudioSession,
+  releaseStreamOnFailure,
+  workletCrash,
+} from "./capture.ts";
 import { type PreConnectCapture, startCapture } from "./preconnect.ts";
 
 /**
@@ -176,6 +181,7 @@ export async function createVoiceIO(opts: VoiceIOOptions): Promise<VoiceIO> {
 
   // Mic permission, context resume, and worklet registration are independent —
   // run them concurrently so a slow permission prompt doesn't serialize setup.
+  if (!preConnect) pinVoiceAudioSession();
   const streamPromise = preConnect
     ? Promise.resolve(preConnect.stream)
     : navigator.mediaDevices.getUserMedia({

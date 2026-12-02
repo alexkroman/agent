@@ -12,6 +12,7 @@ import {
   assertGranted,
   type CaptureNode,
   createCaptureNode,
+  pinVoiceAudioSession,
   releaseStreamOnFailure,
 } from "./capture.ts";
 
@@ -66,6 +67,7 @@ export async function openPreConnectCapture(opts: {
 }): Promise<PreConnectCapture> {
   const { sampleRate, captureWorkletSrc, maxSeconds } = opts;
   const ctx = new AudioContext({ sampleRate, latencyHint: "interactive" });
+  pinVoiceAudioSession();
   const streamPromise = navigator.mediaDevices.getUserMedia({
     audio: { deviceId: { ideal: "default" }, ...VOICE_CAPTURE_CONSTRAINTS },
   });
