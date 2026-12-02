@@ -3,7 +3,8 @@
  * Capability contract: `testing-network`.
  *
  * Testing code that makes HTTP requests, without a network: the route table
- * for the global fetch and the step fetch at once (`stubFetchRoutes`), the
+ * for the global fetch and the step fetch at once (`stubFetchRoutes`, and its
+ * installer), the
  * model-gateway fake (`stubGateway`, `stubGatewayRoute`, and the installer),
  * and the `stepFetch` slot fake (`stubStepFetch`, and its installer).
  *
@@ -42,6 +43,7 @@ export {
 } from "../../sdk/testing-barrel.ts";
 export {
   type InstallStubGatewayOptions,
+  installStubFetchRoutes,
   installStubGateway,
   installStubStepFetch,
 } from "../../sdk/testing-vitest-barrel.ts";

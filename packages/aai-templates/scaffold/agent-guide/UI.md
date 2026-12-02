@@ -32,8 +32,11 @@ import { useState } from "react";
 
 function Sidebar() {
   const [items, setItems] = useState<string[]>([]);
-  useEvent<{ item: string }>("new_item", (data) => {
-    setItems((prev) => [...prev, data.item]);
+  useEvent("new_item", (data) => {
+    // `data` is `unknown` until the event is declared (see `useEvent` below).
+    if (typeof data === "object" && data !== null && "item" in data) {
+      setItems((prev) => [...prev, String(data.item)]);
+    }
   });
   return (
     <div className="p-4">
@@ -176,14 +179,27 @@ PINs, scratch) or cannot be serialized. Whatever it returns is exactly what the
 client receives. It runs after every tool call and is sent only when the result
 changed.
 
-**`useEvent`** — fires for custom events from `ctx.send()`:
+**`useEvent`** — fires for custom events from `ctx.send()`. **Declare the event
+once, in a file both sides import**, and the tool's `ctx.send` and the page's
+`useEvent` are both typed from it — nothing restated, and a wrong payload on
+either side is a compile error:
 
 ```ts no-check
-useEvent<DataType>("event_name", (data) => { ... })
+// shared.ts
+declare module "@alexkroman1/aai" {
+  interface ClientEventMap {
+    order: { total: string };
+  }
+}
+// tool:   ctx.send("order", { total: "$14.99" })
+// page:   useEvent("order", ({ total }) => setTotal(total))
 ```
 
-Server: `ctx.send("order", { total: "$14.99" })` — Client:
-`useEvent("order", (data) => ...)`.
+To CHECK the payload at runtime too, pass a schema:
+`useEvent("order", z.object({ total: z.string() }), (order) => …)` — an event
+that fails it never reaches the callback. An undeclared event's `data` is
+`unknown`; `useEvent<T>(…)` is an unchecked assertion, so prefer either form
+above.
 
 **`useTheme`** — returns the resolved `{ bg, primary, text, surface, border }`.
 

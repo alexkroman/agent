@@ -17,6 +17,7 @@ export {
   type AgentStateFrame,
   selectAgentState,
   type ToolCallInfo,
+  type UndeclaredEvent,
   useAgentState,
   useClientTool,
   useEvent,

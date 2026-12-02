@@ -9,6 +9,7 @@
  */
 
 import { afterEach, describe, expect, it, vi } from "vitest";
+import type { DelegateOptions, DelegateResult, SpeakerDef } from "./speaker.ts";
 import { speaker } from "./speaker.ts";
 import type { StepDelegateFn } from "./step-delegate.ts";
 import { publishStepDelegate, stepDelegate } from "./step-delegate.ts";
@@ -18,9 +19,18 @@ const researcher = speaker({ name: "researcher", systemPrompt: "Research it." })
 
 afterEach(() => publishStepDelegate(undefined));
 
+/**
+ * A hand-built runner answers the plain `DelegateResult`, so it is asserted to
+ * the OVERLOADED slot exactly as the host's own runner is (`aai-runtime`'s
+ * `step-delegate.ts`) — the slot refuses one that cannot honour the typed
+ * overload, and these runners are only ever handed an untyped subagent.
+ */
+type PlainRunner = (subagent: SpeakerDef, options: DelegateOptions) => Promise<DelegateResult>;
+const plain = (runner: PlainRunner): StepDelegateFn => runner as StepDelegateFn;
+
 describe("stepDelegate", () => {
   it("hands the subagent and the options to the published runner", async () => {
-    const runner = vi.fn<StepDelegateFn>(() =>
+    const runner = vi.fn<PlainRunner>(() =>
       Promise.resolve({
         text: "found it",
         steps: 2,
@@ -29,7 +39,7 @@ describe("stepDelegate", () => {
         accepted: true,
       }),
     );
-    publishStepDelegate(runner);
+    publishStepDelegate(plain(runner));
 
     const result = await stepDelegate(researcher, {
       task: "battery prices",
@@ -66,11 +76,15 @@ describe("stepDelegate", () => {
   });
 
   it("publishing again REPLACES, and undefined unpublishes", async () => {
-    publishStepDelegate(() =>
-      Promise.resolve({ text: "first", steps: 1, toolCalls: [], revisions: 0, accepted: true }),
+    publishStepDelegate(
+      plain(() =>
+        Promise.resolve({ text: "first", steps: 1, toolCalls: [], revisions: 0, accepted: true }),
+      ),
     );
-    publishStepDelegate(() =>
-      Promise.resolve({ text: "second", steps: 1, toolCalls: [], revisions: 0, accepted: true }),
+    publishStepDelegate(
+      plain(() =>
+        Promise.resolve({ text: "second", steps: 1, toolCalls: [], revisions: 0, accepted: true }),
+      ),
     );
     expect((await stepDelegate(researcher, { task: "x" })).text).toBe("second");
 

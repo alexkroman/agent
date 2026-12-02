@@ -10,6 +10,7 @@ import {
   createRouteContext,
   createRunSnapshot,
   createToolContext,
+  createTranscriptSession,
   createWorkflowContext,
   expectDeployable,
   runWorkflow,
@@ -264,16 +265,13 @@ describeAgent(deployedDef, (run) => {
   });
 
   describe("digestOf", () => {
-    const session = (
-      said: string[],
-      tools: ClientTranscript["sessions"][number]["tools"] = [],
-    ) => ({
-      sessionId: `s${said.length}${tools.length}`,
-      startedAt: 0,
-      lastEventIndex: 0,
-      messages: said.map((text, i) => ({ role: i % 2 ? "user" : "assistant", text, at: i })),
-      tools,
-    });
+    const session = (said: string[], tools: ClientTranscript["sessions"][number]["tools"] = []) =>
+      createTranscriptSession({
+        sessionId: `s${said.length}${tools.length}`,
+        startedAt: 0,
+        messages: said.map((text, i) => ({ role: i % 2 ? "user" : "assistant", text, at: i })),
+        tools,
+      });
     const left = (name: string, message: string) => ({
       name: "leave_message",
       args: { name, message },
@@ -357,16 +355,14 @@ describeAgent(deployedDef, (run) => {
     test("digest reads the day once, even when the worker dies before telling the phone", async () => {
       const transcript = stubClientTranscript({
         sessions: [
-          {
+          createTranscriptSession({
             sessionId: "s1",
             startedAt: 0,
-            lastEventIndex: 3,
             messages: [
               { role: "assistant", text: "Hello", at: 0 },
               { role: "user", text: "Delivery", at: 1 },
             ],
-            tools: [],
-          },
+          }),
         ],
       });
       onTestFinished(transcript.restore);

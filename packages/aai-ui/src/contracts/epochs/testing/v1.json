@@ -1,0 +1,9 @@
+{
+  "kind": "aai-authoring-capability-contract",
+  "capability": "testing",
+  "epoch": 1,
+  "rule": 3,
+  "sha256": "36f045aa518dc91691838fdc6640b751241fdd7cc6c8188285c3761e410ce884",
+  "exports": ["TestSession", "TestSessionCall", "TestSessionOptions", "createTestSession"],
+  "rollup": "e49920280825e0d875cfaa74fff0e43eed22ee98549d3583dd3257b5e9ef4c59"
+}

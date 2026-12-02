@@ -4,8 +4,11 @@
  *
  * Testing what a step delivers to a DEVICE: the recording inbox behind
  * `stepNotifyClient`/`stepSayOnClient` (`stubClientInbox`, and its `/vitest`
- * installer) and the scripted transcript `stepClientTranscript` reads
- * (`stubClientTranscript`).
+ * installer), the scripted transcript `stepClientTranscript` reads
+ * (`stubClientTranscript`, and `createTranscriptSession` to build one of its
+ * sessions), and a live session's recording `speech` handle
+ * (`createRecordingSpeech`) — what a route context's `clientTranscript` and
+ * `speech` answer.
  *
  * Split off `testing` because these fakes move with the client-inbox steps, not
  * with a tool's context. Part of the `testing` family: `aai-runtime`'s
@@ -17,6 +20,9 @@
  */
 
 export {
+  createRecordingSpeech,
+  createTranscriptSession,
+  type RecordingSpeech,
   type StubClientInbox,
   type StubClientInboxCall,
   type StubClientInboxOptions,
@@ -25,5 +31,6 @@ export {
   type StubClientTranscriptCall,
   stubClientInbox,
   stubClientTranscript,
+  type TranscriptSessionInput,
 } from "../../sdk/testing-barrel.ts";
 export { installStubClientInbox } from "../../sdk/testing-vitest-barrel.ts";

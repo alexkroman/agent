@@ -181,11 +181,27 @@ type EventNameOf<E> = (E & {
 type FetchRouteHandler = (request: FetchRouteRequest) => StubStepAnswer | undefined | Promise<StubStepAnswer | undefined>;
 
 // @public @sealed
+type FetchRouteHit = FetchRouteRequest & {
+    readonly outcome: "routed" | "passthrough" | "unmatched" | (string & {});
+    readonly route?: string | undefined;
+    readonly via: "fetch" | "stepFetch" | (string & {});
+    readonly status?: number | undefined;
+};
+
+// @public @sealed
 type FetchRouteRequest = StubStepRequest & {
     readonly host: string;
     readonly pathname: string;
     readonly searchParams: URLSearchParams;
     readonly json: unknown;
+};
+
+// @public @input
+type FetchRoutesOptions = {
+    unmatched?: "throw" | "notFound" | "passthrough" | undefined;
+    passThrough?: RegExp | undefined;
+    stepFetch?: boolean | undefined;
+    globalFetch?: boolean | undefined;
 };
 
 // @public
@@ -242,6 +258,9 @@ type InferSchemaOutput<S> = S extends StandardSchemaV1<unknown, infer O> ? O : S
 
 // @public
 export function installStubClientInbox(options?: StubClientInboxOptions): StubClientInbox;
+
+// @public
+export function installStubFetchRoutes(routes: FetchRouteTable | readonly FetchRouteHandler[], options?: FetchRoutesOptions): StubFetchRoutes;
 
 // @public
 export function installStubGateway(replies: string | readonly string[], options?: InstallStubGatewayOptions): StubGatewayCall[];
@@ -762,6 +781,14 @@ type StubEmitted = {
 };
 
 // @public @sealed
+type StubFetchRoutes = {
+    readonly hits: FetchRouteHit[];
+    to(filter: string | RegExp): FetchRouteHit[];
+    readonly fetch: typeof globalThis.fetch;
+    restore(): void;
+};
+
+// @public @sealed
 interface StubGatewayCall {
     body: Record<string, unknown>;
     headers: Record<string, string>;
@@ -1048,9 +1075,14 @@ interface TurnTakingTuning {
 }
 
 // @public @sealed
-interface TypedDelegateResult<T> extends DelegateResult {
-    object: T;
-}
+type TypedDelegateResult<T> = (DelegateResult & {
+    readonly accepted: true;
+    readonly object: T;
+}) | (DelegateResult & {
+    readonly accepted: false;
+    readonly object?: T;
+    readonly complaint: string;
+});
 
 // @public @input
 interface TypedSpeakerDef<T, N extends string = string> extends SpeakerDef<N> {

@@ -1,9 +1,8 @@
 // Copyright 2026 the AAI authors. MIT license.
 /**
- * The one Standard-Schema check the testing fakes share: `parseSchemaInput`,
- * `createWorkflowContext`'s `schema` option and `stubDelegate`'s typed
- * replies. A leaf module, because `stubDelegate` sits below
- * `_testing-schema.ts` in the import graph.
+ * The one Standard-Schema check the testing fakes share: `parseSchemaInput`
+ * and `createWorkflowContext`'s `schema` option. A leaf module, so it can sit
+ * low in the import graph.
  *
  * @module _testing-schema-check
  */

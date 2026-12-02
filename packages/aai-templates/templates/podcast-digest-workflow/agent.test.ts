@@ -28,11 +28,14 @@ import {
   runWorkflow,
   type StubTranscribeOptions,
   schemaInputIssues,
-  stubFetchRoutes,
   type WorkflowContextRecorder,
 } from "@alexkroman1/aai-runtime/testing";
-import { installStubStepFetch, installStubWorld } from "@alexkroman1/aai-runtime/testing/vitest";
-import { describe, expect, onTestFinished, test } from "vitest";
+import {
+  installStubFetchRoutes,
+  installStubStepFetch,
+  installStubWorld,
+} from "@alexkroman1/aai-runtime/testing/vitest";
+import { describe, expect, test } from "vitest";
 import agentDef, { dailyDigest } from "./agent.ts";
 import {
   dailyDigestFlow,
@@ -434,12 +437,12 @@ const THREE_EPISODES = feedXml(
 /**
  * Route by URL, so one stub can answer a whole resolution chain.
  *
- * Its `restore` is registered with `onTestFinished` here, which is why no
+ * `installStubFetchRoutes` restores it when the test finishes, which is why no
  * describe block below keeps a `restore` of its own — a hand-kept registry is
  * the thing that forgets, and a step fetch left published reaches the next file.
  */
 function stubRoutes(routes: Record<string, { status?: number; body?: unknown }>) {
-  const net = stubFetchRoutes(
+  return installStubFetchRoutes(
     Object.entries(routes).map(
       ([fragment, answer]) =>
         (request) =>
@@ -451,8 +454,6 @@ function stubRoutes(routes: Record<string, { status?: number; body?: unknown }>)
     // finding instead, the default is what says so at the call.
     { unmatched: "notFound" },
   );
-  onTestFinished(net.restore);
-  return net;
 }
 
 describe("discoverEpisodes", () => {

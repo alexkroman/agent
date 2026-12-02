@@ -147,9 +147,11 @@
     "dropped": {}
   },
   "subagent": {
-    "current": 1,
-    "supported": [1],
-    "dropped": {}
+    "current": 2,
+    "supported": [2],
+    "dropped": {
+      "1": "TypedDelegateResult is now a union on accepted: object is guaranteed only when accepted is true, because a run whose every reply missed the schema comes back accepted:false with no object. Code reading result.object unguarded stops compiling — that read was a TypeError at run time on exactly that run."
+    }
   },
   "testing": {
     "current": 2,

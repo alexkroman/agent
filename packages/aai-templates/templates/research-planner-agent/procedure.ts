@@ -215,11 +215,14 @@ export async function executeStep(
     ),
   });
   return {
-    result: result.object.finding,
-    // An answer the guardrail never accepted is not a settled step, whatever it
-    // says about itself: the run had its revision and still reported a step it
-    // never looked into. `accepted` is the runtime's own verdict on that.
-    settled: result.object.settled && result.accepted,
+    // A run that never produced the schema's shape has no `object`, so the raw
+    // reply is the most the plan can record of what the executor found.
+    result: result.object?.finding ?? result.text,
+    // An answer the runtime never accepted is not a settled step, whatever it
+    // says about itself: the run had its revisions and still reported a step it
+    // never looked into, or never answered in shape. `accepted` is the
+    // runtime's own verdict on that — and it is what makes `object` readable.
+    settled: result.accepted && result.object.settled,
     // What the wait bought, read off the calls the run made — the desk renders
     // these, and `toolCalls` is the only honest source for them: a search's
     // RESULTS stayed inside the executor's context, which is the point.

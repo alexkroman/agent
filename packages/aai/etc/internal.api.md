@@ -407,6 +407,9 @@ export function isRegistryModuleFile(name: string): boolean;
 export function isTextAssetPath(assetPath: string): boolean;
 
 // @public
+export function isThenable(value: unknown): value is PromiseLike<unknown>;
+
+// @public
 export function jitteredBackoff(attempt: number, options: JitteredBackoffOptions): number;
 
 // @public
@@ -657,6 +660,14 @@ interface SessionSpeech {
     interrupt(): boolean;
     say(text: string, options?: SayOptions): SpeechHandle;
 }
+
+// @internal
+export function settleDelegateReply(sub: SpeakerDef, text: string, judge: () => string | undefined | Promise<string | undefined>): Promise<SettledReply>;
+
+// @internal
+export type SettledReply = Pick<DelegateResult, "accepted" | "complaint"> & {
+    readonly object?: unknown;
+};
 
 // @public @input
 type SignalOptions = {
@@ -976,9 +987,14 @@ interface TurnTakingTuning {
 }
 
 // @public @sealed
-interface TypedDelegateResult<T> extends DelegateResult {
-    object: T;
-}
+type TypedDelegateResult<T> = (DelegateResult & {
+    readonly accepted: true;
+    readonly object: T;
+}) | (DelegateResult & {
+    readonly accepted: false;
+    readonly object?: T;
+    readonly complaint: string;
+});
 
 // @public @input
 interface TypedSpeakerDef<T, N extends string = string> extends SpeakerDef<N> {

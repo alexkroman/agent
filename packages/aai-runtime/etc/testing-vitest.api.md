@@ -20,6 +20,7 @@ import type { InferSchemaOutput } from '@alexkroman1/aai';
 import type { InferToolInput } from '@alexkroman1/aai';
 import type { InferToolOutput } from '@alexkroman1/aai';
 import { installStubClientInbox } from '@alexkroman1/aai/testing/vitest';
+import { installStubFetchRoutes } from '@alexkroman1/aai/testing/vitest';
 import { installStubGateway } from '@alexkroman1/aai/testing/vitest';
 import { InstallStubGatewayOptions } from '@alexkroman1/aai/testing/vitest';
 import { installStubReporter } from '@alexkroman1/aai/testing/vitest';
@@ -484,6 +485,8 @@ export interface HostAgentOptions {
 }
 
 export { installStubClientInbox }
+
+export { installStubFetchRoutes }
 
 // @public
 export function installStubFfmpeg(script?: StubFfmpegScript): StubFfmpeg;

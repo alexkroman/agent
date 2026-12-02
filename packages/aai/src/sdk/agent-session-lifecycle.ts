@@ -259,6 +259,11 @@ export interface AgentSessionLifecycle {
    * be heard. A throw, a timeout or `undefined` is logged and the session starts
    * without it — a memory service that is down must not stop the speaker
    * answering.
+   *
+   * Its argument is a {@link SessionContextArgs}. A spec calls it through
+   * `runSessionContext(agentDef, { clientId })` from
+   * `@alexkroman1/aai/testing`, which fills the rest and needs no `| undefined`
+   * cast away first.
    */
   sessionContext?: (
     ctx: SessionContextArgs,
@@ -272,6 +277,11 @@ export interface AgentSessionLifecycle {
    * awaited by anything the caller waits on, and a throw is logged. Delivery is
    * at-least-once across a restart, so key the work it starts (see
    * {@link SessionEndContext.workflows}).
+   *
+   * Its argument is a {@link SessionEndContext}. A spec calls it through
+   * `runSessionEnd(agentDef, { sessionId, workflows })` from
+   * `@alexkroman1/aai/testing`, which fills the slot store, transcript and
+   * cursor.
    */
   onSessionEnd?: (ctx: SessionEndContext) => unknown;
 }

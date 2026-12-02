@@ -4668,6 +4668,11 @@ awaited by anything the caller waits on, and a throw is logged. Delivery is
 at-least-once across a restart, so key the work it starts (see
 [SessionEndContext.workflows](#workflows-3)).
 
+Its argument is a [SessionEndContext](#sessionendcontext). A spec calls it through
+`runSessionEnd(agentDef, { sessionId, workflows })` from
+`@alexkroman1/aai/testing`, which fills the slot store, transcript and
+cursor.
+
 ###### Parameters
 
 ###### ctx
@@ -4867,6 +4872,11 @@ Bounded by `SESSION_CONTEXT_TIMEOUT_MS` (1.5 s): the caller is waiting to
 be heard. A throw, a timeout or `undefined` is logged and the session starts
 without it — a memory service that is down must not stop the speaker
 answering.
+
+Its argument is a [SessionContextArgs](#sessioncontextargs). A spec calls it through
+`runSessionContext(agentDef, { clientId })` from
+`@alexkroman1/aai/testing`, which fills the rest and needs no `| undefined`
+cast away first.
 
 ###### Parameters
 
@@ -5606,6 +5616,11 @@ awaited by anything the caller waits on, and a throw is logged. Delivery is
 at-least-once across a restart, so key the work it starts (see
 [SessionEndContext.workflows](#workflows-3)).
 
+Its argument is a [SessionEndContext](#sessionendcontext). A spec calls it through
+`runSessionEnd(agentDef, { sessionId, workflows })` from
+`@alexkroman1/aai/testing`, which fills the slot store, transcript and
+cursor.
+
 ###### Parameters
 
 ###### ctx
@@ -5817,6 +5832,11 @@ Bounded by `SESSION_CONTEXT_TIMEOUT_MS` (1.5 s): the caller is waiting to
 be heard. A throw, a timeout or `undefined` is logged and the session starts
 without it — a memory service that is down must not stop the speaker
 answering.
+
+Its argument is a [SessionContextArgs](#sessioncontextargs). A spec calls it through
+`runSessionContext(agentDef, { clientId })` from
+`@alexkroman1/aai/testing`, which fills the rest and needs no `| undefined`
+cast away first.
 
 ###### Parameters
 
@@ -6678,6 +6698,11 @@ awaited by anything the caller waits on, and a throw is logged. Delivery is
 at-least-once across a restart, so key the work it starts (see
 [SessionEndContext.workflows](#workflows-3)).
 
+Its argument is a [SessionEndContext](#sessionendcontext). A spec calls it through
+`runSessionEnd(agentDef, { sessionId, workflows })` from
+`@alexkroman1/aai/testing`, which fills the slot store, transcript and
+cursor.
+
 ###### Parameters
 
 ###### ctx
@@ -6718,6 +6743,11 @@ Bounded by `SESSION_CONTEXT_TIMEOUT_MS` (1.5 s): the caller is waiting to
 be heard. A throw, a timeout or `undefined` is logged and the session starts
 without it — a memory service that is down must not stop the speaker
 answering.
+
+Its argument is a [SessionContextArgs](#sessioncontextargs). A spec calls it through
+`runSessionContext(agentDef, { clientId })` from
+`@alexkroman1/aai/testing`, which fills the rest and needs no `| undefined`
+cast away first.
 
 ###### Parameters
 
@@ -7015,6 +7045,29 @@ export default tool({
 The payload is typed on the SENDING side only: on the wire it is still a
 `custom.emitted` frame whose `data` the schema admits as any JSON value.
 
+#### Properties
+
+##### hooks-test-d.order
+
+```ts
+"hooks-test-d.order": {
+  done: number;
+  total: number;
+};
+```
+
+###### done
+
+```ts
+done: number;
+```
+
+###### total
+
+```ts
+total: number;
+```
+
 ***
 
 ### ClientRun
@@ -7293,10 +7346,6 @@ took.
 #### Extends
 
 - [`DelegateAnswer`](#delegateanswer)
-
-#### Extended by
-
-- [`TypedDelegateResult`](#typeddelegateresult)
 
 #### Properties
 
@@ -12576,6 +12625,11 @@ export default agent({
 });
 ```
 
+#### Extended by
+
+- [`RecordingSpeech`](testing.md#recordingspeech)
+- [`RecordingSpeech`](../aai-runtime/testing.md#recordingspeech)
+
 #### Methods
 
 ##### interrupt()
@@ -14321,7 +14375,7 @@ default. The runtime parses the answer as JSON and checks it, and a reply
 that does not match is sent BACK the way a
 [SpeakerDef.guardrail](#guardrail) rejection is, with the schema's own issues as
 the complaint. Declare it through [speaker](#speaker-1) to get the parsed value
-typed on [TypedDelegateResult.object](#object).
+typed as [TypedDelegateResult](#typeddelegateresult)'s `object`.
 
 **This is not the guardrail, and the two are complementary.** A schema
 settles the SHAPE — that a verdict is one of three words rather than a
@@ -14863,139 +14917,6 @@ unset — no cap on a single user turn's length.
 
 ***
 
-### TypedDelegateResult
-
-**`Sealed`**
-
-Run a subagent to completion — the signature of `ctx.delegate`.
-
-Rejects when the run cannot be started (no LLM configured or named, an
-unknown builtin) and when the parent turn is cancelled. A subagent whose own
-TOOL fails does not reject: the failure goes back to the subagent as a tool
-result, exactly as it would in the parent loop, and the subagent gets to
-recover from it.
-
-A [SpeakerDef.guardrail](#guardrail) that never accepts does not reject either —
-the run comes back with [DelegateResult.accepted](#accepted) `false`. The two
-rejections above are both "this delegation could not happen"; a rejected
-answer is a delegation that happened and produced something, and a caller on
-a live call can use the difference.
-
-#### Extends
-
-- [`DelegateResult`](#delegateresult)
-
-#### Type Parameters
-
-##### T
-
-`T`
-
-#### Properties
-
-##### accepted
-
-```ts
-accepted: boolean;
-```
-
-Whether the guardrail ACCEPTED this answer. Always `true` when the subagent
-declares no guardrail.
-
-`false` means the retry budget ran out and `text` is the last REJECTED
-attempt. It comes back rather than throwing because the caller is a tool on
-a live call and needs something to say — but it is a distinct value, not a
-silently-returned failure, so a tool that cares can apologize instead of
-reading a bad answer out loud.
-
-###### Inherited from
-
-[`DelegateResult`](#delegateresult).[`accepted`](#accepted)
-
-##### complaint?
-
-```ts
-complaint?: string;
-```
-
-The guardrail's last complaint. Present exactly when `accepted` is `false`
-— it is the reason, and a caller that reports the failure should quote it.
-
-###### Inherited from
-
-[`DelegateResult`](#delegateresult).[`complaint`](#complaint)
-
-##### object
-
-```ts
-object: T;
-```
-
-The final message, PARSED against [SpeakerDef.schema](#schema).
-
-Present exactly when the subagent declares one, which is why it lives on
-this type rather than on [DelegateResult](#delegateresult): a caller that declared no
-shape should not be handed a field it has no way to read.
-
-`text` is still the raw answer beside it — the JSON the model wrote — so a
-caller that wants to quote what came back can, and one that wants to branch
-on it reads this.
-
-##### revisions
-
-```ts
-revisions: number;
-```
-
-How many times the guardrail sent an answer back before this one.
-
-`0` when it passed first time, and `0` for a subagent with no guardrail at
-all. Reported for the same reason `steps` is: it is most of what the run
-cost, and a wait that included two rewrites is a wait the caller was owed a
-word about.
-
-###### Inherited from
-
-[`DelegateResult`](#delegateresult).[`revisions`](#revisions)
-
-##### steps
-
-```ts
-steps: number;
-```
-
-How many steps this attempt took, including the final answering step.
-
-###### Inherited from
-
-[`DelegateResult`](#delegateresult).[`steps`](#steps-1)
-
-##### text
-
-```ts
-text: string;
-```
-
-The subagent's final message — see [SpeakerDef.expectedOutput](#expectedoutput).
-
-###### Inherited from
-
-[`DelegateResult`](#delegateresult).[`text`](#text-1)
-
-##### toolCalls
-
-```ts
-toolCalls: readonly DelegateToolCall[];
-```
-
-Every tool call this attempt made, in order.
-
-###### Inherited from
-
-[`DelegateResult`](#delegateresult).[`toolCalls`](#toolcalls-1)
-
-***
-
 ### TypedSpeakerDef
 
 **`Input`**
@@ -15276,7 +15197,7 @@ default. The runtime parses the answer as JSON and checks it, and a reply
 that does not match is sent BACK the way a
 [SpeakerDef.guardrail](#guardrail) rejection is, with the schema's own issues as
 the complaint. Declare it through [speaker](#speaker-1) to get the parsed value
-typed on [TypedDelegateResult.object](#object).
+typed as [TypedDelegateResult](#typeddelegateresult)'s `object`.
 
 **This is not the guardrail, and the two are complementary.** A schema
 settles the SHAPE — that a verdict is one of three words rather than a
@@ -16140,13 +16061,26 @@ type DelegateFn = {
 
 Run a subagent to completion — the signature of `ctx.delegate`.
 
+Rejects when the run cannot be started (no LLM configured or named, an
+unknown builtin) and when the parent turn is cancelled. A subagent whose own
+TOOL fails does not reject: the failure goes back to the subagent as a tool
+result, exactly as it would in the parent loop, and the subagent gets to
+recover from it.
+
+A [SpeakerDef.guardrail](#guardrail) or [SpeakerDef.schema](#schema) that never
+accepts does not reject either — the run comes back with
+[DelegateResult.accepted](#accepted) `false`. The two rejections above are both
+"this delegation could not happen"; a rejected answer is a delegation that
+happened and produced something, and a caller on a live call can use the
+difference.
+
 OVERLOADED, the way [GenerateFn](#generatefn) is and for the same reason: a subagent
-that declares a [SpeakerDef.schema](#schema) answers with the parsed value
-typed on [TypedDelegateResult.object](#object), and one that does not should not
-be handed the field at all. Declaring the def through [speaker](#speaker-1) is
-what picks the overload — a roster entry stays a plain
-[SpeakerDef](#speakerdef), so a model-chosen delegation is untyped, which is
-correct: nothing at that call site knows which subagent the model picked.
+that declares a [SpeakerDef.schema](#schema) answers a
+[TypedDelegateResult](#typeddelegateresult), and one that does not should not be handed the
+field at all. Declaring the def through [speaker](#speaker-1) is what picks the
+overload — a roster entry stays a plain [SpeakerDef](#speakerdef), so a
+model-chosen delegation is untyped, which is correct: nothing at that call
+site knows which subagent the model picked.
 
 #### Call Signature
 
@@ -17694,6 +17628,10 @@ as JSON with status 200 (`undefined` is sent as `null`); return
 [routeResponse](#routeresponse-1) for any other status. A thrown `routeError(status,
 message)` answers that status with `{ error: message }`; any other throw is a
 500 whose body is `{ error: <the message> }` — never the stack.
+
+A helper that takes or forwards a handler's context types it as
+[RouteContext](#routecontext) (not `Parameters<RouteHandler>[1]`); a spec builds one
+with `createRouteContext()` from `@alexkroman1/aai/testing`.
 
 #### Parameters
 
@@ -19563,7 +19501,7 @@ Tools are the primary way to extend agent capabilities. Each tool has a
 description (shown to the LLM), an optional input schema, and an
 `execute` function that runs inside the sandboxed worker.
 
-#### Example
+#### Examples
 
 ```ts
 import { tool } from "@alexkroman1/aai";
@@ -19579,6 +19517,30 @@ const weatherTool = tool({
     return await res.json();
   },
 });
+```
+
+**Wrapping every tool's \`execute\` (logging, recording results)**
+
+Let `execute`'s parameters be inferred from the `ToolDef` it replaces and
+forward them untouched: annotating them `unknown` is what makes the inner
+call need a cast, and the result then a second one back to `ToolDef`.
+```ts
+import type { ToolDef } from "@alexkroman1/aai";
+
+function recording(tools: Record<string, ToolDef>, seen: unknown[]): Record<string, ToolDef> {
+  const out: Record<string, ToolDef> = {};
+  for (const [name, def] of Object.entries(tools)) {
+    out[name] = {
+      ...def,
+      async execute(args, ctx) {
+        const result: unknown = await def.execute(args, ctx);
+        seen.push(result);
+        return result;
+      },
+    };
+  }
+  return out;
+}
 ```
 
 #### Type Parameters
@@ -20376,6 +20338,68 @@ The known modes are written INLINE rather than as an exported closed
 `KnownTurnDetectionMode` half: inline they are only the autocomplete of an
 open type, so a mode added here is a compatible change, where a published
 closed union that grows is not assignable back to the one it grew from.
+
+***
+
+### TypedDelegateResult
+
+```ts
+type TypedDelegateResult<T> = 
+  | DelegateResult & {
+  accepted: true;
+  object: T;
+}
+  | DelegateResult & {
+  accepted: false;
+  complaint: string;
+  object?: T;
+};
+```
+
+**`Sealed`**
+
+What a run of a subagent declaring a [SpeakerDef.schema](#schema) returns: a
+[DelegateResult](#delegateresult) that also carries the final message PARSED against
+that schema, as `object`.
+
+A union on `accepted`, because the runner's two ways of giving up are not
+the same. The SHAPE is checked before the guardrail, so:
+
+- `accepted: true` — the reply parsed and passed; `object` is always there.
+- `accepted: false` — the retry budget ran out. `object` is there when the
+  last reply PARSED and the guardrail rejected it, and absent when the reply
+  never had the schema's shape; `complaint` says which.
+
+So read `object` behind `accepted` (or `"object" in result`): a step or a
+tool that reads it unguarded is reading `undefined` on exactly the run
+where the model could not produce the shape, which is the run the caller
+most needs to handle.
+
+`text` is the raw answer beside it either way — the JSON the model wrote —
+so a caller that wants to quote what came back can.
+
+#### Type Parameters
+
+##### T
+
+`T`
+
+#### Example
+
+```ts
+import { speaker, type TypedDelegateResult } from "@alexkroman1/aai";
+import { z } from "zod";
+
+export const checker = speaker({
+  name: "checker",
+  systemPrompt: "Decide whether the claim holds.",
+  schema: z.object({ met: z.boolean() }),
+});
+
+export function verdict(result: TypedDelegateResult<{ met: boolean }>): boolean | undefined {
+  return result.accepted ? result.object.met : undefined;
+}
+```
 
 ***
 

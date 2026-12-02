@@ -1,7 +1,8 @@
 // @vitest-environment jsdom
 
+import type { StandardSchemaV1 } from "@alexkroman1/aai";
 import { act } from "@testing-library/react";
-import { describe, expect, it, vi } from "vitest";
+import { describe, expect, it, onTestFinished, vi } from "vitest";
 import { createMockSessionCore, renderHookWithSession } from "./_react-test-utils.ts";
 import { useEvent, useToolCallStart, useToolResult } from "./hooks.ts";
 import type { ToolCallInfo } from "./types.ts";
@@ -226,5 +227,71 @@ describe("useEvent", () => {
     act(() => core.update({ customEvents: [{ id: 1, event: "score_update", data: { n: 2 } }] }));
     expect(cb).toHaveBeenCalledTimes(2);
     expect(cb.mock.calls[1]?.at(0)).toEqual({ n: 2 });
+  });
+});
+
+/** A Standard Schema built by hand (zod is not a dependency here): `{ score: number }`. */
+function scoreSchema(async = false): StandardSchemaV1<unknown, { score: number }> {
+  const check = (value: unknown) =>
+    typeof value === "object" &&
+    value !== null &&
+    "score" in value &&
+    typeof value.score === "number"
+      ? { value: { score: value.score } }
+      : { issues: [{ message: "expected { score: number }" }] };
+  return {
+    "~standard": {
+      version: 1,
+      vendor: "hand-built",
+      validate: (value) => (async ? Promise.resolve(check(value)) : check(value)),
+    },
+  };
+}
+
+describe("useEvent with a schema", () => {
+  it("delivers data that matches, typed as the schema's output", () => {
+    const core = createMockCore();
+    const scores: number[] = [];
+    renderHookWithSession(
+      () => useEvent("score_update", scoreSchema(), (d) => scores.push(d.score)),
+      core,
+    );
+    act(() =>
+      core.update({ customEvents: [{ id: 1, event: "score_update", data: { score: 42 } }] }),
+    );
+    expect(scores).toEqual([42]);
+  });
+
+  it("drops data that does not match, warning once per hook", () => {
+    const warn = vi.spyOn(console, "warn").mockImplementation(() => undefined);
+    onTestFinished(() => warn.mockRestore());
+    const core = createMockCore();
+    const cb = vi.fn();
+    renderHookWithSession(() => useEvent("score_update", scoreSchema(), cb), core);
+    act(() =>
+      core.update({
+        customEvents: [
+          { id: 1, event: "score_update", data: { score: "high" } },
+          { id: 2, event: "score_update", data: null },
+          { id: 3, event: "score_update", data: { score: 7 } },
+        ],
+      }),
+    );
+    expect(cb.mock.calls).toEqual([[{ score: 7 }]]);
+    expect(warn).toHaveBeenCalledOnce();
+    expect(String(warn.mock.calls[0]?.[0])).toMatch(
+      /useEvent\("score_update"\).*expected \{ score: number \}/,
+    );
+  });
+
+  it("awaits an async validator", async () => {
+    const core = createMockCore();
+    const cb = vi.fn();
+    renderHookWithSession(() => useEvent("score_update", scoreSchema(true), cb), core);
+    await act(async () => {
+      core.update({ customEvents: [{ id: 1, event: "score_update", data: { score: 1 } }] });
+      await Promise.resolve();
+    });
+    expect(cb.mock.calls).toEqual([[{ score: 1 }]]);
   });
 });
