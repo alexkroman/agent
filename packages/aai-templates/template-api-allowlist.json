@@ -378,6 +378,8 @@
     "AgentStateFrame",
     "AudioResultCaptions",
     "AudioResultProps",
+    "BrowserLocation",
+    "BrowserLocationOptions",
     "BrowserSession",
     "BulletListProps",
     "ButtonSize",

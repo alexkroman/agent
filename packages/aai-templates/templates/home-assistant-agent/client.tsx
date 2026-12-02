@@ -1,6 +1,7 @@
 /// <reference types="vite/client" />
 import "@alexkroman1/aai-ui/styles.css";
 import {
+  browserLocation,
   type ChatMessage,
   type ClientRun,
   ConversationView,
@@ -17,6 +18,13 @@ import { type Led, useSpeaker } from "./use-speaker.ts";
 // on one side, and on the other everything said to it, plus a box to type to it. Under the
 // ring, what is coming up: the reminders and research this speaker started, read from the
 // agent's own GET /api/tasks (clientRunsRoutes in agent.ts), each with a Cancel.
+
+// Where this browser is, for "the weather" (open_meteo reads a "lat,lng" fix): read
+// silently when they already allowed it, and asked for the first time on a press of the
+// ring, never on page load. The press doesn't wait for the answer, since the conversation
+// it starts needs that gesture; every later connect carries the fix.
+const here = browserLocation();
+void here.refresh();
 
 const STATUS: Record<Led, string> = {
   off: "Tap the ring or press space to talk, or type",
@@ -38,6 +46,7 @@ function App() {
         <button
           type="button"
           {...buttonProps}
+          onPointerDown={() => void here.request()}
           className={`relative grid place-items-center rounded-full bg-aai-surface border border-aai-border cursor-pointer select-none transition-transform focus-visible:outline-2 focus-visible:outline-aai-primary ${
             live ? "scale-95" : ""
           }`}
@@ -204,5 +213,6 @@ mountClient({
   // This browser's own ?client= id: what lets a reminder or a finished research job find
   // this page again after the session ends (useInbox holds the socket it arrives on).
   client: "auto",
+  location: here.current,
   theme: { primary: "#6d8bff", mode: "dark" },
 });

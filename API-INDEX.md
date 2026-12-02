@@ -19,7 +19,7 @@ of it — and want the import.
 ## Contents
 
 - [Agent authoring](#agent-authoring) — 648 names
-- [Browser client](#browser-client) — 213 names
+- [Browser client](#browser-client) — 216 names
 - [Testing and evals](#testing-and-evals) — 282 names
 - [Hosting and tooling](#hosting-and-tooling) — 249 names
 - [Framework internals](#framework-internals) — 536 names
@@ -641,6 +641,7 @@ The React client an agent's page is built from (`@alexkroman1/aai-ui`).
 | `AudioResult`, `AudioResultProps` | component | `@alexkroman1/aai-ui` | `aai-ui:workflow-files` | The player for a file a RUN produced: a heading, the fetch's pending line, its announced error, the `<audio>` with an optional caption track, the download … |
 | `AudioResultCaptions` | type | `@alexkroman1/aai-ui` | `aai-ui:workflow-files` | A one-cue caption track for `AudioResult`: the words the clip speaks, spanning its whole length. |
 | `AutoScroll` | component | `@alexkroman1/aai-ui` | `aai-ui:components` | A scroll container that stays pinned to the bottom as its content grows, releases when the reader scrolls up, and re-engages once they return to the bottom. |
+| `BrowserLocation`, `BrowserLocationOptions` | type | `@alexkroman1/aai-ui` | `aai-ui:client-storage` | The browser's position, read on your terms. |
 | `BrowserSession` | type | `@alexkroman1/aai-ui` | `aai-ui:session` | A framework-agnostic voice session that manages WebSocket communication, audio capture/playback, and agent state transitions. |
 | `BulletList`, `BulletListProps` | component | `@alexkroman1/aai-ui` | `aai-ui:components` | A disc-bulleted list of short strings — a run's key points, findings, risks. |
 | `Button` | component | `@alexkroman1/aai-ui` | `aai-ui:components` | A styled button with variant and size presets. |
@@ -756,6 +757,7 @@ The React client an agent's page is built from (`@alexkroman1/aai-ui`).
 | `WorkflowSummary` | type | `@alexkroman1/aai-ui` (also `@alexkroman1/aai/workflow-api`) | `aai-ui:workflow` | One declared workflow, as `GET /workflows` lists it. |
 | `appendDictation` | function | `@alexkroman1/aai-ui` | `aai-ui:dictation` | `draft` with `text` added after it, joined by exactly one space: a draft ending in whitespace or a newline does not grow a double space, and an empty or blank … |
 | `browserClientId` | function | `@alexkroman1/aai-ui` | `aai-ui:session` | This browser's stable client id for the agent at `platformUrl` — `browser-<32 hex>`, minted once and kept in `localStorage`. |
+| `browserLocation` | function | `@alexkroman1/aai-ui` | `aai-ui:client-storage` | A handle on the browser's position for the session's `location` option. |
 | `browserSessionBrand` | const | `@alexkroman1/aai-ui` | `aai-ui:session` | The seal on a `BrowserSession`. |
 | `createBrowserSession` | function | `@alexkroman1/aai-ui` | `aai-ui:session` | Create a framework-agnostic voice session core that connects to an AAI server via WebSocket. |
 | `createInbox`, `CreateInboxOptions` | function | `@alexkroman1/aai-ui` | `aai-ui:inbox` | Hold `WS /inbox?client=&holder=` open, reconnecting with backoff, and answer every notice the way the protocol requires — `ack` once it has arrived whole, … |
