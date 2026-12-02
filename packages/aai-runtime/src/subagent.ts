@@ -55,7 +55,14 @@ import { DEFAULT_MAX_STEPS, settleDelegateReply } from "@alexkroman1/aai/interna
 import type { LlmProvider } from "@alexkroman1/aai/llm";
 import { agentToolsToSchemas, toolset } from "@alexkroman1/aai/manifest";
 import { omitUndefined } from "@alexkroman1/aai/utils";
-import { type LanguageModel, type ModelMessage, stepCountIs, ToolLoopAgent } from "ai";
+import {
+  type LanguageModel,
+  type ModelMessage,
+  type StepResult,
+  stepCountIs,
+  ToolLoopAgent,
+  type ToolSet,
+} from "ai";
 import { createLlmModelCache, isLlmDescriptor } from "./_llm-model-cache.ts";
 import { composePreparers, forceFinalAnswer } from "./_prepare-step.ts";
 import type { RunCodeExecutor } from "./host-agent-options.ts";
@@ -88,6 +95,19 @@ export type CreateSubagentRunnerOptions = {
   /** In-sandbox `run_code` executor, for a subagent that enables that builtin. */
   runCode?: RunCodeExecutor | undefined;
   logger?: Logger | undefined;
+  /**
+   * A resolved model that answers EVERY delegation, in place of the `llm`
+   * descriptor and the subagent's own `SpeakerDef.llm`. The seam
+   * `runSubagent` (`./testing/run-subagent.ts`) drives a scripted model
+   * through; a deployment never sets it.
+   */
+  model?: LanguageModel | undefined;
+  /**
+   * Called with every completed step of every attempt, revisions included —
+   * what a spec reads a run's tool RESULTS off, which `DelegateResult`
+   * deliberately does not carry.
+   */
+  onStep?: ((step: StepResult<ToolSet>) => void) | undefined;
 };
 
 /**
@@ -121,6 +141,7 @@ export function createSubagentRunner(options: CreateSubagentRunnerOptions): Suba
   const modelFor = createLlmModelCache(options.env);
 
   const resolveModel = (sub: SpeakerDef): LanguageModel => {
+    if (options.model) return options.model;
     const descriptor = sub.llm ? normalizeLlm(sub.llm) : options.llm;
     if (!isLlmDescriptor(descriptor)) {
       throw new Error(
@@ -187,6 +208,9 @@ export function createSubagentRunner(options: CreateSubagentRunnerOptions): Suba
         temperature: sub.temperature,
         maxOutputTokens: sub.maxOutputTokens,
       }),
+      // Agent-level, so the SDK MERGES it with the per-attempt meter callback
+      // `runUntilAccepted` passes — both fire, on every attempt's steps.
+      ...omitUndefined({ onStepFinish: options.onStep }),
     });
 
     return runUntilAccepted({

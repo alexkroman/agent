@@ -38,7 +38,9 @@
  *
  * `scriptedTextModel` and `runTextAgent` are the same idea one mode over: the
  * script is a step — what the model says, what it calls — and the text agent
- * underneath is the real one.
+ * underneath is the real one. `runSubagent` is the same again for
+ * `ctx.delegate`: the real subagent runner, the subagent's real tools, and
+ * every tool call reported WITH its result.
  *
  * ```ts
  * import { agent } from "@alexkroman1/aai";
@@ -212,6 +214,11 @@ export {
 // `runtime` and `db`), so a spec building turn options can name them.
 export type { HostAgentOptions } from "./host-agent-options.ts";
 export type { Db } from "./postgres-db.ts";
+export {
+  type RunSubagentOptions,
+  runSubagent,
+  type SubagentTestRun,
+} from "./testing/run-subagent.ts";
 export {
   type RunTextAgentOptions,
   runTextAgent,
