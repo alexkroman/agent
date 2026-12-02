@@ -484,6 +484,12 @@ and `ensureComposioWebhook` (a setup script's, not an agent's).
   echoes it WITHOUT a `cause` (the cause is the unredacted original). The base
   URL is an author literal, `https://` only, so it is not SSRF-screened; the
   session's MCP url is screened by the MCP client like any other.
+- **The read-only gate fails CLOSED** (`composio-actions.ts`):
+  `isReadAction`/`readOnlyTools` treat an unknown action, a malformed slug or a
+  failed catalog lookup as a write. Inputs are walked at every depth; the
+  execute forwards only the checked slugs and arguments.
+  `composioActionOnlyReads` also refuses a "read" with a destination input or a
+  web toolkit, because those are how an injected instruction carries data out.
 - App policy (tables, connect hints, watch limits, what an event means) stays in
   the app. `composio.test.ts` / `composio-webhook.test.ts` pin all of it with
   `stubFetchRoutes`.
@@ -544,7 +550,10 @@ NOT on `ToolFailure` itself, so an author's `{ error }` literal still narrows.
 is an ANSWER, never a guess), outbound `spokenMoney`/`spokenDate`/`spokenTime`/
 `mintCode`, and one-time codes (`one-time-code.ts`: `mintDigitCode`/`hashCode`/
 `codeMatches`, Web Crypto only, the compare shared with `standard-webhook.ts`
-via `_timing-safe-equal.ts`).
+via `_timing-safe-equal.ts`). `zoned-time.ts` (on `/experimental`) is the one
+instant ↔ civil conversion `calendar.ts` refuses to make; it takes the CALLER's
+IANA zone. Never "guess, read back, adjust" an offset: that loop lands an hour
+early inside a spring-forward gap (pinned in `zoned-time.test.ts`).
 [`AUTHORING-HELPERS-CLAUDE.md`](../../AUTHORING-HELPERS-CLAUDE.md) owns all of
 it.
 

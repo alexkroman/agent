@@ -18,7 +18,7 @@ of it — and want the import.
 
 ## Contents
 
-- [Agent authoring](#agent-authoring) — 634 names
+- [Agent authoring](#agent-authoring) — 641 names
 - [Browser client](#browser-client) — 212 names
 - [Testing and evals](#testing-and-evals) — 269 names
 - [Hosting and tooling](#hosting-and-tooling) — 249 names
@@ -95,11 +95,13 @@ What an `agent.ts`, its tools, its steps and its workflows import.
 | `ClientUnreachableReason` | type | `@alexkroman1/aai/step` |  | Why a notice was not taken. |
 | `CodingToolName` | type | `@alexkroman1/aai/coding-tools` | `aai:coding` | Every tool `createCodingTools` can build, by the name the model calls. |
 | `CodingToolsOptions` | type | `@alexkroman1/aai/coding-tools` | `aai:coding` | What `createCodingTools` takes. |
+| `ComposioActionInfo` | interface | `@alexkroman1/aai/experimental` |  | The fields of a Composio catalog entry the read-only rule looks at. |
 | `ComposioApp` | interface | `@alexkroman1/aai/experimental` |  | An app as `ComposioClient.listApps` answers it. |
 | `ComposioClient` | interface | `@alexkroman1/aai/experimental` |  | What `composio()` returns. |
 | `ComposioExecuteResult` | type | `@alexkroman1/aai/experimental` |  | One action's outcome. |
 | `ComposioListAppsOptions` | interface | `@alexkroman1/aai/experimental` |  | What `ComposioClient.listApps` lists. |
 | `ComposioMcpServerOptions` | interface | `@alexkroman1/aai/experimental` |  | What `ComposioClient.mcpServer` takes. |
+| `ComposioReadOnlyToolsOptions` | interface | `@alexkroman1/aai/experimental` |  | What `ComposioClient.readOnlyTools` takes. |
 | `ComposioSessionConfig` | interface | `@alexkroman1/aai/experimental` |  | How one session kind is made. |
 | `ComposioSessionStore` | interface | `@alexkroman1/aai/experimental` |  | Where session ids outlive the process — a database table, typically. |
 | `ComposioTriggerEvent` | type | `@alexkroman1/aai/experimental` |  | A trigger event as Composio's V3 webhook payload carries it. |
@@ -429,11 +431,14 @@ What an `agent.ts`, its tools, its steps and its workflows import.
 | `bytesPerSecond` | function | `@alexkroman1/aai/step` | `aai:step` | Bytes of audio per second of wall clock — the constant that converts a byte offset into a timestamp, and a duration into a request size. |
 | `cartesiaTts`, `CartesiaTtsOptions` | function | `@alexkroman1/aai/tts` | `aai:tts` | Build a Cartesia TTS descriptor for pipeline mode. |
 | `citedSources` | function | `@alexkroman1/aai/experimental` |  | The sources a report actually cites, each with the number it was cited under, in source order — so a consumer can append real URLs rather than trust ones a … |
+| `civilDateIn` | function | `@alexkroman1/aai/experimental` |  | The calendar day `at` falls on in `timeZone`, as `"YYYY-MM-DD"`. |
 | `clientRunsRoutes`, `ClientRunsRoutesOptions` | function | `@alexkroman1/aai` |  | The pair of routes a page's "Running" panel reads and cancels through — `GET <path>` answering `ClientRunsResponse`, `DELETE <path>/:runId` answering … |
 | `clientTool` | function | `@alexkroman1/aai` |  | Define a tool the connected browser executes. |
 | `clockTime` | function | `@alexkroman1/aai` | `aai:calendar` | A time-of-day argument: 24-hour `HH:MM`, zero-padded. |
+| `clockTimeIn` | function | `@alexkroman1/aai/experimental` |  | The 24-hour clock time `at` shows in `timeZone`, as `"HH:MM"`. |
 | `codeMatches` | function | `@alexkroman1/aai` | `aai:spoken` | Whether what a caller SAID is the code whose `hashCode` is `hash`. |
 | `composio`, `ComposioOptions` | function | `@alexkroman1/aai/experimental` |  | A Composio Platform client for an agent's tools, routes and steps. |
+| `composioActionOnlyReads` | function | `@alexkroman1/aai/experimental` |  | The read-only rule on one catalog entry — see the module doc. |
 | `composioErrorMessage` | function | `@alexkroman1/aai/experimental` |  | Composio's error sentence: `message`, then `: ` and each of `errors[]`, then ` (request <id>)`. |
 | `composioTriggerText` | function | `@alexkroman1/aai/experimental` |  | An event's `data` as compact JSON text a model can read: empty fields dropped, long strings clipped (`maxString`, default 800), and the whole at most … |
 | `composioWebhookRoute`, `ComposioWebhookRouteOptions` | function | `@alexkroman1/aai/experimental` |  | An `agent({ routes })` handler for Composio's webhook: verified as `webhookRoute` verifies (401 on a bad signature, 500 when the secret is unset), then … |
@@ -481,6 +486,7 @@ What an `agent.ts`, its tools, its steps and its workflows import.
 | `isRecord` | function | `@alexkroman1/aai/utils` (also `@alexkroman1/aai`) | `aai:utils` | Whether a value is a non-null, non-array object, narrowed to `Record<string, unknown>` so its fields can be read without a second cast. |
 | `isSlackWebhookUrl` | function | `@alexkroman1/aai/channels` | `aai:channels` | Whether a string is a Slack webhook URL at all — an incoming webhook or a workflow trigger, on one of Slack's two webhook hosts. |
 | `isSlackWorkflowTriggerUrl` | function | `@alexkroman1/aai/channels` | `aai:channels` | A workflow trigger, which takes flat variables and not Block Kit. |
+| `isTimeZone` | function | `@alexkroman1/aai/experimental` |  | Whether `tz` is an IANA time zone this runtime knows (`"America/Los_Angeles"`). |
 | `isToolFailure` | function | `@alexkroman1/aai/utils` (also `@alexkroman1/aai`) |  | Whether a value is a `ToolFailure`. |
 | `isTransientStatus` | function | `@alexkroman1/aai/step` | `aai:step` | Will another attempt plausibly answer differently? |
 | `isoDate` | function | `@alexkroman1/aai` | `aai:calendar` | A calendar date argument: `YYYY-MM-DD`, and a real date. |
@@ -612,6 +618,7 @@ What an `agent.ts`, its tools, its steps and its workflows import.
 | `workflowApp` | function | `@alexkroman1/aai` |  | Define a WORKFLOW APP — an agent whose front door is a form rather than a microphone, and whose work happens in `workflows`. |
 | `workflowNameOf` | function | `@alexkroman1/aai/workflow-api` | `aai:workflow-readings` | The name `def` was declared under — the key of `agent({ workflows })`, or the `workflows/<name>.ts` file it was discovered from — or `undefined` for a def no … |
 | `writeUploadFromFile`, `WriteUploadFromFileOptions` | function | `@alexkroman1/aai/step-files` | `aai:step-files` | Store a local file as an upload, streaming it, and answer with the record. |
+| `zonedInstant` | function | `@alexkroman1/aai/experimental` |  | The instant (epoch ms) at which the clocks in `timeZone` read `date` at `time` — "5 PM on the 8th, their time". |
 
 ## Browser client
 

@@ -34,6 +34,11 @@ import type { LlmProvider } from "./sdk/providers.ts";
 export { sentDtmfCalls } from "./sdk/_testing-context.ts";
 export { composio } from "./sdk/composio.ts";
 export {
+  type ComposioActionInfo,
+  type ComposioReadOnlyToolsOptions,
+  composioActionOnlyReads,
+} from "./sdk/composio-actions.ts";
+export {
   COMPOSIO_API_KEY_ENV,
   COMPOSIO_BASE_URL,
   COMPOSIO_MCP_TOOLS,
@@ -106,6 +111,7 @@ export {
   stepMcp,
   stubStepMcp,
 } from "./sdk/step-mcp.ts";
+export { civilDateIn, clockTimeIn, isTimeZone, zonedInstant } from "./sdk/zoned-time.ts";
 
 /** Options for {@link openAICompatibleLlm}. */
 export interface OpenAICompatibleLlmOptions {
