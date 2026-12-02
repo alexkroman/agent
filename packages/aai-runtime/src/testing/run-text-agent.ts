@@ -111,6 +111,11 @@ export type TextAgentTestToolCall = {
    * included, which arrives as a failure string the model can read — because a
    * tool result is a wire value. So a tool returning `5` reads back `"5"`.
    *
+   * A call the AI SDK refused before any tool ran — a name no tool declares,
+   * which is how a tool a gate DROPPED is met — reads back as the SDK's error
+   * text (`"AI_NoSuchToolError: Model tried to call unavailable tool …"`),
+   * because that is what the model was sent.
+   *
    * `undefined` for a call the turn never came back from: an aborted turn, or
    * one the step budget ended on the call.
    */
@@ -233,6 +238,11 @@ function toMessages(input: string | readonly ModelMessage[]): ModelMessage[] {
   return typeof input === "string" ? [{ role: "user", content: input }] : [...input];
 }
 
+/** A `tool-error`'s error as the text the SDK sends the model (`Name: message`). */
+function errorText(error: unknown): string {
+  return error instanceof Error ? `${error.name}: ${error.message}` : String(error);
+}
+
 /**
  * Project one step's two tool arrays into the joined records a spec reads.
  *
@@ -243,7 +253,14 @@ function toMessages(input: string | readonly ModelMessage[]): ModelMessage[] {
  * steps are the same SDK shape.
  */
 export function toolCallsOf(step: StepResult<ToolSet>): TextAgentTestToolCall[] {
-  const results = new Map(step.toolResults.map((result) => [result.toolCallId, result.output]));
+  const results = new Map<string, unknown>();
+  // A `tool-error` is a call the SDK answered ITSELF (an undeclared name, an
+  // input it could not parse): it is in `content` and never in `toolResults`,
+  // yet the model is sent its text — so it is this call's result too.
+  for (const part of step.content) {
+    if (part.type === "tool-error") results.set(part.toolCallId, errorText(part.error));
+  }
+  for (const result of step.toolResults) results.set(result.toolCallId, result.output);
   return step.toolCalls.map((call) => ({
     name: call.toolName,
     id: call.toolCallId,

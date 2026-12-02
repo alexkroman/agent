@@ -282,4 +282,18 @@ describe("runTextAgent", () => {
       }),
     ).rejects.toThrow(/abort/i);
   });
+
+  test("a call the SDK refused itself (an undeclared tool) reports the error the model was sent", async () => {
+    const run = await runTextAgent(desk(), "hi", {
+      script: [{ toolCalls: [{ name: "not_a_tool" }] }, { text: "Sorry." }],
+    });
+    expect(run.toolCalls).toEqual([
+      {
+        name: "not_a_tool",
+        id: "call-1",
+        args: {},
+        result: expect.stringContaining("AI_NoSuchToolError: Model tried to call unavailable tool"),
+      },
+    ]);
+  });
 });
