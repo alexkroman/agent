@@ -136,7 +136,7 @@ const ledgerFiles = [
       .filter((name) => existsSync(join(dir, name)))
       .map((name) => join("packages", key, "src/contracts", name)),
   ),
-].sort();
+].sort((a, b) => Number(a > b) - Number(a < b));
 
 /**
  * One category of one ledger, normalized: how many entries, the summed count

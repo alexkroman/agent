@@ -85,7 +85,7 @@ describe("createWorkflowApi", () => {
     // client rather than a narrowed subset of it, which is precisely what each of
     // the three hand-written copies was.
     const api = createWorkflowApi({ baseUrl: "https://agents.example/a" });
-    expect(Object.keys(api).sort()).toEqual([
+    expect(Object.keys(api).sort((a, b) => Number(a > b) - Number(a < b))).toEqual([
       "baseUrl",
       "cancel",
       "config",

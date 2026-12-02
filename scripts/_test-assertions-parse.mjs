@@ -85,7 +85,7 @@ export const ASSERTERS = new Set([
  */
 function calleeRoot(node) {
   let current = node;
-  for (;;) {
+  while (true) {
     if (current.type === "MemberExpression") current = current.object;
     else if (current.type === "CallExpression") current = current.callee;
     else if (current.type === "TaggedTemplateExpression") current = current.tag;

@@ -145,7 +145,7 @@ function bootEnvKeys() {
     }
   });
   for (const key of constStringArray(program, "OTEL_GUEST_ENV_KEYS")) keys.add(key);
-  return [...keys].sort();
+  return [...keys].sort((a, b) => Number(a > b) - Number(a < b));
 }
 
 /**
@@ -175,7 +175,10 @@ function manageSurface() {
       if (name !== undefined) responseKeys.add(name);
     }
   });
-  return { paths: paths.sort(), responseKeys: [...responseKeys].sort() };
+  return {
+    paths: paths.sort((a, b) => Number(a > b) - Number(a < b)),
+    responseKeys: [...responseKeys].sort((a, b) => Number(a > b) - Number(a < b)),
+  };
 }
 
 /** The handshake aliases, as normalized declaration text keyed by name. */

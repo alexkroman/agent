@@ -182,7 +182,7 @@ export default agent({
 ##### apiKeyEnv?
 
 ```ts
-optional apiKeyEnv?: string;
+apiKeyEnv?: string;
 ```
 
 Env var holding this stage's credential, replacing the provider default.
@@ -195,7 +195,7 @@ Names a VARIABLE, not a key.
 ##### host?
 
 ```ts
-optional host?: string;
+host?: string;
 ```
 
 Streaming-TTS host to dial, replacing `ASSEMBLYAI_TTS_HOST` (US). A bare
@@ -211,7 +211,7 @@ environment or the ones left on production reject the key.
 ##### language?
 
 ```ts
-optional language?: "en" | "fr" | "de" | "it" | "pt" | "es";
+language?: "en" | "fr" | "de" | "it" | "pt" | "es";
 ```
 
 Spoken language as an ISO 639-1 code (`"en"`, `"fr"`, `"de"`, `"es"`,
@@ -223,7 +223,7 @@ code fails at build and connect time rather than muting the session.
 ##### voice?
 
 ```ts
-optional voice?: AssemblyAITtsVoice;
+voice?: AssemblyAITtsVoice;
 ```
 
 The `voice_id`: a library slug such as `"aai-jane"`, `"aai-michael"` or
@@ -248,7 +248,7 @@ Options for [cartesiaTts](#cartesiatts).
 ##### apiKeyEnv?
 
 ```ts
-optional apiKeyEnv?: string;
+apiKeyEnv?: string;
 ```
 
 Env var holding this stage's credential, replacing the provider default.
@@ -261,7 +261,7 @@ Names a VARIABLE, not a key.
 ##### language?
 
 ```ts
-optional language?: string;
+language?: string;
 ```
 
 Spoken language hint. Defaults to `"en"`.
@@ -269,7 +269,7 @@ Spoken language hint. Defaults to `"en"`.
 ##### model?
 
 ```ts
-optional model?: string;
+model?: string;
 ```
 
 Model ID. Defaults to `"sonic-2"`.
@@ -277,7 +277,7 @@ Model ID. Defaults to `"sonic-2"`.
 ##### voice?
 
 ```ts
-optional voice?: string;
+voice?: string;
 ```
 
 Cartesia voice ID. Defaults to [CARTESIA\_DEFAULT\_VOICE](#cartesia_default_voice).
@@ -299,7 +299,7 @@ Options for [rimeTts](#rimetts).
 ##### apiKeyEnv?
 
 ```ts
-optional apiKeyEnv?: string;
+apiKeyEnv?: string;
 ```
 
 Env var holding this stage's credential, replacing the provider default.
@@ -312,7 +312,7 @@ Names a VARIABLE, not a key.
 ##### language?
 
 ```ts
-optional language?: string;
+language?: string;
 ```
 
 Spoken language. Uses ISO 639-3 (three-letter codes).
@@ -323,7 +323,7 @@ Note: Rime uses 3-letter codes — use `"eng"` not `"en"`.
 ##### model?
 
 ```ts
-optional model?: string;
+model?: string;
 ```
 
 Rime model ID. Defaults to `"mistv2"` (Rime's most compatible model).
@@ -332,7 +332,7 @@ Common values: `"mistv2"`, `"arcana"`.
 ##### voice?
 
 ```ts
-optional voice?: string;
+voice?: string;
 ```
 
 Rime speaker ID. Defaults to [RIME\_DEFAULT\_VOICE](#rime_default_voice).

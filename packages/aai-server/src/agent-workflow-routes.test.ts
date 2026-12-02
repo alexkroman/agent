@@ -45,7 +45,7 @@ function methodsOn(agents: Hono<HonoEnv>, path: string): string[] {
     ...new Set(
       agents.routes.filter((r) => r.path === path && r.method !== "ALL").map((r) => r.method),
     ),
-  ].sort();
+  ].sort((a, b) => Number(a > b) - Number(a < b));
 }
 
 describe("registerAgentWorkflowRoutes", () => {
@@ -67,15 +67,21 @@ describe("registerAgentWorkflowRoutes", () => {
   test("the brokered routes take their verbs from the exposure declaration", () => {
     const agents = mounted();
     expect(methodsOn(agents, WORKFLOW_WEBHOOK_ROUTE)).toEqual(
-      [...GUEST_ROUTE_EXPOSURE.workflowWebhook.methods].sort(),
+      [...GUEST_ROUTE_EXPOSURE.workflowWebhook.methods].sort(
+        (a, b) => Number(a > b) - Number(a < b),
+      ),
     );
-    const workflows = [...GUEST_ROUTE_EXPOSURE.workflows.methods].sort();
+    const workflows = [...GUEST_ROUTE_EXPOSURE.workflows.methods].sort(
+      (a, b) => Number(a > b) - Number(a < b),
+    );
     expect(methodsOn(agents, GUEST_ROUTES.workflows)).toEqual(workflows);
     expect(methodsOn(agents, `${GUEST_ROUTES.workflows}/:path{.+}`)).toEqual(workflows);
   });
 
   test("the upload byte route answers its own verbs", () => {
-    expect(methodsOn(mounted(), UPLOAD_BYTES_ROUTE)).toEqual([...UPLOAD_BYTES_METHODS].sort());
+    expect(methodsOn(mounted(), UPLOAD_BYTES_ROUTE)).toEqual(
+      [...UPLOAD_BYTES_METHODS].sort((a, b) => Number(a > b) - Number(a < b)),
+    );
   });
 
   test("an oversized body is a 413 with a JSON reason, before the handler runs", async () => {

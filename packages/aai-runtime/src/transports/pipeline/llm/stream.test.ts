@@ -26,7 +26,7 @@ type ConsumeArgs = Parameters<typeof consumeLlmStream>[0];
  * signature, and a new required parameter meant eight edits.
  */
 function consume(
-  overrides: Partial<ConsumeArgs> & Pick<ConsumeArgs, "llm" | "sid">,
+  overrides: Partial<Omit<ConsumeArgs, "llm" | "sid">> & Pick<ConsumeArgs, "llm" | "sid">,
 ): ReturnType<typeof consumeLlmStream> {
   return consumeLlmStream({
     systemPrompt: "s",

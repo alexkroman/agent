@@ -363,9 +363,7 @@ readonly `string`[]
 
 ###### Overrides
 
-```ts
-Error.constructor
-```
+`Error.constructor`
 
 #### Properties
 
@@ -452,7 +450,7 @@ type FfmpegRunOptions = {
 ##### binary?
 
 ```ts
-optional binary?: string;
+binary?: string;
 ```
 
 The binary to spawn. Defaults to `AAI_FFMPEG_PATH`, `FFMPEG_PATH`, then `ffmpeg`.
@@ -460,7 +458,7 @@ The binary to spawn. Defaults to `AAI_FFMPEG_PATH`, `FFMPEG_PATH`, then `ffmpeg`
 ##### cwd?
 
 ```ts
-optional cwd?: string;
+cwd?: string;
 ```
 
 Working directory for the child, so relative paths in `args` resolve.
@@ -468,7 +466,7 @@ Working directory for the child, so relative paths in `args` resolve.
 ##### maxOutputBytes?
 
 ```ts
-optional maxOutputBytes?: number;
+maxOutputBytes?: number;
 ```
 
 Cap on captured stdout. Defaults to 64 MiB (`DEFAULT_MAX_FFMPEG_OUTPUT_BYTES`).
@@ -476,7 +474,7 @@ Cap on captured stdout. Defaults to 64 MiB (`DEFAULT_MAX_FFMPEG_OUTPUT_BYTES`).
 ##### signal?
 
 ```ts
-optional signal?: AbortSignal;
+signal?: AbortSignal;
 ```
 
 Kill the run when this aborts. Combined with `timeoutMs`, not replaced by it.
@@ -484,7 +482,7 @@ Kill the run when this aborts. Combined with `timeoutMs`, not replaced by it.
 ##### stdin?
 
 ```ts
-optional stdin?: Uint8Array;
+stdin?: Uint8Array;
 ```
 
 Bytes to write to the child's stdin — read them in the argv as `pipe:0`.
@@ -492,7 +490,7 @@ Bytes to write to the child's stdin — read them in the argv as `pipe:0`.
 ##### timeoutMs?
 
 ```ts
-optional timeoutMs?: number;
+timeoutMs?: number;
 ```
 
 Wall-clock budget. Defaults to 10 minutes (`DEFAULT_FFMPEG_TIMEOUT_MS`).
@@ -573,7 +571,7 @@ What `parseProbeJson` makes of one media file — see `@alexkroman1/aai/ffmpeg`.
 ##### audio?
 
 ```ts
-optional audio?: MediaStreamInfo;
+audio?: MediaStreamInfo;
 ```
 
 The first audio stream — the one an audio pipeline almost always means.
@@ -581,7 +579,7 @@ The first audio stream — the one an audio pipeline almost always means.
 ##### bitRate?
 
 ```ts
-optional bitRate?: number;
+bitRate?: number;
 ```
 
 Overall bit rate in bits per second.
@@ -589,7 +587,7 @@ Overall bit rate in bits per second.
 ##### durationSec?
 
 ```ts
-optional durationSec?: number;
+durationSec?: number;
 ```
 
 Duration in seconds, or `undefined` when the container does not say.
@@ -597,7 +595,7 @@ Duration in seconds, or `undefined` when the container does not say.
 ##### format?
 
 ```ts
-optional format?: string;
+format?: string;
 ```
 
 ffprobe's format name(s), e.g. `"wav"`, `"mov,mp4,m4a,3gp,3g2,mj2"`.
@@ -613,7 +611,7 @@ ffprobe's parsed JSON, verbatim, for a field this type does not name.
 ##### sizeBytes?
 
 ```ts
-optional sizeBytes?: number;
+sizeBytes?: number;
 ```
 
 File size in bytes, as ffprobe measured it.
@@ -629,7 +627,7 @@ Every stream, in ffprobe's order.
 ##### video?
 
 ```ts
-optional video?: MediaStreamInfo;
+video?: MediaStreamInfo;
 ```
 
 The first video stream.
@@ -661,7 +659,7 @@ One elementary stream inside a container.
 ##### channels?
 
 ```ts
-optional channels?: number;
+channels?: number;
 ```
 
 Channel count (audio).
@@ -669,7 +667,7 @@ Channel count (audio).
 ##### codec?
 
 ```ts
-optional codec?: string;
+codec?: string;
 ```
 
 Decoder name, e.g. `"pcm_s16le"`, `"aac"`, `"h264"`.
@@ -677,7 +675,7 @@ Decoder name, e.g. `"pcm_s16le"`, `"aac"`, `"h264"`.
 ##### durationSec?
 
 ```ts
-optional durationSec?: number;
+durationSec?: number;
 ```
 
 Stream duration in seconds, when the container declares a per-stream one.
@@ -685,7 +683,7 @@ Stream duration in seconds, when the container declares a per-stream one.
 ##### height?
 
 ```ts
-optional height?: number;
+height?: number;
 ```
 
 ##### index
@@ -707,7 +705,7 @@ kind: string;
 ##### sampleFormat?
 
 ```ts
-optional sampleFormat?: string;
+sampleFormat?: string;
 ```
 
 Sample format, e.g. `"s16"`, `"fltp"` (audio).
@@ -715,7 +713,7 @@ Sample format, e.g. `"s16"`, `"fltp"` (audio).
 ##### sampleRate?
 
 ```ts
-optional sampleRate?: number;
+sampleRate?: number;
 ```
 
 Samples per second (audio).
@@ -723,7 +721,7 @@ Samples per second (audio).
 ##### width?
 
 ```ts
-optional width?: number;
+width?: number;
 ```
 
 Pixel dimensions (video).
@@ -745,7 +743,7 @@ type ProbeOptions = Omit<FfmpegRunOptions, "stdin" | "binary"> & {
 ##### binary?
 
 ```ts
-optional binary?: string;
+binary?: string;
 ```
 
 The `ffprobe` binary. Defaults to `AAI_FFPROBE_PATH`, `FFPROBE_PATH`, then `ffprobe`.
@@ -777,7 +775,7 @@ type WavEncodeOptions = {
 ##### bitsPerSample?
 
 ```ts
-optional bitsPerSample?: 16 | 24 | 32;
+bitsPerSample?: 16 | 24 | 32;
 ```
 
 Sample width, 16 or 24 or 32 bits. Defaults to 16.
@@ -785,7 +783,7 @@ Sample width, 16 or 24 or 32 bits. Defaults to 16.
 ##### channels?
 
 ```ts
-optional channels?: number;
+channels?: number;
 ```
 
 Output channel count. Omit to keep the input's. 1 is what STT wants.
@@ -793,7 +791,7 @@ Output channel count. Omit to keep the input's. 1 is what STT wants.
 ##### sampleRate?
 
 ```ts
-optional sampleRate?: number;
+sampleRate?: number;
 ```
 
 Output sample rate. Omit to keep the input's.

@@ -40,7 +40,9 @@ export interface Doc {
 
 export const DOCS: Doc[] = docs;
 
-export const TOPICS: string[] = [...new Set(DOCS.map((doc) => doc.topic))].sort();
+export const TOPICS: string[] = [...new Set(DOCS.map((doc) => doc.topic))].sort(
+  (a, b) => Number(a > b) - Number(a < b),
+);
 
 // ─── Retrieval ───────────────────────────────────────────────────────────────
 

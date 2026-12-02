@@ -162,7 +162,7 @@ export function scanWrongWayStageImports() {
     .filter((dir) => dir.startsWith(`${PIPELINE}/`))
     .map((dir) => dir.slice(PIPELINE.length + 1))
     .sort();
-  const declared = Object.keys(PIPELINE_STAGES).sort();
+  const declared = Object.keys(PIPELINE_STAGES).sort((a, b) => Number(a > b) - Number(a < b));
   if (stages.join() !== declared.join()) {
     throw new Error(
       `rule 38: the stage directories under ${PIPELINE} are [${stages.join(", ")}] ` +

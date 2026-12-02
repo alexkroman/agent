@@ -233,7 +233,10 @@ describe("a gated slot tool", () => {
       report: (_stored, partial) => partial,
       execute: () => 1,
     });
-    expect(Object.keys(def).sort()).toEqual(["description", "execute"]);
+    expect(Object.keys(def).sort((a, b) => Number(a > b) - Number(a < b))).toEqual([
+      "description",
+      "execute",
+    ]);
   });
 });
 

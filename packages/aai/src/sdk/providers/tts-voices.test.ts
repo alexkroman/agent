@@ -28,7 +28,9 @@ describe("ASSEMBLYAI_TTS_VOICES", () => {
       "aai-paul": true,
       "aai-vera": true,
     };
-    expect(Object.keys(literals).sort()).toEqual([...ASSEMBLYAI_TTS_VOICES].sort());
+    expect(Object.keys(literals).sort((a, b) => Number(a > b) - Number(a < b))).toEqual(
+      [...ASSEMBLYAI_TTS_VOICES].sort((a, b) => Number(a > b) - Number(a < b)),
+    );
   });
 
   test("every entry is a library slug, the only form the service takes", () => {

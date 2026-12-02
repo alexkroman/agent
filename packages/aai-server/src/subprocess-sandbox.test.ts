@@ -82,7 +82,7 @@ describe("buildHarnessSpawn", () => {
     vi.stubEnv("MODAL_TOKEN_SECRET", "modal-secret");
     vi.stubEnv("ASSEMBLYAI_API_KEY", "assembly-secret");
     const { env } = buildHarnessSpawn(BASE_PARAMS);
-    expect(Object.keys(env).toSorted()).toEqual([
+    expect(Object.keys(env).toSorted((a, b) => Number(a > b) - Number(a < b))).toEqual([
       "AAI_GUEST_HOST",
       "AAI_GUEST_PORT",
       "AAI_GUEST_TOKEN",

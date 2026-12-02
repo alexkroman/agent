@@ -38,7 +38,9 @@ describe("AGENT_STATE_LABELS", () => {
       // wire member, so a caller reads a lowercase `disconnected` in the header.
       expect(label, state).not.toBe(state);
     }
-    expect(Object.keys(AGENT_STATE_LABELS).toSorted()).toEqual([...EVERY_STATE].toSorted());
+    expect(
+      Object.keys(AGENT_STATE_LABELS).toSorted((a, b) => Number(a > b) - Number(a < b)),
+    ).toEqual([...EVERY_STATE].toSorted((a, b) => Number(a > b) - Number(a < b)));
   });
 
   test("an override by spread replaces one key and keeps the other six", () => {

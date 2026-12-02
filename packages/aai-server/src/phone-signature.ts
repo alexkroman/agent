@@ -80,7 +80,9 @@ export function verifyTwilioSignature(opts: {
   // `URLSearchParams.keys()` yields one entry per PAIR, so a repeated
   // parameter would otherwise be walked once per occurrence and its values
   // appended that many times over.
-  for (const name of [...new Set(opts.params.keys())].sort()) {
+  for (const name of [...new Set(opts.params.keys())].sort(
+    (a, b) => Number(a > b) - Number(a < b),
+  )) {
     // A repeated parameter contributes every value, in wire order. Twilio's
     // own helper libraries read the body as an object and so cannot express
     // this case at all — it does not arise in their documented payloads, and

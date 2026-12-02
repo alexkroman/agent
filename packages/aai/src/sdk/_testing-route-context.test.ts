@@ -9,7 +9,7 @@ describe("createRouteContext", () => {
     // The field list is the assertion: a hand-built literal is what omits the
     // field the runtime gained last.
     const ctx = createRouteContext();
-    expect(Object.keys(ctx).sort()).toEqual([
+    expect(Object.keys(ctx).sort((a, b) => Number(a > b) - Number(a < b))).toEqual([
       "clientTranscript",
       "env",
       "sessionTranscript",

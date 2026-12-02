@@ -572,16 +572,14 @@ new HttpError(
 
 ###### Overrides
 
-```ts
-Error.constructor
-```
+`Error.constructor`
 
 #### Properties
 
 ##### body?
 
 ```ts
-readonly optional body?: unknown;
+readonly body?: unknown;
 ```
 
 The response body — parsed JSON, else the raw text; absent when empty.
@@ -607,7 +605,7 @@ What [fitToolResult](#fittoolresult) takes.
 ##### hint?
 
 ```ts
-optional hint?: string;
+hint?: string;
 ```
 
 Appended to the note on a trimmed answer — where the rest can be had:
@@ -616,7 +614,7 @@ Appended to the note on a trimmed answer — where the rest can be had:
 ##### maxChars?
 
 ```ts
-optional maxChars?: number;
+maxChars?: number;
 ```
 
 Longest the serialized answer may be, in characters. Default `MAX_TOOL_RESULT_CHARS`.
@@ -624,7 +622,7 @@ Longest the serialized answer may be, in characters. Default `MAX_TOOL_RESULT_CH
 ##### maxString?
 
 ```ts
-optional maxString?: number;
+maxString?: number;
 ```
 
 Longest any one string may be; longer ones are clipped with `…`. Default: no clip.
@@ -651,7 +649,7 @@ The agent's environment — what `headers` and `baseUrl` read.
 ##### signal?
 
 ```ts
-optional signal?: AbortSignal;
+signal?: AbortSignal;
 ```
 
 Cancels the request: pass the tool's or route's own signal.
@@ -681,7 +679,7 @@ self-hosted service's URL is configuration). Trailing slashes are dropped.
 ##### errorMessage?
 
 ```ts
-optional errorMessage?: (body: unknown) => string | undefined;
+errorMessage?: (body: unknown) => string | undefined;
 ```
 
 The service's own sentence from a refused body — parsed JSON when it
@@ -702,7 +700,7 @@ String(body.error.message) : undefined`.
 ##### fetch?
 
 ```ts
-optional fetch?: {
+fetch?: {
   (input: RequestInfo | URL, init?: RequestInit): Promise<Response>;
   (input: string | Request | URL, init?: RequestInit): Promise<Response>;
 };
@@ -757,7 +755,7 @@ For TESTS: the `fetch` to call. Defaults to the global one.
 ##### headers?
 
 ```ts
-optional headers?: 
+headers?: 
   | Record<string, string>
   | ((env: Readonly<Partial<Record<string, string>>>) => Record<string, string>);
 ```
@@ -789,7 +787,7 @@ Per-call extras for a [JsonClient](#jsonclient) request.
 ##### headers?
 
 ```ts
-optional headers?: Record<string, string>;
+headers?: Record<string, string>;
 ```
 
 Headers for this request only, merged over the client's.
@@ -807,7 +805,7 @@ What [normalizePhone](#normalizephone) takes.
 ##### defaultCountry?
 
 ```ts
-optional defaultCountry?: "US" | "CA";
+defaultCountry?: "US" | "CA";
 ```
 
 The country a number WITHOUT a `+` is assumed to be in. `"US"` and `"CA"`
@@ -877,7 +875,7 @@ Options for [spokenErrorReason](#spokenerrorreason).
 ##### max?
 
 ```ts
-optional max?: number;
+max?: number;
 ```
 
 The most characters the reason may run to, cut on a word boundary where

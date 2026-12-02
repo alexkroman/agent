@@ -278,7 +278,7 @@ async function openWithFakes(
     from: number,
   ): Promise<void> => {
     const deadline = Date.now() + turnTimeoutMs;
-    for (;;) {
+    while (true) {
       const since = events.slice(from);
       if (ready(since)) return;
       if (Date.now() >= deadline) {

@@ -19,7 +19,8 @@ const URL_UNDER_TEST = "https://platform.test/my-agent/phone";
  */
 function twilioSignature(url: string, params: Record<string, string>): string {
   let payload = url;
-  for (const name of Object.keys(params).sort()) payload += name + params[name];
+  for (const name of Object.keys(params).sort((a, b) => Number(a > b) - Number(a < b)))
+    payload += name + params[name];
   return createHmac("sha1", AUTH_TOKEN).update(payload, "utf-8").digest("base64");
 }
 

@@ -170,7 +170,7 @@ export async function brokerSandbox({
   const deadline = startedAt + timeoutMs;
   let attempts = 0;
   let detail = "not attempted";
-  for (;;) {
+  while (true) {
     attempts += 1;
     const res = await request({ url: `${base}/${slug}/client-config`, fetchImpl });
     if (res.ok) {

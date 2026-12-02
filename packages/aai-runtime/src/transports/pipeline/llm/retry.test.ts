@@ -84,7 +84,7 @@ function failingThen(
 }
 
 function consume(
-  overrides: Partial<ConsumeArgs> & Pick<ConsumeArgs, "llm">,
+  overrides: Partial<Omit<ConsumeArgs, "llm">> & Pick<ConsumeArgs, "llm">,
 ): ReturnType<typeof consumeLlmStream> {
   return consumeLlmStream({
     sid: "s",
@@ -109,7 +109,7 @@ function consume(
 
 /** Run a turn to completion on virtual time; answers it and the virtual ms it took. */
 async function timedTurn(
-  overrides: Partial<ConsumeArgs> & Pick<ConsumeArgs, "llm">,
+  overrides: Partial<Omit<ConsumeArgs, "llm">> & Pick<ConsumeArgs, "llm">,
 ): Promise<{ result: Awaited<ReturnType<typeof consumeLlmStream>>; tookMs: number }> {
   const start = Date.now();
   let settled = false;

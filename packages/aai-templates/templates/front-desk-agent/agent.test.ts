@@ -34,7 +34,9 @@ describeAgent(agentDef, (run) => {
     test("triage answers the phone, and every persona's tools plus `handoff` are on the agent", () => {
       expect(desk.list.map((one) => one.name)).toEqual(["triage", "billing", "support"]);
       // The `tools/` files are the shared ones; the roster minted the rest.
-      expect(Object.keys(agentDef.tools).sort()).toEqual(["verify_account"]);
+      expect(Object.keys(agentDef.tools).sort((a, b) => Number(a > b) - Number(a < b))).toEqual([
+        "verify_account",
+      ]);
       for (const name of [
         HANDOFF_TOOL_NAME,
         "issue_refund",

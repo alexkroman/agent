@@ -342,7 +342,7 @@ export async function transcribeStreamFlow(input: { recording: string }, ctx: Wo
    */
   let baseline: UploadProgressView | undefined;
 
-  for (;;) {
+  while (true) {
     const at = await ctx.step("probeUpload", () => probeUpload(input.recording));
     // Every poll, because this is only ever read at the END — the run breaks out
     // on a `complete` view, whose prefix is the whole file. Updating it inside a

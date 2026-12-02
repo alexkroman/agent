@@ -390,7 +390,10 @@ describe("the workflow surface's rate limits", () => {
     // Both entered before either answered. Serially this is
     // enter:surface, exit:surface, enter:start, exit:start.
     expect(order.slice(0, 2)).toEqual(["enter:surface", "enter:start"]);
-    expect(order.slice(2).sort()).toEqual(["exit:start", "exit:surface"]);
+    expect(order.slice(2).sort((a, b) => Number(a > b) - Number(a < b))).toEqual([
+      "exit:start",
+      "exit:surface",
+    ]);
   });
 
   test("a read asks only the surface limiter", async () => {

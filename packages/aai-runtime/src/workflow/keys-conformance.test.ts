@@ -274,7 +274,9 @@ describe("the workflow-keys conformance registry", () => {
     // Both sides sorted CODE-UNIT (`Array.prototype.sort`'s default), never
     // `localeCompare`, which answers to the runtime's ICU default — the same
     // rule the API-report generator states for the same reason.
-    expect([...found].sort()).toEqual([...WORKFLOW_KEY_STORES.map((s) => s.factory)].sort());
+    expect([...found].sort((a, b) => Number(a > b) - Number(a < b))).toEqual(
+      [...WORKFLOW_KEY_STORES.map((s) => s.factory)].sort((a, b) => Number(a > b) - Number(a < b)),
+    );
   });
 
   test("a non-conformable store says WHY, and a conformable one does not", () => {

@@ -88,7 +88,9 @@ describe("useAgentState", () => {
     expect(result.current).toBe(before);
 
     act(() => core.update({ agentState: { cart: cartSlot.projected({ items: ["a", "b"] }) } }));
-    expect(Object.keys(result.current).sort()).toEqual(Object.keys(before).sort());
+    expect(Object.keys(result.current).sort((a, b) => Number(a > b) - Number(a < b))).toEqual(
+      Object.keys(before).sort((a, b) => Number(a > b) - Number(a < b)),
+    );
     expect(result.current).toEqual({ count: 2 });
   });
 

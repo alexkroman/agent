@@ -109,7 +109,7 @@ from [CodingToolsOptions.only](#only), and defaults to every tool.
 ##### afterWrite?
 
 ```ts
-optional afterWrite?: (rel: string) => Promise<string | undefined>;
+afterWrite?: (rel: string) => Promise<string | undefined>;
 ```
 
 Text appended to a successful `write_file` / `edit_file` result — the seam
@@ -128,7 +128,7 @@ a host hangs diagnostics on. Answer undefined when there is nothing to add.
 ##### descriptions?
 
 ```ts
-optional descriptions?: Partial<Record<CodingToolName, string>>;
+descriptions?: Partial<Record<CodingToolName, string>>;
 ```
 
 Per-tool description overrides, merged over `CODING_TOOL_DESCRIPTIONS`.
@@ -144,7 +144,7 @@ Absolute path of the workspace root. Nothing outside it is reachable.
 ##### env?
 
 ```ts
-optional env?: NodeJS.ProcessEnv;
+env?: NodeJS.ProcessEnv;
 ```
 
 The `bash` child's environment. Defaults to this process's own.
@@ -152,7 +152,7 @@ The `bash` child's environment. Defaults to this process's own.
 ##### only?
 
 ```ts
-optional only?: readonly N[];
+only?: readonly N[];
 ```
 
 Build only these tools. Defaults to all nine.
@@ -164,7 +164,7 @@ reads as an accident at the call site and cannot be type-checked.
 ##### validate?
 
 ```ts
-optional validate?: (rel: string, content: string) => Promise<string | undefined>;
+validate?: (rel: string, content: string) => Promise<string | undefined>;
 ```
 
 Refuse a write before it lands: answer a message to REJECT the content, or

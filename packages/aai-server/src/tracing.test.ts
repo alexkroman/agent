@@ -22,7 +22,7 @@
 
 import { traceIdOf } from "@alexkroman1/aai-runtime/internal";
 import { OTEL_SERVICE_NAME_ENV } from "@alexkroman1/aai-runtime/tracing";
-import { InMemorySpanExporter, type SpanExporter } from "@opentelemetry/sdk-trace-base";
+import { InMemorySpanExporter, type SpanExporter } from "@opentelemetry/sdk-trace";
 import { Hono, type MiddlewareHandler } from "hono";
 import { describe, expect, onTestFinished, test, vi } from "vitest";
 import { captureLogs } from "./_logger-test-utils.ts";

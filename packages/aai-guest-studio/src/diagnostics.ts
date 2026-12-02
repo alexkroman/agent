@@ -141,7 +141,10 @@ async function exportHints(output: string, resolveExports: ExportResolver): Prom
   );
   return resolved
     .filter(({ names }) => names.length > 0)
-    .map(({ specifier, names }) => `Exports of "${specifier}": ${[...names].sort().join(", ")}`);
+    .map(
+      ({ specifier, names }) =>
+        `Exports of "${specifier}": ${[...names].sort((a, b) => Number(a > b) - Number(a < b)).join(", ")}`,
+    );
 }
 
 /**

@@ -75,7 +75,7 @@ export function currentSpecifier(specifier, name, exportsMap = exportsBySpecifie
   const pkg = packageOf(specifier);
   if (exportsMap[pkg]?.includes(name)) return pkg;
   return Object.keys(exportsMap)
-    .sort()
+    .sort((a, b) => Number(a > b) - Number(a < b))
     .find((other) => packageOf(other) === pkg && exportsMap[other].includes(name));
 }
 

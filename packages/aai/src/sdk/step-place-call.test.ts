@@ -295,8 +295,10 @@ describe("stepCallStatus", () => {
 
 describe("isCallOver", () => {
   test("the five terminal statuses, and nothing else, are over", () => {
-    expect([...CALL_OVER_STATUSES].sort()).toEqual(
-      ["busy", "canceled", "completed", "failed", "no-answer"].sort(),
+    expect([...CALL_OVER_STATUSES].sort((a, b) => Number(a > b) - Number(a < b))).toEqual(
+      ["busy", "canceled", "completed", "failed", "no-answer"].sort(
+        (a, b) => Number(a > b) - Number(a < b),
+      ),
     );
     const live: PlacedCallStatus[] = ["queued", "ringing", "in-progress"];
     for (const status of live) expect(isCallOver(status), String(status)).toBe(false);

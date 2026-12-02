@@ -74,10 +74,10 @@ describe("the deferred model matches its eager twin", () => {
   it("covers every deferred kind in the registry", () => {
     // The gateway entry is the one built eagerly; every other kind must have a
     // twin above, so adding a provider without one fails here.
-    expect(Object.keys(EAGER).sort()).toEqual(
+    expect(Object.keys(EAGER).sort((a, b) => Number(a > b) - Number(a < b))).toEqual(
       Object.keys(LLM_REGISTRY)
         .filter((k) => k !== "gateway")
-        .sort(),
+        .sort((a, b) => Number(a > b) - Number(a < b)),
     );
   });
 });

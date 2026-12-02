@@ -43,7 +43,7 @@ describe("isStudioPath", () => {
   describe("agrees with RESERVED_SLUGS", () => {
     test("the reserved set is exactly what these cases cover", () => {
       // Fails when a slug is reserved without deciding which surface owns it.
-      expect([...RESERVED_SLUGS].toSorted()).toEqual([
+      expect([...RESERVED_SLUGS].toSorted((a, b) => Number(a > b) - Number(a < b))).toEqual([
         "deploy",
         "health",
         "metrics",

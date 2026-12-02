@@ -141,8 +141,10 @@ describe("check:package-layout", () => {
     // These are resolved by name from the package directory by tools that are
     // not ours. A pattern (`*.config.ts`) would quietly exempt anything a
     // future author named that way.
-    expect([...ROOT_CONFIGS].toSorted()).toEqual(
-      ["tsdown.config.ts", "vite.config.ts", "vitest.config.ts"].toSorted(),
+    expect([...ROOT_CONFIGS].toSorted((a, b) => Number(a > b) - Number(a < b))).toEqual(
+      ["tsdown.config.ts", "vite.config.ts", "vitest.config.ts"].toSorted(
+        (a, b) => Number(a > b) - Number(a < b),
+      ),
     );
     // A NAME, so a sibling that merely matches the shape is not exempt.
     expect(isAllowedOutsideSrc("packages/aai-guest/vitest.config.ts")).toBe(true);

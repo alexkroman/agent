@@ -342,7 +342,7 @@ export function analyzeSource(filename, source) {
     runsProperty: found.runsProperty,
     countsStates: found.countsStates,
     floors: resolveFloors(found.spans, byLine),
-    statefulApis: [...found.statefulApis].sort(),
+    statefulApis: [...found.statefulApis].sort((a, b) => Number(a > b) - Number(a < b)),
     siblingFcModules,
     errors: [],
   };

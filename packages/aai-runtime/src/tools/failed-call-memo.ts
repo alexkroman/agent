@@ -149,7 +149,8 @@ function canonicalJson(value: unknown): unknown {
   if (Array.isArray(value)) return value.map(canonicalJson);
   if (!isRecord(value)) return value;
   const sorted: Record<string, unknown> = {};
-  for (const key of Object.keys(value).sort()) sorted[key] = canonicalJson(value[key]);
+  for (const key of Object.keys(value).sort((a, b) => Number(a > b) - Number(a < b)))
+    sorted[key] = canonicalJson(value[key]);
   return sorted;
 }
 

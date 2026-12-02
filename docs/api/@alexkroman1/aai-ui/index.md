@@ -5111,7 +5111,7 @@ schema, so zod's types stay off the contract; the schema is typed against it.
 ##### greeting?
 
 ```ts
-optional greeting?: string;
+greeting?: string;
 ```
 
 The agent's greeting.
@@ -5119,7 +5119,7 @@ The agent's greeting.
 ##### name?
 
 ```ts
-optional name?: string;
+name?: string;
 ```
 
 Agent display name.
@@ -5135,7 +5135,7 @@ The front door: a voice page, or a static workflow-app page with no socket.
 ##### sessionToken?
 
 ```ts
-optional sessionToken?: string;
+sessionToken?: string;
 ```
 
 A ticket the session socket presents, when the server mints one.
@@ -5143,7 +5143,7 @@ A ticket the session socket presents, when the server mints one.
 ##### sessionUrl?
 
 ```ts
-optional sessionUrl?: string;
+sessionUrl?: string;
 ```
 
 Absolute WebSocket URL of the live session endpoint, when the server brokers one.
@@ -5151,7 +5151,7 @@ Absolute WebSocket URL of the live session endpoint, when the server brokers one
 ##### tools?
 
 ```ts
-optional tools?: Record<string, ToolUi>;
+tools?: Record<string, ToolUi>;
 ```
 
 Each tool's declared icon and label, by name — see `ToolDef.ui`.
@@ -5178,7 +5178,7 @@ When the run was created, as epoch ms — the list is in this order, oldest firs
 ##### detail?
 
 ```ts
-optional detail?: string;
+detail?: string;
 ```
 
 One line about it, when there is one: `options.detail`'s answer; else, for
@@ -5249,7 +5249,7 @@ Props for [ToolCallRow](#toolcallrow).
 ##### children?
 
 ```ts
-optional children?: ReactNode;
+children?: ReactNode;
 ```
 
 Expanded panel content. When present the row is expandable: a chevron is
@@ -5260,7 +5260,7 @@ the panel supplies the top border, surface background, and a max height.
 ##### className?
 
 ```ts
-optional className?: string;
+className?: string;
 ```
 
 Additional CSS class names for the outer container.
@@ -5268,7 +5268,7 @@ Additional CSS class names for the outer container.
 ##### detail?
 
 ```ts
-optional detail?: ReactNode;
+detail?: ReactNode;
 ```
 
 One-line detail (typically an args preview), truncated to the row.
@@ -5276,7 +5276,7 @@ One-line detail (typically an args preview), truncated to the row.
 ##### icon?
 
 ```ts
-optional icon?: ReactNode;
+icon?: ReactNode;
 ```
 
 Optional icon rendered in place of the outlined "TOOL" chip.
@@ -5284,7 +5284,7 @@ Optional icon rendered in place of the outlined "TOOL" chip.
 ##### pending?
 
 ```ts
-optional pending?: boolean;
+pending?: boolean;
 ```
 
 True while the call is in flight — animates the title with a shimmer.
@@ -5300,7 +5300,7 @@ Tool title, rendered in mono (shimmers while `pending`).
 ##### variant?
 
 ```ts
-optional variant?: ToolCallRowVariant;
+variant?: ToolCallRowVariant;
 ```
 
 Size preset; defaults to `"default"`.
@@ -5350,7 +5350,7 @@ Empty string when nobody is speaking.
 ```ts
 type AgentClient = WorkflowApi & {
   baseUrl: string;
-  config: Promise<ClientConfigResponse>;
+  config(): Promise<ClientConfigResponse>;
 };
 ```
 
@@ -5532,7 +5532,7 @@ The clip's length, which is where the cue ends.
 ##### label?
 
 ```ts
-optional label?: string;
+label?: string;
 ```
 
 The track's `label`. Defaults to the player's `label`.
@@ -5540,7 +5540,7 @@ The track's `label`. Defaults to the player's `label`.
 ##### srcLang?
 
 ```ts
-optional srcLang?: string;
+srcLang?: string;
 ```
 
 The track's `srcLang`. Default `"en"`.
@@ -5578,7 +5578,7 @@ Props of [AudioResult](#audioresult).
 ##### captions?
 
 ```ts
-optional captions?: AudioResultCaptions;
+captions?: AudioResultCaptions;
 ```
 
 The spoken text as a caption track. Omit it deliberately when the same
@@ -5588,7 +5588,7 @@ pass it when they are not, or when a real track is what a page needs.
 ##### children?
 
 ```ts
-optional children?: ReactNode;
+children?: ReactNode;
 ```
 
 Rendered under the player — the spoken text, usually.
@@ -5596,7 +5596,7 @@ Rendered under the player — the spoken text, usually.
 ##### className?
 
 ```ts
-optional className?: string;
+className?: string;
 ```
 
 Additional CSS class names for the wrapping `<section>`, appended to its own.
@@ -5620,7 +5620,7 @@ The name the download link saves as — `"summary.wav"`, `"audit.mp3"`.
 ##### heading?
 
 ```ts
-optional heading?: ReactNode;
+heading?: ReactNode;
 ```
 
 The heading over the player — typically the duration and size, which the
@@ -5643,22 +5643,24 @@ type BrowserSession = {
   [browserSessionBrand]: true;
   identity: SessionIdentity;
   userTurn: UserTurnControls;
-  [dispose]: void;
-  cancel: void;
-  connect: void;
-  disconnect: void;
-  end: void;
-  getSnapshot: SessionSnapshot;
-  reset: void;
-  resetState: void;
-  restart: void;
-  resume: void;
-  sendText: void;
-  sendToolResult: void;
-  setMicMuted: void;
-  start: void;
-  subscribe: () => void;
-  toggle: void;
+  [dispose](): void;
+  cancel(): void;
+  connect(options?: {
+     signal?: AbortSignal;
+  }): void;
+  disconnect(): void;
+  end(): void;
+  getSnapshot(): SessionSnapshot;
+  reset(): void;
+  resetState(): void;
+  restart(): void;
+  resume(sessionId: string): void;
+  sendText(text: string, options?: SendTextOptions): void;
+  sendToolResult(toolCallId: string, outcome: ToolCallOutcome): void;
+  setMicMuted(muted: boolean): void;
+  start(): void;
+  subscribe(callback: () => void): () => void;
+  toggle(): void;
 };
 ```
 
@@ -5679,7 +5681,7 @@ session with no socket, not an object literal.
 ##### \[dispose\]()
 
 ```ts
-dispose: void;
+[dispose](): void;
 ```
 
 Alias for `disconnect` for use with `using`.
@@ -6085,7 +6087,7 @@ Props for [BulletList](#bulletlist).
 ##### className?
 
 ```ts
-optional className?: string;
+className?: string;
 ```
 
 ADDED to the list's own classes rather than replacing them. There is no
@@ -6108,7 +6110,7 @@ inside a bullet wants its own `<ul>`, not a prop here.
 ##### size?
 
 ```ts
-optional size?: "sm" | "base";
+size?: "sm" | "base";
 ```
 
 `"sm"` adds `text-sm`, which two of the five copies carried and three did
@@ -6117,7 +6119,7 @@ not. `"base"` is the default and adds nothing.
 ##### title?
 
 ```ts
-optional title?: ReactNode;
+title?: ReactNode;
 ```
 
 Rendered as a heading above the list, inside a wrapping `<section>`.
@@ -6254,7 +6256,7 @@ own options type: that is [VoiceSessionOptions](#voicesessionoptions), which
 ##### buttonText?
 
 ```ts
-optional buttonText?: string;
+buttonText?: string;
 ```
 
 Label of the start CTA. Defaults to `"Start Conversation"`.
@@ -6262,7 +6264,7 @@ Label of the start CTA. Defaults to `"Start Conversation"`.
 ##### component?
 
 ```ts
-optional component?: ComponentType;
+component?: ComponentType;
 ```
 
 Full custom component to render instead of the default shell.
@@ -6273,7 +6275,7 @@ session hook, `useTheme` and the tool display config work in it unchanged.
 ##### css?
 
 ```ts
-optional css?: string;
+css?: string;
 ```
 
 A stylesheet for the PAGE, injected into `<head>` for the life of the
@@ -6288,7 +6290,7 @@ on `:root` as `--aai-*` when these rules run, so a sheet may use them.
 ##### icon?
 
 ```ts
-optional icon?: ReactNode;
+icon?: ReactNode;
 ```
 
 Element rendered in place of the AAI logo — on the start card, and in the
@@ -6300,7 +6302,7 @@ of pizza and whose header shows our logo reads as two products.
 ##### platformUrl?
 
 ```ts
-optional platformUrl?: string;
+platformUrl?: string;
 ```
 
 Base URL of the AAI platform server. Derived from `location.href` by default.
@@ -6308,7 +6310,7 @@ Base URL of the AAI platform server. Derived from `location.href` by default.
 ##### sidebar?
 
 ```ts
-optional sidebar?: ComponentType;
+sidebar?: ComponentType;
 ```
 
 Optional sidebar component rendered alongside the main pane.
@@ -6319,7 +6321,7 @@ in the same [SidebarLayout](#sidebarlayout) the default shell uses.
 ##### sidebarPosition?
 
 ```ts
-optional sidebarPosition?: "left" | "right";
+sidebarPosition?: "left" | "right";
 ```
 
 Which side the sidebar sits on. Defaults to `"left"`.
@@ -6332,7 +6334,7 @@ the shape this config used to have.
 ##### sidebarWidth?
 
 ```ts
-optional sidebarWidth?: string;
+sidebarWidth?: string;
 ```
 
 CSS width of the sidebar. Defaults to `"18rem"`.
@@ -6340,7 +6342,7 @@ CSS width of the sidebar. Defaults to `"18rem"`.
 ##### subtitle?
 
 ```ts
-optional subtitle?: string;
+subtitle?: string;
 ```
 
 A line under the title on the start card.
@@ -6348,7 +6350,7 @@ A line under the title on the start card.
 ##### target?
 
 ```ts
-optional target?: string | HTMLElement;
+target?: string | HTMLElement;
 ```
 
 CSS selector or DOM element to render into. Defaults to `"#app"`.
@@ -6356,7 +6358,7 @@ CSS selector or DOM element to render into. Defaults to `"#app"`.
 ##### theme?
 
 ```ts
-optional theme?: ClientTheme;
+theme?: ClientTheme;
 ```
 
 Theme colors — the five tokens, or `{ primary, mode: "dark" | "light" }`
@@ -6386,8 +6388,8 @@ agent already declared.
 ```ts
 type ClientHandle = {
   session: BrowserSession;
-  [dispose]: void;
-  dispose: void;
+  [dispose](): void;
+  dispose(): void;
 };
 ```
 
@@ -6402,7 +6404,7 @@ Implements `Disposable` so it can be used with `using`.
 ##### \[dispose\]()
 
 ```ts
-dispose: void;
+[dispose](): void;
 ```
 
 Alias for `dispose` for use with `using`.
@@ -6510,7 +6512,7 @@ the default palette, so `{ primary }` means the same thing in both forms.
 ##### mode?
 
 ```ts
-optional mode?: "dark" | "light";
+mode?: "dark" | "light";
 ```
 
 The ground the neutrals are derived for. Default: `"light"`.
@@ -6547,7 +6549,7 @@ for a page that names its own ground and surfaces.
 ##### bg?
 
 ```ts
-optional bg?: string;
+bg?: string;
 ```
 
 Background color, also painted on `html`/`body`. Default: `#FAFAFA`.
@@ -6555,7 +6557,7 @@ Background color, also painted on `html`/`body`. Default: `#FAFAFA`.
 ##### border?
 
 ```ts
-optional border?: string;
+border?: string;
 ```
 
 Border color. Default: `#E4E4E7`.
@@ -6563,7 +6565,7 @@ Border color. Default: `#E4E4E7`.
 ##### primary?
 
 ```ts
-optional primary?: string;
+primary?: string;
 ```
 
 Primary accent color. Default: `#18181B`.
@@ -6571,7 +6573,7 @@ Primary accent color. Default: `#18181B`.
 ##### surface?
 
 ```ts
-optional surface?: string;
+surface?: string;
 ```
 
 Surface/card color. Default: `#FFFFFF`.
@@ -6579,7 +6581,7 @@ Surface/card color. Default: `#FFFFFF`.
 ##### text?
 
 ```ts
-optional text?: string;
+text?: string;
 ```
 
 Main text color. Default: `#18181B`.
@@ -6617,7 +6619,7 @@ Card content — normally a [MessageList](#messagelist).
 ##### className?
 
 ```ts
-optional className?: string;
+className?: string;
 ```
 
 Additional CSS class names for the root element, appended to its own.
@@ -6633,7 +6635,7 @@ Row rendered beneath the card (controls).
 ##### icon?
 
 ```ts
-optional icon?: ReactNode;
+icon?: ReactNode;
 ```
 
 Element rendered before the title in the header. None by default.
@@ -6657,7 +6659,7 @@ Live status shown in the header eyebrow.
 ##### title?
 
 ```ts
-optional title?: string;
+title?: string;
 ```
 
 Title string for the header.
@@ -6681,7 +6683,7 @@ Props of [Controls](#controls).
 ##### className?
 
 ```ts
-optional className?: string;
+className?: string;
 ```
 
 Additional CSS class names, appended to the container's own layout
@@ -6783,7 +6785,7 @@ When the entry was started, epoch ms.
 ###### clientId?
 
 ```ts
-readonly optional clientId?: string;
+readonly clientId?: string;
 ```
 
 ###### items
@@ -6872,7 +6874,7 @@ Props of [ConversationView](#conversationview).
 ##### className?
 
 ```ts
-optional className?: string;
+className?: string;
 ```
 
 Classes for the [AutoScroll](#autoscroll) container. It must end up with a
@@ -6881,7 +6883,7 @@ bounded height (`flex-1 min-h-0`, `h-full`) or nothing pins.
 ##### contentClassName?
 
 ```ts
-optional contentClassName?: string;
+contentClassName?: string;
 ```
 
 Classes for the scroll region's content element — padding, gap, direction.
@@ -6889,7 +6891,7 @@ Classes for the scroll region's content element — padding, gap, direction.
 ##### empty?
 
 ```ts
-optional empty?: ReactNode;
+empty?: ReactNode;
 ```
 
 Rendered inside the scroll region while there is nothing to show at all.
@@ -6897,7 +6899,7 @@ Rendered inside the scroll region while there is nothing to show at all.
 ##### log?
 
 ```ts
-optional log?: readonly ConversationLogEntry[];
+log?: readonly ConversationLogEntry[];
 ```
 
 A persisted transcript to render IN PLACE of the live session's items —
@@ -6929,7 +6931,7 @@ One finalized message, in this chrome's own markup.
 ##### renderNote?
 
 ```ts
-optional renderNote?: (entry: Extract<ConversationLogEntry, {
+renderNote?: (entry: Extract<ConversationLogEntry, {
   kind: "note";
 }>) => ReactNode;
 ```
@@ -6951,7 +6953,7 @@ A log `note`. Absent, a small centred muted line.
 ##### renderSessionHeader?
 
 ```ts
-optional renderSessionHeader?: (entry: Extract<ConversationLogEntry, {
+renderSessionHeader?: (entry: Extract<ConversationLogEntry, {
   kind: "session";
 }>) => ReactNode;
 ```
@@ -6974,7 +6976,7 @@ button. Absent, nothing.
 ##### renderStreaming?
 
 ```ts
-optional renderStreaming?: (text: string) => ReactNode;
+renderStreaming?: (text: string) => ReactNode;
 ```
 
 The agent's reply as it arrives. Absent, `renderMessage` is called with a
@@ -6995,7 +6997,7 @@ way, and this keeps them from drifting.
 ##### renderTool?
 
 ```ts
-optional renderTool?: (toolCall: ToolCallInfo) => ReactNode;
+renderTool?: (toolCall: ToolCallInfo) => ReactNode;
 ```
 
 One tool invocation. Absent, a compact [ToolCallRow](#toolcallrow) naming the tool,
@@ -7014,7 +7016,7 @@ shimmering while it is pending.
 ##### renderTranscript?
 
 ```ts
-optional renderTranscript?: (transcript: UseUserTranscriptResult) => ReactNode;
+renderTranscript?: (transcript: UseUserTranscriptResult) => ReactNode;
 ```
 
 The caller's in-progress turn. Rendered only while `transcript.speaking`,
@@ -7035,7 +7037,7 @@ which is the `null`-vs-`""` distinction [useUserTranscript](#useusertranscript) 
 ##### scrollClassName?
 
 ```ts
-optional scrollClassName?: string;
+scrollClassName?: string;
 ```
 
 Classes for the scrolling element itself. See [AutoScroll](#autoscroll).
@@ -7043,7 +7045,7 @@ Classes for the scrolling element itself. See [AutoScroll](#autoscroll).
 ##### style?
 
 ```ts
-optional style?: CSSProperties;
+style?: CSSProperties;
 ```
 
 Inline styles for the scroll container.
@@ -7051,7 +7053,7 @@ Inline styles for the scroll container.
 ##### thinkingClassName?
 
 ```ts
-optional thinkingClassName?: string;
+thinkingClassName?: string;
 ```
 
 CSS class names for the thinking row itself (the `role="status"` element).
@@ -7059,7 +7061,7 @@ CSS class names for the thinking row itself (the `role="status"` element).
 ##### thinkingIndicator?
 
 ```ts
-optional thinkingIndicator?: ReactNode;
+thinkingIndicator?: ReactNode;
 ```
 
 What the thinking row shows. Default: three pulsing dots.
@@ -7067,7 +7069,7 @@ What the thinking row shows. Default: three pulsing dots.
 ##### thinkingLabel?
 
 ```ts
-optional thinkingLabel?: string;
+thinkingLabel?: string;
 ```
 
 The `aria-label` of the thinking row. Default `"Thinking"`. Say who: the
@@ -7077,7 +7079,7 @@ are punctuation.
 ##### transcriptPosition?
 
 ```ts
-optional transcriptPosition?: "inline" | "below";
+transcriptPosition?: "inline" | "below";
 ```
 
 Where the transcript row goes. `"inline"` (the default) is the last row
@@ -7112,7 +7114,7 @@ Options for [createInbox](#createinbox).
 ##### busy?
 
 ```ts
-optional busy?: () => boolean;
+busy?: () => boolean;
 ```
 
 Asked when a new notice arrives: `true` answers `busy` and the step sends it
@@ -7135,7 +7137,7 @@ digits, `-`, `_`, at most 64) opens no socket that attempt.
 ##### events?
 
 ```ts
-optional events?: boolean;
+events?: boolean;
 ```
 
 Ask for the client's live conversation (`?events=1`). Default: whether an
@@ -7153,7 +7155,7 @@ This page's holder id among the client's holders — per TAB (see
 ##### onEvent?
 
 ```ts
-optional onEvent?: (event: InboxEvent) => void;
+onEvent?: (event: InboxEvent) => void;
 ```
 
 A frame of the client's live conversation — only with `events`.
@@ -7171,7 +7173,7 @@ A frame of the client's live conversation — only with `events`.
 ##### onNotice?
 
 ```ts
-optional onNotice?: (notice: InboxNotice) => void;
+onNotice?: (notice: InboxNotice) => void;
 ```
 
 A notice arrived whole — once per delivery id; a repeat is acked, not delivered.
@@ -7197,7 +7199,7 @@ The agent's base URL — the socket is `<platformUrl>/inbox`.
 ##### token?
 
 ```ts
-optional token?: VoiceSessionOptions["token"];
+token?: VoiceSessionOptions["token"];
 ```
 
 The session ticket to present, for a server that requires one — the same
@@ -7209,7 +7211,7 @@ inbox resumes no session). A getter that throws or rejects presents none.
 ##### WebSocket?
 
 ```ts
-optional WebSocket?: WebSocketConstructor;
+WebSocket?: WebSocketConstructor;
 ```
 
 WebSocket constructor override, for tests. Default: the page's `WebSocket`.
@@ -7234,7 +7236,7 @@ Options for [dictationTranscriber](#dictationtranscriber).
 ##### fetch?
 
 ```ts
-optional fetch?: typeof fetch;
+fetch?: typeof fetch;
 ```
 
 The transport. Defaults to the global `fetch`.
@@ -7242,7 +7244,7 @@ The transport. Defaults to the global `fetch`.
 ##### headers?
 
 ```ts
-optional headers?: Record<string, string> | (() => Record<string, string>);
+headers?: Record<string, string> | (() => Record<string, string>);
 ```
 
 Headers sent with each clip — an `authorization` for a route behind a
@@ -7271,7 +7273,7 @@ Props for [Facts](#facts).
 ##### as?
 
 ```ts
-optional as?: "p" | "span";
+as?: "p" | "span";
 ```
 
 The element to render. `"p"` by default; `"span"` for a line that sits
@@ -7281,7 +7283,7 @@ reparent out from under React.
 ##### className?
 
 ```ts
-optional className?: string;
+className?: string;
 ```
 
 ADDED to the base classes rather than replacing them — `tabular-nums`,
@@ -7308,7 +7310,7 @@ the component doc) instead of interleaving keyed separator elements.
 ##### size?
 
 ```ts
-optional size?: "sm" | "xs";
+size?: "sm" | "xs";
 ```
 
 Which of the two muted typographies the pages use. `"sm"` is
@@ -7336,7 +7338,7 @@ Options for [fetchClientConfig](#fetchclientconfig).
 ##### fetch?
 
 ```ts
-optional fetch?: typeof globalThis.fetch;
+fetch?: typeof globalThis.fetch;
 ```
 
 Fetch implementation, for tests and for a caller that supplies its own
@@ -7345,7 +7347,7 @@ credentials. Defaults to the global `fetch`.
 ##### platformUrl?
 
 ```ts
-optional platformUrl?: string;
+platformUrl?: string;
 ```
 
 The agent's base URL. **Defaults to the page's own origin and path**, which
@@ -7356,7 +7358,7 @@ relative to it.
 ##### signal?
 
 ```ts
-optional signal?: AbortSignal;
+signal?: AbortSignal;
 ```
 
 Abandons the lookup — a component that unmounts before the answer, say.
@@ -7389,7 +7391,7 @@ docs build enforces.
 ##### className?
 
 ```ts
-optional className?: string;
+className?: string;
 ```
 
 Additional CSS class names for the field's WRAPPER (label + control +
@@ -7400,7 +7402,7 @@ attributes to reach it.
 ##### hint?
 
 ```ts
-optional hint?: string;
+hint?: string;
 ```
 
 One line of guidance under the control.
@@ -7408,7 +7410,7 @@ One line of guidance under the control.
 ##### label?
 
 ```ts
-optional label?: string;
+label?: string;
 ```
 
 Visible label. Omitted leaves the control unlabelled — pass `aria-label` instead.
@@ -7463,7 +7465,7 @@ value with [isFileValue](#isfilevalue) rather than casting it.
 ##### content?
 
 ```ts
-optional content?: string;
+content?: string;
 ```
 
 The file's contents, present only when the field asked for them — see
@@ -7535,19 +7537,19 @@ Props of [Form](#form).
 ##### children?
 
 ```ts
-optional children?: ReactNode;
+children?: ReactNode;
 ```
 
 ##### className?
 
 ```ts
-optional className?: string;
+className?: string;
 ```
 
 ##### error?
 
 ```ts
-optional error?: string;
+error?: string;
 ```
 
 A failure to show above the fields. The caller owns it, because the
@@ -7582,9 +7584,9 @@ yields a number and a file field yields a [FileValue](#filevalue).
 
 ```ts
 type Inbox = {
-  close: void;
-  connected: boolean;
-  subscribe: () => void;
+  close(): void;
+  connected(): boolean;
+  subscribe(callback: () => void): () => void;
 };
 ```
 
@@ -7759,7 +7761,7 @@ One notice from the agent — what a workflow step sent with
 ##### data?
 
 ```ts
-readonly optional data?: Readonly<Record<string, unknown>>;
+readonly data?: Readonly<Record<string, unknown>>;
 ```
 
 The step's `data`, when it sent an object.
@@ -7795,11 +7797,11 @@ built-in playback plays at 16 kHz. Empty for a notice with no audio.
 
 ```ts
 type LinkedClient = {
-  clear: void;
-  id: string;
-  linked: string | undefined;
-  own: string;
-  set: void;
+  clear(): void;
+  id(): string;
+  linked(): string | undefined;
+  own(): string;
+  set(id: string | undefined): void;
 };
 ```
 
@@ -7897,7 +7899,7 @@ Options for [createLinkedClient](#createlinkedclient).
 ##### fallback?
 
 ```ts
-optional fallback?: () => string;
+fallback?: () => string;
 ```
 
 This browser's own id, used while unlinked. Default: [browserClientId](#browserclientid)
@@ -7944,7 +7946,7 @@ agent message or the streaming tail of one.
 ##### variant?
 
 ```ts
-optional variant?: MarkdownVariant;
+variant?: MarkdownVariant;
 ```
 
 Type scale. Defaults to `"default"`, the deployed agent UI's scale; pass
@@ -7982,7 +7984,7 @@ Props of [MessageList](#messagelist).
 ##### className?
 
 ```ts
-optional className?: string;
+className?: string;
 ```
 
 Additional CSS class names for the outer scroll container, appended to its
@@ -7996,7 +7998,7 @@ message.
 ##### log?
 
 ```ts
-optional log?: readonly ConversationLogEntry[];
+log?: readonly ConversationLogEntry[];
 ```
 
 A persisted transcript to show in place of the live session's items —
@@ -8058,7 +8060,7 @@ Configuration for [mountPage](#mountpage).
 ##### component?
 
 ```ts
-optional component?: ComponentType;
+component?: ComponentType;
 ```
 
 The root component, rendered instead of the generated shell.
@@ -8074,7 +8076,7 @@ templates 220-511 lines each of the same composition.
 ##### name?
 
 ```ts
-optional name?: string;
+name?: string;
 ```
 
 Page title. Set only when given, so a title the HTML shell declared is never
@@ -8083,7 +8085,7 @@ clobbered — the same rule `mountClient()`'s custom-component tier follows.
 ##### target?
 
 ```ts
-optional target?: string | HTMLElement;
+target?: string | HTMLElement;
 ```
 
 CSS selector or DOM element to render into. Defaults to `"#app"`.
@@ -8091,7 +8093,7 @@ CSS selector or DOM element to render into. Defaults to `"#app"`.
 ##### theme?
 
 ```ts
-optional theme?: ClientTheme;
+theme?: ClientTheme;
 ```
 
 Theme color overrides, read by the same tokens the voice components use.
@@ -8102,8 +8104,8 @@ Theme color overrides, read by the same tokens the voice components use.
 
 ```ts
 type PageHandle = {
-  [dispose]: void;
-  dispose: void;
+  [dispose](): void;
+  dispose(): void;
 };
 ```
 
@@ -8116,7 +8118,7 @@ Handle returned by [mountPage](#mountpage). `Disposable`, so `using` works.
 ##### \[dispose\]()
 
 ```ts
-dispose: void;
+[dispose](): void;
 ```
 
 Alias for `dispose` for use with `using`.
@@ -8156,7 +8158,7 @@ Options for [phoneE164](#phonee164).
 ##### countryCode?
 
 ```ts
-optional countryCode?: string;
+countryCode?: string;
 ```
 
 The country calling code to assume for a number typed WITHOUT one — `"1"`
@@ -8256,7 +8258,7 @@ Options for [routeFetch](#routefetch).
 ##### baseUrl?
 
 ```ts
-optional baseUrl?: string;
+baseUrl?: string;
 ```
 
 The agent's base URL. Default: the page's own directory.
@@ -8264,7 +8266,7 @@ The agent's base URL. Default: the page's own directory.
 ##### client?
 
 ```ts
-optional client?: string;
+client?: string;
 ```
 
 The client the call is about, sent as `?client=` — the route's
@@ -8274,7 +8276,7 @@ none.
 ##### headers?
 
 ```ts
-optional headers?: Readonly<Record<string, string>>;
+headers?: Readonly<Record<string, string>>;
 ```
 
 Extra request headers — an `authorization` for a route behind
@@ -8284,7 +8286,7 @@ Extra request headers — an `authorization` for a route behind
 ##### signal?
 
 ```ts
-optional signal?: AbortSignal;
+signal?: AbortSignal;
 ```
 
 Abort the request.
@@ -8318,7 +8320,7 @@ Options for one [UseRouteMutationResult.run](#run) call.
 ##### key?
 
 ```ts
-optional key?: string;
+key?: string;
 ```
 
 What [UseRouteMutationResult.busy](#busy-2) names while this write is in
@@ -8344,7 +8346,7 @@ Options for [BrowserSession.sendText](#sendtext).
 ##### connect?
 
 ```ts
-optional connect?: boolean;
+connect?: boolean;
 ```
 
 Open the session for this message if it is not up: `start()` before the
@@ -8378,17 +8380,17 @@ agent answers aloud, as if it had been spoken.
 
 ```ts
 type SessionActions = {
-  cancel: void;
-  disconnect: void;
-  end: void;
-  reset: void;
-  resetState: void;
-  restart: void;
-  resume: void;
-  sendText: void;
-  setMicMuted: void;
-  start: void;
-  toggle: void;
+  cancel(): void;
+  disconnect(): void;
+  end(): void;
+  reset(): void;
+  resetState(): void;
+  restart(): void;
+  resume(sessionId: string): void;
+  sendText(text: string, options?: SendTextOptions): void;
+  setMicMuted(muted: boolean): void;
+  start(): void;
+  toggle(): void;
 };
 ```
 
@@ -8721,7 +8723,7 @@ Props of [SessionControls](#sessioncontrols).
 ##### children?
 
 ```ts
-optional children?: ReactNode;
+children?: ReactNode;
 ```
 
 Rendered after the buttons — a count, a spacer, a status line.
@@ -8729,7 +8731,7 @@ Rendered after the buttons — a count, a spacer, a status line.
 ##### className?
 
 ```ts
-optional className?: string;
+className?: string;
 ```
 
 Additional CSS class names for the row, appended to its own layout classes.
@@ -8737,7 +8739,7 @@ Additional CSS class names for the row, appended to its own layout classes.
 ##### labels?
 
 ```ts
-optional labels?: Partial<SessionControlsLabels>;
+labels?: Partial<SessionControlsLabels>;
 ```
 
 The words this chrome has its own term for; the rest keep the defaults.
@@ -8745,7 +8747,7 @@ The words this chrome has its own term for; the rest keep the defaults.
 ##### renderButton?
 
 ```ts
-optional renderButton?: (button: SessionControlButton) => ReactNode;
+renderButton?: (button: SessionControlButton) => ReactNode;
 ```
 
 Renders one button. Absent, each is a stock [Button](#button). A chrome
@@ -8841,7 +8843,7 @@ props at all, and gives the reference page nothing to link to.
 ##### className?
 
 ```ts
-optional className?: string;
+className?: string;
 ```
 
 Additional CSS class names for the banner, appended to its own.
@@ -8874,10 +8876,10 @@ What a session reports when a SUBSYSTEM fails — the `code` of an
 ```ts
 type SessionIdentity = {
   platformUrl: string;
-  clientId: string | undefined;
-  holderId: string;
-  sessionId: string | undefined;
-  ticket: string | Promise<string | undefined> | undefined;
+  clientId(): string | undefined;
+  holderId(): string;
+  sessionId(): string | undefined;
+  ticket(): string | Promise<string | undefined> | undefined;
 };
 ```
 
@@ -9222,7 +9224,7 @@ Props of [SessionStateDot](#sessionstatedot).
 ##### className?
 
 ```ts
-optional className?: string;
+className?: string;
 ```
 
 Additional CSS class names for the wrapping `<span>`, appended to its own.
@@ -9230,7 +9232,7 @@ Additional CSS class names for the wrapping `<span>`, appended to its own.
 ##### colors?
 
 ```ts
-optional colors?: SessionStateDotColors;
+colors?: SessionStateDotColors;
 ```
 
 The dot's colour per [AgentState](#agentstate), per coarse group (`idle`, `live`,
@@ -9243,7 +9245,7 @@ amber while thinking, red on error.
 ##### dotClassName?
 
 ```ts
-optional dotClassName?: string;
+dotClassName?: string;
 ```
 
 REPLACES the dot's default size (`w-2 h-2`) rather than adding to it —
@@ -9253,7 +9255,7 @@ utilities would not have a reliable winner. The dot's shape classes stay.
 ##### labelClassName?
 
 ```ts
-optional labelClassName?: string;
+labelClassName?: string;
 ```
 
 Additional CSS class names for the label `<span>`.
@@ -9261,7 +9263,7 @@ Additional CSS class names for the label `<span>`.
 ##### labels?
 
 ```ts
-optional labels?: Partial<Readonly<Record<AgentState, string>>>;
+labels?: Partial<Readonly<Record<AgentState, string>>>;
 ```
 
 The words this chrome has a better term for. Anything not named falls back
@@ -9272,7 +9274,7 @@ as its raw value.
 ##### pulse?
 
 ```ts
-optional pulse?: boolean;
+pulse?: boolean;
 ```
 
 Whether the dot pulses while `listening` (slowly) and `thinking` (faster).
@@ -9286,9 +9288,9 @@ Defaults to `true`; a chrome whose dot glows rather than beats passes
 ```ts
 type StoredValue = {
   key: string;
-  get: string;
-  set: void;
-  subscribe: () => void;
+  get(): string;
+  set(value: string | undefined): void;
+  subscribe(listener: () => void): () => void;
 };
 ```
 
@@ -9376,7 +9378,7 @@ Options for [createStoredValue](#createstoredvalue).
 ##### initial?
 
 ```ts
-optional initial?: string;
+initial?: string;
 ```
 
 What a read answers while nothing is stored. Default `""`.
@@ -9384,7 +9386,7 @@ What a read answers while nothing is stored. Default `""`.
 ##### storage?
 
 ```ts
-optional storage?: "local" | "session";
+storage?: "local" | "session";
 ```
 
 `"local"` (the default) outlives the tab; `"session"` does not.
@@ -9499,7 +9501,7 @@ name: string;
 ##### result?
 
 ```ts
-optional result?: string;
+result?: string;
 ```
 
 ##### seq
@@ -9634,7 +9636,7 @@ Options for [useClientRuns](#useclientruns).
 ##### client?
 
 ```ts
-optional client?: string;
+client?: string;
 ```
 
 The `?client=` to send. Default: the session's client inside
@@ -9643,7 +9645,7 @@ The `?client=` to send. Default: the session's client inside
 ##### pollMs?
 
 ```ts
-optional pollMs?: number;
+pollMs?: number;
 ```
 
 Read the list again every this many ms, while mounted. Default 5000; `0` never.
@@ -9744,7 +9746,7 @@ Options for [useConversationLog](#useconversationlog).
 ##### max?
 
 ```ts
-optional max?: number;
+max?: number;
 ```
 
 Entries kept; the oldest go first. Default 300 — `localStorage` holds a few MB per origin.
@@ -9752,7 +9754,7 @@ Entries kept; the oldest go first. Default 300 — `localStorage` holds a few MB
 ##### storageKey?
 
 ```ts
-optional storageKey?: string;
+storageKey?: string;
 ```
 
 The `localStorage` key, read once on mount. Default: one per agent URL, so
@@ -9765,10 +9767,10 @@ two agents on one origin keep separate logs.
 ```ts
 type UseConversationLogResult = {
   entries: readonly ConversationLogEntry[];
-  addNote: void;
-  addSpoken: void;
-  clear: void;
-  mirror: void;
+  addNote(text: string): void;
+  addSpoken(text: string): void;
+  clear(): void;
+  mirror(event: InboxEvent): void;
 };
 ```
 
@@ -10033,7 +10035,7 @@ Options for [useDictation](#usedictation).
 ##### disabled?
 
 ```ts
-optional disabled?: boolean;
+disabled?: boolean;
 ```
 
 Refuse to START a recording — the text box is not accepting input right
@@ -10043,7 +10045,7 @@ the words said before the box went dead are not lost. Default `false`.
 ##### maxSeconds?
 
 ```ts
-optional maxSeconds?: number;
+maxSeconds?: number;
 ```
 
 The longest recording, in seconds: it stops and is transcribed by itself
@@ -10104,7 +10106,7 @@ dictation API under its key. A rejection is shown as `error`.
 ```ts
 type UseDictationResult = {
   buttonProps: {
-     aria-pressed: boolean;
+     "aria-pressed": boolean;
      disabled: boolean;
      onClick: () => void;
   };
@@ -10133,7 +10135,7 @@ What [useDictation](#usedictation) returns.
 
 ```ts
 buttonProps: {
-  aria-pressed: boolean;
+  "aria-pressed": boolean;
   disabled: boolean;
   onClick: () => void;
 };
@@ -10147,7 +10149,7 @@ transcribing. Label and style it however you like.
 ###### aria-pressed
 
 ```ts
-aria-pressed: boolean;
+"aria-pressed": boolean;
 ```
 
 ###### disabled
@@ -10261,7 +10263,7 @@ Options for [useDownloadUrl](#usedownloadurl).
 ##### api?
 
 ```ts
-optional api?: WorkflowApi;
+api?: WorkflowApi;
 ```
 
 The client to read the bytes with. Defaults to one for the page's own agent.
@@ -10287,7 +10289,7 @@ What [useDownloadUrl](#usedownloadurl) reports.
 ##### error?
 
 ```ts
-optional error?: string;
+error?: string;
 ```
 
 The read's failure, as the agent's own sentence where it gave one.
@@ -10307,7 +10309,7 @@ wants to render differently (a spinner, and nothing at all).
 ##### url?
 
 ```ts
-optional url?: string;
+url?: string;
 ```
 
 An object URL for the stored bytes, once they are here. Valid until the id
@@ -10389,7 +10391,7 @@ Options for [useInbox](#useinbox).
 ##### busy?
 
 ```ts
-optional busy?: () => boolean;
+busy?: () => boolean;
 ```
 
 Whether to refuse a notice for now (`busy`; it comes back later). Default:
@@ -10402,7 +10404,7 @@ the session is running — connecting, listening, thinking or speaking.
 ##### events?
 
 ```ts
-optional events?: boolean;
+events?: boolean;
 ```
 
 Ask for the client's live conversation (`?events=1`). Default: whether `onEvent` is set.
@@ -10410,7 +10412,7 @@ Ask for the client's live conversation (`?events=1`). Default: whether `onEvent`
 ##### onEvent?
 
 ```ts
-optional onEvent?: (event: InboxEvent) => void;
+onEvent?: (event: InboxEvent) => void;
 ```
 
 A frame of the client's live conversation — every session of this client,
@@ -10430,7 +10432,7 @@ it). Giving one asks for the feed, unless `events` says otherwise.
 ##### onNotice?
 
 ```ts
-optional onNotice?: (notice: InboxNotice) => void;
+onNotice?: (notice: InboxNotice) => void;
 ```
 
 A notice arrived whole — once per delivery, after playback has started
@@ -10449,7 +10451,7 @@ A notice arrived whole — once per delivery, after playback has started
 ##### play?
 
 ```ts
-optional play?: boolean;
+play?: boolean;
 ```
 
 Play each notice's audio (PCM16LE mono, 16 kHz) through built-in playback.
@@ -10462,7 +10464,7 @@ Default `true`.
 ```ts
 type UseInboxResult = {
   connected: boolean;
-  stopPlayback: void;
+  stopPlayback(): void;
 };
 ```
 
@@ -10513,7 +10515,7 @@ Options for [usePushToTalk](#usepushtotalk).
 ##### holdKey?
 
 ```ts
-optional holdKey?: string | false;
+holdKey?: string | false;
 ```
 
 The keyboard key that holds the turn open, as a `KeyboardEvent.code` —
@@ -10528,19 +10530,19 @@ it has focus.
 ```ts
 type UsePushToTalkResult = {
   buttonProps: {
-     aria-pressed: boolean;
+     "aria-pressed": boolean;
      disabled: boolean;
      onContextMenu: (event: {
-        preventDefault: void;
+        preventDefault(): void;
      }) => void;
      onKeyDown: (event: {
         key: string;
         repeat: boolean;
-        preventDefault: void;
+        preventDefault(): void;
      }) => void;
      onKeyUp: (event: {
         key: string;
-        preventDefault: void;
+        preventDefault(): void;
      }) => void;
      onPointerCancel: () => void;
      onPointerDown: (event: {
@@ -10567,19 +10569,19 @@ What [usePushToTalk](#usepushtotalk) returns.
 
 ```ts
 buttonProps: {
-  aria-pressed: boolean;
+  "aria-pressed": boolean;
   disabled: boolean;
   onContextMenu: (event: {
-     preventDefault: void;
+     preventDefault(): void;
   }) => void;
   onKeyDown: (event: {
      key: string;
      repeat: boolean;
-     preventDefault: void;
+     preventDefault(): void;
   }) => void;
   onKeyUp: (event: {
      key: string;
-     preventDefault: void;
+     preventDefault(): void;
   }) => void;
   onPointerCancel: () => void;
   onPointerDown: (event: {
@@ -10597,7 +10599,7 @@ like.
 ###### aria-pressed
 
 ```ts
-aria-pressed: boolean;
+"aria-pressed": boolean;
 ```
 
 ###### disabled
@@ -10610,7 +10612,7 @@ disabled: boolean;
 
 ```ts
 (event: {
-  preventDefault: void;
+  preventDefault(): void;
 }) => void
 ```
 
@@ -10620,7 +10622,7 @@ disabled: boolean;
 (event: {
   key: string;
   repeat: boolean;
-  preventDefault: void;
+  preventDefault(): void;
 }) => void
 ```
 
@@ -10629,7 +10631,7 @@ disabled: boolean;
 ```ts
 (event: {
   key: string;
-  preventDefault: void;
+  preventDefault(): void;
 }) => void
 ```
 
@@ -10727,7 +10729,7 @@ Options for [useRouteMutation](#useroutemutation).
 ##### client?
 
 ```ts
-optional client?: string;
+client?: string;
 ```
 
 The `?client=` to send. Default: the session's client
@@ -10737,7 +10739,7 @@ none on a page with no session.
 ##### onSettled?
 
 ```ts
-optional onSettled?: () => void;
+onSettled?: () => void;
 ```
 
 Called after every write settles, success or failure — a `useRoute`'s
@@ -10863,7 +10865,7 @@ Options for [useRoute](#useroute).
 ##### client?
 
 ```ts
-optional client?: string;
+client?: string;
 ```
 
 The `?client=` to send. Default: the session's client
@@ -10873,7 +10875,7 @@ none on a page with no session.
 ##### headers?
 
 ```ts
-optional headers?: Readonly<Record<string, string>>;
+headers?: Readonly<Record<string, string>>;
 ```
 
 Extra request headers, as `routeFetch`'s — an `authorization` for a route
@@ -10883,7 +10885,7 @@ re-trigger the read.
 ##### pollMs?
 
 ```ts
-optional pollMs?: number;
+pollMs?: number;
 ```
 
 Read again every this many ms, while mounted. `0` or unset: never. A
@@ -10893,7 +10895,7 @@ answers.
 ##### until?
 
 ```ts
-optional until?: (value: T) => boolean;
+until?: (value: T) => boolean;
 ```
 
 Stop polling once an answer satisfies this — a call that is over, a job
@@ -10978,9 +10980,9 @@ Read again now — after a write, say.
 
 ```ts
 type UserTurnControls = {
-  clear: void;
-  commit: void;
-  start: void;
+  clear(): void;
+  commit(): void;
+  start(): void;
 };
 ```
 
@@ -11149,7 +11151,7 @@ Options for [useTapToTalk](#usetaptotalk).
 ##### connectTimeoutMs?
 
 ```ts
-optional connectTimeoutMs?: number;
+connectTimeoutMs?: number;
 ```
 
 Give up on a connection attempt after this long, and report `failed`. Default 8000 ms.
@@ -11157,7 +11159,7 @@ Give up on a connection attempt after this long, and report `failed`. Default 80
 ##### idleHangupMs?
 
 ```ts
-optional idleHangupMs?: number;
+idleHangupMs?: number;
 ```
 
 Hang up a call that is NOT live after this long with nothing happening —
@@ -11166,7 +11168,7 @@ the device's follow-up window. Default 3000 ms.
 ##### key?
 
 ```ts
-optional key?: string | false;
+key?: string | false;
 ```
 
 The keyboard key that taps, as a `KeyboardEvent.code` — `"Space"` by
@@ -11176,7 +11178,7 @@ answers a click, Space and Enter.
 ##### thinkingHangupMs?
 
 ```ts
-optional thinkingHangupMs?: number;
+thinkingHangupMs?: number;
 ```
 
 Hang up a call that is not live when the agent has been thinking this
@@ -11189,15 +11191,15 @@ long. Default 60,000 ms — long enough for a slow tool.
 ```ts
 type UseTapToTalkResult = {
   buttonProps: {
-     aria-pressed: boolean;
+     "aria-pressed": boolean;
      onClick: () => void;
      onKeyDown: (event: {
         code: string;
-        preventDefault: void;
+        preventDefault(): void;
      }) => void;
      onKeyUp: (event: {
         code: string;
-        preventDefault: void;
+        preventDefault(): void;
      }) => void;
   };
   failed: boolean;
@@ -11223,15 +11225,15 @@ What [useTapToTalk](#usetaptotalk) returns.
 
 ```ts
 buttonProps: {
-  aria-pressed: boolean;
+  "aria-pressed": boolean;
   onClick: () => void;
   onKeyDown: (event: {
      code: string;
-     preventDefault: void;
+     preventDefault(): void;
   }) => void;
   onKeyUp: (event: {
      code: string;
-     preventDefault: void;
+     preventDefault(): void;
   }) => void;
 };
 ```
@@ -11242,7 +11244,7 @@ tap, and `aria-pressed`. Style it however you like.
 ###### aria-pressed
 
 ```ts
-aria-pressed: boolean;
+"aria-pressed": boolean;
 ```
 
 ###### onClick
@@ -11256,7 +11258,7 @@ aria-pressed: boolean;
 ```ts
 (event: {
   code: string;
-  preventDefault: void;
+  preventDefault(): void;
 }) => void
 ```
 
@@ -11265,7 +11267,7 @@ aria-pressed: boolean;
 ```ts
 (event: {
   code: string;
-  preventDefault: void;
+  preventDefault(): void;
 }) => void
 ```
 
@@ -11475,7 +11477,7 @@ Options for [useWorkflowRuns](#useworkflowruns).
 ##### api?
 
 ```ts
-optional api?: WorkflowApi;
+api?: WorkflowApi;
 ```
 
 The client to read with. Defaults to one for the page's own agent.
@@ -11483,7 +11485,7 @@ The client to read with. Defaults to one for the page's own agent.
 ##### key?
 
 ```ts
-optional key?: string;
+key?: string;
 ```
 
 Narrow to one correlation key — the `key` a run was started with.
@@ -11496,7 +11498,7 @@ scoping mechanism.
 ##### limit?
 
 ```ts
-optional limit?: number;
+limit?: number;
 ```
 
 Most runs to return, newest first. The agent clamps its own ceiling.
@@ -11504,7 +11506,7 @@ Most runs to return, newest first. The agent clamps its own ceiling.
 ##### skip?
 
 ```ts
-optional skip?: boolean;
+skip?: boolean;
 ```
 
 Skip the read entirely — for a page that does not know its workflow yet.
@@ -11590,7 +11592,7 @@ Options for [useWorkflows](#useworkflows).
 ##### api?
 
 ```ts
-optional api?: WorkflowApi;
+api?: WorkflowApi;
 ```
 
 The client to read the listing with. Defaults to one for the page's own agent.
@@ -11598,7 +11600,7 @@ The client to read the listing with. Defaults to one for the page's own agent.
 ##### skip?
 
 ```ts
-optional skip?: boolean;
+skip?: boolean;
 ```
 
 Skip the lookup entirely, reporting an empty listing that is not loading.
@@ -11697,7 +11699,7 @@ option added to one hook is a decision about the other, not a side effect.
 ##### api?
 
 ```ts
-optional api?: WorkflowApi;
+api?: WorkflowApi;
 ```
 
 The client to start runs with. Defaults to one for the page's own agent.
@@ -11705,7 +11707,7 @@ The client to start runs with. Defaults to one for the page's own agent.
 ##### intervalMs?
 
 ```ts
-optional intervalMs?: number;
+intervalMs?: number;
 ```
 
 How often the fallback poll re-reads a live run.
@@ -11713,7 +11715,7 @@ How often the fallback poll re-reads a live run.
 ##### key?
 
 ```ts
-optional key?: string;
+key?: string;
 ```
 
 Correlation key recorded with the run, for finding it again without the
@@ -11722,7 +11724,7 @@ id. Not defaulted here — see above.
 ##### parallel?
 
 ```ts
-optional parallel?: UploadParallelOption;
+parallel?: UploadParallelOption;
 ```
 
 Send the file as concurrent parts instead of in one request — on by
@@ -11756,7 +11758,7 @@ Options for [useWorkflowSubmit](#useworkflowsubmit).
 ##### api?
 
 ```ts
-optional api?: WorkflowApi;
+api?: WorkflowApi;
 ```
 
 The client to start runs with. Defaults to one for the page's own agent.
@@ -11764,7 +11766,7 @@ The client to start runs with. Defaults to one for the page's own agent.
 ##### intervalMs?
 
 ```ts
-optional intervalMs?: number;
+intervalMs?: number;
 ```
 
 How often the fallback poll re-reads a live run.
@@ -11772,7 +11774,7 @@ How often the fallback poll re-reads a live run.
 ##### key?
 
 ```ts
-optional key?: 
+key?: 
   | string
   | {
   storage?: "session" | "local";
@@ -11801,7 +11803,7 @@ key is known.
 ##### parallel?
 
 ```ts
-optional parallel?: UploadParallelOption;
+parallel?: UploadParallelOption;
 ```
 
 Send each chosen file as concurrent parts instead of in one request.
@@ -11818,7 +11820,7 @@ the default costs nothing where it would not have paid. See
 ##### recover?
 
 ```ts
-optional recover?: boolean;
+recover?: boolean;
 ```
 
 On mount, adopt the newest run this `key` already has.
@@ -11841,7 +11843,7 @@ an id the page has already lost.
 ##### wait?
 
 ```ts
-optional wait?: number;
+wait?: number;
 ```
 
 Hold the `POST` open until the run settles, up to this many ms — the
@@ -11880,7 +11882,7 @@ requires it.
 ##### client?
 
 ```ts
-optional client?: string | (() => string | undefined);
+client?: string | (() => string | undefined);
 ```
 
 The name of THIS client — a device id — sent as `?client=` on every
@@ -11916,7 +11918,7 @@ server and knows the id reads what was said. Use an unguessable id.
 ##### location?
 
 ```ts
-optional location?: string | (() => string | undefined);
+location?: string | (() => string | undefined);
 ```
 
 Where the client is — e.g. a street address or `"Portland, Oregon"` — sent
@@ -11938,7 +11940,7 @@ proxy and access logs.
 ##### onSessionId?
 
 ```ts
-optional onSessionId?: (sessionId: string) => void;
+onSessionId?: (sessionId: string) => void;
 ```
 
 Called when the server sends a session ID in the config message.
@@ -11963,7 +11965,7 @@ in proxy and server access logs — don't put them in shared URLs.
 ##### phone?
 
 ```ts
-optional phone?: string | (() => string | undefined);
+phone?: string | (() => string | undefined);
 ```
 
 The phone number of whoever owns this client — sent as `?phone=` on every
@@ -11990,7 +11992,7 @@ Base URL of the AAI platform server.
 ##### preConnectAudio?
 
 ```ts
-optional preConnectAudio?: boolean;
+preConnectAudio?: boolean;
 ```
 
 Open the microphone when the session connects, rather than once the
@@ -12006,7 +12008,7 @@ follow its own greeting might.
 ##### resumeSessionId?
 
 ```ts
-optional resumeSessionId?: string;
+resumeSessionId?: string;
 ```
 
 Session ID from a previous connection. When set, the server resumes
@@ -12017,7 +12019,7 @@ connection. Sensitive — see [onSessionId](#onsessionid).
 ##### token?
 
 ```ts
-optional token?: 
+token?: 
   | string
   | ((attempt: {
   sessionId: string | undefined;
@@ -12069,7 +12071,7 @@ mountClient({
 ##### WebSocket?
 
 ```ts
-optional WebSocket?: WebSocketConstructor;
+WebSocket?: WebSocketConstructor;
 ```
 
 WebSocket constructor override. Primarily useful for testing with a mock
@@ -12126,24 +12128,24 @@ readonly OPEN: number;
 
 ```ts
 type WorkflowApi = {
-  cancel: Promise<boolean>;
-  download: Promise<Blob>;
-  find: Promise<WorkflowRunSnapshot[]>;
-  follow: AsyncIterable<WorkflowRunSnapshot>;
-  followOutput: AsyncIterable<unknown>;
-  get: Promise<
+  cancel(runId: string, options?: WorkflowApiCallOptions): Promise<boolean>;
+  download(id: string, options?: WorkflowApiCallOptions): Promise<Blob>;
+  find(workflow: string, key: string, options?: WorkflowRunListOptions): Promise<WorkflowRunSnapshot[]>;
+  follow(runId: string, options?: WorkflowApiCallOptions): AsyncIterable<WorkflowRunSnapshot>;
+  followOutput(runId: string, options?: WorkflowFollowOutputOptions): AsyncIterable<unknown>;
+  get(runId: string, options?: WorkflowGetOptions): Promise<
      | WorkflowRunSnapshot
     | undefined>;
-  list: Promise<WorkflowSummary[]>;
-  recent: Promise<WorkflowRunSnapshot[]>;
-  start: Promise<string>;
-  startAndWait: Promise<WorkflowRunSnapshot>;
-  streamOutput: Promise<Response>;
-  upload: Promise<UploadRef>;
-  uploadInfo: Promise<UploadRecord>;
-  uploadStream: Promise<UploadRef>;
-  wake: Promise<number>;
-  watch: Promise<Response>;
+  list(options?: WorkflowApiCallOptions): Promise<WorkflowSummary[]>;
+  recent(workflow: string, options?: WorkflowRunListOptions): Promise<WorkflowRunSnapshot[]>;
+  start(workflow: string, input?: unknown, options?: WorkflowStartOptions): Promise<string>;
+  startAndWait(workflow: string, input?: unknown, options?: WorkflowStartAndWaitOptions): Promise<WorkflowRunSnapshot>;
+  streamOutput(runId: string, options?: WorkflowStreamOutputOptions): Promise<Response>;
+  upload(file: UploadBody, options?: UploadOptions): Promise<UploadRef>;
+  uploadInfo(id: string, options?: WorkflowApiCallOptions): Promise<UploadRecord>;
+  uploadStream(id: string, file: UploadBody, options?: UploadOptions): Promise<UploadRef>;
+  wake(runId: string, options?: WakeUpOptions & WorkflowApiCallOptions): Promise<number>;
+  watch(runId: string, signal?: AbortSignal): Promise<Response>;
 };
 ```
 
@@ -12695,7 +12697,7 @@ Options for [createWorkflowApi](#createworkflowapi).
 ##### baseUrl?
 
 ```ts
-optional baseUrl?: string;
+baseUrl?: string;
 ```
 
 Base URL of the agent. Defaults to the page's own origin + path, which is
@@ -12706,7 +12708,7 @@ URL, because `location` does not exist in that half of the SDK.
 ##### token?
 
 ```ts
-optional token?: string;
+token?: string;
 ```
 
 Bearer for an agent whose operator set `AAI_WORKFLOW_API_TOKEN`. A page
@@ -12736,7 +12738,7 @@ agentDef>("digest")`, `runWorkflow(agentDef, "digest", input)`).
 ##### workflows?
 
 ```ts
-readonly optional workflows?: Readonly<Record<string, AnyWorkflowDef>>;
+readonly workflows?: Readonly<Record<string, AnyWorkflowDef>>;
 ```
 
 ***
@@ -12855,7 +12857,7 @@ The agent, when the page names it
 ##### render?
 
 ```ts
-optional render?: Readonly<Record<string, WorkflowFieldRender>>;
+render?: Readonly<Record<string, WorkflowFieldRender>>;
 ```
 
 The control to draw for a property, by name, where the schema alone does
@@ -12865,7 +12867,7 @@ for that property, never a declared upload. See `WorkflowFieldKind`.
 ##### workflow?
 
 ```ts
-optional workflow?: 
+workflow?: 
   | WorkflowSummary
 | WorkflowNameOf<App>;
 ```
@@ -13128,7 +13130,7 @@ Props for [WorkflowPendingNote](#workflowpendingnote).
 ##### className?
 
 ```ts
-optional className?: string;
+className?: string;
 ```
 
 ADDED to the note's own `text-sm opacity-70` rather than replacing it.
@@ -13138,7 +13140,7 @@ a base one is not reliably the winner.
 ##### scope?
 
 ```ts
-optional scope?: WorkflowSubmissionScope;
+scope?: WorkflowSubmissionScope;
 ```
 
 Where the key that finds the run again lives, overriding what the
@@ -13153,7 +13155,7 @@ submission's own `scope`, else `"tab"`.
 ##### subject?
 
 ```ts
-optional subject?: string;
+subject?: string;
 ```
 
 What the run produces, as the noun the sentences name: `"draft"`,
@@ -13191,7 +13193,7 @@ readonly run: WorkflowRun | undefined;
 ###### scope?
 
 ```ts
-readonly optional scope?: WorkflowSubmissionScope;
+readonly scope?: WorkflowSubmissionScope;
 ```
 
 Who finds the run again — `WorkflowSubmission.scope`; the `scope` prop overrides it.
@@ -13205,7 +13207,7 @@ readonly startedHere: boolean;
 ###### upload?
 
 ```ts
-readonly optional upload?: UploadStatus;
+readonly upload?: UploadStatus;
 ```
 
 The bytes in flight — `WorkflowSubmission.upload`; a PAUSED one gets its own line.
@@ -13260,7 +13262,7 @@ Props for [WorkflowRunError](#workflowrunerror).
 ##### className?
 
 ```ts
-optional className?: string;
+className?: string;
 ```
 
 ADDED to the alert's own `text-red-600` rather than replacing it. There is
@@ -13309,7 +13311,7 @@ completed slot.
 ##### api?
 
 ```ts
-optional api?: WorkflowApi;
+api?: WorkflowApi;
 ```
 
 The workflow API client, when the page holds its own.
@@ -13317,7 +13319,7 @@ The workflow API client, when the page holds its own.
 ##### children?
 
 ```ts
-optional children?: ReactNode | ((output: O) => ReactNode);
+children?: ReactNode | ((output: O) => ReactNode);
 ```
 
 The completed body: what the run PRODUCED. A function receives the typed
@@ -13327,7 +13329,7 @@ output; a node is rendered as it is. Either appears only while
 ##### className?
 
 ```ts
-optional className?: string;
+className?: string;
 ```
 
 Additional CSS class names for the wrapping `<section>`, appended to its own.
@@ -13335,7 +13337,7 @@ Additional CSS class names for the wrapping `<section>`, appended to its own.
 ##### live?
 
 ```ts
-optional live?: ReactNode;
+live?: ReactNode;
 ```
 
 Rendered beneath the narration while the run is NOT terminal — a live
@@ -13344,7 +13346,7 @@ transcript, a partial result. Nothing once it settles.
 ##### onClear?
 
 ```ts
-optional onClear?: () => void;
+onClear?: () => void;
 ```
 
 Renders a Clear button in the header that calls this. Absent, no button.
@@ -13364,7 +13366,7 @@ The run to show. Nothing here handles `undefined` — a page renders the panel o
 ##### statusLabels?
 
 ```ts
-optional statusLabels?: Partial<Readonly<Record<WorkflowRunStatus, string>>>;
+statusLabels?: Partial<Readonly<Record<WorkflowRunStatus, string>>>;
 ```
 
 The status lines this page has a better word for — `{ running:
@@ -13828,7 +13830,7 @@ correction cannot make a run look instant, or negative.
 ##### settledAt?
 
 ```ts
-optional settledAt?: number;
+settledAt?: number;
 ```
 
 When the submission settled — the run reached a terminal status, or the
@@ -13839,7 +13841,7 @@ not start (there was no press to time from).
 ##### submittedAt?
 
 ```ts
-optional submittedAt?: number;
+submittedAt?: number;
 ```
 
 When `submit()` was called on this mount, or `undefined` before the first.
@@ -13871,7 +13873,7 @@ from it.
 ##### description?
 
 ```ts
-optional description?: string;
+description?: string;
 ```
 
 The workflow's own `description`, when it declared one.
@@ -13879,7 +13881,7 @@ The workflow's own `description`, when it declared one.
 ##### inputSchema?
 
 ```ts
-optional inputSchema?: unknown;
+inputSchema?: unknown;
 ```
 
 JSON Schema for the run input, when the workflow declared one — what a page
@@ -13897,7 +13899,7 @@ Key the workflow is declared under in `agent({ workflows })`.
 ##### outputSchema?
 
 ```ts
-optional outputSchema?: unknown;
+outputSchema?: unknown;
 ```
 
 JSON Schema for what a completed run answers with, when the workflow
@@ -13916,7 +13918,7 @@ parsed value, where that same field is always present.
 ##### uploads?
 
 ```ts
-optional uploads?: readonly string[];
+uploads?: readonly string[];
 ```
 
 Input properties that carry an upload id — see `WorkflowDef.uploads`.

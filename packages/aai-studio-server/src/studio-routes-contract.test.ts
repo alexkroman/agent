@@ -291,7 +291,10 @@ describe("workspace failure handling", () => {
     const after = (await (
       await authFetch(fetch, "/studio/projects/multi", { method: "GET" })
     ).json()) as { files: Record<string, string> };
-    expect(Object.keys(after.files).sort()).toEqual(["agent.ts", "keep.ts"]);
+    expect(Object.keys(after.files).sort((a, b) => Number(a > b) - Number(a < b))).toEqual([
+      "agent.ts",
+      "keep.ts",
+    ]);
   });
 
   test("a file write past the workspace cap is refused with the reason", async () => {

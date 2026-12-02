@@ -56,7 +56,9 @@ describe("guest route exposure", () => {
     // The `satisfies` in guest/routes.ts makes this a compile error too; assert
     // it at runtime as well, so a widened type or a `Partial<>` cannot quietly
     // turn a missing declaration back into a default.
-    expect(Object.keys(GUEST_ROUTE_EXPOSURE).sort()).toEqual(Object.keys(GUEST_ROUTES).sort());
+    expect(Object.keys(GUEST_ROUTE_EXPOSURE).sort((a, b) => Number(a > b) - Number(a < b))).toEqual(
+      Object.keys(GUEST_ROUTES).sort((a, b) => Number(a > b) - Number(a < b)),
+    );
   });
 
   test("a proxied route declares at least one method", () => {

@@ -146,7 +146,7 @@ function planGrep(files: Record<string, string>, pattern: string, opts: GrepOpti
   const pathFilter = opts.glob ? globMatcher(opts.glob) : null;
   return {
     paths: Object.keys(files)
-      .sort()
+      .sort((a, b) => Number(a > b) - Number(a < b))
       .filter((path) => !pathFilter || pathFilter(path)),
     source: matcher.source,
     flags: matcher.flags,

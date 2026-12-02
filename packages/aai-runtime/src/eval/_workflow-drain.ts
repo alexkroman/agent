@@ -64,7 +64,7 @@ export async function settleAllRuns<T>(
 ): Promise<readonly T[]> {
   const settled: T[] = [];
   const drained = new Set<string>();
-  for (;;) {
+  while (true) {
     const next = engine.records().find((record) => !drained.has(record.runId));
     if (next === undefined) return settled;
     drained.add(next.runId);

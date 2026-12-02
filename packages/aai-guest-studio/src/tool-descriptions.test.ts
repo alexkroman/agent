@@ -68,12 +68,14 @@ function declaredToolNames(): string[] {
       typecheck: async () => ({ ok: true, skipped: false }),
     },
   );
-  return Object.keys(def.tools).sort();
+  return Object.keys(def.tools).sort((a, b) => Number(a > b) - Number(a < b));
 }
 
 describe("the studio tool descriptions", () => {
   test("describe exactly the tools the agent declares", () => {
-    expect(Object.keys(ALL_DESCRIPTIONS).sort()).toEqual(declaredToolNames());
+    expect(Object.keys(ALL_DESCRIPTIONS).sort((a, b) => Number(a > b) - Number(a < b))).toEqual(
+      declaredToolNames(),
+    );
   });
 
   test("override only tools the SDK describes — an override of nothing is dead prose", () => {

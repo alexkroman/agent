@@ -68,7 +68,7 @@ describe("createDenoRunCode", () => {
     expect(args?.at(-1)).toBe("-");
     expect(args).toContain("--no-prompt");
     expect(options?.env).toEqual(denoRunCodeEnv());
-    expect(Object.keys(options?.env ?? {}).sort()).toEqual([
+    expect(Object.keys(options?.env ?? {}).sort((a, b) => Number(a > b) - Number(a < b))).toEqual([
       "DENO_DIR",
       "DENO_NO_UPDATE_CHECK",
       "NO_COLOR",

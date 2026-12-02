@@ -233,7 +233,7 @@ describe("ConversationView", () => {
     );
     const log = view.container.querySelector("[role='log']") as HTMLElement;
     expect(log).toHaveClass("ring-1");
-    expect(log).toHaveStyle({ background: "rgb(1, 2, 3)" });
+    expect(log).toHaveStyle({ backgroundColor: "rgb(1, 2, 3)" });
     expect(view.container.querySelector(".aai-scroll")).not.toBeNull();
     expect(view.container.querySelector(".p-4")).not.toBeNull();
   });

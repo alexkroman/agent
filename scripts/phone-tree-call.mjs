@@ -160,7 +160,7 @@ function leafTwiml(base, id, leaf, human) {
 /** Twilio's request signature: HMAC-SHA1 over the full URL plus the sorted POST params. */
 function twilioSignature(token, url, params) {
   const data = Object.keys(params)
-    .sort()
+    .sort((a, b) => Number(a > b) - Number(a < b))
     .reduce((acc, key) => acc + key + params[key], url);
   return createHmac("sha1", token).update(data).digest("base64");
 }
@@ -284,7 +284,7 @@ async function openTunnel(port) {
   });
   // A fresh quick tunnel's hostname takes a few seconds to resolve.
   const deadline = Date.now() + 60_000;
-  for (;;) {
+  while (true) {
     const ok = await fetch(`${url}/healthz`, { signal: AbortSignal.timeout(5000) }).then(
       (r) => r.ok,
       () => false,

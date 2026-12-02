@@ -481,7 +481,7 @@ export function fixtureDirs() {
       if (FIXTURE_DIR_SEGMENT.test(parts[i] ?? "")) dirs.add(parts.slice(0, i + 1).join("/"));
     }
   }
-  return [...dirs].sort();
+  return [...dirs].sort((a, b) => Number(a > b) - Number(a < b));
 }
 
 /**

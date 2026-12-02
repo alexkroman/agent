@@ -58,6 +58,16 @@ function overlaps(
   return !(a.checkOut <= checkIn || a.checkIn >= checkOut);
 }
 
+/** The later of two ISO dates. Not `Math.max`, which coerces a date string to `NaN`. */
+function laterDate(a: string, b: string): string {
+  return a.localeCompare(b) >= 0 ? a : b;
+}
+
+/** The earlier of two ISO dates; see {@link laterDate}. */
+function earlierDate(a: string, b: string): string {
+  return a.localeCompare(b) <= 0 ? a : b;
+}
+
 /** Is `room` free for the whole window, ignoring the booking `exclude` names? */
 function roomFree(
   state: FrozenHotelState,
@@ -222,7 +232,7 @@ export function bookRoom(state: HotelState, input: BookRoomInput): RoomBooking |
     return toolFailure(`sold out: no ${what.replaceAll("_", " ")} is free for those dates`);
   }
   const nights = daysBetween(input.checkIn, input.checkOut);
-  const extras = [...input.extras].sort();
+  const extras = [...input.extras].sort((a, b) => Number(a > b) - Number(a < b));
   const priced = computeInvoice(room.nightlyRate, nights, extras);
   const booking: RoomBooking = {
     code: mintCode("HTL", takenCodes(state)),
@@ -272,7 +282,7 @@ export const updateBooking = failable(
       return toolFailure(`sold out: no ${what.replaceAll("_", " ")} is free for those dates`);
     }
     const nights = daysBetween(input.checkIn, input.checkOut);
-    const extras = [...input.extras].sort();
+    const extras = [...input.extras].sort((a, b) => Number(a > b) - Number(a < b));
     const priced = computeInvoice(room.nightlyRate, nights, extras);
     booking.roomId = room.id;
     booking.checkIn = input.checkIn;
@@ -328,8 +338,8 @@ export function roomConflict(
   );
   if (b === undefined) return null;
   return {
-    from: a.checkIn > b.checkIn ? a.checkIn : b.checkIn,
-    to: a.checkOut < b.checkOut ? a.checkOut : b.checkOut,
+    from: laterDate(a.checkIn, b.checkIn),
+    to: earlierDate(a.checkOut, b.checkOut),
   };
 }
 
@@ -353,7 +363,7 @@ export const resolveRoomConflict = failable(
       return toolFailure("no room conflict on this booking - nothing to resolve");
     }
     const original = orFail(requireFloorPlanRoom(state, booking.roomId));
-    const start = booking.checkIn > TODAY ? booking.checkIn : TODAY;
+    const start = laterDate(booking.checkIn, TODAY);
 
     // Their `_SQL_FREE_BETTER_ROOM`: fits the party, matches smoking, same or
     // higher rate, free for the whole remaining stay, cheapest first.

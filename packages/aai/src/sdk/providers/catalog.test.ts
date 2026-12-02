@@ -40,7 +40,9 @@ describe("PROVIDER_CATALOG", () => {
   });
 
   it("keys LLM_PROVIDERS by exactly the built-in provider names", () => {
-    expect(Object.keys(LLM_PROVIDERS).sort()).toEqual([...KNOWN_LLM_PROVIDERS].sort());
+    expect(Object.keys(LLM_PROVIDERS).sort((a, b) => Number(a > b) - Number(a < b))).toEqual(
+      [...KNOWN_LLM_PROVIDERS].sort((a, b) => Number(a > b) - Number(a < b)),
+    );
     for (const [key, d] of Object.entries(LLM_PROVIDERS)) {
       expect(d.kind, String(key)).toBe(key);
       expect(d.stage, String(key)).toBe("llm");

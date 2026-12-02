@@ -52,12 +52,31 @@ class SsrfBlockedError extends Error {}
 
 /** @internal */
 export function isPrivateIp(ip: string): boolean {
-  if (bogon(ip)) return true;
+  // An address this module cannot parse is refused, never waved through.
+  const bytes = ipBytes(ip);
+  if (bytes === undefined || bogon(bytes)) return true;
   // `bogon` screens the address as written, which misses an IPv6 address that
   // NAMES an IPv4 destination through a translation prefix — see
   // {@link translatedIpv4}.
   const embedded = translatedIpv4(ip);
-  return embedded !== undefined && bogon(embedded);
+  return embedded !== undefined && isPrivateIp(embedded);
+}
+
+/**
+ * The address as the bytes `bogon` screens, or `undefined` when it will not
+ * parse.
+ *
+ * **`bogon` is only ever handed bytes, never a string.** Given a string it
+ * encodes through `compact-encoding` into ONE module-level buffer and resets
+ * that buffer only on success, so an input the encoder throws on leaves it
+ * dirty and the NEXT screen reads stale bytes — measured, `169.254.169.254`
+ * then answers "public". compact-encoding 3.7 began throwing on forms Node's
+ * `isIP` accepts (`::ffff:10.0.0.1`), which made that a reachable fail-open.
+ * Handing over a `Buffer` skips the encoder and its shared state entirely.
+ */
+function ipBytes(ip: string): Buffer | undefined {
+  const bytes = ip.includes(":") ? ipv6Bytes(ip) : dottedQuadBytes(ip);
+  return bytes === undefined ? undefined : Buffer.from(bytes);
 }
 
 /**

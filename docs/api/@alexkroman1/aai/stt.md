@@ -425,7 +425,7 @@ Options for [assemblyAIStt](#assemblyaistt).
 ##### apiKeyEnv?
 
 ```ts
-optional apiKeyEnv?: string;
+apiKeyEnv?: string;
 ```
 
 Env var holding this stage's credential, replacing the provider default.
@@ -438,7 +438,7 @@ Names a VARIABLE, not a key.
 ##### connectTimeoutMs?
 
 ```ts
-optional connectTimeoutMs?: number;
+connectTimeoutMs?: number;
 ```
 
 Deadline for one streaming connect attempt — socket open *and* the
@@ -449,7 +449,7 @@ can exceed. `0` waits indefinitely.
 ##### formatTurns?
 
 ```ts
-optional formatTurns?: boolean;
+formatTurns?: boolean;
 ```
 
 Whether the service applies punctuation, casing and inverse text
@@ -477,7 +477,7 @@ it is load-bearing rather than tidy-up.
 ##### languages?
 
 ```ts
-optional languages?: readonly string[];
+languages?: readonly string[];
 ```
 
 Languages to bias the model toward, sent as the `language_codes` connection
@@ -510,7 +510,7 @@ it reads as a mis-hearing.
 ##### maxConnectRetries?
 
 ```ts
-optional maxConnectRetries?: number;
+maxConnectRetries?: number;
 ```
 
 Extra connect attempts after a transient failure (timeout, network drop,
@@ -525,7 +525,7 @@ note in `sdk/constants.ts`.
 ##### maxTurnSilenceMs?
 
 ```ts
-optional maxTurnSilenceMs?: number;
+maxTurnSilenceMs?: number;
 ```
 
 Maximum silence (ms) before the service force-ends a turn regardless of
@@ -539,7 +539,7 @@ addresses, and keep it above [minTurnSilenceMs](#minturnsilencems).
 ##### minTurnSilenceMs?
 
 ```ts
-optional minTurnSilenceMs?: number;
+minTurnSilenceMs?: number;
 ```
 
 Silence (ms) before the service runs its end-of-turn check, sent as the
@@ -560,7 +560,7 @@ usually reached for in order to prevent.
 ##### model?
 
 ```ts
-optional model?: 
+model?: 
   | string & {
 }
   | "universal-3-5-pro";
@@ -572,7 +572,7 @@ Pro Real-Time). Arbitrary strings are forwarded to the SDK unchanged.
 ##### region?
 
 ```ts
-optional region?: "us" | "eu";
+region?: "us" | "eu";
 ```
 
 EU data-residency — routes both streaming and sync transcription to
@@ -583,7 +583,7 @@ endpoints reject. Defaults to `"us"`.
 ##### streamingUrl?
 
 ```ts
-optional streamingUrl?: string;
+streamingUrl?: string;
 ```
 
 Streaming WebSocket endpoint override, sent as the SDK's
@@ -600,7 +600,7 @@ A/B measurement against the default host; leave unset in production.
 ##### vadThreshold?
 
 ```ts
-optional vadThreshold?: number;
+vadThreshold?: number;
 ```
 
 Confidence (0-1) the service's voice-activity detector needs before a frame
@@ -624,7 +624,7 @@ on a live run before shipping a low value.
 ##### voiceFocus?
 
 ```ts
-optional voiceFocus?: 
+voiceFocus?: 
   | string & {
 }
   | "off"
@@ -639,7 +639,7 @@ close-mic / phone audio. Set to `""` (or `"off"`) to disable.
 ##### voiceFocusThreshold?
 
 ```ts
-optional voiceFocusThreshold?: number;
+voiceFocusThreshold?: number;
 ```
 
 How aggressively Voice Focus suppresses background audio, sent as the
@@ -673,7 +673,7 @@ Options for [deepgramStt](#deepgramstt).
 ##### apiKeyEnv?
 
 ```ts
-optional apiKeyEnv?: string;
+apiKeyEnv?: string;
 ```
 
 Env var holding this stage's credential, replacing the provider default.
@@ -686,7 +686,7 @@ Names a VARIABLE, not a key.
 ##### endpointing?
 
 ```ts
-optional endpointing?: number;
+endpointing?: number;
 ```
 
 Deepgram endpointing window (ms of trailing silence before a `final` is
@@ -698,7 +698,7 @@ one request across turns.
 ##### language?
 
 ```ts
-optional language?: string;
+language?: string;
 ```
 
 BCP-47 language code for transcription. Examples: `"en"`, `"es"`, `"fr"`,
@@ -718,7 +718,7 @@ multilingual support is selected by naming a multilingual `model`.
 ##### model?
 
 ```ts
-optional model?: 
+model?: 
   | string & {
 }
   | "nova-3"
@@ -745,7 +745,7 @@ Options for [elevenLabsStt](#elevenlabsstt).
 ##### apiKeyEnv?
 
 ```ts
-optional apiKeyEnv?: string;
+apiKeyEnv?: string;
 ```
 
 Env var holding this stage's credential, replacing the provider default.
@@ -758,7 +758,7 @@ Names a VARIABLE, not a key.
 ##### language?
 
 ```ts
-optional language?: string;
+language?: string;
 ```
 
 BCP-47 language code hint. Passing one reduces ambiguity for short
@@ -773,7 +773,7 @@ monolingual.
 ##### model?
 
 ```ts
-optional model?: string;
+model?: string;
 ```
 
 Streaming speech model. Defaults to `"scribe_v2_realtime"`. Any
@@ -797,7 +797,7 @@ Options for [sonioxStt](#sonioxstt).
 ##### apiKeyEnv?
 
 ```ts
-optional apiKeyEnv?: string;
+apiKeyEnv?: string;
 ```
 
 Env var holding this stage's credential, replacing the provider default.
@@ -810,7 +810,7 @@ Names a VARIABLE, not a key.
 ##### languages?
 
 ```ts
-optional languages?: readonly string[];
+languages?: readonly string[];
 ```
 
 Language codes (ISO 639-1) that bias decoding toward the expected
@@ -825,7 +825,7 @@ monolingual, or the handful you expect on one that is not.
 ##### model?
 
 ```ts
-optional model?: string;
+model?: string;
 ```
 
 Streaming model. Defaults to `"stt-rt-v3"`. Any string is forwarded

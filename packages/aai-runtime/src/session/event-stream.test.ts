@@ -45,7 +45,7 @@ describe("session event stream — recording", () => {
     // nothing at all.
     const ids = Array.from({ length: 50 }, () => stream.append(SID, { type: "speech.started" }))
       .map((e) => e.meta.id)
-      .sort();
+      .sort((a, b) => Number(a > b) - Number(a < b));
     expect(new Set(ids).size).toBe(50);
     // Strictly increasing within the process, which is what monotonic buys.
     expect([...ids]).toEqual(ids);

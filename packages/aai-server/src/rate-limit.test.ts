@@ -205,12 +205,14 @@ describe("createPgAgentRateLimiters", () => {
    */
   test("answers EVERY RateLimiter option the orchestrator reads", () => {
     const source = readFileSync(new URL("./orchestrator.ts", import.meta.url), "utf8");
-    const options = [...source.matchAll(/^\s{2}(\w+)\?: RateLimiter;$/gm)].map((m) => m[1]);
+    const options = [...source.matchAll(/^\s{2}(\w+)\?: RateLimiter;$/gm)].map((m) => String(m[1]));
     // A scan whose whole output is a list prints the same pass when it matches
     // nothing; three is what the surface has today and the floor under a rename.
     expect(options.length).toBeGreaterThanOrEqual(3);
     const answered = Object.keys(createPgAgentRateLimiters(fakeRateLimitDb({ now: 0 }).exec));
-    expect([...options].sort()).toEqual([...answered].sort());
+    expect([...options].sort((a, b) => Number(a > b) - Number(a < b))).toEqual(
+      [...answered].sort((a, b) => Number(a > b) - Number(a < b)),
+    );
   });
 });
 

@@ -89,7 +89,7 @@ function drainingGuest(answer: () => Response = () => new Response("{}", { statu
       };
       if (signal?.aborted) onAbort();
       else signal?.addEventListener("abort", onAbort, { once: true });
-      for (;;) {
+      while (true) {
         const { done } = await reader.read();
         if (abortReason !== undefined) throw abortReason;
         if (done) break;
@@ -115,7 +115,7 @@ function digestingGuest(answerAfterMs: number) {
     const body = init?.body;
     if (body instanceof ReadableStream) {
       const reader = body.getReader();
-      for (;;) {
+      while (true) {
         const { done } = await reader.read();
         if (done) break;
       }
@@ -399,7 +399,7 @@ describe("the other two bounds are unchanged", () => {
  */
 describe("NEVER_FORWARDED", () => {
   test("is exactly the hop-by-hop set plus the three credential-bearing headers", () => {
-    expect([...NEVER_FORWARDED].sort()).toEqual(
+    expect([...NEVER_FORWARDED].sort((a, b) => Number(a > b) - Number(a < b))).toEqual(
       [
         "authorization",
         "connection",
@@ -414,7 +414,7 @@ describe("NEVER_FORWARDED", () => {
         "trailer",
         "transfer-encoding",
         "upgrade",
-      ].sort(),
+      ].sort((a, b) => Number(a > b) - Number(a < b)),
     );
   });
 
@@ -431,11 +431,9 @@ describe("NEVER_FORWARDED", () => {
       "stripe-signature": "t=1,v1=deadbeef",
       "x-hub-signature-256": "sha256=abc",
     });
-    expect([...passThroughHeaders(fromSender).keys()].sort()).toEqual([
-      "content-type",
-      "stripe-signature",
-      "x-hub-signature-256",
-    ]);
+    expect(
+      [...passThroughHeaders(fromSender).keys()].sort((a, b) => Number(a > b) - Number(a < b)),
+    ).toEqual(["content-type", "stripe-signature", "x-hub-signature-256"]);
   });
 
   test("strips the credential set and every x-forwarded-*", () => {

@@ -2564,7 +2564,7 @@ moment the caller meant.
 ##### retryAfterNamed?
 
 ```ts
-readonly optional retryAfterNamed?: boolean;
+readonly retryAfterNamed?: boolean;
 ```
 
 Whether the thrower NAMED the delay, or [retryAfter](#retryafter) is the
@@ -2651,9 +2651,7 @@ new PlaceCallError(message: string, init: {
 
 ###### Overrides
 
-```ts
-Error.constructor
-```
+`Error.constructor`
 
 #### Properties
 
@@ -2681,9 +2679,7 @@ readonly name: "PlaceCallError" = "PlaceCallError";
 
 ###### Overrides
 
-```ts
-Error.name
-```
+`Error.name`
 
 ##### retryable
 
@@ -2787,9 +2783,7 @@ new StepGenerateError(message: string, options: {
 
 ###### Overrides
 
-```ts
-Error.constructor
-```
+`Error.constructor`
 
 #### Properties
 
@@ -2871,9 +2865,7 @@ new StepTransportError(url: string, options: {
 
 ###### Overrides
 
-```ts
-Error.constructor
-```
+`Error.constructor`
 
 #### Properties
 
@@ -2940,9 +2932,7 @@ new TranscribeError(message: string, init: {
 
 ###### Overrides
 
-```ts
-Error.constructor
-```
+`Error.constructor`
 
 #### Properties
 
@@ -3005,9 +2995,7 @@ new UnsupportedRecordingError(message: string): UnsupportedRecordingError;
 
 ###### Overrides
 
-```ts
-Error.constructor
-```
+`Error.constructor`
 
 ***
 
@@ -3052,9 +3040,7 @@ new UploadIncompleteError(message: string, stored: number): UploadIncompleteErro
 
 ###### Overrides
 
-```ts
-Error.constructor
-```
+`Error.constructor`
 
 #### Properties
 
@@ -3112,7 +3098,7 @@ The carrier the call was placed through.
 ##### credentials?
 
 ```ts
-optional credentials?: PlaceCallCredentials;
+credentials?: PlaceCallCredentials;
 ```
 
 Explicit credentials; the step env otherwise.
@@ -3120,7 +3106,7 @@ Explicit credentials; the step env otherwise.
 ##### signal?
 
 ```ts
-optional signal?: AbortSignal;
+signal?: AbortSignal;
 ```
 
 ***
@@ -3145,7 +3131,7 @@ One thing to tell a client.
 ##### audio?
 
 ```ts
-optional audio?: Uint8Array;
+audio?: Uint8Array;
 ```
 
 Bytes sent after the header as binary frames — audio the client plays, most
@@ -3154,7 +3140,7 @@ often (`stepSpeak`'s `pcm`, at a rate the client expects).
 ##### data?
 
 ```ts
-optional data?: unknown;
+data?: unknown;
 ```
 
 Anything JSON-serializable the client reads alongside `event`.
@@ -3430,7 +3416,7 @@ The agent's env — `ctx.env` in a tool, the published agent env in a step.
 ##### signal?
 
 ```ts
-optional signal?: AbortSignal;
+signal?: AbortSignal;
 ```
 
 Aborted when the caller goes away — the tool call, the request, or (in a
@@ -3444,7 +3430,7 @@ step) the run being cancelled. Absent where nothing can cancel.
 type MultipartBody = {
   body: Uint8Array;
   headers: {
-     Content-Type: string;
+     "Content-Type": string;
   };
 };
 ```
@@ -3467,7 +3453,7 @@ The whole encoded body.
 
 ```ts
 headers: {
-  Content-Type: string;
+  "Content-Type": string;
 };
 ```
 
@@ -3476,7 +3462,7 @@ The `Content-Type` naming the boundary — spread into `headers`.
 ###### Content-Type
 
 ```ts
-Content-Type: string;
+"Content-Type": string;
 ```
 
 ***
@@ -3519,7 +3505,7 @@ it, not the one it is.
 ##### filename?
 
 ```ts
-optional filename?: string;
+filename?: string;
 ```
 
 Filename to declare. Omitted makes this an ordinary field rather than a file.
@@ -3535,7 +3521,7 @@ The form field name the endpoint reads.
 ##### type?
 
 ```ts
-optional type?: string;
+type?: string;
 ```
 
 Content type of the part. Defaults to `application/octet-stream` for a file.
@@ -3566,7 +3552,7 @@ who will one day repeat it beside samples that are neither.
 ##### bitsPerSample?
 
 ```ts
-optional bitsPerSample?: number;
+bitsPerSample?: number;
 ```
 
 Bits per sample. Defaults to `16`, and must be a multiple of 8.
@@ -3578,7 +3564,7 @@ never touched.
 ##### channels?
 
 ```ts
-optional channels?: number;
+channels?: number;
 ```
 
 Interleaved channel count. Defaults to `1` — mono, which speech is.
@@ -3656,7 +3642,7 @@ What [stepPlaceCall](#stepplacecall) takes.
 ##### agentUrl?
 
 ```ts
-optional agentUrl?: string;
+agentUrl?: string;
 ```
 
 The PUBLIC base URL of the agent that answers — `https://…` or `wss://…`,
@@ -3672,7 +3658,7 @@ have a DIFFERENT agent answer.
 ##### brief?
 
 ```ts
-optional brief?: CallBrief;
+brief?: CallBrief;
 ```
 
 The call's BRIEF — the app's own call id and the task prompt — signed
@@ -3685,7 +3671,7 @@ prompt is at most `MAX_CALL_BRIEF_PROMPT_CHARS`.
 ##### briefSecretEnv?
 
 ```ts
-optional briefSecretEnv?: string;
+briefSecretEnv?: string;
 ```
 
 The step-env variable holding the secret `brief` is signed with. Default
@@ -3704,7 +3690,7 @@ The carrier that dials. `"twilio"` only, for now — see the module doc.
 ##### credentials?
 
 ```ts
-optional credentials?: PlaceCallCredentials;
+credentials?: PlaceCallCredentials;
 ```
 
 Explicit credentials; the step env otherwise.
@@ -3720,7 +3706,7 @@ The caller id: a number on the Twilio account, E.164.
 ##### parameters?
 
 ```ts
-optional parameters?: Readonly<Record<string, string>>;
+parameters?: Readonly<Record<string, string>>;
 ```
 
 Custom parameters for the answering session, each a TwiML `<Parameter>`,
@@ -3731,7 +3717,7 @@ in `sessionContext`.
 ##### ringTimeoutS?
 
 ```ts
-optional ringTimeoutS?: number;
+ringTimeoutS?: number;
 ```
 
 How long it rings before `no-answer`, in seconds. Default `DEFAULT_CALL_RING_TIMEOUT_S`.
@@ -3739,13 +3725,13 @@ How long it rings before `no-answer`, in seconds. Default `DEFAULT_CALL_RING_TIM
 ##### signal?
 
 ```ts
-optional signal?: AbortSignal;
+signal?: AbortSignal;
 ```
 
 ##### timeLimitS?
 
 ```ts
-optional timeLimitS?: number;
+timeLimitS?: number;
 ```
 
 Hard cap on the connected call, in seconds. Default `DEFAULT_CALL_TIME_LIMIT_S`.
@@ -3829,7 +3815,7 @@ thing here.
 ##### end?
 
 ```ts
-optional end?: number;
+end?: number;
 ```
 
 One past the last byte to read. Defaults to the end of the file.
@@ -3837,7 +3823,7 @@ One past the last byte to read. Defaults to the end of the file.
 ##### start?
 
 ```ts
-optional start?: number;
+start?: number;
 ```
 
 First byte to read. Defaults to 0.
@@ -3866,6 +3852,14 @@ type SayFailureOnClientOptions<I> = Pick<StepSayOnClientOptions,
 
 Options for [sayFailureOnClient](#sayfailureonclient).
 
+#### Type Parameters
+
+##### I
+
+`I`
+
+The workflow's parsed input.
+
 #### Type Declaration
 
 ##### clientId
@@ -3880,7 +3874,7 @@ for a run started without one (a page, not a speaker).
 ##### data?
 
 ```ts
-optional data?: 
+data?: 
   | Record<string, unknown>
   | ((input: I) => Record<string, unknown>);
 ```
@@ -3891,7 +3885,7 @@ and `said` on top of that (by `stepSayOnClient`).
 ##### maxAttempts?
 
 ```ts
-optional maxAttempts?: number;
+maxAttempts?: number;
 ```
 
 The hook step's attempt budget. Defaults to
@@ -3906,14 +3900,6 @@ The hook step's attempt budget. Defaults to
 What to say. `reason` is `spokenErrorReason(error)` — the first sentence,
 credentials redacted, URLs out — which is what to put in a sentence a
 person hears; `error` is there for a branch on its type.
-
-#### Type Parameters
-
-##### I
-
-`I`
-
-The workflow's parsed input.
 
 ***
 
@@ -3974,7 +3960,7 @@ What [stepSpeak](#stepspeak) accepts.
 ##### apiKeyEnv?
 
 ```ts
-optional apiKeyEnv?: string;
+apiKeyEnv?: string;
 ```
 
 Env var holding the credential, replacing `ASSEMBLYAI_API_KEY`.
@@ -3985,7 +3971,7 @@ keeps, so nothing here can end up in a journaled step argument.
 ##### language?
 
 ```ts
-optional language?: string;
+language?: string;
 ```
 
 Spoken language as an ISO 639-1 code (`"en"`, `"fr"`, `"de"`, `"es"`,
@@ -3995,7 +3981,7 @@ voice — set it only alongside a voice that speaks it.
 ##### sampleRate?
 
 ```ts
-optional sampleRate?: number;
+sampleRate?: number;
 ```
 
 Samples per second to synthesize at. Defaults to
@@ -4007,7 +3993,7 @@ anyway (a phone line is 8 kHz), since the file scales linearly with it.
 ##### signal?
 
 ```ts
-optional signal?: AbortSignal;
+signal?: AbortSignal;
 ```
 
 Abort the synthesis. Combined with `STEP_SPEAK_TIMEOUT_MS` rather
@@ -4016,7 +4002,7 @@ than replacing it, so a caller passing one still cannot hang forever.
 ##### voice?
 
 ```ts
-optional voice?: string;
+voice?: string;
 ```
 
 Voice id, e.g. `"aai-jane"`, `"aai-michael"`, `"aai-vera"`. Defaults to
@@ -4109,7 +4095,7 @@ Options for [stepClientTranscript](#stepclienttranscript).
 ##### afterEventIndex?
 
 ```ts
-optional afterEventIndex?: {
+afterEventIndex?: {
   index: number;
   sessionId: string;
 };
@@ -4135,7 +4121,7 @@ sessionId: string;
 ##### since?
 
 ```ts
-optional since?: number;
+since?: number;
 ```
 
 Epoch ms: only sessions active, and events recorded, at or after it.
@@ -4171,7 +4157,7 @@ file becomes bytes.
 ##### body?
 
 ```ts
-optional body?: Uint8Array | string | AsyncIterable<Uint8Array>;
+body?: Uint8Array | string | AsyncIterable<Uint8Array>;
 ```
 
 The request body: bytes, a string, or an async iterable of chunks.
@@ -4189,7 +4175,7 @@ re-reads the upload from the start.
 ##### headers?
 
 ```ts
-optional headers?: Record<string, string>;
+headers?: Record<string, string>;
 ```
 
 Plain record, not a `Headers` — see the type's own doc for why.
@@ -4197,13 +4183,13 @@ Plain record, not a `Headers` — see the type's own doc for why.
 ##### method?
 
 ```ts
-optional method?: string;
+method?: string;
 ```
 
 ##### signal?
 
 ```ts
-optional signal?: AbortSignal;
+signal?: AbortSignal;
 ```
 
 ***
@@ -4220,6 +4206,12 @@ type StepGenerateJsonOptions<S extends StandardSchemaV1> = StepGenerateOptions &
 
 Options for [stepGenerateJson](#stepgeneratejson): [StepGenerateOptions](#stepgenerateoptions) plus the shape.
 
+#### Type Parameters
+
+##### S
+
+`S` *extends* [`StandardSchemaV1`](index.md#standardschemav1)
+
 #### Type Declaration
 
 ##### schema
@@ -4233,12 +4225,6 @@ The shape the reply must satisfy — any
 default. Its OUTPUT type is what this call returns, so a schema that
 coerces (dropping the elements a model got wrong, say) is a supported and
 often better answer than one that rejects the whole reply.
-
-#### Type Parameters
-
-##### S
-
-`S` *extends* [`StandardSchemaV1`](index.md#standardschemav1)
 
 ***
 
@@ -4266,7 +4252,7 @@ Options for [stepGenerate](#stepgenerate).
 ##### apiKeyEnv?
 
 ```ts
-optional apiKeyEnv?: string;
+apiKeyEnv?: string;
 ```
 
 Env key holding the AssemblyAI API key. Defaults to `ASSEMBLYAI_API_KEY`
@@ -4275,7 +4261,7 @@ Env key holding the AssemblyAI API key. Defaults to `ASSEMBLYAI_API_KEY`
 ##### gatewayUrl?
 
 ```ts
-optional gatewayUrl?: string;
+gatewayUrl?: string;
 ```
 
 Gateway base URL, including the version path — e.g.
@@ -4284,7 +4270,7 @@ Gateway base URL, including the version path — e.g.
 ##### maxTokens?
 
 ```ts
-optional maxTokens?: number;
+maxTokens?: number;
 ```
 
 Cap on the reply, forwarded only when set.
@@ -4292,7 +4278,7 @@ Cap on the reply, forwarded only when set.
 ##### model?
 
 ```ts
-optional model?: string;
+model?: string;
 ```
 
 Gateway model id. Defaults to `ASSEMBLYAI_LLM_DEFAULT_MODEL`, the same one
@@ -4302,7 +4288,7 @@ silently run on different models.
 ##### responseSchema?
 
 ```ts
-optional responseSchema?: Record<string, unknown>;
+responseSchema?: Record<string, unknown>;
 ```
 
 A JSON Schema the reply must match, sent as the gateway's `response_format`
@@ -4314,7 +4300,7 @@ Gemini and Claude models, not on gpt-oss.
 ##### system?
 
 ```ts
-optional system?: string;
+system?: string;
 ```
 
 The system instruction. Omitted entirely when unset, rather than sent
@@ -4323,7 +4309,7 @@ empty — an empty system message is a message the model still reads.
 ##### temperature?
 
 ```ts
-optional temperature?: number;
+temperature?: number;
 ```
 
 Sampling temperature, forwarded only when set. Left to the model's own
@@ -4332,7 +4318,7 @@ default otherwise, which is what an unset knob should mean.
 ##### timeoutMs?
 
 ```ts
-optional timeoutMs?: number;
+timeoutMs?: number;
 ```
 
 Request deadline in milliseconds. Defaults to 60s.
@@ -4414,7 +4400,7 @@ The step's own name, as `ctx.step` was given it.
 ##### signal?
 
 ```ts
-readonly optional signal?: AbortSignal;
+readonly signal?: AbortSignal;
 ```
 
 Aborted when this delivery stops — the run was cancelled, or the delivery
@@ -4442,7 +4428,7 @@ Options for [stepNotifyClient](#stepnotifyclient).
 ##### ackTimeoutMs?
 
 ```ts
-optional ackTimeoutMs?: number;
+ackTimeoutMs?: number;
 ```
 
 How long to wait for the ack once the notice is sent. It covers the client
@@ -4452,7 +4438,7 @@ whole playback. Default `DEFAULT_CLIENT_ACK_TIMEOUT_MS`.
 ##### retryAfterMs?
 
 ```ts
-optional retryAfterMs?: number;
+retryAfterMs?: number;
 ```
 
 When the next attempt runs after the client was unreachable. Default
@@ -4461,7 +4447,7 @@ When the next attempt runs after the client was unreachable. Default
 ##### signal?
 
 ```ts
-optional signal?: AbortSignal;
+signal?: AbortSignal;
 ```
 
 ***
@@ -4528,7 +4514,7 @@ before `maxMs` (plus the last check's own time).
 ##### signal?
 
 ```ts
-optional signal?: AbortSignal;
+signal?: AbortSignal;
 ```
 
 Stop waiting when this aborts — the abort's reason is thrown. Defaults to
@@ -4562,7 +4548,7 @@ Options for [stepSayOnClient](#stepsayonclient).
 ##### ackTimeoutMs?
 
 ```ts
-optional ackTimeoutMs?: number;
+ackTimeoutMs?: number;
 ```
 
 How long to wait for the device's ack — see `stepNotifyClient`.
@@ -4570,7 +4556,7 @@ How long to wait for the device's ack — see `stepNotifyClient`.
 ##### data?
 
 ```ts
-optional data?: Record<string, unknown>;
+data?: Record<string, unknown>;
 ```
 
 Anything JSON-serializable the device reads alongside `event`. `said` is
@@ -4597,7 +4583,7 @@ characters.
 ##### language?
 
 ```ts
-optional language?: string;
+language?: string;
 ```
 
 Spoken language, as `stepSpeak` takes it.
@@ -4605,7 +4591,7 @@ Spoken language, as `stepSpeak` takes it.
 ##### retryAfterMs?
 
 ```ts
-optional retryAfterMs?: number;
+retryAfterMs?: number;
 ```
 
 When the step's next attempt runs after the device was unreachable.
@@ -4613,7 +4599,7 @@ When the step's next attempt runs after the device was unreachable.
 ##### sampleRate?
 
 ```ts
-optional sampleRate?: number;
+sampleRate?: number;
 ```
 
 Samples per second to synthesize at. Defaults to the agent's
@@ -4622,7 +4608,7 @@ Samples per second to synthesize at. Defaults to the agent's
 ##### signal?
 
 ```ts
-optional signal?: AbortSignal;
+signal?: AbortSignal;
 ```
 
 Abort the synthesis and the delivery.
@@ -4638,7 +4624,7 @@ What to say. Also sent as `data.said`.
 ##### voice?
 
 ```ts
-optional voice?: string;
+voice?: string;
 ```
 
 Voice id, as `stepSpeak` takes it.
@@ -4663,7 +4649,7 @@ Options for [stepTextOwner](#steptextowner).
 ##### links?
 
 ```ts
-optional links?: "keep" | "strip";
+links?: "keep" | "strip";
 ```
 
 `"strip"` leaves every link out, for a key Textbelt has not yet allowed
@@ -4672,7 +4658,7 @@ links. Defaults to the agent env's `TEXTBELT_LINKS`, as `text_me` reads it.
 ##### phone?
 
 ```ts
-optional phone?: string;
+phone?: string;
 ```
 
 The number the client CLAIMED (`sessionClientPhone(ctx)`, carried in the
@@ -4709,8 +4695,8 @@ shown to anyone but the owner.
 
 ```ts
 type TranscribeDurablyHost = {
-  poll: Promise<PollResult<T>>;
-  step: Promise<T>;
+  poll<T>(name: string, check: () => T | Promise<T>, options: PollOptions<T>): Promise<PollResult<T>>;
+  step<T>(name: string, fn: () => T | Promise<T>, options?: StepOptions): Promise<T>;
 };
 ```
 
@@ -4816,7 +4802,7 @@ What [transcribeUploadDurably](#transcribeuploaddurably) accepts.
 ##### apiKeyEnv?
 
 ```ts
-optional apiKeyEnv?: string;
+apiKeyEnv?: string;
 ```
 
 Env var holding the credential, replacing `ASSEMBLYAI_API_KEY`. Passed to every call.
@@ -4824,7 +4810,7 @@ Env var holding the credential, replacing `ASSEMBLYAI_API_KEY`. Passed to every 
 ##### everyMs?
 
 ```ts
-optional everyMs?: number;
+everyMs?: number;
 ```
 
 Durable wait between polls, in milliseconds. Defaults to [TRANSCRIBE\_POLL\_EVERY\_MS](#transcribe_poll_every_ms).
@@ -4832,7 +4818,7 @@ Durable wait between polls, in milliseconds. Defaults to [TRANSCRIBE\_POLL\_EVER
 ##### maxAttempts?
 
 ```ts
-optional maxAttempts?: number;
+maxAttempts?: number;
 ```
 
 The UPLOAD step's attempt budget. The submit and poll steps keep the
@@ -4842,7 +4828,7 @@ call here whose cost is the file.
 ##### maxMs?
 
 ```ts
-optional maxMs?: number;
+maxMs?: number;
 ```
 
 The polling budget, in milliseconds. Defaults to [TRANSCRIBE\_POLL\_MAX\_MS](#transcribe_poll_max_ms).
@@ -4853,7 +4839,7 @@ module doc.
 ##### maxWaits?
 
 ```ts
-optional maxWaits?: number;
+maxWaits?: number;
 ```
 
 Every step's `StepOptions.maxWaits`: how many dated `Retry-After`s the
@@ -4864,7 +4850,7 @@ because a rate limit met by a fan-out lands on whichever leg is in flight.
 ##### models?
 
 ```ts
-optional models?: readonly string[];
+models?: readonly string[];
 ```
 
 Models to ask for. `stepTranscribeSubmit`'s own option, passed through.
@@ -4872,7 +4858,7 @@ Models to ask for. `stepTranscribeSubmit`'s own option, passed through.
 ##### params?
 
 ```ts
-optional params?: Record<string, unknown>;
+params?: Record<string, unknown>;
 ```
 
 Extra fields for the create-job body, VERBATIM — `speaker_labels`,
@@ -4928,7 +4914,7 @@ Options every call in this family accepts.
 ##### apiKeyEnv?
 
 ```ts
-optional apiKeyEnv?: string;
+apiKeyEnv?: string;
 ```
 
 Env var holding the credential, replacing `ASSEMBLYAI_API_KEY`.
@@ -4939,7 +4925,7 @@ keeps, so nothing here can end up in a journaled step argument.
 ##### signal?
 
 ```ts
-optional signal?: AbortSignal;
+signal?: AbortSignal;
 ```
 
 Abort the request. Combined with the deadline rather than replacing it, so
@@ -4948,7 +4934,7 @@ a caller passing one still cannot hang forever.
 ##### timeoutMs?
 
 ```ts
-optional timeoutMs?: number;
+timeoutMs?: number;
 ```
 
 Deadline for this one request. Defaults to `TRANSCRIBE_TIMEOUT_MS`.
@@ -4973,7 +4959,7 @@ What [stepTranscribeSubmit](#steptranscribesubmit) accepts.
 ##### models?
 
 ```ts
-optional models?: readonly string[];
+models?: readonly string[];
 ```
 
 Models to ask for. Defaults to [TRANSCRIBE\_MODELS](#transcribe_models).
@@ -4981,7 +4967,7 @@ Models to ask for. Defaults to [TRANSCRIBE\_MODELS](#transcribe_models).
 ##### params?
 
 ```ts
-optional params?: Record<string, unknown>;
+params?: Record<string, unknown>;
 ```
 
 Extra fields merged into the create-job body, VERBATIM.
@@ -5018,7 +5004,7 @@ What [stepTranscribeSync](#steptranscribesync) accepts.
 ##### filename?
 
 ```ts
-optional filename?: string;
+filename?: string;
 ```
 
 Filename to declare in the multipart part. Defaults to `"audio.wav"`.
@@ -5030,7 +5016,7 @@ part's index — rather than for routing.
 ##### label?
 
 ```ts
-optional label?: string;
+label?: string;
 ```
 
 How this piece is named in a failure message. Defaults to `filename`.
@@ -5041,7 +5027,7 @@ segment numbers rather than filenames.
 ##### model?
 
 ```ts
-optional model?: string;
+model?: string;
 ```
 
 Model to route to. Defaults to [TRANSCRIBE\_SYNC\_MODEL](#transcribe_sync_model).
@@ -5054,7 +5040,7 @@ different names for.
 ##### type?
 
 ```ts
-optional type?: string;
+type?: string;
 ```
 
 Content type of the part. Defaults to `"audio/wav"`.
@@ -5231,7 +5217,7 @@ Filename the uploader gave, or `""` when it named none.
 ##### ranges?
 
 ```ts
-optional ranges?: readonly UploadRange[];
+ranges?: readonly UploadRange[];
 ```
 
 Which windows have LANDED, for an unfinished upload that arrived as parts.
@@ -5423,7 +5409,7 @@ Options for [stepWriteUpload](#stepwriteupload).
 ##### name?
 
 ```ts
-optional name?: string;
+name?: string;
 ```
 
 Filename to store, e.g. `"summary.wav"`.
@@ -5435,7 +5421,7 @@ download link and the string a person sees instead of an opaque id.
 ##### type?
 
 ```ts
-optional type?: string;
+type?: string;
 ```
 
 MIME type to store, e.g. `"audio/wav"`.

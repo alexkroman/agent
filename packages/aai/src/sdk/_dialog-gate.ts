@@ -122,7 +122,7 @@ export function compileDialogGate(
   for (const state of allowed ?? []) {
     if (valid.has(state)) continue;
     throw new Error(
-      `Dialog "${key}" has no state "${state}", so a tool gated on it could never run. Its states are: ${[...valid].sort().join(", ")}.`,
+      `Dialog "${key}" has no state "${state}", so a tool gated on it could never run. Its states are: ${[...valid].sort((a, b) => Number(a > b) - Number(a < b)).join(", ")}.`,
     );
   }
   const declared = [gate.send, gate.sendFrom, options?.sendFrom].filter((x) => x !== undefined);

@@ -54,7 +54,7 @@ const SDK = "@alexkroman1/aai";
  */
 function findSdkManifest(from: string): { path: string; version?: unknown } {
   let dir = from;
-  for (;;) {
+  while (true) {
     const path = join(dir, "node_modules", ...SDK.split("/"), "package.json");
     try {
       const parsed: unknown = JSON.parse(readFileSync(path, "utf-8"));

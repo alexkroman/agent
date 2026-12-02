@@ -18,12 +18,15 @@ import { VENDOR_OPENERS } from "./_vendor-openers.ts";
 import { buildWorker } from "./worker-bundler.ts";
 
 /**
- * The bundler's own `//#region <path>` marker for a module of `pkg` — the one
- * trace of a vendor SDK that a doc comment quoting its name cannot fake.
- * Unminified builds only, which is why every build here is one.
+ * The bundler's own module marker for a module of `pkg` — the one trace of a
+ * vendor SDK that a doc comment quoting its name cannot fake. Rolldown <1.3
+ * wrote `//#region <path>`; 1.3 writes an esbuild-style `// <path>` line
+ * (`attachDebugInfo: "simple"`, its default). Either is a whole line naming a
+ * `node_modules` path, which prose does not produce. Unminified builds only,
+ * which is why every build here is one.
  */
 const regionOf = (pkg: string): RegExp =>
-  new RegExp(`^//#region .*node_modules/${pkg.replace(/[/@.]/g, "\\$&")}/`, "m");
+  new RegExp(`^//(?:#region)? .*node_modules/${pkg.replace(/[/@.]/g, "\\$&")}/`, "m");
 
 /** A project whose `agent.ts` is `body`, with the SDK resolvable. */
 async function project(dir: string, body: string): Promise<void> {

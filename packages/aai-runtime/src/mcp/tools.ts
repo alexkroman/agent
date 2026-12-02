@@ -376,7 +376,7 @@ export async function connectMcpServers(
 ): Promise<McpConnection> {
   // Sorted, so which server wins a collision does not depend on the order the
   // keys were typed in — or on the order a JSON round trip preserved them in.
-  const keys = Object.keys(declared).sort();
+  const keys = Object.keys(declared).sort((a, b) => Number(a > b) - Number(a < b));
   const logger = options.logger;
   const deps: OpenDeps = {
     env: options.env ?? {},

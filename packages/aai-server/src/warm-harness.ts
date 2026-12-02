@@ -87,7 +87,7 @@ async function consumeProcStream(
 ): Promise<void> {
   const reader = stream.getReader();
   try {
-    for (;;) {
+    while (true) {
       const { done, value } = await reader.read();
       if (done) return;
       onChunk(value);

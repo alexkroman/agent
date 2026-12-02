@@ -65,7 +65,9 @@ describe("openSessionMemory", () => {
     expect(prior.map((e) => e.type)).toEqual(["userTranscript.committed"]);
     expect(sessionContext).toHaveBeenCalledWith(expect.objectContaining({ clientId: "porch" }));
     const listed = await backend.clientSessions?.("porch", { limit: 10 });
-    expect(listed?.map((s) => s.sessionId).sort()).toEqual(["earlier", sessionId].sort());
+    expect(listed?.map((s) => s.sessionId).sort()).toEqual(
+      ["earlier", sessionId].sort((a, b) => Number(a > b) - Number(a < b)),
+    );
   });
 
   test("the context's `historySince` narrows what is loaded", async () => {

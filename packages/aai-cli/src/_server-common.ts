@@ -198,5 +198,5 @@ export async function declaredEnvNames(
   for (const file of files) {
     for (const key of Object.keys(await readDotenv(path.join(cwd, file)))) names.add(key);
   }
-  return [...names].sort();
+  return [...names].sort((a, b) => Number(a > b) - Number(a < b));
 }

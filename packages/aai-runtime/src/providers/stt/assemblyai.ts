@@ -279,7 +279,9 @@ export function openAssemblyAI(
       let reopens = 0;
       const shell = createSttSessionShell({
         emitter,
-        teardown: () => transcriber.close(),
+        teardown: async () => {
+          await transcriber.close();
+        },
       });
 
       /**

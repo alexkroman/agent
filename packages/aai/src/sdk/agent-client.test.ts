@@ -68,8 +68,10 @@ describe("createAgentClient", () => {
     // three hand-written clients the SDK replaced was one.
     const agent = createAgentClient({ baseUrl: "https://agents.example/demo" });
     const workflows = createWorkflowApiClient({ baseUrl: "https://agents.example/demo" });
-    expect(Object.keys(agent).sort()).toEqual(
-      [...Object.keys(workflows), "baseUrl", "config"].sort(),
+    expect(Object.keys(agent).sort((a, b) => Number(a > b) - Number(a < b))).toEqual(
+      [...Object.keys(workflows), "baseUrl", "config"].sort(
+        (a, b) => Number(a > b) - Number(a < b),
+      ),
     );
   });
 });

@@ -123,7 +123,7 @@ export function trackStreamLifetime<T>(
   void (async () => {
     const reader = forProbe.getReader();
     try {
-      for (;;) {
+      while (true) {
         const { done } = await reader.read();
         if (done) break;
       }

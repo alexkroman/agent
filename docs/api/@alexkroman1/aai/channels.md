@@ -678,9 +678,7 @@ new ChannelDeliveryError(message: string, init: {
 
 ###### Overrides
 
-```ts
-Error.constructor
-```
+`Error.constructor`
 
 #### Properties
 
@@ -700,9 +698,7 @@ readonly name: "ChannelDeliveryError" = "ChannelDeliveryError";
 
 ###### Overrides
 
-```ts
-Error.name
-```
+`Error.name`
 
 ##### retryable
 
@@ -872,7 +868,7 @@ exists to prevent.
 ##### heading?
 
 ```ts
-readonly optional heading?: string;
+readonly heading?: string;
 ```
 
 The title above the sections.
@@ -880,7 +876,7 @@ The title above the sections.
 ##### sections?
 
 ```ts
-readonly optional sections?: readonly ChannelSection[];
+readonly sections?: readonly ChannelSection[];
 ```
 
 The body, in blocks.
@@ -888,7 +884,7 @@ The body, in blocks.
 ##### subtitle?
 
 ```ts
-readonly optional subtitle?: string;
+readonly subtitle?: string;
 ```
 
 A line under the heading — context for the whole message.
@@ -926,7 +922,7 @@ The JSON body.
 ##### headers?
 
 ```ts
-readonly optional headers?: Readonly<Record<string, string>>;
+readonly headers?: Readonly<Record<string, string>>;
 ```
 
 Headers beyond `Content-Type: application/json`.
@@ -959,7 +955,7 @@ the registry stores them with the handler for that kind.
 ##### credentialFields?
 
 ```ts
-readonly optional credentialFields?: readonly string[];
+readonly credentialFields?: readonly string[];
 ```
 
 Descriptor option and rendered-body fields that are CREDENTIALS: their
@@ -973,7 +969,7 @@ only the secret-named query-parameter scrub, which applies to every kind.
 ##### refusal?
 
 ```ts
-readonly optional refusal?: (body: string) => string | undefined;
+readonly refusal?: (body: string) => string | undefined;
 ```
 
 Reads a REFUSAL out of a 2xx body, for a platform that answers one with a
@@ -1009,7 +1005,7 @@ only `title` and `url` is a link.
 ##### body?
 
 ```ts
-readonly optional body?: string;
+readonly body?: string;
 ```
 
 The prose.
@@ -1017,7 +1013,7 @@ The prose.
 ##### bullets?
 
 ```ts
-readonly optional bullets?: readonly string[];
+readonly bullets?: readonly string[];
 ```
 
 Bullet points under the prose.
@@ -1025,7 +1021,7 @@ Bullet points under the prose.
 ##### subtitle?
 
 ```ts
-readonly optional subtitle?: string;
+readonly subtitle?: string;
 ```
 
 A line under the title — a source, a byline, a timestamp.
@@ -1033,7 +1029,7 @@ A line under the title — a source, a byline, a timestamp.
 ##### title?
 
 ```ts
-readonly optional title?: string;
+readonly title?: string;
 ```
 
 The section's headline. Rendered as a link when `url` is set.
@@ -1041,7 +1037,7 @@ The section's headline. Rendered as a link when `url` is set.
 ##### url?
 
 ```ts
-readonly optional url?: string;
+readonly url?: string;
 ```
 
 Where `title` points.
@@ -1066,7 +1062,7 @@ is published so the check can happen at the form's edge.
 ##### textParam?
 
 ```ts
-readonly optional textParam?: string;
+readonly textParam?: string;
 ```
 
 The workflow variable the message text is sent as — WORKFLOW TRIGGER URLs
@@ -1101,7 +1097,7 @@ can be passed as is.
 ##### SMS\_ALLOWED\_PHONES?
 
 ```ts
-readonly optional SMS_ALLOWED_PHONES?: string;
+readonly SMS_ALLOWED_PHONES?: string;
 ```
 
 More numbers a client may claim, comma-separated — or `*` for ANY valid number,
@@ -1111,7 +1107,7 @@ network strangers can reach.
 ##### SMS\_TO\_PHONE?
 
 ```ts
-readonly optional SMS_TO_PHONE?: string;
+readonly SMS_TO_PHONE?: string;
 ```
 
 The owner's own number: the default recipient, and implicitly allowed.
@@ -1142,7 +1138,7 @@ A Textbelt API key. Append `_test` to check a request without sending.
 ##### links?
 
 ```ts
-readonly optional links?: "keep" | "strip";
+readonly links?: "keep" | "strip";
 ```
 
 `"strip"` takes every link out of the text before it is sent — for a key
@@ -1182,7 +1178,7 @@ plays for the four pipeline stages.
 ##### \_\_surface?
 
 ```ts
-readonly optional __surface?: "channel";
+readonly __surface?: "channel";
 ```
 
 Compile-time surface tag; never present at runtime.

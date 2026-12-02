@@ -91,7 +91,7 @@ export function evictBeyondRetention<T>(
   let rest = total ?? sumEstimates(arr, estimate);
   if (rest <= retain) return [];
   let start = 0;
-  for (;;) {
+  while (true) {
     const front = arr[start];
     if (front === undefined) break;
     let next = start + 1;

@@ -98,7 +98,7 @@ describe("createReclaimingName", () => {
     const removed: string[] = [];
     await expect(
       _contextInternals.createReclaimingName(builder, "agent-x-v2", {
-        get: async () => ({ status: "crashed" }),
+        get: async () => ({ status: async () => "crashed" }),
         remove: async (name: string) => void removed.push(name),
       }),
     ).resolves.toBe("sandbox");
@@ -111,7 +111,7 @@ describe("createReclaimingName", () => {
     const removed: string[] = [];
     await expect(
       _contextInternals.createReclaimingName(builder, "agent-x-v2", {
-        get: async () => ({ status: "stopped" }),
+        get: async () => ({ status: async () => "stopped" }),
         remove: async (name: string) => void removed.push(name),
       }),
     ).resolves.toBe("sandbox");
@@ -128,7 +128,7 @@ describe("createReclaimingName", () => {
       const removed: string[] = [];
       await expect(
         _contextInternals.createReclaimingName(builder, "agent-x-v2", {
-          get: async () => ({ status }),
+          get: async () => ({ status: async () => status }),
           remove: async (name: string) => void removed.push(name),
         }),
       ).rejects.toThrow(SandboxNameTakenError);
@@ -156,7 +156,7 @@ describe("createReclaimingName", () => {
 
   it("rethrows any OTHER create failure untouched, reading no status", async () => {
     const builder = builderFailingOnce(new Error("no space left on device"));
-    const get = vi.fn(async () => ({ status: "stopped" }));
+    const get = vi.fn(async () => ({ status: async () => "stopped" }));
     await expect(
       _contextInternals.createReclaimingName(builder, "agent-x-v2", {
         get,

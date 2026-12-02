@@ -96,7 +96,9 @@ describe("the guest image's build inputs are readable by the build scripts", () 
     // A new build input defaults INTO being checked, and neither side can lose
     // an entry quietly: the whole output of the loop below is "n passed".
     expect(table).toBeTypeOf("object");
-    expect(Object.keys(table ?? {}).sort()).toEqual(Object.keys(EXPECTED).sort());
+    expect(Object.keys(table ?? {}).sort((a, b) => Number(a > b) - Number(a < b))).toEqual(
+      Object.keys(EXPECTED).sort((a, b) => Number(a > b) - Number(a < b)),
+    );
     expect(Object.keys(EXPECTED)).toHaveLength(4);
   });
 

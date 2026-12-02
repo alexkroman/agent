@@ -111,7 +111,7 @@ export async function sendThroughGate(
   send: (resume: boolean) => Promise<void>,
 ): Promise<void> {
   let tried = false;
-  for (;;) {
+  while (true) {
     await gate.settle();
     if (gate.cancelled) throw new Error("Upload cancelled.");
     const resume = tried;

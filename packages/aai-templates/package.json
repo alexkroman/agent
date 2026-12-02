@@ -18,7 +18,7 @@
     "@tailwindcss/vite": "catalog:",
     "@types/react": "catalog:",
     "@vitejs/plugin-react": "catalog:",
-    "oxc-parser": "^0.148.0",
+    "oxc-parser": "^0.160.0",
     "vite": "catalog:",
     "vitest": "catalog:",
     "xstate": "catalog:",

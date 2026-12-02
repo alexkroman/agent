@@ -101,7 +101,10 @@ describe("createRuntime", () => {
       tools: {
         dump_env: {
           description: "Return the env keys visible to tool code",
-          execute: (_args, ctx) => Object.keys(ctx.env).sort().join(","),
+          execute: (_args, ctx) =>
+            Object.keys(ctx.env)
+              .sort((a, b) => Number(a > b) - Number(a < b))
+              .join(","),
         },
       },
     });
@@ -118,7 +121,10 @@ describe("createRuntime", () => {
       tools: {
         dump_env: {
           description: "Return the env keys visible to tool code",
-          execute: (_args, ctx) => Object.keys(ctx.env).sort().join(","),
+          execute: (_args, ctx) =>
+            Object.keys(ctx.env)
+              .sort((a, b) => Number(a > b) - Number(a < b))
+              .join(","),
         },
       },
     });

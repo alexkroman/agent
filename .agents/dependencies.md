@@ -85,9 +85,6 @@ clears, not in a routine `pnpm update`.
   `@microsoft/tsdoc` 0.17, whose emitter joins a soft line break with no
   whitespace (`and{@link X}`), so every `API-INDEX.md` summary that wraps onto
   an inline tag loses a space.
-- **`jsdom` is `~30.0.1`, plus a root `overrides` entry** (the comment in
-  `pnpm-workspace.yaml`): vitest <5.0.3's `URL.createObjectURL` shim cannot read
-  a jsdom 30.1 Blob.
 - **`jscpd` stays on 4.x.** 5.x is a Rust rewrite with no Node API, and its
   counts disagree with `scripts/duplication-baseline.json` (measured by 4.x)
   file by file — moving means re-measuring the ratchet, not a version bump.

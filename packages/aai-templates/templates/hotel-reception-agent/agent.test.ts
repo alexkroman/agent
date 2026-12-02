@@ -814,7 +814,8 @@ describeAgent(agentDef, (run) => {
       const stranger = expectToolOk(
         await run(takeGuestMessage, { ...args, recipient: "Nobody Here" }, ctx),
       );
-      const shape = (r: Record<string, unknown>) => Object.keys(r).sort();
+      const shape = (r: Record<string, unknown>) =>
+        Object.keys(r).sort((a, b) => Number(a > b) - Number(a < b));
       expect(shape(guest)).toEqual(shape(stranger));
       for (const result of [guest, stranger]) {
         // Neither the verdict nor the room number the ledger knows reaches the model.

@@ -52,7 +52,9 @@ function run(
 
 describe("createCodingTools", () => {
   test("builds all nine tools, or exactly the ones asked for", () => {
-    expect(Object.keys(createCodingTools({ dir })).sort()).toEqual([
+    expect(
+      Object.keys(createCodingTools({ dir })).sort((a, b) => Number(a > b) - Number(a < b)),
+    ).toEqual([
       "bash",
       "delete_file",
       "edit_file",
@@ -65,10 +67,11 @@ describe("createCodingTools", () => {
     ]);
     // A host with a better tool of its own names the rest, rather than
     // building the set and deleting a key.
-    expect(Object.keys(createCodingTools({ dir, only: ["read_file", "grep"] })).sort()).toEqual([
-      "grep",
-      "read_file",
-    ]);
+    expect(
+      Object.keys(createCodingTools({ dir, only: ["read_file", "grep"] })).sort(
+        (a, b) => Number(a > b) - Number(a < b),
+      ),
+    ).toEqual(["grep", "read_file"]);
   });
 
   test("refuses a path that escapes the workspace", async () => {

@@ -29,7 +29,10 @@ const LISTING: ToolSet = { search: SEARCH, fetch: FETCH };
 describe("assessTools", () => {
   test("with no pin, nothing is refused and every fingerprint is reported", async () => {
     const trust = await assessTools(LISTING);
-    expect(Object.keys(trust.fingerprints).sort()).toEqual(["fetch", "search"]);
+    expect(Object.keys(trust.fingerprints).sort((a, b) => Number(a > b) - Number(a < b))).toEqual([
+      "fetch",
+      "search",
+    ]);
     expect(trust.drift).toBeUndefined();
     expect(trust.refused.size).toBe(0);
   });
@@ -49,7 +52,10 @@ describe("assessTools", () => {
     };
     const trust = await assessTools(rewritten, fingerprints);
     expect(trust.drift).toEqual({ added: ["fetch"], removed: ["gone"], changed: ["search"] });
-    expect([...trust.refused].sort()).toEqual(["fetch", "search"]);
+    expect([...trust.refused].sort((a, b) => Number(a > b) - Number(a < b))).toEqual([
+      "fetch",
+      "search",
+    ]);
   });
 });
 

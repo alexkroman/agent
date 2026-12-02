@@ -103,7 +103,7 @@ export async function* mapStream<T, R>(
   };
 
   try {
-    for (;;) {
+    while (true) {
       await fill();
       const head = window.shift();
       if (!head) return;

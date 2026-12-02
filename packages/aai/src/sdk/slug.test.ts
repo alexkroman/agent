@@ -26,7 +26,7 @@ describe("VALID_SLUG_RE", () => {
 
 describe("RESERVED_SLUGS", () => {
   test("holds the top-level platform routes", () => {
-    expect([...RESERVED_SLUGS].sort()).toEqual([
+    expect([...RESERVED_SLUGS].sort((a, b) => Number(a > b) - Number(a < b))).toEqual([
       "deploy",
       "health",
       "metrics",

@@ -7,7 +7,7 @@ import { SESSION_EVENT_UNION } from "./protocol-events.ts";
 type ZodObjectLike = { shape: Record<string, unknown> };
 
 function shapeKeys(schema: ZodObjectLike): string[] {
-  return Object.keys(schema.shape).sort();
+  return Object.keys(schema.shape).sort((a, b) => Number(a > b) - Number(a < b));
 }
 
 function discriminatedUnionShapes(schema: {
@@ -22,7 +22,7 @@ function discriminatedUnionShapes(schema: {
     const raw = typeSchema?._def?.values ?? typeSchema?._def?.value;
     const discriminatorValue = Array.isArray(raw) ? raw[0] : raw;
     const key = String(discriminatorValue ?? "unknown");
-    result[key] = Object.keys(option.shape).sort();
+    result[key] = Object.keys(option.shape).sort((a, b) => Number(a > b) - Number(a < b));
   }
   return result;
 }

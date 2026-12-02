@@ -283,7 +283,11 @@ describe("runCommand", () => {
 
 describe("sharedArgs", () => {
   test("declares the flags every platform command shares", () => {
-    expect(Object.keys(sharedArgs).sort()).toEqual(["json", "server", "yes"]);
+    expect(Object.keys(sharedArgs).sort((a, b) => Number(a > b) - Number(a < b))).toEqual([
+      "json",
+      "server",
+      "yes",
+    ]);
   });
 });
 

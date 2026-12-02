@@ -239,7 +239,7 @@ function writeBaseline(files) {
           `Global floor: ${FLOOR_PCT}% of statements, for files with at least ${MIN_STATEMENTS} statements.`,
         files: Object.fromEntries(
           Object.keys(files)
-            .sort()
+            .sort((a, b) => Number(a > b) - Number(a < b))
             .map((k) => [k, files[k]]),
         ),
       },

@@ -49,7 +49,12 @@ describe("statePaths", () => {
       initial: "a",
       states: { a: {}, quote: { initial: "pending", states: { pending: {}, done: {} } } },
     });
-    expect([...statePaths(machine)].sort()).toEqual(["a", "quote", "quote.done", "quote.pending"]);
+    expect([...statePaths(machine)].sort((a, b) => Number(a > b) - Number(a < b))).toEqual([
+      "a",
+      "quote",
+      "quote.done",
+      "quote.pending",
+    ]);
   });
 });
 

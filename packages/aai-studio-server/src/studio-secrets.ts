@@ -243,11 +243,15 @@ export async function projectSecretsState(
       ? { environment, vars: [] }
       : { environment, slug: entry.slug, vars: entry.result };
   });
-  const vars = [...new Set([...environments.flatMap((e) => e.vars), ...held])].sort();
+  const vars = [...new Set([...environments.flatMap((e) => e.vars), ...held])].sort(
+    (a, b) => Number(a > b) - Number(a < b),
+  );
   // A name the project holds but some environment does not is waiting on that
   // environment's next deploy — including the environments that don't exist
   // yet, which is why an undeployed project reports everything as pending.
-  const pending = held.filter((name) => environments.some((e) => !e.vars.includes(name))).sort();
+  const pending = held
+    .filter((name) => environments.some((e) => !e.vars.includes(name)))
+    .sort((a, b) => Number(a > b) - Number(a < b));
   return { vars, environments, pending };
 }
 

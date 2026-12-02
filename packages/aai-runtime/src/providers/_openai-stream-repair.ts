@@ -33,6 +33,8 @@
  * hard-throws `InvalidResponseDataError: Expected 'id' to be a string` —
  * even though it holds a `generateId` it falls back to later in
  * `finishToolCall`. So any gateway turn that calls a tool dies mid-stream.
+ * (`@ai-sdk/provider-utils` 5.0.83 falls back to a generated id instead, so on
+ * today's SDK this half is belt-and-braces; the spec's canary records which.)
  *
  * This wrapper sits under the provider and fills in what the gateway left
  * out: a synthetic id (stable per tool-call index for the life of one

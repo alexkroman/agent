@@ -152,7 +152,9 @@ describe("what each target says it produced", () => {
     for (const target of BUILD_TARGETS) {
       expect(TARGET_OUTPUTS[target]).toBeDefined();
     }
-    expect(Object.keys(TARGET_OUTPUTS).sort()).toEqual([...BUILD_TARGETS].sort());
+    expect(Object.keys(TARGET_OUTPUTS).sort((a, b) => Number(a > b) - Number(a < b))).toEqual(
+      [...BUILD_TARGETS].sort((a, b) => Number(a > b) - Number(a < b)),
+    );
   });
 
   test("every target that WRITES a directory says how to deploy it", () => {

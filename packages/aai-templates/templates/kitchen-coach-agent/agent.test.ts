@@ -38,11 +38,9 @@ describeAgent(agentDef, (run) => {
   describe("the agent", () => {
     test("deploys with its three tools and the history route", () => {
       expect(expectDeployable(agentDef).name).toBe("Kitchen Coach");
-      expect(Object.keys(agentDef.tools ?? {}).sort()).toEqual([
-        "get_kitchen",
-        "scale_amount",
-        "start_timer",
-      ]);
+      expect(
+        Object.keys(agentDef.tools ?? {}).sort((a, b) => Number(a > b) - Number(a < b)),
+      ).toEqual(["get_kitchen", "scale_amount", "start_timer"]);
       expect(Object.keys(agentDef.routes ?? {})).toEqual(["GET /history"]);
     });
 

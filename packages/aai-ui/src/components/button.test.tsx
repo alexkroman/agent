@@ -72,6 +72,7 @@ describe("Button", () => {
     const button = renderButton("default", { style: { background: "rebeccapurple" } });
     // The colors moved to custom properties so a :hover rule could reach them
     // at all; an explicit inline background must still beat that class.
-    expect(button).toHaveStyle({ background: "rebeccapurple" });
+    // (`rebeccapurple` as the computed value jsdom reports.)
+    expect(button).toHaveStyle({ backgroundColor: "rgb(102, 51, 153)" });
   });
 });

@@ -933,7 +933,7 @@ because the engine publishes nothing when nobody passed one.
 ##### network?
 
 ```ts
-readonly optional network?: 
+readonly network?: 
   | EvalNetwork
   | (() => EvalNetwork);
 ```
@@ -963,7 +963,7 @@ makes the second repeat measure the first. Mutually exclusive with
 ##### steps?
 
 ```ts
-readonly optional steps?: EvalStepsOptions;
+readonly steps?: EvalStepsOptions;
 ```
 
 The STEP fetch every case's workflow steps dial, scripted — routes, an
@@ -978,7 +978,7 @@ still measures the agent. Mutually exclusive with `network` and
 ##### workflowOptions?
 
 ```ts
-readonly optional workflowOptions?: Omit<EvalWorkflowsOptions, "agent">;
+readonly workflowOptions?: Omit<EvalWorkflowsOptions, "agent">;
 ```
 
 ***
@@ -1020,7 +1020,7 @@ What a case gets to say about how it should be run.
 ##### call?
 
 ```ts
-readonly optional call?: SessionCall | null;
+readonly call?: SessionCall | null;
 ```
 
 This case's placed phone call, over the suite's — what `sessionContext`
@@ -1032,7 +1032,7 @@ other cases are all the one call.
 ##### clientId?
 
 ```ts
-readonly optional clientId?: string | null;
+readonly clientId?: string | null;
 ```
 
 WHO this case's session is, over the suite's own
@@ -1048,7 +1048,7 @@ twenty that run as the kitchen speaker, and it is written
 ##### live?
 
 ```ts
-readonly optional live?: boolean;
+readonly live?: boolean;
 ```
 
 This case only means something against a live model — it is SKIPPED in stub
@@ -1058,7 +1058,7 @@ has to choose for itself, a refusal, a judgement.
 ##### network?
 
 ```ts
-readonly optional network?: 
+readonly network?: 
   | EvalNetwork
   | (() => EvalNetwork);
 ```
@@ -1070,7 +1070,7 @@ service that answers differently in this one scenario) passes them here.
 ##### phone?
 
 ```ts
-readonly optional phone?: string | null;
+readonly phone?: string | null;
 ```
 
 This case's reported phone number, over the suite's. See
@@ -1079,7 +1079,7 @@ This case's reported phone number, over the suite's. See
 ##### scripted?
 
 ```ts
-readonly optional scripted?: boolean;
+readonly scripted?: boolean;
 ```
 
 The mirror: this case only means something against a SCRIPT, and is skipped
@@ -1096,7 +1096,7 @@ try). Without this marker each cost a red live run and got weakened.
 ##### stubGenerate?
 
 ```ts
-readonly optional stubGenerate?: StubScript;
+readonly stubGenerate?: StubScript;
 ```
 
 What a SCRIPTED `ctx.generate` answers with — its OWN script, walked by its
@@ -1113,7 +1113,7 @@ write the object as the JSON string the model would have returned.
 ##### stubReply?
 
 ```ts
-readonly optional stubReply?: StubScript;
+readonly stubReply?: StubScript;
 ```
 
 What a SCRIPTED model does when this suite runs without a key — one entry
@@ -1155,7 +1155,7 @@ type EvalSteps = {
   held: boolean;
   hits: readonly FetchRouteHit[];
   requests: readonly FetchRouteRequest[];
-  release: void;
+  release(): void;
 };
 ```
 
@@ -1231,7 +1231,7 @@ whether the first answer is HELD.
 ##### drain?
 
 ```ts
-readonly optional drain?: boolean;
+readonly drain?: boolean;
 ```
 
 Release the gate and `settleAll()` the case's workflow app when the case
@@ -1242,7 +1242,7 @@ case that drains by hand or means to leave a run abandoned (the app's
 ##### hold?
 
 ```ts
-readonly optional hold?: 
+readonly hold?: 
   | "first"
   | "none"
   | ((request: FetchRouteRequest) => boolean);
@@ -1273,11 +1273,11 @@ A request no route answers is a finding and rejects naming it.
 ### EvalTest
 
 ```ts
-type EvalTest<Network extends EvalNetwork = never, Client extends WorkflowClient = never> = (name: string, body: (ctx: EvalTestContext & [Network] extends [never] ? unknown : {
+type EvalTest<Network extends EvalNetwork = never, Client extends WorkflowClient = never> = (name: string, body: (ctx: EvalTestContext & ([Network] extends [never] ? unknown : {
   network: Network;
-} & [Client] extends [never] ? unknown : {
+}) & ([Client] extends [never] ? unknown : {
   workflowClient: Client;
-}) => Promise<void>, options?: [Network] extends [never] ? EvalCaseOptions : Omit<EvalCaseOptions, "network"> & {
+})) => Promise<void>, options?: [Network] extends [never] ? EvalCaseOptions : Omit<EvalCaseOptions, "network"> & {
   network?: Network | (() => Network);
 }) => void;
 ```
@@ -1315,11 +1315,11 @@ project lights up red on a file the SDK told them to write:
 
 ##### body
 
-(`ctx`: [`EvalTestContext`](#evaltestcontext) & \[`Network`\] *extends* \[`never`\] ? `unknown` : \{
+(`ctx`: [`EvalTestContext`](#evaltestcontext) & (\[`Network`\] *extends* \[`never`\] ? `unknown` : \{
   `network`: `Network`;
-\} & \[`Client`\] *extends* \[`never`\] ? `unknown` : \{
+\}) & (\[`Client`\] *extends* \[`never`\] ? `unknown` : \{
   `workflowClient`: `Client`;
-\}) => `Promise`\<`void`\>
+\})) => `Promise`\<`void`\>
 
 ##### options?
 
@@ -1559,7 +1559,7 @@ What a workflow case gets to say about how it should be run.
 ##### live?
 
 ```ts
-readonly optional live?: boolean;
+readonly live?: boolean;
 ```
 
 This case only means something against real providers — it is SKIPPED in
@@ -1654,8 +1654,8 @@ type RecordingWorkflows = WorkflowClient & {
   cancelled: string[];
   signals: RecordedSignal[];
   starts: RecordedStart[];
-  seed: void;
-  started: RecordedStart[];
+  seed(...runs: WorkflowRunSnapshot[]): void;
+  started(workflow?: string | AnyWorkflowDef): RecordedStart[];
 };
 ```
 
@@ -1755,7 +1755,7 @@ What [createRecordingWorkflows](#createrecordingworkflows) takes.
 ##### runIdPrefix?
 
 ```ts
-optional runIdPrefix?: string;
+runIdPrefix?: string;
 ```
 
 Prefix of the minted run ids, numbered from 1. Defaults to `"wrun_rec_"`.
@@ -1763,7 +1763,7 @@ Prefix of the minted run ids, numbered from 1. Defaults to `"wrun_rec_"`.
 ##### runs?
 
 ```ts
-optional runs?: readonly WorkflowRunSnapshot[];
+runs?: readonly WorkflowRunSnapshot[];
 ```
 
 Runs the reads answer from before anything starts — a reminder already
@@ -1773,7 +1773,7 @@ be added later with `seed`.
 ##### workflows?
 
 ```ts
-optional workflows?: Readonly<Record<string, AnyWorkflowDef>>;
+workflows?: Readonly<Record<string, AnyWorkflowDef>>;
 ```
 
 The agent's declared workflows — pass `agentDef.workflows` — so a start
@@ -1788,7 +1788,7 @@ def is recorded under its `description` and matched by identity.
 ```ts
 type StubSpeech = {
   calls: StubSpeechCall[];
-  restore: void;
+  restore(): void;
 };
 ```
 
@@ -1845,7 +1845,7 @@ What [stubSpeech](../testing.md#stubspeech) may be told.
 ##### error?
 
 ```ts
-optional error?: Error;
+error?: Error;
 ```
 
 Fail instead of speaking, with this error.
@@ -1857,7 +1857,7 @@ different branch from a provider that answered and refused.
 ##### pcmBytes?
 
 ```ts
-optional pcmBytes?: number;
+pcmBytes?: number;
 ```
 
 Bytes of PCM to answer with, per call.
@@ -1871,7 +1871,7 @@ duration sets this: at the default 24 kHz mono 16-bit, one second is
 ##### requireApiKey?
 
 ```ts
-optional requireApiKey?: boolean;
+requireApiKey?: boolean;
 ```
 
 Refuse, as the real synthesizer does, when the step env holds no
@@ -1924,7 +1924,7 @@ Unpublish. Call it in an `afterEach` — see [stubStepFetch](../testing.md#stubs
 ```ts
 type StubTranscribe = {
   calls: StubTranscribeCall[];
-  restore: void;
+  restore(): void;
 };
 ```
 
@@ -1989,7 +1989,7 @@ What [stubTranscribe](../testing.md#stubtranscribe) may be told.
 ##### audioUrl?
 
 ```ts
-optional audioUrl?: string;
+audioUrl?: string;
 ```
 
 What the upload leg answers with. Defaults to a fixed fake CDN URL.
@@ -1997,7 +1997,7 @@ What the upload leg answers with. Defaults to a fixed fake CDN URL.
 ##### durationSec?
 
 ```ts
-optional durationSec?: number;
+durationSec?: number;
 ```
 
 The provider's own duration measurement, in seconds. Defaults to `60`.
@@ -2005,7 +2005,7 @@ The provider's own duration measurement, in seconds. Defaults to `60`.
 ##### failure?
 
 ```ts
-optional failure?: StubTranscribeFailure;
+failure?: StubTranscribeFailure;
 ```
 
 Refuse at the HTTP level. See [StubTranscribeFailure](../testing.md#stubtranscribefailure).
@@ -2013,7 +2013,7 @@ Refuse at the HTTP level. See [StubTranscribeFailure](../testing.md#stubtranscri
 ##### jobError?
 
 ```ts
-optional jobError?: string;
+jobError?: string;
 ```
 
 Fail the JOB rather than the request: the poll answers `200` with
@@ -2027,7 +2027,7 @@ it would poll a dead job until its budget ran out.
 ##### jobIdPrefix?
 
 ```ts
-optional jobIdPrefix?: string;
+jobIdPrefix?: string;
 ```
 
 Prefix for the job ids the submit leg mints. Defaults to
@@ -2040,7 +2040,7 @@ value it can write down.
 ##### otherwise?
 
 ```ts
-optional otherwise?: (request: StubStepRequest) => 
+otherwise?: (request: StubStepRequest) => 
   | StubStepAnswer
   | undefined
 | Promise<StubStepAnswer | undefined>;
@@ -2069,7 +2069,7 @@ try to parse.
 ##### pendingPolls?
 
 ```ts
-optional pendingPolls?: number;
+pendingPolls?: number;
 ```
 
 How many polls answer "still working" before the job completes. Defaults to
@@ -2083,7 +2083,7 @@ should be taking.
 ##### text?
 
 ```ts
-optional text?: string | readonly string[];
+text?: string | readonly string[];
 ```
 
 The words a completed job or a sync request comes back with.
@@ -2105,8 +2105,8 @@ That asymmetry is real, and this is how a spec drives it.
 ```ts
 type StubUploads = {
   writes: StubUploadWrite[];
-  read: StubUploadWrite | undefined;
-  restore: void;
+  read(id: string): StubUploadWrite | undefined;
+  restore(): void;
 };
 ```
 
@@ -2196,7 +2196,7 @@ What [stubUploads](../testing.md#stubuploads) may be told beyond the files thems
 ##### idPrefix?
 
 ```ts
-optional idPrefix?: string;
+idPrefix?: string;
 ```
 
 Prefix for the ids writes are given. Defaults to `"upl_stub_"`, with a
@@ -2206,7 +2206,7 @@ returned is a value a spec can assert on rather than a fresh UUID.
 ##### writable?
 
 ```ts
-optional writable?: boolean;
+writable?: boolean;
 ```
 
 Accept WRITES, so a step calling `stepWriteUpload` can be tested.

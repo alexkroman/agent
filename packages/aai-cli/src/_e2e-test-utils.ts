@@ -352,7 +352,7 @@ export function installDeps(registry: MockRegistry, projectDir: string): void {
   const registryHost = new URL(registry.registryUrl).host;
   fs.writeFileSync(
     npmrcPath,
-    `registry=${registry.registryUrl}\n//${registryHost}/:_authToken=test-token\n`,
+    `registry=${registry.registryUrl}\n//${registryHost}/:_authToken=${registry.authToken}\n`,
   );
 
   // Corepack downloads pnpm 11.x for this scratch project (no packageManager

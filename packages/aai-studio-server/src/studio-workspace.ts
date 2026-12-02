@@ -89,7 +89,7 @@ export type WorkspaceInput = Omit<StudioWorkspace, "updatedAt" | "hash">;
 /** Stable content hash of a workspace's files. Key order never matters. */
 export function filesHash(files: Record<string, string>): string {
   const stable = Object.keys(files)
-    .sort()
+    .sort((a, b) => Number(a > b) - Number(a < b))
     .map((path) => [path, files[path]]);
   return hash("sha256", JSON.stringify(stable));
 }

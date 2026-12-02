@@ -30,7 +30,10 @@ const PROMPT = "You are a retail desk. Identify the caller before anything else.
 describe("withDiscoveredTools", () => {
   test("puts the glob's tools on the def under their file names", () => {
     const def = withDiscoveredTools(agent({ name: "Desk" }), glob("add_item", "view_order"));
-    expect(Object.keys(def.tools).sort()).toEqual(["add_item", "view_order"]);
+    expect(Object.keys(def.tools).sort((a, b) => Number(a > b) - Number(a < b))).toEqual([
+      "add_item",
+      "view_order",
+    ]);
   });
 
   test("an empty glob leaves the def alone — which is why deployedAgent refuses one", () => {

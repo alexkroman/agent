@@ -94,7 +94,7 @@ export function workspacesRoot(): string {
  */
 export function toolchainRoot(): string | null {
   let dir = import.meta.dirname;
-  for (;;) {
+  while (true) {
     if (existsSync(path.join(dir, "node_modules", "@alexkroman1", "aai"))) return dir;
     const parent = path.dirname(dir);
     if (parent === dir) return null;

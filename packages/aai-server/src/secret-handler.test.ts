@@ -147,10 +147,11 @@ test("secret set measures the MERGE: an update that fits alone but not onto the 
   const half = "y".repeat(MAX_ENV_SIZE / 2);
   expect((await secretReq(fetch, "PUT", { A: half })).status).toBe(200);
   expect((await secretReq(fetch, "PUT", { B: half })).status).toBe(413);
-  expect(Object.keys((await store.getEnv("my-agent")) ?? {}).sort()).toEqual([
-    "A",
-    "ASSEMBLYAI_API_KEY",
-  ]);
+  expect(
+    Object.keys((await store.getEnv("my-agent")) ?? {}).sort(
+      (a, b) => Number(a > b) - Number(a < b),
+    ),
+  ).toEqual(["A", "ASSEMBLYAI_API_KEY"]);
 });
 
 test("a secret-set body past the body limit is 413 before it is parsed", async () => {

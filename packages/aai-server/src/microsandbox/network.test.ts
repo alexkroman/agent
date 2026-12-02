@@ -136,7 +136,7 @@ describe("guestEgressRules", () => {
   test("names no destination group other than host and public", () => {
     // `local`/`loopback` would be the easy widening; neither is wanted.
     const groups = new Set(guestEgressRules([54_322]).map((r) => r.group));
-    expect([...groups].sort()).toEqual(["host", "public"]);
+    expect([...groups].sort((a, b) => Number(a > b) - Number(a < b))).toEqual(["host", "public"]);
   });
 
   test("egress defaults to DENY so an unlisted destination is refused", () => {

@@ -371,12 +371,9 @@ describe("SSRF: request-input normalization", () => {
   test("only the four descriptive headers survive a cross-origin hop", async () => {
     const chain = crossOriginChain();
     await ssrfSafeFetch("https://93.184.216.34/a", { headers: CALLER_HEADERS }, chain.fetch);
-    expect([...(chain.seen()[2]?.keys() ?? [])].sort()).toEqual([
-      "accept",
-      "accept-language",
-      "content-type",
-      "user-agent",
-    ]);
+    expect(
+      [...(chain.seen()[2]?.keys() ?? [])].sort((a, b) => Number(a > b) - Number(a < b)),
+    ).toEqual(["accept", "accept-language", "content-type", "user-agent"]);
   });
 
   test("the container's builtin fetch applies the same header rule, unscreened", async () => {
@@ -463,6 +460,28 @@ describe("hostname-based blocking", () => {
     "http://evil.localhost/",
   ])("blocks reserved hostname: %s", async (url: string) => {
     await expect(resolveAndAssertPublic(url)).rejects.toThrow(/Blocked request.*reserved hostname/);
+  });
+});
+
+// ── Screen State ───────────────────────────────────────────────────────
+//
+// `bogon` given a STRING encodes it into one module-level buffer that only a
+// successful encode resets; an input the encoder throws on (compact-encoding
+// 3.7 throws on `::ffff:10.0.0.1`, which `isIP` accepts) left it dirty and the
+// next screen read stale bytes, answering "public" for the metadata endpoint.
+// Each case is the throwing input, then the address screened straight after.
+
+describe("isPrivateIp: one screen cannot poison the next", () => {
+  test.each([
+    ["::ffff:169.254.169.254"],
+    ["::ffff:10.0.0.1"],
+    ["1:2:3:4:5:6:7:8:9"],
+    ["999.1.1.1"],
+    ["not-an-ip"],
+  ])("after %s, 169.254.169.254 is still private", (first) => {
+    expect(isPrivateIp(first)).toBe(true);
+    expect(isPrivateIp("169.254.169.254")).toBe(true);
+    expect(isPrivateIp("93.184.216.34")).toBe(false);
   });
 });
 

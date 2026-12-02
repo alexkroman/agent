@@ -265,7 +265,7 @@ function classify(info, why) {
 const rows = [];
 for (const [file, info] of corpus) {
   const reach = statefulReach(file, info);
-  const why = [...reach].sort();
+  const why = [...reach].sort((a, b) => Number(a > b) - Number(a < b));
   if (info.countsStates) why.push("counts-states");
   const kind = classify(info, why);
   rows.push({ file, info, why, kind, obliged: kind === "stateful" });

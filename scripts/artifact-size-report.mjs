@@ -155,7 +155,9 @@ function measurePackage(dir) {
       packedBytes,
       unpackedBytes: unpacked.bytes,
       fileCount: unpacked.files,
-      runtimeDependencies: Object.keys(manifest.dependencies ?? {}).sort(),
+      runtimeDependencies: Object.keys(manifest.dependencies ?? {}).sort(
+        (a, b) => Number(a > b) - Number(a < b),
+      ),
     };
   });
 }

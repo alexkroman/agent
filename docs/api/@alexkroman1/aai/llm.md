@@ -137,7 +137,7 @@ the JSON request body — a field the SDK writes itself (`model`, `messages`,
 ##### apiKeyEnv?
 
 ```ts
-optional apiKeyEnv?: string;
+apiKeyEnv?: string;
 ```
 
 Env var holding this stage's credential, replacing the provider default.
@@ -150,7 +150,7 @@ Names a VARIABLE, not a key.
 ##### baseUrl?
 
 ```ts
-readonly optional baseUrl?: string;
+readonly baseUrl?: string;
 ```
 
 The endpoint to send requests to, replacing the provider's own. Must
@@ -163,7 +163,7 @@ chat-completions API, keyed by `apiKeyEnv`.
 ##### contextWindow?
 
 ```ts
-readonly optional contextWindow?: number;
+readonly contextWindow?: number;
 ```
 
 The model's context window, in tokens — what a pipeline session budgets
@@ -200,7 +200,7 @@ Which provider serves the model — see [LlmProviderName](#llmprovidername).
 ##### providerOptions?
 
 ```ts
-readonly optional providerOptions?: P extends "assemblyai" ? AssemblyAILlmProviderOptions : Readonly<Record<string, unknown>>;
+readonly providerOptions?: P extends "assemblyai" ? AssemblyAILlmProviderOptions : Readonly<Record<string, unknown>>;
 ```
 
 Provider-specific settings — see [LlmOptions](#llmoptions).
@@ -225,7 +225,7 @@ type AssemblyAILlmProviderOptions = {
 ##### reasoningEffort?
 
 ```ts
-readonly optional reasoningEffort?: AssemblyAIReasoningEffort;
+readonly reasoningEffort?: AssemblyAIReasoningEffort;
 ```
 
 Reasoning effort forwarded to the model as `reasoning_effort`.
@@ -238,7 +238,7 @@ unless reasoning is off, where `llm()` fills `"none"`, because there
 ##### region?
 
 ```ts
-readonly optional region?: "us" | "eu";
+readonly region?: "us" | "eu";
 ```
 
 Gateway region. `"eu"` routes through the EU endpoint for data
@@ -304,7 +304,7 @@ consumes rather than trusting a type the wire does not carry.
 ##### apiKeyEnv?
 
 ```ts
-readonly optional apiKeyEnv?: string;
+readonly apiKeyEnv?: string;
 ```
 
 Env var holding this stage's credential — see [ProviderCredentialOptions](index.md#providercredentialoptions).
@@ -312,7 +312,7 @@ Env var holding this stage's credential — see [ProviderCredentialOptions](inde
 ##### baseUrl?
 
 ```ts
-readonly optional baseUrl?: string;
+readonly baseUrl?: string;
 ```
 
 Replaces the provider's endpoint; must include the version path.
@@ -320,7 +320,7 @@ Replaces the provider's endpoint; must include the version path.
 ##### contextWindow?
 
 ```ts
-readonly optional contextWindow?: number;
+readonly contextWindow?: number;
 ```
 
 The model's context window in tokens, when the author declared one.
@@ -336,7 +336,7 @@ The provider's own model id.
 ##### providerOptions?
 
 ```ts
-readonly optional providerOptions?: Readonly<Record<string, unknown>>;
+readonly providerOptions?: Readonly<Record<string, unknown>>;
 ```
 
 Provider-specific settings, forwarded per the provider's entry.

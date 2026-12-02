@@ -104,7 +104,9 @@ describe("the stages", () => {
     const researcher = desk.calls[0]?.subagent;
     expect(researcher?.builtinTools).toEqual(["brave_search", "visit_webpage"]);
     expect(researcher?.maxSteps).toBe(3);
-    expect(Object.keys(researcher?.tools ?? {}).sort()).toEqual(["cite", "notes"]);
+    expect(
+      Object.keys(researcher?.tools ?? {}).sort((a, b) => Number(a > b) - Number(a < b)),
+    ).toEqual(["cite", "notes"]);
     expect(researcher?.tools?.cite?.description).not.toBe("impostor");
   });
 

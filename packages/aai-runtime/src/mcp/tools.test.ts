@@ -318,10 +318,9 @@ describe("collisions are resolved deterministically and out loud", () => {
       docsAgent({ docs: { url: "https://a.example/mcp" }, wiki: { url: "https://b.example/mcp" } }),
       { openSession: async () => fakeServer() },
     );
-    expect(Object.keys(served(surface.agent)).sort()).toEqual([
-      "mcp_docs_search",
-      "mcp_wiki_search",
-    ]);
+    expect(
+      Object.keys(served(surface.agent)).sort((a, b) => Number(a > b) - Number(a < b)),
+    ).toEqual(["mcp_docs_search", "mcp_wiki_search"]);
   });
 });
 
@@ -602,15 +601,15 @@ describe("resolvers, headers and allowedTools", () => {
       }),
       { logger, openSession: async () => fakeServer(tools) },
     );
-    expect(Object.keys(served(surface.agent)).sort()).toEqual([
-      "mcp_apps_execute",
-      "mcp_apps_search",
-    ]);
+    expect(
+      Object.keys(served(surface.agent)).sort((a, b) => Number(a > b) - Number(a < b)),
+    ).toEqual(["mcp_apps_execute", "mcp_apps_search"]);
     // Fingerprints cover only what was allowed: a pin is about what the agent sees.
-    expect(Object.keys(surface.servers[0]?.fingerprints ?? {}).sort()).toEqual([
-      "execute",
-      "search",
-    ]);
+    expect(
+      Object.keys(surface.servers[0]?.fingerprints ?? {}).sort(
+        (a, b) => Number(a > b) - Number(a < b),
+      ),
+    ).toEqual(["execute", "search"]);
     expect(logger.warn).toHaveBeenCalledWith(expect.stringContaining('"serach"'));
   });
 });

@@ -57,7 +57,7 @@ function connectOnce(url: string, token: string): Promise<WebSocket> {
 export async function dialGuest(url: string, token: string): Promise<RpcWebSocket> {
   const deadline = Date.now() + GUEST_DIAL_TIMEOUT_MS;
   let retryMs = GUEST_DIAL_RETRY_START_MS;
-  for (;;) {
+  while (true) {
     try {
       return await connectOnce(url, token);
     } catch (err) {

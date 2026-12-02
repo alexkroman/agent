@@ -180,7 +180,7 @@ function assertInitialState(
   const initial = String(machine.config.initial);
   if (valid.has(initial)) return;
   throw new Error(
-    `Dialog "${key}" starts in "${initial}", which is not one of its states (${[...valid].sort().join(", ")}). Nothing would ever transition out of it.`,
+    `Dialog "${key}" starts in "${initial}", which is not one of its states (${[...valid].sort((a, b) => Number(a > b) - Number(a < b)).join(", ")}). Nothing would ever transition out of it.`,
   );
 }
 

@@ -285,7 +285,9 @@ describe("global config concurrent updates", () => {
     await Promise.all(origins.map((origin) => approveServer(origin, dir)));
 
     const approved = (await readGlobalConfig(dir)).approvedServers ?? [];
-    expect([...approved].sort()).toEqual([...origins].sort());
+    expect([...approved].sort((a, b) => Number(a > b) - Number(a < b))).toEqual(
+      [...origins].sort((a, b) => Number(a > b) - Number(a < b)),
+    );
   });
 
   test("a concurrent approveServer cannot discard the login key", async ({ tmpDir: dir }) => {

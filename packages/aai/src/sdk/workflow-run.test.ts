@@ -67,7 +67,11 @@ describe("isTerminal", () => {
   test("names exactly the three statuses nothing will change again", () => {
     // Spelled out ONCE, here, because the loop above proves the two agree and
     // not that either is right: both could drift together.
-    expect([...TERMINAL_WORKFLOW_STATUSES].sort()).toEqual(["cancelled", "completed", "failed"]);
+    expect([...TERMINAL_WORKFLOW_STATUSES].sort((a, b) => Number(a > b) - Number(a < b))).toEqual([
+      "cancelled",
+      "completed",
+      "failed",
+    ]);
   });
 
   test("is false for a run that does not exist yet", () => {

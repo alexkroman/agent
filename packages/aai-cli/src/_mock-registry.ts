@@ -26,6 +26,11 @@ export interface MockRegistry {
   registryUrl: string;
   /** The unique version string used for published workspace packages */
   testVersion: string;
+  /**
+   * The registry-minted token every `.npmrc` pointed at it must carry. A
+   * made-up token is refused, reads included (verdaccio 7).
+   */
+  authToken: string;
   /** Environment variables to set for child processes using this registry */
   env: Record<string, string>;
   /** Stop the registry and clean up */
@@ -46,8 +51,14 @@ function writeConfig(configPath: string, port: number): void {
   // avoids connection bursts against the upstream. (The 404s actually seen
   // under `pnpm check` had a different cause — turbo's strict env mode
   // stripping the proxy variables; see globalPassThroughEnv in turbo.json.)
+  //
+  // `auth` is spelled out because publishing needs a REAL user: see
+  // `registerPublisher`.
   const yaml = `
 storage: ./storage
+auth:
+  htpasswd:
+    file: ./htpasswd
 uplinks:
   npmjs:
     url: https://registry.npmjs.org/
@@ -91,12 +102,14 @@ type VerdaccioProcess = ResultPromise<{ ipc: true; stdout: "ignore"; stderr: "ig
  * shape worth recognising: `pnpm check:local` never runs this tier, so only the
  * pre-push hook or CI sees it.
  *
- * `./package.json` is exported (and a package that stops exporting it cannot be
- * resolved by anything), so reading `bin` from there and joining it to the
- * package root asks the package where its CLI is instead of guessing.
+ * Nor `require.resolve("verdaccio/package.json")`: verdaccio 7 narrowed
+ * `exports` again, to `.` alone. So resolve the one entry every package must
+ * export, walk up to the manifest that names the package, and read `bin` from
+ * there — which asks the package where its CLI is instead of guessing, and
+ * depends on no subpath.
  */
 function resolveVerdaccioBin(): string {
-  const manifestPath = require.resolve("verdaccio/package.json");
+  const manifestPath = ownManifest(require.resolve("verdaccio"), "verdaccio");
   // The same read the CLI does for the project's `tsc` and `vitest` bins —
   // both spellings of `bin` (a string, or a map) handled in one place.
   const entry = binFromPackageJson(manifestPath, "verdaccio");
@@ -104,6 +117,24 @@ function resolveVerdaccioBin(): string {
     throw new Error("mock registry: verdaccio's package.json declares no `bin` entry to run.");
   }
   return entry;
+}
+
+/**
+ * The `package.json` of package `name` that owns the file `resolved`: the
+ * nearest one walking up whose `name` is `name`. A nested `package.json` (a
+ * `build/esm/package.json` carrying only `type`) is skipped by the name check.
+ */
+function ownManifest(resolved: string, name: string): string {
+  for (let dir = path.dirname(resolved); ; dir = path.dirname(dir)) {
+    const candidate = path.join(dir, "package.json");
+    if (fs.existsSync(candidate)) {
+      const manifest: unknown = JSON.parse(fs.readFileSync(candidate, "utf8"));
+      if (isRecord(manifest) && manifest.name === name) return candidate;
+    }
+    if (path.dirname(dir) === dir) {
+      throw new Error(`mock registry: no package.json for ${name} above ${resolved}.`);
+    }
+  }
 }
 
 // The subprocess is returned wrapped in an object: a ResultPromise is itself
@@ -159,12 +190,6 @@ export async function startMockRegistry(
     NPM_CONFIG_USERCONFIG: path.join(registryDir, ".npmrc"),
   };
 
-  // Write .npmrc with dummy auth token
-  fs.writeFileSync(
-    path.join(registryDir, ".npmrc"),
-    `registry=${registryUrl}\n//localhost:${port}/:_authToken=test-token\n`,
-  );
-
   // Use a unique version to avoid pnpm store cache collisions — the global
   // content-addressable store caches tarballs by name+version, so publishing
   // new content under the same version (e.g. 0.12.3) silently serves stale bytes.
@@ -181,7 +206,13 @@ export async function startMockRegistry(
     await child.catch(() => undefined);
   };
 
+  let authToken: string;
   try {
+    authToken = await registerPublisher(registryUrl);
+    fs.writeFileSync(
+      path.join(registryDir, ".npmrc"),
+      `registry=${registryUrl}\n//localhost:${port}/:_authToken=${authToken}\n`,
+    );
     publishPackages(packagesDir, packageNames, testVersion, registryUrl, registryEnv);
   } catch (err) {
     // A failed build/publish (or unparseable package.json) must not leave
@@ -193,12 +224,39 @@ export async function startMockRegistry(
   return {
     registryUrl,
     testVersion,
+    authToken,
     env: registryEnv,
     stop: async () => {
       await killServer();
       fs.rmSync(registryDir, { recursive: true, force: true });
     },
   };
+}
+
+/**
+ * Register a throwaway user on the fresh registry and return its token.
+ *
+ * Verdaccio 7 answers an unknown bearer token with E401 even for a
+ * `publish: $all` package. Verdaccio 6 treated that token as anonymous, which is
+ * why a literal `_authToken=test-token` used to be enough. npm will not publish
+ * with no token at all (ENEEDAUTH), so the registry has to mint a real one:
+ * `npm adduser`'s own request against the htpasswd plugin.
+ */
+async function registerPublisher(registryUrl: string): Promise<string> {
+  const user = "e2e";
+  const res = await fetch(`${registryUrl}/-/user/org.couchdb.user:${user}`, {
+    method: "PUT",
+    headers: { "content-type": "application/json" },
+    body: JSON.stringify({ name: user, password: "e2e-publisher" }),
+    signal: AbortSignal.timeout(10_000),
+  });
+  const body: unknown = await res.json().catch(() => undefined);
+  if (!(res.ok && isRecord(body)) || typeof body.token !== "string") {
+    throw new Error(
+      `mock registry: registering a publisher failed (HTTP ${res.status}): ${JSON.stringify(body)}`,
+    );
+  }
+  return body.token;
 }
 
 /** Parse a package.json, rewriting version + workspace: deps to `testVersion`. */

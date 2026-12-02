@@ -481,7 +481,7 @@ async function attemptLoop(options: StepAttemptOptions): Promise<StepEntry> {
   const already = await chargeAttempt(options);
   if (already) return already;
 
-  for (;;) {
+  while (true) {
     signal?.throwIfAborted();
     budgets.tries++;
     const tries = budgets.tries;

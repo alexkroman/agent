@@ -223,7 +223,9 @@ describe("POST /:slug/phone", () => {
     function signatureFor(url: string, body: string): string {
       const params = new URLSearchParams(body);
       let payload = url;
-      for (const name of [...new Set(params.keys())].sort()) {
+      for (const name of [...new Set(params.keys())].sort(
+        (a, b) => Number(a > b) - Number(a < b),
+      )) {
         for (const value of params.getAll(name)) payload += name + value;
       }
       return createHmac("sha1", AUTH_TOKEN).update(payload, "utf-8").digest("base64");
