@@ -1,6 +1,7 @@
 // Copyright 2026 the AAI authors. MIT license.
 
 import type { SessionEventBody } from "@alexkroman1/aai";
+import { setSessionClient } from "@alexkroman1/aai/host-internal";
 import { stepClientTranscript } from "@alexkroman1/aai/step";
 import { afterEach, beforeEach, describe, expect, test, vi } from "vitest";
 import { makeLogger } from "../_logger-test-utils.ts";
@@ -147,6 +148,24 @@ describe("mayResumeSession", () => {
     expect(await mayResumeSession(deps, "s1", "hallway")).toBe(false);
     // Naming no client is not naming its owner.
     expect(await mayResumeSession(deps, "s1", undefined)).toBe(false);
+  });
+
+  test("this process's owner is checked before the durable bind lands, or when it failed", async () => {
+    // Recorded synchronously when the socket that opened it named a client; the
+    // backend never bound it (a bind in flight, or one that failed).
+    setSessionClient("live-unbound", CLIENT);
+    expect(await mayResumeSession(deps, "live-unbound", "hallway")).toBe(false);
+    expect(await mayResumeSession(deps, "live-unbound", undefined)).toBe(false);
+    expect(await mayResumeSession(deps, "live-unbound", CLIENT)).toBe(true);
+  });
+
+  test("an unbound session WITH stored events is not resumable by a connection naming a client", async () => {
+    // What a client-naming session whose bind failed looks like from another process.
+    deps.stream.append("orphan", said("my PIN is 4471"));
+    await deps.stream.flush("orphan");
+    expect(await mayResumeSession(deps, "orphan", "hallway")).toBe(false);
+    // A connection naming no client resumes an unbound session as before.
+    expect(await mayResumeSession(deps, "orphan", undefined)).toBe(true);
   });
 
   test("an UNBOUND session id resumes as it always did, whoever asks", async () => {

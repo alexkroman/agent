@@ -10,7 +10,12 @@ import { makeLogger, silentLogger } from "../_logger-test-utils.ts";
 import { MockWebSocket } from "../_mock-ws.ts";
 import { makeEmitter } from "../_session-test-utils.ts";
 import { flush } from "../_timing-test-utils.ts";
-import type { HostRuntimeOptions, Runtime, runtimeBrand } from "../runtime/index.ts";
+import {
+  type HostRuntimeOptions,
+  type Runtime,
+  registerResumeOwnership,
+  type runtimeBrand,
+} from "../runtime/index.ts";
 import type { SessionWebSocket } from "../session/index.ts";
 import {
   createSessionCore,
@@ -18,6 +23,7 @@ import {
   UNPACED_AUDIO_LEAD_MS,
   wireSessionSocket,
 } from "../session/index.ts";
+import { createMemoryStateBackend } from "../session-state/store.ts";
 import { ASSEMBLYAI_S2S_CAPABILITIES } from "../transports/capabilities.ts";
 import type { Transport } from "../transports/types.ts";
 import {
@@ -267,6 +273,43 @@ describe("startHostSession (deferred host handshake)", () => {
    * pipeline transport). Only a timeline running AHEAD of the wall clock is
    * starved by pacing, and it now has to say so.
    */
+  describe("a resume is checked against the PER-CONNECTION runtime", () => {
+    /** Start a host session resuming `s1` as `clientId`; the per-connection store binds `s1` to alice. */
+    async function resumeAs(clientId: string) {
+      const ws = openMockWs();
+      let startSession: ReturnType<typeof vi.fn> = vi.fn();
+      startHostSession(asSessionWs(ws), {
+        env: { AAI_ALLOW_HOST: "1" },
+        logger: silentLogger,
+        startOpts: { resumeFrom: "host-s1", clientId, skipGreeting: true },
+        createRuntime: () => {
+          const fake = makeFakeRuntime();
+          startSession = fake.startSession;
+          // The store THIS runtime serves from — not the server's base runtime's.
+          const backend = createMemoryStateBackend();
+          void backend.bindClient?.("host-s1", "alice");
+          registerResumeOwnership(fake.runtime, { backend });
+          return fake.runtime;
+        },
+      });
+      ws.simulateMessage(hostConfigFrame());
+      await vi.waitFor(() => {
+        if (startSession.mock.calls.length === 0) throw new Error("the session never started");
+      });
+      return startSession.mock.calls[0]?.[1] as { resumeFrom?: string; skipGreeting?: boolean };
+    }
+
+    test("the owner resumes", async () => {
+      expect(await resumeAs("alice")).toMatchObject({ resumeFrom: "host-s1", skipGreeting: true });
+    });
+
+    test("another client gets a new, greeted session", async () => {
+      const opts = await resumeAs("bob");
+      expect(opts.resumeFrom).toBeUndefined();
+      expect(opts.skipGreeting).toBe(false);
+    });
+  });
+
   describe("audio pacing is client-declared", () => {
     /** Start a host session with the given host block; report the start options. */
     async function startOptsFor(

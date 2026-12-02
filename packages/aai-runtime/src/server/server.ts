@@ -443,7 +443,9 @@ export function createServerForRuntimeWithSeams(
       );
     };
 
-    if (parsed.resumeFrom === undefined) {
+    // Host mode checks a resume itself, against the per-connection runtime that
+    // will serve it (`host-mode.ts`) — this runtime's store may not be that one.
+    if (parsed.resumeFrom === undefined || wantsHost) {
       admit(parsed);
       return;
     }

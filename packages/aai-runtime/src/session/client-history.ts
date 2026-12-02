@@ -38,7 +38,7 @@
  * said, whatever the caller asked the agent to forget in the moment.
  */
 
-import type { SessionEvent } from "@alexkroman1/aai";
+import { type SessionEvent, sessionClientId } from "@alexkroman1/aai";
 import type { ClientTranscriptReader } from "@alexkroman1/aai/host-internal";
 import {
   publishClientTranscriptReader,
@@ -184,12 +184,23 @@ export async function bindClientSession(
 /**
  * Whether a connection naming `clientId` (or no client) may RESUME `sessionId`.
  *
- * The first client to bind a session owns it (`session-state/clients.ts`), so a
- * resume is allowed when the session is bound to that same client, or bound to
- * nobody — an unbound id (no `?client=`, a backend without a client log, an id
- * nothing ever opened) carries no owner to check against, and resumes as it
- * always did. A session bound to ANOTHER client, or to a client while this
- * connection names none, answers false.
+ * The first client to bind a session owns it (`session-state/clients.ts`). In
+ * order, the owner is read from:
+ *
+ * 1. **This process's identity record** (`sessionClientId`), written
+ *    synchronously when the socket that opened the session named a client —
+ *    before the session is built, so before its (async) durable bind lands. A
+ *    resume racing that bind, or of a session whose bind FAILED, is still
+ *    checked while this process remembers it.
+ * 2. **The durable binding** (`backend.sessionClient`), which is what survives
+ *    a restart.
+ * 3. **Neither.** An unbound id with STORED EVENTS asked for by a connection
+ *    that names a client is refused: a client-naming session whose bind failed
+ *    looks exactly like this from another process, and its owner would get a
+ *    fresh session rather than a stranger getting its log. What is left
+ *    resumes as it always did — a truly unknown id (nothing stored), or a
+ *    session nobody bound resumed by a connection naming no client — and so
+ *    does every id on a backend with no client log (the platform's).
  *
  * Fails CLOSED: a read that throws answers false. The caller's answer to false
  * is a fresh session, which costs a legitimate client its conversation for one
@@ -202,13 +213,17 @@ export async function mayResumeSession(
   sessionId: string,
   clientId: string | undefined,
 ): Promise<boolean> {
+  const local = sessionClientId({ sessionId });
+  if (local !== undefined) return local === clientId;
   const { backend } = deps;
   if (!backend.bindClient) return true;
   try {
     // A backend that binds but cannot say to whom cannot vouch for a resume.
     if (!backend.sessionClient) return false;
     const owner = await backend.sessionClient(sessionId);
-    return owner === undefined || owner === clientId;
+    if (owner !== undefined) return owner === clientId;
+    if (clientId === undefined) return true;
+    return (await backend.countEvents(sessionId)) === 0;
   } catch (err: unknown) {
     deps.logger?.warn?.("Session owner not read; not resuming", {
       sid: sessionId.slice(0, 8),

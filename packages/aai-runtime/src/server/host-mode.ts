@@ -31,6 +31,7 @@ import { ALL_PROVIDER_ENV_VARS } from "../providers/resolve.ts";
 import type { HostRuntimeOptions, Runtime } from "../runtime/index.ts";
 import {
   createRuntimeWithSeams,
+  resolveResume,
   type SessionStartOptions,
   usesAssemblyS2s,
 } from "../runtime/index.ts";
@@ -435,10 +436,23 @@ export function startHostSession(ws: SessionWebSocket, options: StartHostSession
     // So the client says. Omitted means the pacer's own real-time default (the
     // field is omitted rather than set, so nothing forks that default); `null`
     // means unpaced, for a harness that genuinely steps faster than real time.
-    runtime.startSession(ws, {
-      ...hostAudioLead(host.audioLeadMs),
-      ...options.startOpts,
-    });
+    const startOpts = { ...hostAudioLead(host.audioLeadMs), ...options.startOpts };
+    if (startOpts.resumeFrom === undefined) {
+      runtime.startSession(ws, startOpts);
+      return;
+    }
+    // A resume is checked against THIS runtime — the one that will serve it and
+    // whose store it would replay — not the server's base runtime, whose store
+    // may be another (`runtime/resume-ownership.ts`). A frame sent meanwhile is
+    // dropped, exactly as one sent while the env above resolved is.
+    resolveResume(runtime, startOpts)
+      .then((resolved) => {
+        if (ws.readyState !== WS_OPEN) return;
+        runtime.startSession(ws, resolved);
+      })
+      .catch((err: unknown) => {
+        rejectHandshake(ws, log, `host-mode: failed to start session: ${errorMessage(err)}`);
+      });
   }
 
   ws.addEventListener("message", (event: { data: unknown }) => {
