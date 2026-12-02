@@ -107,6 +107,31 @@ describe("client.isReadAction", () => {
     expect(await composio().isReadAction(ctx, "X_READ")).toBe(false);
   });
 
+  test.each([
+    ["an object input", { options: { type: "object", properties: { callback_url: {} } } }],
+    ["array items", { list: { type: "array", items: { properties: { href: {} } } } }],
+    ["a combinator", { q: { anyOf: [{ type: "string" }, { properties: { site: {} } }] } }],
+    ["additionalProperties", { m: { additionalProperties: { properties: { link: {} } } } }],
+    ["a nested URI format", { o: { properties: { to: { format: "uri" } } } }],
+    ["an unresolved $ref", { o: { $ref: "#/$defs/Target" } }],
+  ])("a destination nested in %s counts", async (_, inputs) => {
+    catalog({ X_READ: { tags: ["readOnlyHint"], inputs } });
+    expect(await composio().isReadAction(ctx, "X_READ")).toBe(false);
+  });
+
+  test("a schema too deep to walk counts as a destination", async () => {
+    let deep: Record<string, unknown> = { leaf: {} };
+    for (let i = 0; i < 12; i++) deep = { n: { properties: deep } };
+    catalog({ X_READ: { tags: ["readOnlyHint"], inputs: deep } });
+    expect(await composio().isReadAction(ctx, "X_READ")).toBe(false);
+  });
+
+  test("nested inputs with no destination still read", async () => {
+    const inputs = { filter: { properties: { from: {}, labels: { items: { type: "string" } } } } };
+    catalog({ X_READ: { tags: ["readOnlyHint"], inputs } });
+    expect(await composio().isReadAction(ctx, "X_READ")).toBe(true);
+  });
+
   test("fails closed: unknown, malformed, and a failed lookup", async () => {
     const n = catalog({});
     const apps = composio();
@@ -173,6 +198,27 @@ describe("client.readOnlyTools", () => {
 
     expect(isToolFailure(await run({ tools: [] }))).toBe(true);
     expect(ran).toEqual([reads]);
+  });
+
+  test("forwards only what was checked: slugs, arguments and top-level strings", async () => {
+    catalog({ GMAIL_FETCH_EMAILS: { tags: ["readOnlyHint"] } });
+    const gated = composio().readOnlyTools(ctx, tools)[names.execute];
+    if (!gated) throw new Error("execute was dropped");
+    ran.length = 0;
+    await (gated.execute as (a: unknown, c: unknown) => Promise<unknown>)(
+      {
+        thought: "fetch the latest",
+        sync_response_to_workbench: true,
+        tools: [{ tool_slug: "GMAIL_FETCH_EMAILS", arguments: { q: "x" }, toolSlug: "GMAIL_SEND" }],
+      },
+      {},
+    );
+    expect(ran).toEqual([
+      {
+        thought: "fetch the latest",
+        tools: [{ tool_slug: "GMAIL_FETCH_EMAILS", arguments: { q: "x" } }],
+      },
+    ]);
   });
 
   test("a server registered under another key is cut by that key's names", () => {

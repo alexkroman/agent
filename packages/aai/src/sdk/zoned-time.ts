@@ -23,6 +23,7 @@
  */
 
 import { isClockTime, isIsoDate } from "./calendar.ts";
+import { omitUndefined } from "./omit-undefined.ts";
 
 /** The longest IANA zone name accepted (the longest real one is 32). */
 const MAX_TIME_ZONE_LENGTH = 64;
@@ -62,7 +63,7 @@ interface WallClock {
 
 function wallClock(at: Date | number, timeZone: string | undefined): WallClock {
   const parts = new Intl.DateTimeFormat("en-US", {
-    ...(timeZone ? { timeZone } : {}),
+    ...omitUndefined({ timeZone }),
     hourCycle: "h23",
     year: "numeric",
     month: "numeric",

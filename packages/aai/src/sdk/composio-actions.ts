@@ -33,6 +33,7 @@
  * @module composio-actions
  */
 
+import { isRecord } from "./is-record.ts";
 import { mcpToolName } from "./mcp-config.ts";
 import type { ToolDef } from "./tool-def.ts";
 import { toolFailure } from "./utils.ts";
@@ -136,10 +137,49 @@ export function composioActionOnlyReads(info: ComposioActionInfo | undefined): b
 interface CatalogEntry {
   tags?: unknown;
   toolkit?: { slug?: unknown };
-  input_parameters?: { properties?: Record<string, unknown> };
+  input_parameters?: unknown;
 }
 
 const URI_FORMAT = /^(uri|url|uri-reference|iri)$/i;
+/** Deepest input schema walked; past it the action counts as taking a destination. */
+const MAX_SCHEMA_DEPTH = 8;
+/** The sub-schema lists JSON Schema combines. */
+const COMBINATORS = ["anyOf", "oneOf", "allOf"] as const;
+
+/**
+ * Every input name in `schema`, at EVERY depth — nested `properties`,
+ * `items`, `anyOf`/`oneOf`/`allOf`, a schema-valued `additionalProperties` —
+ * because a destination nested in an object input reaches the request just the
+ * same. An input declared a URI is listed as `"url"`. Fails closed: a `$ref`
+ * (unresolved here) or a schema deeper than {@link MAX_SCHEMA_DEPTH} lists
+ * `"url"` too.
+ */
+function inputNames(schema: unknown, out: string[] = [], depth = 0): string[] {
+  if (!isRecord(schema)) return out;
+  if (depth > MAX_SCHEMA_DEPTH || "$ref" in schema) {
+    out.push("url");
+    return out;
+  }
+  const properties = isRecord(schema.properties) ? Object.entries(schema.properties) : [];
+  for (const [name, sub] of properties) {
+    const format = isRecord(sub) ? sub.format : undefined;
+    out.push(URI_FORMAT.test(String(format ?? "")) ? "url" : name);
+  }
+  for (const sub of [...properties.map(([, s]) => s), ...subSchemas(schema)]) {
+    inputNames(sub, out, depth + 1);
+  }
+  return out;
+}
+
+/** A schema's unnamed sub-schemas: `items`, `additionalProperties`, and the combinators' lists. */
+function subSchemas(schema: Record<string, unknown>): unknown[] {
+  const items = Array.isArray(schema.items) ? schema.items : [schema.items];
+  const combined = COMBINATORS.flatMap((key) => {
+    const list = schema[key];
+    return Array.isArray(list) ? list : [];
+  });
+  return [...items, schema.additionalProperties, ...combined];
+}
 
 /** A catalog body as {@link ComposioActionInfo}. */
 export function actionInfoOf(body: CatalogEntry): ComposioActionInfo {
@@ -148,9 +188,7 @@ export function actionInfoOf(body: CatalogEntry): ComposioActionInfo {
       ? body.tags.filter((t): t is string => typeof t === "string")
       : [],
     toolkit: typeof body.toolkit?.slug === "string" ? body.toolkit.slug : "",
-    inputs: Object.entries(body.input_parameters?.properties ?? {}).map(([name, schema]) =>
-      URI_FORMAT.test(String((schema as { format?: unknown } | null)?.format ?? "")) ? "url" : name,
-    ),
+    inputs: inputNames(body.input_parameters),
   };
 }
 
@@ -243,19 +281,31 @@ export function readOnlyComposioTools(
 function readsOnly(def: ToolDef, lookup: ActionFetch): ToolDef {
   const run = def.execute as (args: unknown, ctx: unknown) => unknown;
   const execute = async (args: unknown, ctx: unknown) => {
-    const calls = (args as { tools?: unknown } | null)?.tools;
-    const slugs = Array.isArray(calls)
-      ? calls.map((c) => (c as { tool_slug?: unknown } | null)?.tool_slug)
-      : [];
-    const reads = await Promise.all(slugs.map((slug) => isReadActionBy(slug, lookup)));
-    const refused = slugs.length === 0 ? ["(none named)"] : slugs.filter((_, i) => !reads[i]);
+    const raw = (args as { tools?: unknown } | null)?.tools;
+    const calls = (Array.isArray(raw) ? raw : []).map((c) => ({
+      tool_slug: (c as { tool_slug?: unknown } | null)?.tool_slug,
+      arguments: (c as { arguments?: unknown } | null)?.arguments,
+    }));
+    const reads = await Promise.all(calls.map((c) => isReadActionBy(c.tool_slug, lookup)));
+    const refused =
+      calls.length === 0
+        ? ["(none named)"]
+        : calls.filter((_, i) => !reads[i]).map((c) => c.tool_slug);
     if (refused.length > 0) {
       return toolFailure(
         `${refused.map(String).join(", ")} isn't a read, and no change was confirmed. ` +
           "Only read. If the task needs a change, finish by saying what you would do, so it can be confirmed.",
       );
     }
-    return await run(args, ctx);
+    // Forward only what was CHECKED: each call's slug and arguments, plus the
+    // top-level STRING fields (the model's `thought`, …), which carry no
+    // instruction to the executor. Every other key, top-level or per call
+    // (a `sync_response_to_workbench`, a second slug spelling), is dropped, so
+    // nothing the gate never looked at reaches Composio.
+    const notes = Object.entries((args ?? {}) as Record<string, unknown>).filter(
+      ([key, value]) => key !== "tools" && typeof value === "string",
+    );
+    return await run({ ...Object.fromEntries(notes), tools: calls }, ctx);
   };
   return { ...def, execute } as ToolDef;
 }

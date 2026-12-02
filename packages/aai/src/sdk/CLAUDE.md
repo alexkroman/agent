@@ -486,7 +486,8 @@ and `ensureComposioWebhook` (a setup script's, not an agent's).
   session's MCP url is screened by the MCP client like any other.
 - **The read-only gate fails CLOSED** (`composio-actions.ts`):
   `isReadAction`/`readOnlyTools` treat an unknown action, a malformed slug or a
-  failed catalog lookup as a write. A 404 is cached, a failure is not.
+  failed catalog lookup as a write. Inputs are walked at every depth; the
+  execute forwards only the checked slugs and arguments.
   `composioActionOnlyReads` also refuses a "read" with a destination input or a
   web toolkit, because those are how an injected instruction carries data out.
 - App policy (tables, connect hints, watch limits, what an event means) stays in
