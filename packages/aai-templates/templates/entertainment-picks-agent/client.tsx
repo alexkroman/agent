@@ -66,7 +66,7 @@ function RecSidebar() {
   // something chill…" pulsing for the rest of the call.
   useToolCallStart("recommend", (tc) => setPendingMood(String(tc.args.mood)));
   useToolResult("recommend", () => setPendingMood(null));
-  useEvent<string>("wind_down", (text) => setNudge(text));
+  useEvent("wind_down", (text: string) => setNudge(text));
 
   // A read-back names a pick the sidebar is ALREADY showing, so there is
   // nothing to add to the list — the line just says which one is being read

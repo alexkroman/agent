@@ -140,7 +140,8 @@ test("useAgentState infers its type from a slot projection", () => {
 });
 
 test("useEvent types the event payload, defaulting to unknown", () => {
-  useEvent<Quote>("quote", (data) => {
+  // An undeclared event's assertion is the callback's own annotation.
+  useEvent("quote", (data: Quote) => {
     expectTypeOf(data).toEqualTypeOf<Quote>();
   });
   // No type argument means `unknown` — NOT `any`. The asymmetry with
@@ -434,7 +435,7 @@ test("useEvent infers data from a zod schema, and keeps the asserted form", () =
   useEvent("item_added", Item, (item) => {
     expectTypeOf(item).toEqualTypeOf<{ sku: string; qty: number }>();
   });
-  useEvent<{ sku: string }>("item_added", (item) => {
+  useEvent("item_added", (item: { sku: string }) => {
     expectTypeOf(item).toEqualTypeOf<{ sku: string }>();
   });
   useEvent("item_added", (data) => {
@@ -464,5 +465,11 @@ test("useEvent types a declared event from ClientEventMap, and refuses a wrong p
   const setOrder = (_order: { done: number; total: number } | null) => undefined;
   useEvent("hooks-test-d.order", setOrder);
   expectTypeOf<UndeclaredEvent<"hooks-test-d.order">>().toBeNever();
+  // The unchecked overload with BOTH type arguments explicit still refuses the
+  // declared name — the name is its first type parameter, so it can never fall
+  // back to `string` the way a `T`-first signature did for `useEvent<Wrong>(…)`.
+  expectTypeOf<
+    Parameters<typeof useEvent<"hooks-test-d.order", { count: string }>>[0]
+  >().toBeNever();
   expectTypeOf<UndeclaredEvent<"anything-else">>().toEqualTypeOf<"anything-else">();
 });

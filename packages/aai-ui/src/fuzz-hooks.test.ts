@@ -206,7 +206,7 @@ function runScript(script: Mutation[][]): Run {
   renderHookWithSession(() => {
     useToolCallStart((tc) => fired.start.push(tc.callId));
     useToolResult((_name, _result, tc) => fired.done.push(tc.callId));
-    useEvent<{ n: number }>("ping", (data) => fired.events.push(data.n));
+    useEvent("ping", (data: { n: number }) => fired.events.push(data.n));
   }, core);
 
   const c: Collections = { toolCalls: [], customEvents: [] };

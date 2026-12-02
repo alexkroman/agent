@@ -32,3 +32,6 @@ export type {
   ToolCallOutcome,
   UserTurnControls,
 } from "./types.ts";
+// The connect URL a session derives from its platform URL — `createTestSession`
+// reports the same one, so a page under test reads what production gives it.
+export { buildWsUrl } from "./url.ts";

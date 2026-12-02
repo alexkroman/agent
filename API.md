@@ -22811,7 +22811,7 @@ export function useEvent<K extends keyof ClientEventMap>(event: K, callback: (da
 export function useEvent<Output>(event: string, schema: StandardSchemaV1<unknown, Output>, callback: (data: Output) => void): void;
 
 // @public
-export function useEvent<T = unknown, E extends string = string>(event: UndeclaredEvent<E>, callback: (data: T) => void): void;
+export function useEvent<E extends string, T = unknown>(event: UndeclaredEvent<E>, callback: (data: T) => void): void;
 
 // @public
 export function useFlash<T>(ms?: number): UseFlashResult<T>;
