@@ -53,7 +53,7 @@
  * node scripts/build-guest-image.mjs --msb --published-sdk       # …against the SDK on npm instead
  * node scripts/build-guest-image.mjs --print-tag                 # the content-addressed tag
  * node scripts/build-guest-image.mjs --registry ghcr.io/owner \
- *     --platform linux/amd64,linux/arm64 --cache-gha --push      # what CI runs (no release)
+ *     --platform linux/amd64,linux/arm64 --cache-gha --push      # one multi-arch push
  * node scripts/build-guest-image.mjs --registry ghcr.io/owner \
  *     --sdk-pack-dir .changeset-pack --push                      # …on a release push
  * ```
@@ -338,6 +338,17 @@ function assertBuildContext() {
   }
 }
 
+/** The GHA layer-cache flags, in a scope named for the platform(s) built. */
+function cacheGhaArgs(platform) {
+  const scope = `guest-image-${(platform ?? "native").replaceAll(/[/,]/g, "-")}`;
+  return [
+    "--cache-from",
+    `type=gha,scope=${scope}`,
+    "--cache-to",
+    `type=gha,scope=${scope},mode=max`,
+  ];
+}
+
 function main(argv) {
   const opts = parseArgv(argv);
 
@@ -363,8 +374,10 @@ function main(argv) {
     "--tag",
     tag,
     // Layer cache across runs. `mode=max` keeps the intermediate layers, which
-    // is what makes a harness-only change reuse the toolchain install.
-    ...(opts.cacheGha ? ["--cache-from", "type=gha", "--cache-to", "type=gha,mode=max"] : []),
+    // is what makes a harness-only change reuse the toolchain install. Scoped
+    // per platform: CI builds each arch on its own runner in parallel, and two
+    // builds writing one scope overwrite each other's cache index.
+    ...(opts.cacheGha ? cacheGhaArgs(opts.platform) : []),
     ...(opts.platform ? ["--platform", opts.platform] : []),
     ...Object.entries(args).flatMap(([k, v]) => ["--build-arg", `${k}=${v}`]),
     opts.push ? "--push" : "--load",

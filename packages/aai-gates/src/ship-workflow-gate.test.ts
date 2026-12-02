@@ -89,6 +89,18 @@ describe("the ordering is declared, not polled", () => {
 
   test("the guest image waits on the release that packs its SDK", () => {
     expect(needsOf("guest-image")).toContain("release");
+    expect(needsOf("guest-image-arch")).toContain("release");
+    // The stitch publishes nothing of its own: it needs both legs pushed.
+    expect(needsOf("guest-image")).toContain("guest-image-arch");
+  });
+
+  test("each guest image platform builds on a native runner, never under QEMU", () => {
+    // Emulated arm64 node died mid-`npm install` with SIGILL (exit 132).
+    expect(source).not.toContain("setup-qemu-action");
+    const legs = withoutYamlComments(jobs.body("guest-image-arch"));
+    expect(legs).toMatch(/arch: amd64\n\s+runner: ubuntu-latest/);
+    expect(legs).toMatch(/arch: arm64\n\s+runner: ubuntu-24\.04-arm/);
+    expect(legs).toMatch(/--platform "linux\/\$ARCH"/);
   });
 
   test("deploy's condition never accepts a skipped or failed dependency", () => {
@@ -572,7 +584,7 @@ describe("the rollout is observed, not only predicted", () => {
    * built CLI) builds it and hands it over.
    */
   test("the smoke worker is a real build, handed from the image job to the spawn", () => {
-    const imageJob = withoutYamlComments(jobs.body("guest-image"));
+    const imageJob = withoutYamlComments(jobs.body("guest-image-arch"));
     expect(imageJob).toContain("name: Build the smoke worker");
     expect(imageJob).toMatch(/aai-cli\/bin\.mjs build/);
     expect(imageJob).toMatch(/name: smoke-worker\n/);
