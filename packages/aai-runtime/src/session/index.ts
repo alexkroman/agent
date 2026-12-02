@@ -18,6 +18,7 @@ export type { ClientHistoryDeps } from "./client-history.ts";
 export {
   bindClientSession,
   loadClientHistory,
+  mayResumeSession,
   publishClientTranscripts,
   readClientTranscript,
   readSessionTranscript,

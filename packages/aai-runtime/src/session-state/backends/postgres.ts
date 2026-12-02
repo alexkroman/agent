@@ -192,11 +192,12 @@ const CREATE_EVENT_TABLE_SQL = (table: string) => `create table if not exists ${
  *   there would be reclaimed with the cart two minutes after hang-up — the
  *   opposite of the point.
  *
- * `session_id` is the key because a session belongs to ONE client (a re-bind
- * moves it); `(client_id, started_at desc)` is the index the one read path
- * walks, newest first. `last_event_at` is maintained by the backend while a
- * bound session appends (throttled while it is live — `../client-touch.ts`), so
- * `historySince` can skip a whole session without reading its log.
+ * `session_id` is the key because a session belongs to ONE client (the first to
+ * bind it — a later bind changes nothing); `(client_id, started_at desc)` is the
+ * index the one read path walks, newest first. `last_event_at` is maintained by
+ * the backend while a bound session appends (throttled while it is live —
+ * `../client-touch.ts`), so `historySince` can skip a whole session without
+ * reading its log.
  */
 const CREATE_CLIENT_TABLE_SQL = (table: string) => `create table if not exists ${table} (
   session_id text primary key,
@@ -364,13 +365,17 @@ const NEXT_EVENT_INDEX_SQL = `select coalesce(max(event_index) + 1, 0)::int as c
 from ${SESSION_EVENT_TABLE} where session_id = $1`;
 
 /**
- * Bind, keeping the first `started_at` — the `ClientSessionLog.bindClient`
- * contract. `now()` for both clocks, so the database is the one clock the
- * `since` comparison is made against.
+ * Bind if unbound — the `ClientSessionLog.bindClient` contract: the first client
+ * to bind a session owns it, so a conflicting row is left exactly as it is
+ * (client and `started_at` both). `now()` for both clocks, so the database is the
+ * one clock the `since` comparison is made against.
  */
 const BIND_CLIENT_SQL = `insert into ${SESSION_CLIENT_TABLE} (session_id, client_id)
 values ($1, $2)
-on conflict (session_id) do update set client_id = excluded.client_id`;
+on conflict (session_id) do nothing`;
+
+/** The client a session is bound to — what a resume is checked against. */
+const SESSION_CLIENT_SQL = `select client_id from ${SESSION_CLIENT_TABLE} where session_id = $1`;
 
 /**
  * A bound session appended: move its `last_event_at`. A separate statement
@@ -473,6 +478,10 @@ export function createPostgresStateBackend(options: { db: Db }): SessionStateBac
     async bindClient(sessionId, clientId) {
       await db.query(BIND_CLIENT_SQL, [sessionId, clientId]);
       touches.bind(sessionId);
+    },
+    async sessionClient(sessionId) {
+      const rows = await db.query<{ client_id: string }>(SESSION_CLIENT_SQL, [sessionId]);
+      return rows[0]?.client_id;
     },
     async clientSessions(clientId, { since, limit }) {
       const rows = await db.query<{

@@ -19001,6 +19001,7 @@ export interface ClientNotifyRelay {
 // @public
 export type ClientSessionLog = {
     bindClient(sessionId: string, clientId: string): Promise<void>;
+    sessionClient(sessionId: string): Promise<string | undefined>;
     clientSessions(clientId: string, options: {
         since?: number | undefined;
         limit: number;
@@ -19718,6 +19719,7 @@ export type SessionStateBackend = {
     discard(sessionId: string): Promise<void>;
     bindClient?: ClientSessionLog["bindClient"];
     clientSessions?: ClientSessionLog["clientSessions"];
+    sessionClient?: ClientSessionLog["sessionClient"];
     settle?(sessionId: string): Promise<void>;
     appendEvents(sessionId: string, events: readonly StoredSessionEvent[]): Promise<void>;
     readEvents(sessionId: string, startIndex: number, limit: number): Promise<readonly StoredSessionEvent[]>;

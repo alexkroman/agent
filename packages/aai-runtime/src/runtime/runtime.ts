@@ -28,6 +28,7 @@ import { compileAgentRoutes } from "./agent-routes.ts";
 import { registerConnector } from "./connect.ts";
 import { createPipelineProviderResolver } from "./pipeline-providers.ts";
 import { logResolvedRuntime, resolveEffectiveProviders } from "./providers.ts";
+import { registerResumeOwnership } from "./resume-ownership.ts";
 import { stopSessionsWithin } from "./session-controls.ts";
 import { createSessionFactory } from "./session-factory.ts";
 import { createRuntimeSessionState } from "./session-state.ts";
@@ -390,5 +391,8 @@ export function createRuntimeWithSeams(options: HostRuntimeOptions): HostRuntime
     sessionStartTimeoutMs,
     createSession: (id, client, o) => createSession({ id, agent: agent.name, client, ...o }),
   });
+  // Who may resume a session — checked by `createServerForRuntime` before a
+  // `?sessionId=` upgrade is attached (`resume-ownership.ts`).
+  registerResumeOwnership(runtime, { backend: sessionState.history.backend, logger });
   return runtime;
 }

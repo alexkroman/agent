@@ -11,6 +11,7 @@
 
 export { compileAgentRoutes, ROUTE_METHODS } from "./agent-routes.ts";
 export { connectSession } from "./connect.ts";
+export { resolveResume } from "./resume-ownership.ts";
 export { createRuntime, createRuntimeWithSeams } from "./runtime.ts";
 export { attachSessionStream } from "./session-stream.ts";
 export type { SessionGreeting } from "./transport.ts";

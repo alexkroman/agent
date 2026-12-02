@@ -125,18 +125,16 @@ export function createMemoryStateBackend(): SessionStateBackend {
       return Promise.resolve(highest + 1);
     },
     bindClient: (sessionId, clientId) => {
-      const now = Date.now();
-      const existing = bindings.get(sessionId);
-      // Keeps `startedAt`, moves the client — the contract `ClientSessionLog`
-      // states and the Postgres upsert's `do update` clause implements.
-      bindings.set(sessionId, {
-        sessionId,
-        clientId,
-        startedAt: existing?.startedAt ?? now,
-        lastEventAt: existing?.lastEventAt ?? now,
-      });
+      // Insert-if-absent: the first client to bind a session owns it, and a
+      // bind by any client after that changes nothing — the contract
+      // `ClientSessionLog` states and the Postgres insert's `do nothing` implements.
+      if (!bindings.has(sessionId)) {
+        const now = Date.now();
+        bindings.set(sessionId, { sessionId, clientId, startedAt: now, lastEventAt: now });
+      }
       return Promise.resolve();
     },
+    sessionClient: (sessionId) => Promise.resolve(bindings.get(sessionId)?.clientId),
     clientSessions: (clientId, { since, limit }) => {
       const mine = [...bindings.values()]
         .filter((b) => b.clientId === clientId && (since === undefined || b.lastEventAt >= since))

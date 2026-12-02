@@ -182,6 +182,43 @@ export async function bindClientSession(
 }
 
 /**
+ * Whether a connection naming `clientId` (or no client) may RESUME `sessionId`.
+ *
+ * The first client to bind a session owns it (`session-state/clients.ts`), so a
+ * resume is allowed when the session is bound to that same client, or bound to
+ * nobody — an unbound id (no `?client=`, a backend without a client log, an id
+ * nothing ever opened) carries no owner to check against, and resumes as it
+ * always did. A session bound to ANOTHER client, or to a client while this
+ * connection names none, answers false.
+ *
+ * Fails CLOSED: a read that throws answers false. The caller's answer to false
+ * is a fresh session, which costs a legitimate client its conversation for one
+ * connect, where answering true would hand a stranger someone else's.
+ *
+ * @internal
+ */
+export async function mayResumeSession(
+  deps: Pick<ClientHistoryDeps, "backend" | "logger">,
+  sessionId: string,
+  clientId: string | undefined,
+): Promise<boolean> {
+  const { backend } = deps;
+  if (!backend.bindClient) return true;
+  try {
+    // A backend that binds but cannot say to whom cannot vouch for a resume.
+    if (!backend.sessionClient) return false;
+    const owner = await backend.sessionClient(sessionId);
+    return owner === undefined || owner === clientId;
+  } catch (err: unknown) {
+    deps.logger?.warn?.("Session owner not read; not resuming", {
+      sid: sessionId.slice(0, 8),
+      error: errorMessage(err),
+    });
+    return false;
+  }
+}
+
+/**
  * `clientId`'s recent prior sessions as one event list, oldest first, spent
  * against the budget newest first — see the module doc.
  *

@@ -92,16 +92,25 @@ describe("discard", () => {
 });
 
 describe("client sessions", () => {
-  test("bind is one upsert that keeps the first started_at", async () => {
+  test("bind is one insert that never reassigns a bound session", async () => {
     const { db, calls } = recordingDb();
 
     await backendOn(db).bindClient?.("s1", "kitchen");
 
     expect(calls).toHaveLength(1);
     expect(calls[0]?.params).toEqual(["s1", "kitchen"]);
-    // Only the client moves on a re-bind; `started_at` is not in the update.
-    expect(calls[0]?.sql).toContain("do update set client_id = excluded.client_id");
-    expect(calls[0]?.sql).not.toMatch(/do update set[^;]*started_at/);
+    // The first client to bind owns the session: a conflicting row is left as
+    // it is, client and `started_at` both.
+    expect(calls[0]?.sql).toContain("on conflict (session_id) do nothing");
+    expect(calls[0]?.sql).not.toContain("do update");
+  });
+
+  test("the bound client is read by session id", async () => {
+    const { db, calls } = recordingDb([{ client_id: "kitchen" }]);
+
+    expect(await backendOn(db).sessionClient?.("s1")).toBe("kitchen");
+    expect(calls[0]?.params).toEqual(["s1"]);
+    expect(calls[0]?.sql).toContain(`from ${SESSION_CLIENT_TABLE} where session_id = $1`);
   });
 
   test("only a session THIS process bound touches the client table on append", async () => {

@@ -16,6 +16,7 @@ import escapeHtml from "escape-html";
 import { WebSocketServer } from "ws";
 import { adoptRequestTrace } from "../_request-trace.ts";
 import { consoleLogger } from "../logger.ts";
+import { resolveResume } from "../runtime/index.ts";
 import { asSessionWebSocket } from "../session/index.ts";
 import {
   enabledCarriers,
@@ -405,40 +406,57 @@ export function createServerForRuntimeWithSeams(
     }
 
     const wantsHost = requestQuery(req.url).has("host");
-    const startOpts = parseWsUpgradeParams(req.url ?? "", logger);
+    const parsed = parseWsUpgradeParams(req.url ?? "", logger);
 
-    // The gate runs BEFORE the handshake; with none configured this is the bare
-    // `wss.handleUpgrade` it replaced. See `session-auth.ts`.
-    admitSessionUpgrade(
-      sessionGate,
-      { req, socket, head, wss, url, resumeFrom: startOpts.resumeFrom, logger },
-      (ws, identity) => {
-        const session = asSessionWebSocket(ws);
+    const admit = (startOpts: typeof parsed): void => {
+      // The gate runs BEFORE the handshake; with none configured this is the bare
+      // `wss.handleUpgrade` it replaced. See `session-auth.ts`.
+      admitSessionUpgrade(
+        sessionGate,
+        { req, socket, head, wss, url, resumeFrom: startOpts.resumeFrom, logger },
+        (ws, identity) => {
+          const session = asSessionWebSocket(ws);
 
-        // Host mode: defer startSession until the first `config` frame supplies
-        // the per-connection agent. Requires `env` (for gating + secrets).
-        if (wantsHost && env && isHostAllowed(env)) {
-          logger.info(`WS upgrade ${url} (host mode)`);
-          startHost(session, {
-            env,
-            // Owner recorded here too, or a host session could never be resumed.
-            startOpts: { ...startOpts, ...sessionGate?.ownership(identity) },
-            logger,
-            ...omitUndefined({ baseAgent: hostBaseAgent }),
-          });
-          return;
-        }
-        if (wantsHost) {
-          logger.warn(`WS upgrade ${url} rejected: host mode unavailable`);
-          declineSocket(ws, "host mode is not enabled on this server", logger);
-          return;
-        }
+          // Host mode: defer startSession until the first `config` frame supplies
+          // the per-connection agent. Requires `env` (for gating + secrets).
+          if (wantsHost && env && isHostAllowed(env)) {
+            logger.info(`WS upgrade ${url} (host mode)`);
+            startHost(session, {
+              env,
+              // Owner recorded here too, or a host session could never be resumed.
+              startOpts: { ...startOpts, ...sessionGate?.ownership(identity) },
+              logger,
+              ...omitUndefined({ baseAgent: hostBaseAgent }),
+            });
+            return;
+          }
+          if (wantsHost) {
+            logger.warn(`WS upgrade ${url} rejected: host mode unavailable`);
+            declineSocket(ws, "host mode is not enabled on this server", logger);
+            return;
+          }
 
-        logger.info(`WS upgrade ${url}${startOpts.skipGreeting ? " (resume)" : ""}`);
-        // Remember who opened it, so only they may resume it.
-        runtime.startSession(session, { ...startOpts, ...sessionGate?.ownership(identity) });
-      },
-    );
+          logger.info(`WS upgrade ${url}${startOpts.skipGreeting ? " (resume)" : ""}`);
+          // Remember who opened it, so only they may resume it.
+          runtime.startSession(session, { ...startOpts, ...sessionGate?.ownership(identity) });
+        },
+      );
+    };
+
+    if (parsed.resumeFrom === undefined) {
+      admit(parsed);
+      return;
+    }
+    // A `?sessionId=` resume of a session bound to ANOTHER client becomes a new
+    // session, decided here — before the handshake, so no frame is lost while
+    // the owner is read, and before anything is replayed or evicted. See
+    // `runtime/resume-ownership.ts`.
+    resolveResume(runtime, parsed)
+      .then(admit)
+      .catch((err: unknown) => {
+        logger.error(`WS upgrade ${url} failed resolving its resume`, { error: errorMessage(err) });
+        socket.destroy();
+      });
   });
 
   // Post-listen server errors have no promise to reject into (listen()'s
