@@ -211,6 +211,46 @@ describe("open_meteo", () => {
     expect(result).toMatchObject({ location: "Portland, Oregon, United States" });
   });
 
+  test("a browser's lat,lng fix is forecast where it is, never geocoded", async () => {
+    // A metric request answered in a US zone is asked again in imperial.
+    const mockFetch = openMeteoFetch([], { ...forecast, timezone: "America/Chicago" });
+    setSessionLocation("meteo-fix", "41.8789,-87.6359");
+    const result = await createOpenMeteo(fakeFetch(mockFetch)).execute(
+      {},
+      createToolContext({ sessionId: "meteo-fix" }),
+    );
+    const urls = mockFetch.mock.calls.map(([url]) => new URL(String(url)));
+    expect(urls.some((u) => u.hostname.startsWith("geocoding-api"))).toBe(false);
+    expect(urls.map((u) => u.searchParams.get("temperature_unit"))).toEqual([
+      "celsius",
+      "fahrenheit",
+    ]);
+    for (const u of urls) {
+      expect([u.searchParams.get("latitude"), u.searchParams.get("longitude")]).toEqual([
+        "41.8789",
+        "-87.6359",
+      ]);
+    }
+    expect(result).toMatchObject({
+      location: "the caller's location",
+      units: { system: "imperial", temperature: "°F" },
+    });
+  });
+
+  test("coordinates outside an imperial country's zones stay metric, in one request", async () => {
+    const mockFetch = openMeteoFetch([], { ...forecast, timezone: "America/Toronto" });
+    const result = await run(mockFetch, { location: "43.65, -79.38" });
+    expect(mockFetch).toHaveBeenCalledTimes(1);
+    expect(result).toMatchObject({ location: "43.65, -79.38", units: { system: "metric" } });
+  });
+
+  test("units the caller chose are kept for coordinates, in one request", async () => {
+    const mockFetch = openMeteoFetch([], { ...forecast, timezone: "America/Chicago" });
+    const result = await run(mockFetch, { location: "41.88,-87.63", units: "metric" });
+    expect(mockFetch).toHaveBeenCalledTimes(1);
+    expect(result).toMatchObject({ units: { system: "metric" } });
+  });
+
   test("no location argument and no reported location asks the model to ask", async () => {
     const mockFetch = openMeteoFetch([paris]);
     const result = await createOpenMeteo(fakeFetch(mockFetch)).execute(
