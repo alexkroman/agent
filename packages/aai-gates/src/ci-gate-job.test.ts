@@ -33,7 +33,14 @@
  */
 
 import { describe, expect, test } from "vitest";
-import { bracketList, byCodeUnit, packageDirOf, sole, workflowJobs } from "./_gate-support.ts";
+import {
+  bracketList,
+  byCodeUnit,
+  packageDirOf,
+  sole,
+  withoutYamlComments,
+  workflowJobs,
+} from "./_gate-support.ts";
 
 const workflow = sole(
   import.meta.glob("../../../.github/workflows/check.yml", {
@@ -301,6 +308,13 @@ describe("the Postgres image pull", () => {
     expect(pgStep, "a data-cap refusal is no longer classified as transient").toContain(
       "data limit",
     );
+    // ghcr.io throttles with `retry-after: …, allowed: 44000/minute` and no
+    // `toomanyrequests`; unmatched, it failed main (2026-10-29) as NON-transient.
+    // Comments stripped: the step's own note quotes the throttle text.
+    expect(
+      withoutYamlComments(pgStep),
+      "ghcr.io's retry-after throttle is no longer transient",
+    ).toContain("retry-after");
   });
 
   test("the Supabase stack's retry switches registry, not only waits", () => {
@@ -318,6 +332,9 @@ describe("the Postgres image pull", () => {
       /export SUPABASE_INTERNAL_IMAGE_REGISTRY="\$\{registries\[/,
     );
     expect(stack, "a data-cap refusal no longer triggers the retry").toContain("data limit");
+    expect(stack, "ghcr.io's retry-after throttle no longer triggers the retry").toContain(
+      "retry-after",
+    );
   });
 
   test("exhausting the retries FAILS the job", () => {

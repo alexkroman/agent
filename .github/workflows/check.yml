@@ -388,7 +388,10 @@ jobs:
                 break 2
               fi
               printf '%s\n' "$out"
-              if ! printf '%s' "$out" | grep -qiE 'toomanyrequests|rate exceeded|data limit|timeout|connection reset|TLS handshake|unexpected EOF|unexpected status: 5'; then
+              # `retry-after` is ghcr.io's throttle, which names no status:
+              # `error from registry: retry-after: 350µs, allowed: 44000/minute`
+              # failed main on 2026-10-29 as "NON-transient".
+              if ! printf '%s' "$out" | grep -qiE 'toomanyrequests|rate exceeded|data limit|retry-after|timeout|connection reset|TLS handshake|unexpected EOF|unexpected status: 5'; then
                 echo "::error::docker pull failed for a NON-transient reason — not retrying"
                 exit 1
               fi
@@ -782,7 +785,7 @@ jobs:
             if supabase start -x studio,edge-runtime,analytics,imgproxy,vector,rest,meta,inbucket 2>&1 | tee "$log"; then
               exit 0
             fi
-            if ! grep -qiE 'toomanyrequests|rate exceeded|data limit' "$log" || [ "$delay" = 0 ]; then
+            if ! grep -qiE 'toomanyrequests|rate exceeded|data limit|retry-after' "$log" || [ "$delay" = 0 ]; then
               exit 1
             fi
             echo "::warning title=Registry throttled supabase start::${SUPABASE_INTERNAL_IMAGE_REGISTRY} throttled; retrying in ${delay}s from the other registry"
