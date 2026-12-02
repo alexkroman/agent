@@ -1,5 +1,13 @@
 # aai-guest-core
 
+## 0.6.26
+
+### Patch Changes
+
+- Updated dependencies [195da8e]
+  - @alexkroman1/aai@0.19.1
+  - @alexkroman1/aai-runtime@0.19.1
+
 ## 0.6.25
 
 ### Patch Changes
