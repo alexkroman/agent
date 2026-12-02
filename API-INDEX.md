@@ -20,7 +20,7 @@ of it — and want the import.
 
 - [Agent authoring](#agent-authoring) — 648 names
 - [Browser client](#browser-client) — 216 names
-- [Testing and evals](#testing-and-evals) — 282 names
+- [Testing and evals](#testing-and-evals) — 285 names
 - [Hosting and tooling](#hosting-and-tooling) — 249 names
 - [Framework internals](#framework-internals) — 536 names
 
@@ -944,6 +944,7 @@ What an agent's specs and evals import: stubs, harnesses, the eval runner.
 | `StubUploads`, `StubUploadsOptions` | type | `@alexkroman1/aai/testing` (also `@alexkroman1/aai-runtime/eval/vitest`, `@alexkroman1/aai-runtime/testing`, `@alexkroman1/aai-runtime/testing/vitest`) | `aai:testing-steps` | What `stubUploads` returns. |
 | `StubWorkflowsOptions` | type | `@alexkroman1/aai/testing/vitest` (also `@alexkroman1/aai-runtime/testing/vitest`) | `aai:testing-workflow` | What `installStubWorkflows` answers each read with. |
 | `StubWorld`, `StubWorldOptions` | type | `@alexkroman1/aai/testing/vitest` (also `@alexkroman1/aai-runtime/testing/vitest`) | `aai:testing-steps` | What `installStubWorld` returns: every fake's call log, live. |
+| `SubagentTestRun` | type | `@alexkroman1/aai-runtime/testing` | `aai-runtime:testing` | What one scripted delegation produced. |
 | `TURN_ENDS` | const | `@alexkroman1/aai-runtime/eval` (also `@alexkroman1/aai-runtime/eval/vitest`, `@alexkroman1/aai-runtime/testing/vitest`) | `aai-runtime:eval-assert` | The events that END a reply. |
 | `TestSession`, `TestSessionOptions` | type | `@alexkroman1/aai-ui/testing` | `aai-ui:testing` | What `createTestSession` returns: a `BrowserSession` with a snapshot the spec moves, and a log of what was called on it. |
 | `TestSessionCall` | type | `@alexkroman1/aai-ui/testing` | `aai-ui:testing` | One method call a `TestSession` recorded. |
@@ -1040,6 +1041,7 @@ What an agent's specs and evals import: stubs, harnesses, the eval runner.
 | `runGuardrail` | function | `@alexkroman1/aai/testing` (also `@alexkroman1/aai-runtime/testing`) | `aai:testing` | Run `def`'s guardrail over one answer and return its verdict. |
 | `runSessionContext` | function | `@alexkroman1/aai/testing` (also `@alexkroman1/aai-runtime/testing`) | `aai:testing-events` | Call an agent's `sessionContext` hook as a connecting session would, and return what it answered. |
 | `runSessionEnd` | function | `@alexkroman1/aai/testing` (also `@alexkroman1/aai-runtime/testing`) | `aai:testing-events` | Call an agent's `onSessionEnd` hook as a stopping session would, await it, and return the context it was called with — so a spec reads back through it … |
+| `runSubagent`, `RunSubagentOptions` | function | `@alexkroman1/aai-runtime/testing` | `aai-runtime:testing` | Delegate `task` to `subagent` the way `ctx.delegate` does, with `script` as the model, and hand back the result plus every tool call and what it answered. |
 | `runTextAgent`, `RunTextAgentOptions` | function | `@alexkroman1/aai-runtime/testing` | `aai-runtime:testing` | Run one turn of `def` against `script`, and hand back what it did. |
 | `runTool` | function | `@alexkroman1/aai/testing` (also `@alexkroman1/aai-runtime/testing`) | `aai:testing` | Run a tool — the tool DEF itself, the way the runtime calls it. |
 | `runWorkflow`, `RunWorkflowOptions` | function | `@alexkroman1/aai-runtime/testing` | `aai-runtime:testing` | Start `def` with `input` and drive it until it finishes or parks. |

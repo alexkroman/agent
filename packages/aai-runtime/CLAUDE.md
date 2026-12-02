@@ -203,7 +203,7 @@ model.
 ### A test file has TWO doors: `/testing` and `/testing/vitest`
 
 `@alexkroman1/aai-runtime/testing` re-exports every name of
-`@alexkroman1/aai/testing` plus `runWorkflow`, `runTextAgent` and
+`@alexkroman1/aai/testing` plus `runWorkflow`, `runTextAgent`, `runSubagent` and
 `scriptedTextModel`; `@alexkroman1/aai-runtime/testing/vitest` re-exports every
 installer of `@alexkroman1/aai/testing/vitest` plus everything `/eval/vitest`
 carries (the eval suites, the runner-free `/eval` half, the simulated caller and

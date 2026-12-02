@@ -38,7 +38,9 @@ answered, and survived a dead worker.
 
 `scriptedTextModel` and `runTextAgent` are the same idea one mode over: the
 script is a step — what the model says, what it calls — and the text agent
-underneath is the real one.
+underneath is the real one. `runSubagent` is the same again for
+`ctx.delegate`: the real subagent runner, the subagent's real tools, and
+every tool call reported WITH its result.
 
 ```ts
 import { agent } from "@alexkroman1/aai";
@@ -1683,6 +1685,78 @@ const workflows = createRecordingWorkflows();
 await runSessionEnd(def, { sessionId: "s1", lastEventIndex: 41, workflows });
 workflows.started("digest").length; // 1
 ```
+
+***
+
+### runSubagent()
+
+```ts
+function runSubagent(
+   subagent: SpeakerDef, 
+   task: string, 
+   options: RunSubagentOptions
+): Promise<SubagentTestRun>;
+```
+
+Delegate `task` to `subagent` the way `ctx.delegate` does, with `script` as
+the model, and hand back the result plus every tool call and what it
+answered.
+
+#### Parameters
+
+##### subagent
+
+[`SpeakerDef`](../aai/index.md#speakerdef)
+
+The subagent, exactly as a tool would delegate to it. Its
+  own `llm` is ignored: the script answers every call.
+
+##### task
+
+`string`
+
+`DelegateOptions.task` — the complete brief.
+
+##### options
+
+[`RunSubagentOptions`](#runsubagentoptions)
+
+#### Returns
+
+`Promise`\<[`SubagentTestRun`](#subagenttestrun)\>
+
+#### Example
+
+**A read-only gate, as the delegated run meets it**
+
+```ts
+import { speaker, tool, toolFailure } from "@alexkroman1/aai";
+import { runSubagent } from "@alexkroman1/aai-runtime/testing";
+import { z } from "zod";
+
+const send = tool({
+  description: "Send an email",
+  inputSchema: z.object({ to: z.string() }),
+  execute: () => toolFailure("send isn't a read, and no change was confirmed."),
+});
+const triage = speaker({ name: "triage", systemPrompt: "Read the inbox.", tools: { send } });
+
+const run = await runSubagent(triage, "Reply to Ana.", {
+  script: [
+    { toolCalls: [{ name: "send", input: { to: "ana@example.com" } }] },
+    { text: "I would reply to Ana; that needs confirming." },
+  ],
+});
+
+console.log(run.toolCalls[0]?.result); // the refusal, as the model read it
+console.log(run.result.text); // "I would reply to Ana; that needs confirming."
+```
+
+#### Throws
+
+what the runner throws: a nested `ctx.delegate` surfaces as its tool
+  call's failure result rather than a throw, but an abort or a broken script
+  rejects, as it would reject the parent tool's `await ctx.delegate(…)`.
 
 ***
 
@@ -4745,6 +4819,86 @@ The workflow's return type, when the caller names it.
 
 ***
 
+### RunSubagentOptions
+
+```ts
+type RunSubagentOptions = {
+  context?: string;
+  env?: Readonly<Record<string, string>>;
+  fetch?: typeof globalThis.fetch;
+  logger?: Logger;
+  maxSteps?: number;
+  script: readonly ScriptedTextStep[];
+  signal?: AbortSignal;
+};
+```
+
+**`Input`**
+
+What [runSubagent](#runsubagent) takes, beyond the subagent and its task.
+
+#### Properties
+
+##### context?
+
+```ts
+readonly context?: string;
+```
+
+`DelegateOptions.context` — background appended to the subagent's instructions.
+
+##### env?
+
+```ts
+readonly env?: Readonly<Record<string, string>>;
+```
+
+The parent's env, which the subagent's tools read as `ctx.env`. Default `{}`.
+
+##### fetch?
+
+```ts
+readonly fetch?: typeof globalThis.fetch;
+```
+
+Override the builtins' fetch, for a subagent that enables a web builtin.
+
+##### logger?
+
+```ts
+readonly logger?: Logger;
+```
+
+Where the runner logs. Default: silent.
+
+##### maxSteps?
+
+```ts
+readonly maxSteps?: number;
+```
+
+`DelegateOptions.maxSteps` — overrides the subagent's own `maxSteps`.
+
+##### script
+
+```ts
+readonly script: readonly ScriptedTextStep[];
+```
+
+One entry per model call, across EVERY attempt — a guardrail or schema
+revision is another model call, so it reads the next entry. See
+[ScriptedTextStep](#scriptedtextstep).
+
+##### signal?
+
+```ts
+readonly signal?: AbortSignal;
+```
+
+Aborts the run, as the parent turn's signal would.
+
+***
+
 ### RunTextAgentOptions
 
 ```ts
@@ -6325,6 +6479,52 @@ The content type the step declared, or `""`.
 
 ***
 
+### SubagentTestRun
+
+```ts
+type SubagentTestRun = {
+  result: DelegateResult;
+  texts: readonly string[];
+  toolCalls: readonly TextAgentTestToolCall[];
+};
+```
+
+**`Sealed`**
+
+What one scripted delegation produced.
+
+#### Properties
+
+##### result
+
+```ts
+readonly result: DelegateResult;
+```
+
+What `ctx.delegate` returned to the parent — byte for byte the production value.
+
+##### texts
+
+```ts
+readonly texts: readonly string[];
+```
+
+What the subagent said on each step, in order, across every attempt.
+
+##### toolCalls
+
+```ts
+readonly toolCalls: readonly TextAgentTestToolCall[];
+```
+
+Every tool call the subagent made, across every attempt, WITH what each
+answered — the half `DelegateResult.toolCalls` deliberately leaves in the
+subagent's window, and the half a spec of a gated or guarded tool is about.
+`result` is the serialized wire value the model read, so a `ToolFailure` a
+gate returned reads back as its failure string.
+
+***
+
 ### TestToolContext
 
 ```ts
@@ -6449,7 +6649,7 @@ console.log(saidIn(run.events)); // ["Let me check.It shipped yesterday."]
 ```
 
 The three projections above it are not made redundant by it and are not a
-second copy of it either: [TextAgentTestRun.toolCalls](#toolcalls-1) carries the
+second copy of it either: [TextAgentTestRun.toolCalls](#toolcalls-2) carries the
 SDK's own parsed `input` where an event carries the wire's record. What
 this adds is the vocabulary the eval tier already
 speaks — including the turn TERMINATOR, which is what lets a harness wait
@@ -6489,7 +6689,7 @@ NOT `StreamTextResult.text`, which is the LAST step's text alone. That is
 the right value for a chat surface reconstructing one assistant message and
 a trap for a spec: a turn that narrates ("let me check") and then calls a
 tool reports only the sentence after the call, so an assertion on the
-narration silently passes against nothing. Read [TextAgentTestRun.texts](#texts) when the per-step split is what matters.
+narration silently passes against nothing. Read [TextAgentTestRun.texts](#texts-1) when the per-step split is what matters.
 
 ##### texts
 

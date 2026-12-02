@@ -20336,6 +20336,7 @@ import { createStubWorkflows } from '@alexkroman1/aai/testing';
 import { createToolContext } from '@alexkroman1/aai/testing';
 import { createTranscriptSession } from '@alexkroman1/aai/testing';
 import { createWorkflowContext } from '@alexkroman1/aai/testing';
+import type { DelegateResult } from '@alexkroman1/aai';
 import { deployedAgent } from '@alexkroman1/aai/testing';
 import { DeployedConfig } from '@alexkroman1/aai/testing';
 import { DeployedStage } from '@alexkroman1/aai/testing';
@@ -20389,6 +20390,7 @@ import { sessionEvent } from '@alexkroman1/aai/testing';
 import { SessionEventFields } from '@alexkroman1/aai/testing';
 import { SessionEventRest } from '@alexkroman1/aai/testing';
 import { SlotContractOptions } from '@alexkroman1/aai/testing';
+import type { SpeakerDef } from '@alexkroman1/aai';
 import type { StepResult } from 'ai';
 import { STUB_SPEECH_PCM_BYTES } from '@alexkroman1/aai/testing';
 import { StubClientInbox } from '@alexkroman1/aai/testing';
@@ -20612,6 +20614,20 @@ export { runSessionEnd }
 export { RunSnapshotOverrides }
 
 // @public
+export function runSubagent(subagent: SpeakerDef, task: string, options: RunSubagentOptions): Promise<SubagentTestRun>;
+
+// @public @input
+export type RunSubagentOptions = {
+    readonly script: readonly ScriptedTextStep[];
+    readonly env?: Readonly<Record<string, string>> | undefined;
+    readonly context?: string | undefined;
+    readonly maxSteps?: number | undefined;
+    readonly signal?: AbortSignal | undefined;
+    readonly fetch?: typeof globalThis.fetch | undefined;
+    readonly logger?: Logger | undefined;
+};
+
+// @public
 export function runTextAgent(def: AgentDef, input: string | readonly ModelMessage[], options: RunTextAgentOptions): Promise<TextAgentTestRun>;
 
 // @public @input
@@ -20787,6 +20803,13 @@ export { stubUploads }
 export { StubUploadsOptions }
 
 export { StubUploadWrite }
+
+// @public @sealed
+export type SubagentTestRun = {
+    readonly result: DelegateResult;
+    readonly toolCalls: readonly TextAgentTestToolCall[];
+    readonly texts: readonly string[];
+};
 
 export { TestToolContext }
 
