@@ -239,9 +239,10 @@ function toMessages(input: string | readonly ModelMessage[]): ModelMessage[] {
  * The result map is built per STEP rather than across the turn, because
  * `toolCallId` is only unique within one model call by contract — a script that
  * names its own ids may repeat one, and a later step's result must not be
- * attributed to an earlier step's call.
+ * attributed to an earlier step's call. Shared with `run-subagent.ts`, whose
+ * steps are the same SDK shape.
  */
-function toolCallsOf(step: StepResult<ToolSet>): TextAgentTestToolCall[] {
+export function toolCallsOf(step: StepResult<ToolSet>): TextAgentTestToolCall[] {
   const results = new Map(step.toolResults.map((result) => [result.toolCallId, result.output]));
   return step.toolCalls.map((call) => ({
     name: call.toolName,

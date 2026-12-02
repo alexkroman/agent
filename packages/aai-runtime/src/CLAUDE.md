@@ -140,7 +140,11 @@ Rules:
   `createTextAgent`; `createSubagentRunner` memoizes models per descriptor
   object.
 - **Tests never run a model**: `createScriptedOneShotModel` (`_fake-llm.ts`)
-  here, `stubDelegate` (`@alexkroman1/aai/testing`) on the SDK side.
+  here, `stubDelegate` (`@alexkroman1/aai/testing`) on the SDK side. An author
+  tests a subagent's OWN tools with `runSubagent` (`testing/run-subagent.ts`, on
+  `/testing`): the real runner over `scriptedTextModel`, through the runner's
+  `model`/`onStep` options (test seams, never set in production), reporting each
+  tool call WITH its result.
 - The worked example is the `topic-briefing-agent` template (context isolation,
   parallel fan-out with `allSettled`, per-subagent tools and models).
 

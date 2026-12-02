@@ -12,7 +12,8 @@
  *
  * And a TEXT agent turn over a scripted `LanguageModel`, where the provider
  * socket is the only fake: the real `createTextAgent`, the real tool executor
- * and the real `ctx`. Its own capability rather than `text`'s, for the same
+ * and the real `ctx` — and a `ctx.delegate` run the same way (`runSubagent`).
+ * Its own capability rather than `text`'s, for the same
  * reason the workflow half is not `workflow`'s — the promise being versioned is
  * what a SPEC may rely on, which moves independently of the surface it drives.
  *
@@ -59,12 +60,15 @@
 // journal is the handle's own `steps`, `reads` and `waits`.
 export {
   DEFAULT_MAX_DELIVERIES,
+  type RunSubagentOptions,
   type RunTextAgentOptions,
   type RunWorkflowOptions,
+  runSubagent,
   runTextAgent,
   runWorkflow,
   type ScriptedTextStep,
   type ScriptedToolCall,
+  type SubagentTestRun,
   scriptedTextModel,
   type TextAgentTestRun,
   type TextAgentTestToolCall,
