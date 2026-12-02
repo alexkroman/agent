@@ -306,7 +306,10 @@ export function createMessageHandlers(deps: MessageHandlerDeps): MessageHandlers
       }
       case "reply.completed":
         commitAgentTranscript();
-        toListening();
+        // `REPLY_DONE`, not `LISTEN`: a spoken reply's audio is still queued in
+        // the browser, so `speaking` waits for the drain `audio.completed`
+        // armed (`session/state.ts`).
+        updateState(agentState.apply({ type: "REPLY_DONE" }));
         break;
       case "reply.cancelled":
         bargeIn(conn, audio);

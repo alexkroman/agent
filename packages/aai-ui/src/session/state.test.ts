@@ -49,6 +49,16 @@ describe("createSessionStateMachine", () => {
     expect(machine.apply({ type: "LISTEN" }).state).toBe("listening");
   });
 
+  it("a reply's end waits for its audio: `speaking` declines REPLY_DONE, LISTEN leaves", () => {
+    const machine = live();
+    machine.apply({ type: "THINK" });
+    expect(machine.apply({ type: "REPLY_DONE" }).state).toBe("listening");
+
+    machine.apply({ type: "SPEAK" });
+    expect(machine.apply({ type: "REPLY_DONE" }).state).toBe("speaking");
+    expect(machine.apply({ type: "LISTEN" }).state).toBe("listening");
+  });
+
   it("a turn-level failure is a banner over a session that keeps running", () => {
     const machine = live();
 
@@ -89,6 +99,7 @@ describe("createSessionStateMachine", () => {
       expect(machine.apply({ type: "THINK" })).toEqual(dead);
       expect(machine.apply({ type: "SPEAK" })).toEqual(dead);
       expect(machine.apply({ type: "RESET" })).toEqual(dead);
+      expect(machine.apply({ type: "REPLY_DONE" })).toEqual(dead);
     });
 
     it("keeps its banner through the close that follows", () => {
@@ -170,6 +181,7 @@ describe("createSessionStateMachine", () => {
       { type: "THINK" },
       { type: "SPEAK" },
       { type: "RESET" },
+      { type: "REPLY_DONE" },
       { type: "CLOSED" },
       { type: "DISCONNECT" },
       { type: "SOCKET_OPEN" },

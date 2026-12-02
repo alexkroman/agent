@@ -52,14 +52,19 @@ export function createAudioEffects(deps: AudioEffectsDeps): AudioPathEffects {
    */
   function settleWhenDrained(io: VoiceIO): void {
     const at = conn.turn.current();
+    const listen = (): void => {
+      if (!conn.turn.isCurrent(at)) return;
+      updateState(agentState.apply({ type: "LISTEN" }));
+    };
     void io
       .done()
-      .then(() => {
-        if (!conn.turn.isCurrent(at)) return;
-        updateState(agentState.apply({ type: "LISTEN" }));
-      })
+      .then(listen)
       .catch((err: unknown) => {
         console.warn("Audio playback done failed:", err);
+        // Still listen: this drain is the ONLY way out of `speaking` (the
+        // reply's `reply.completed` defers to it), so a failed wait that did
+        // nothing would leave the orb speaking forever.
+        listen();
       });
   }
 

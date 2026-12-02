@@ -71,6 +71,14 @@ export type AgentStateEvent =
   | { type: "HANDSHAKE_COMPLETE" }
   /** A turn boundary, or the audio path coming up: back to the mic. */
   | { type: "LISTEN" }
+  /**
+   * The server's `reply.completed`: back to the mic, unless the reply's audio
+   * is still PLAYING. `speaking` declines it, because the server sends
+   * `audio.completed` and `reply.completed` back to back, both well ahead of the
+   * browser's playback queue: the playback drain's own `LISTEN` ends `speaking`,
+   * when the caller has actually heard the last of it.
+   */
+  | { type: "REPLY_DONE" }
   /** A reset: back to the mic AND the conversation cleared. */
   | { type: "RESET" }
   /** The agent is working. */
@@ -152,6 +160,7 @@ const sessionStateMachine = setup({
         FATAL: { target: ".error", actions: "setError" },
         FAILED: { target: ".error", actions: "setError" },
         LISTEN: { guard: NOT_FATAL, target: ".listening" },
+        REPLY_DONE: { guard: NOT_FATAL, target: ".listening" },
         RESET: { guard: NOT_FATAL, target: ".listening", actions: "clearError" },
         THINK: { guard: NOT_FATAL, target: ".thinking" },
         // A non-error frame is proof the session works, so it retires a
@@ -179,7 +188,12 @@ const sessionStateMachine = setup({
         ready: { on: { SPEAK: "speaking" } },
         listening: { on: { SPEAK: "speaking" } },
         thinking: { on: { SPEAK: "speaking" } },
-        speaking: {},
+        /**
+         * Agent audio is playing. `REPLY_DONE` is swallowed here (an empty
+         * handler, so XState does not fall through to the region's) — see the
+         * event's doc. The drain's `LISTEN` is what leaves.
+         */
+        speaking: { on: { REPLY_DONE: {} } },
         /**
          * A failure is on screen.
          *

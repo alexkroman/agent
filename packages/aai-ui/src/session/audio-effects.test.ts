@@ -121,7 +121,9 @@ describe("createAudioEffects", () => {
     expect(writes).toEqual([]);
   });
 
-  it("a drain that rejects is logged, not thrown", async () => {
+  it("a drain that rejects is logged, not thrown, and still returns to listening", async () => {
+    // The drain is the only way out of `speaking` (`reply.completed` defers to
+    // it), so a failed wait that wrote nothing would strand the orb there.
     const { effects, writes } = harness();
     const warn = vi.spyOn(console, "warn").mockImplementation(() => undefined);
     const drain = Promise.withResolvers<void>();
@@ -131,6 +133,20 @@ describe("createAudioEffects", () => {
     await tick();
 
     expect(warn).toHaveBeenCalled();
+    expect(writes).toEqual([{ state: "listening", error: null }]);
+    warn.mockRestore();
+  });
+
+  it("a drain that rejects after a turn boundary writes nothing", async () => {
+    const { conn, effects, writes } = harness();
+    const warn = vi.spyOn(console, "warn").mockImplementation(() => undefined);
+    const drain = Promise.withResolvers<void>();
+
+    effects.settleWhenDrained(makeIO(drain.promise));
+    conn.turn.bump();
+    drain.reject(new Error("worklet gone"));
+    await tick();
+
     expect(writes).toEqual([]);
     warn.mockRestore();
   });
