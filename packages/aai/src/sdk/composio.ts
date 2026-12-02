@@ -49,6 +49,13 @@
  */
 
 import {
+  actionCache,
+  actionInfoOf,
+  type ComposioActionInfo,
+  isReadActionBy,
+  readOnlyComposioTools,
+} from "./composio-actions.ts";
+import {
   COMPOSIO_API_KEY_ENV,
   COMPOSIO_MCP_TOOLS,
   type ComposioClient,
@@ -232,6 +239,20 @@ export function composio<K extends string = "default">(
     }
   }
 
+  const cachedAction = actionCache();
+  /** An action's catalog entry through the client's cache; a 404 is "none". */
+  function action(ctx: EnvContext, slug: string): Promise<ComposioActionInfo | undefined> {
+    return cachedAction(slug, async () => {
+      try {
+        return actionInfoOf(await api<object>(ctx, "GET", `/tools/${enc(slug)}`));
+      } catch (err) {
+        if (err instanceof HttpError && err.status === 404) return;
+        throw err;
+      }
+    });
+  }
+  const lookupFor = (ctx: EnvContext) => (slug: string) => action(ctx, slug);
+
   /** The user's ACTIVE connected accounts, by app slug. */
   async function accounts(ctx: EnvContext, user: string): Promise<Map<string, string>> {
     const q = new URLSearchParams({ user_ids: user, statuses: "ACTIVE", limit: "100" });
@@ -345,6 +366,13 @@ export function composio<K extends string = "default">(
         throw err;
       }
     },
+
+    action,
+
+    isReadAction: (ctx, slug) => isReadActionBy(slug, lookupFor(ctx)),
+
+    readOnlyTools: (ctx, tools, opts = {}) =>
+      readOnlyComposioTools(tools, opts.serverKey ?? "composio", lookupFor(ctx)),
 
     mcpServer({ kind, allowedTools = COMPOSIO_MCP_TOOLS }) {
       configOf(kind);

@@ -8,12 +8,14 @@
  */
 
 import { redactCredentials } from "./channels/shared/outbox.ts";
+import type { ComposioActionInfo, ComposioReadOnlyToolsOptions } from "./composio-actions.ts";
 import { isRecord } from "./is-record.ts";
 import { HttpError, type JsonClient, jsonClient } from "./json-client.ts";
 import type { McpServerConfig } from "./mcp-config.ts";
 import { requireEnv } from "./require-env.ts";
 import { safeJsonParse } from "./safe-json-parse.ts";
 import type { EnvContext } from "./step-env.ts";
+import type { ToolDef } from "./tool-def.ts";
 
 /** Composio's REST v3.1 base URL — the default {@link ComposioOptions.baseUrl}. @public */
 export const COMPOSIO_BASE_URL: string = "https://backend.composio.dev/api/v3.1";
@@ -203,6 +205,32 @@ export interface ComposioClient<K extends string> {
    * endpoint, read per connection; the header is the project key.
    */
   mcpServer(options: ComposioMcpServerOptions<K>): McpServerConfig;
+  /**
+   * An action's catalog entry (`GET /tools/{slug}`), cached per client for six
+   * hours; `undefined` when the catalog has none. A failed lookup throws and
+   * is not cached.
+   */
+  action(ctx: EnvContext, slug: string): Promise<ComposioActionInfo | undefined>;
+  /**
+   * Whether the action `slug` only READS, by its catalog entry
+   * (`composioActionOnlyReads`). Fails CLOSED: an unknown action, a
+   * malformed slug or a failed lookup is `false`.
+   */
+  isReadAction(ctx: EnvContext, slug: string): Promise<boolean>;
+  /**
+   * The read-only cut of the tools a Composio MCP server gave a speaker or a
+   * step (`stepMcp(...).tools`), for a job nobody confirmed a change for: the
+   * search and schema tools pass, `COMPOSIO_MULTI_EXECUTE_TOOL` refuses a call
+   * unless EVERY action in it {@link ComposioClient.isReadAction}, and every
+   * other tool — the workbench above all, which runs code no check can bound —
+   * is dropped. The refusal is a `ToolFailure` telling the model to describe
+   * the change instead.
+   */
+  readOnlyTools(
+    ctx: EnvContext,
+    tools: Readonly<Record<string, ToolDef>>,
+    options?: ComposioReadOnlyToolsOptions,
+  ): Record<string, ToolDef>;
   /** The raw REST client (key, base URL and error formatting applied), for what the rest does not wrap. */
   api: JsonClient;
 }

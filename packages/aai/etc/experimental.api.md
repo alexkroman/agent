@@ -39,6 +39,9 @@ export function citedSources(report: string, sources: readonly DeepResearchSourc
     readonly number: number;
 })[];
 
+// @public
+export function civilDateIn(at: Date | number, timeZone?: string): string;
+
 // @public @input
 interface ClientEventMap {
 }
@@ -76,6 +79,9 @@ type ClientTranscriptTool = {
 };
 
 // @public
+export function clockTimeIn(at: Date | number, timeZone?: string): string;
+
+// @public
 export function composio<K extends string = "default">(options?: ComposioOptions<K>): ComposioClient<K>;
 
 // @public
@@ -93,6 +99,16 @@ export const COMPOSIO_TRIGGER_MESSAGE = "composio.trigger.message";
 // @public
 export const COMPOSIO_WEBHOOK_SECRET_ENV: string;
 
+// @public @sealed
+export interface ComposioActionInfo {
+    readonly inputs: readonly string[];
+    readonly tags: readonly string[];
+    readonly toolkit: string;
+}
+
+// @public
+export function composioActionOnlyReads(info: ComposioActionInfo | undefined): boolean;
+
 // @public
 export interface ComposioApp {
     connected: boolean;
@@ -104,6 +120,7 @@ export interface ComposioApp {
 
 // @public
 export interface ComposioClient<K extends string> {
+    action(ctx: EnvContext, slug: string): Promise<ComposioActionInfo | undefined>;
     api: JsonClient;
     connectLink(ctx: EnvContext, user: string, app: string, callbackUrl: string, options?: {
         kind?: K;
@@ -116,8 +133,10 @@ export interface ComposioClient<K extends string> {
     findTriggers(ctx: EnvContext, app: string, options?: {
         limit?: number;
     }): Promise<ComposioTriggerType[]>;
+    isReadAction(ctx: EnvContext, slug: string): Promise<boolean>;
     listApps(ctx: EnvContext, user: string, options?: ComposioListAppsOptions): Promise<ComposioApp[]>;
     mcpServer(options: ComposioMcpServerOptions<K>): McpServerConfig;
+    readOnlyTools(ctx: EnvContext, tools: Readonly<Record<string, ToolDef>>, options?: ComposioReadOnlyToolsOptions): Record<string, ToolDef>;
     upsertTrigger(ctx: EnvContext, user: string, slug: string, config: Readonly<Record<string, unknown>>): Promise<string>;
 }
 
@@ -154,6 +173,11 @@ export interface ComposioOptions<K extends string> {
     baseUrl?: string;
     sessions?: Readonly<Record<K, ComposioSessionConfig>>;
     sessionStore?: ComposioSessionStore;
+}
+
+// @public @input
+export interface ComposioReadOnlyToolsOptions {
+    serverKey?: string;
 }
 
 // @public
@@ -461,6 +485,9 @@ interface InterruptionTuning {
     minWords?: number;
     resumeFalseInterruption?: boolean;
 }
+
+// @public
+export function isTimeZone(tz: unknown): tz is string;
 
 // @public
 type JsonClient = <T = unknown>(ctx: JsonClientContext, method: string, path: string, body?: unknown, init?: JsonRequestInit) => Promise<T>;
@@ -1131,6 +1158,9 @@ type WorkflowSummary = {
     outputSchema?: unknown;
     uploads?: readonly string[];
 };
+
+// @public
+export function zonedInstant(date: string, time: string, timeZone?: string): number;
 
 // (No @packageDocumentation comment for this package)
 
