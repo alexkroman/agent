@@ -191,14 +191,14 @@ export const CAPTURE_STOP_ACK_TIMEOUT_MS = 250;
 
 /**
  * Client-side backpressure threshold for outbound mic audio. When the
- * WebSocket's `bufferedAmount` exceeds this many bytes (~2s of 16 kHz PCM16),
+ * WebSocket's `bufferedAmount` exceeds this many bytes (~2s of 24 kHz PCM16),
  * mic frames are dropped instead of queued — for live voice, stale audio
  * flushed into STT on recovery is worse than a gap. The client-side mirror
  * of the host-side buffering budgets in `constants.ts`.
  *
  * @internal
  */
-export const MIC_SEND_MAX_BUFFERED_BYTES: number = 64 * 1024;
+export const MIC_SEND_MAX_BUFFERED_BYTES: number = 96 * 1024;
 
 /**
  * How often a client reports its unplayed agent-audio backlog to the host

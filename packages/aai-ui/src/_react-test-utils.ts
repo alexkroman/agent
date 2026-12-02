@@ -226,7 +226,7 @@ function noop() {
 /** Default voice options for tests. */
 export function voiceOpts(overrides?: Partial<import("./audio/index.ts").VoiceIOOptions>) {
   return {
-    sttSampleRate: 16_000,
+    sttSampleRate: 24_000,
     ttsSampleRate: 24_000,
     captureWorkletSrc: "cap",
     playbackWorkletSrc: "play",

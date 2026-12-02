@@ -67,8 +67,12 @@ describe("constants", () => {
 });
 
 describe("protocol constants", () => {
-  test("DEFAULT_STT_SAMPLE_RATE is 16000", () => {
-    expect(DEFAULT_STT_SAMPLE_RATE).toBe(16_000);
+  test("DEFAULT_STT_SAMPLE_RATE is 24000", () => {
+    expect(DEFAULT_STT_SAMPLE_RATE).toBe(24_000);
+  });
+
+  test("listening and speaking default to the same rate", () => {
+    expect(DEFAULT_STT_SAMPLE_RATE).toBe(DEFAULT_TTS_SAMPLE_RATE);
   });
 
   test("DEFAULT_TTS_SAMPLE_RATE is 24000", () => {

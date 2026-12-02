@@ -191,7 +191,7 @@ export function assertValidClientFrames(socket: MockWebSocket | null): void {
 // ─── Helper to build a config JSON string ───────────────────────────────────
 
 export function makeConfig(
-  sampleRate = 16_000,
+  sampleRate = 24_000,
   ttsSampleRate = 24_000,
   sessionId = "sess-123",
   extra: Record<string, unknown> = {},

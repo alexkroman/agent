@@ -27,13 +27,14 @@ import { loadAudioModules } from "./audio-setup.ts";
 /**
  * The rate the capture guesses: the SDK's default STT rate
  * (`DEFAULT_STT_SAMPLE_RATE`), which is also the only rate an AssemblyAI S2S
- * agent accepts. A miss costs a resample of the buffer, not the audio.
+ * agent accepts (`ASSEMBLYAI_S2S_SAMPLE_RATE`). A miss costs a resample of the
+ * buffer, not the audio.
  */
-export const PRE_CONNECT_SAMPLE_RATE = 16_000;
+export const PRE_CONNECT_SAMPLE_RATE = 24_000;
 
 /**
  * The most pre-connect audio held — the LATEST this many seconds. Bounds a
- * cold sandbox boot or a stalled handshake; at 16 kHz it is 320 KB, well
+ * cold sandbox boot or a stalled handshake; at 24 kHz it is 480 KB, well
  * inside the server's pre-ready buffer (`MAX_WS_PAYLOAD_BYTES`).
  */
 export const PRE_CONNECT_MAX_SECONDS = 10;
