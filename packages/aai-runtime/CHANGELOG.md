@@ -1,5 +1,13 @@
 # @alexkroman1/aai-runtime
 
+## 0.20.0
+
+### Patch Changes
+
+- Updated dependencies [b0f4c1e]
+- Updated dependencies [2d58270]
+  - @alexkroman1/aai@0.20.0
+
 ## 0.19.2
 
 ### Patch Changes
