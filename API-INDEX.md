@@ -19,10 +19,10 @@ of it — and want the import.
 ## Contents
 
 - [Agent authoring](#agent-authoring) — 641 names
-- [Browser client](#browser-client) — 214 names
+- [Browser client](#browser-client) — 213 names
 - [Testing and evals](#testing-and-evals) — 282 names
 - [Hosting and tooling](#hosting-and-tooling) — 249 names
-- [Framework internals](#framework-internals) — 535 names
+- [Framework internals](#framework-internals) — 536 names
 
 ## Agent authoring
 
@@ -656,7 +656,6 @@ The React client an agent's page is built from (`@alexkroman1/aai-ui`).
 | `ConversationItem` | type | `@alexkroman1/aai-ui` | `aai-ui:session` | One row of the conversation: a finalized message, or a tool invocation. |
 | `ConversationLogEntry` | type | `@alexkroman1/aai-ui` | `aai-ui:conversation-log` | One entry of a `useConversationLog` transcript. |
 | `ConversationView`, `ConversationViewProps` | component | `@alexkroman1/aai-ui` | `aai-ui:components` | The conversation's skeleton over `useConversation`, with every row a render slot: a pinned scroll region holding the empty state, the interleaved messages and … |
-| `EventDataSchema` | type | `@alexkroman1/aai-ui` | `aai-ui:hooks` | The part of a [Standard Schema](https://standardschema.dev) that `useEvent` uses to check an event's `data`: zod, ArkType and valibot schemas all have it. |
 | `Facts`, `FactsProps` | component | `@alexkroman1/aai-ui` | `aai-ui:components` | A muted line of run facts, joined by `·` — "6 segments · 12:04 of audio · 1,840 words". |
 | `Field` | component | `@alexkroman1/aai-ui` | `aai-ui:forms` | Label + control + hint, in the layout every field here uses. |
 | `FieldShell` | type | `@alexkroman1/aai-ui` | `aai-ui:forms` | The props every field in `form.tsx` shares. |
@@ -1427,7 +1426,6 @@ trace or a type error can be traced back to something.
 | `DEFAULT_WORKFLOW_POLL_MS` | const | `@alexkroman1/aai-ui/internal` |  | How often `useWorkflowRun` re-reads a live run when it has to poll. |
 | `DETACHED_SESSION_SPEECH` | const · `@internal` | `@alexkroman1/aai/host-internal` |  |  |
 | `DelayedRung` | type | `@alexkroman1/aai/host-internal` |  | One rung of a delay ladder: what to say, and how long into the call. |
-| `DelegateShape` | type · `@internal` | `@alexkroman1/aai/internal` |  |  |
 | `DerivedEnvQuery` | type · `@internal` | `@alexkroman1/aai/internal` |  |  |
 | `DnsLookup` | type · `@internal` | `@alexkroman1/aai/host-internal` |  |  |
 | `DtmfSender` | type | `@alexkroman1/aai/host-internal` |  | What the runtime registers for a session — see `claimDtmfSender`. |
@@ -1595,6 +1593,7 @@ trace or a type error can be traced back to something.
 | `SessionStateStore` | type | `@alexkroman1/aai-runtime/internal` |  | The runtime's view of the store. |
 | `SessionUrlChips` | component · `@internal` | `@alexkroman1/aai-ui/internal` |  |  |
 | `SessionWiring` | type · `@internal` | `@alexkroman1/aai-runtime/internal` |  |  |
+| `SettledReply` | type · `@internal` | `@alexkroman1/aai/internal` |  |  |
 | `SignalHost` | type · `@internal` | `@alexkroman1/aai/host-internal` |  |  |
 | `SignalWaitHost` | type · `@internal` | `@alexkroman1/aai/host-internal` |  |  |
 | `SleepEntry` | type | `@alexkroman1/aai-runtime/internal` |  | One durable wait AND the key it is stored under — what a BULK read answers. |
@@ -1688,7 +1687,6 @@ trace or a type error can be traced back to something.
 | `buildSystemPrompt` | function | `@alexkroman1/aai/host-internal` |  | Build the system prompt sent to the LLM from the agent configuration. |
 | `callParametersFromQuery` | function | `@alexkroman1/aai/internal` |  | The call parameters a webhook URL's query carries — every `param.<name>`, prefix stripped. |
 | `capToolResult` | function · `@internal` | `@alexkroman1/aai/internal` |  |  |
-| `checkDelegateShape` | function · `@internal` | `@alexkroman1/aai/internal` |  |  |
 | `claimDtmfSender` | function · `@internal` | `@alexkroman1/aai/host-internal` |  |  |
 | `claimSessionEnder` | function · `@internal` | `@alexkroman1/aai/host-internal` |  |  |
 | `clampWorkflowWait` | function | `@alexkroman1/aai/internal` |  | Clamp a requested wait to what the API will actually hold a socket open for. |
@@ -1745,6 +1743,7 @@ trace or a type error can be traced back to something.
 | `isInvariantViolation` | function | `@alexkroman1/aai/internal` |  | Is `value` a broken invariant of ours, however deeply wrapped? |
 | `isRegistryModuleFile` | function | `@alexkroman1/aai/internal` |  | Whether a file of a registry directory is a MODULE of it — one of the extensions, and not a co-located spec or type test. |
 | `isTextAssetPath` | function · `@internal` | `@alexkroman1/aai/internal` |  |  |
+| `isThenable` | function | `@alexkroman1/aai/internal` |  | Does `value` carry a callable `then`? |
 | `isUniversal35Pro` | function · `@internal` | `@alexkroman1/aai/host-internal` |  |  |
 | `jitteredBackoff`, `JitteredBackoffOptions` | function | `@alexkroman1/aai/internal` |  | How long to wait before attempt `attempt + 1`, in milliseconds. |
 | `labelUpload` | function · `@internal` | `@alexkroman1/aai/host-internal` |  |  |
@@ -1837,6 +1836,7 @@ trace or a type error can be traced back to something.
 | `setSessionIdMinter` | function · `@internal` | `@alexkroman1/aai-runtime/internal` |  |  |
 | `setSessionLocation` | function · `@internal` | `@alexkroman1/aai/host-internal` |  |  |
 | `setSessionPhone` | function · `@internal` | `@alexkroman1/aai/host-internal` |  |  |
+| `settleDelegateReply` | function · `@internal` | `@alexkroman1/aai/internal` |  |  |
 | `signalTokenFor` | function · `@internal` | `@alexkroman1/aai/host-internal` |  |  |
 | `sleep` | function · `@internal` | `@alexkroman1/aai/internal` |  |  |
 | `ssrfSafeFetch` | function · `@internal` | `@alexkroman1/aai/host-internal` |  |  |

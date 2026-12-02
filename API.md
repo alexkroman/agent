@@ -6814,9 +6814,6 @@ export const CAPTURE_STOP_ACK_TIMEOUT_MS = 250;
 // @public
 export const CHANNEL_POST_TIMEOUT_MS: number;
 
-// @internal
-export function checkDelegateShape(sub: SpeakerDef, text: string): Promise<DelegateShape>;
-
 // @public
 export function clampWorkflowWait(requested: number | undefined): number;
 
@@ -6995,12 +6992,6 @@ interface DelegateResult extends DelegateAnswer {
     revisions: number;
 }
 
-// @internal
-export type DelegateShape = {
-    value?: unknown;
-    issue?: string;
-};
-
 // @public @sealed
 interface DelegateToolCall {
     input: unknown;
@@ -7124,6 +7115,9 @@ export function isRegistryModuleFile(name: string): boolean;
 
 // @internal
 export function isTextAssetPath(assetPath: string): boolean;
+
+// @public
+export function isThenable(value: unknown): value is PromiseLike<unknown>;
 
 // @public
 export function jitteredBackoff(attempt: number, options: JitteredBackoffOptions): number;
@@ -7376,6 +7370,14 @@ interface SessionSpeech {
     interrupt(): boolean;
     say(text: string, options?: SayOptions): SpeechHandle;
 }
+
+// @internal
+export function settleDelegateReply(sub: SpeakerDef, text: string, judge: () => string | undefined | Promise<string | undefined>): Promise<SettledReply>;
+
+// @internal
+export type SettledReply = Pick<DelegateResult, "accepted" | "complaint"> & {
+    readonly object?: unknown;
+};
 
 // @public @input
 type SignalOptions = {
@@ -12346,7 +12348,7 @@ export type RecordedStep = {
 // @public @sealed
 export interface RecordingSpeech extends SessionSpeech {
     readonly interrupts: number;
-    readonly said: readonly SaidLine[];
+    readonly said: SaidLine[];
 }
 
 // @public @sealed
@@ -21905,7 +21907,7 @@ import { MemoExoticComponent } from 'react';
 import { ReactNode } from 'react';
 import type { SelectHTMLAttributes } from 'react';
 import { SessionErrorCode } from '@alexkroman1/aai/protocol';
-import type { StandardSchemaResult } from '@alexkroman1/aai';
+import type { StandardSchemaV1 } from '@alexkroman1/aai';
 import type { StateProjection } from '@alexkroman1/aai';
 import type { TextareaHTMLAttributes } from 'react';
 import type { UploadParallelOption } from '@alexkroman1/aai/workflow-api';
@@ -22222,13 +22224,6 @@ export type DictationTranscriberOptions = {
 };
 
 export { errorMessage }
-
-// @public @input
-export type EventDataSchema<Output> = {
-    readonly "~standard": {
-        readonly validate: (value: unknown) => StandardSchemaResult<Output> | Promise<StandardSchemaResult<Output>>;
-    };
-};
 
 // @public
 export function Facts(input: FactsProps): ReactNode;
@@ -22811,7 +22806,7 @@ export type UseDownloadUrlResult = {
 export function useEvent<K extends keyof ClientEventMap>(event: K, callback: (data: ClientEventMap[K]) => void): void;
 
 // @public
-export function useEvent<Output>(event: string, schema: EventDataSchema<Output>, callback: (data: Output) => void): void;
+export function useEvent<Output>(event: string, schema: StandardSchemaV1<unknown, Output>, callback: (data: Output) => void): void;
 
 // @public
 export function useEvent<T = unknown, E extends string = string>(event: UndeclaredEvent<E>, callback: (data: T) => void): void;

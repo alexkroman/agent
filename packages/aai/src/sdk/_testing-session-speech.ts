@@ -28,39 +28,6 @@ export interface SaidLine {
 }
 
 /**
- * A `SessionSpeech` that records every `say` into `said`, and counts
- * `interrupt()` calls. Every line settles `"played"`: there is no call to cut
- * it, so a handler awaiting `done` runs on to the end, as it would when a
- * caller heard the whole line.
- *
- * @internal
- */
-export function recordingSpeech(): {
-  speech: SessionSpeech;
-  said: SaidLine[];
-  interrupts: () => number;
-} {
-  const said: SaidLine[] = [];
-  let interrupts = 0;
-  const speech: SessionSpeech = {
-    say(text: string, options?: SayOptions): SpeechHandle {
-      said.push({
-        text,
-        interrupt: options?.interrupt === true,
-        interruptible: options?.interruptible !== false,
-        record: options?.record !== false,
-      });
-      return { done: Promise.resolve("played"), interrupt: () => undefined };
-    },
-    interrupt(): boolean {
-      interrupts += 1;
-      return true;
-    },
-  };
-  return { speech, said, interrupts: () => interrupts };
-}
-
-/**
  * A {@link SessionSpeech} that records what was said — what
  * {@link createRecordingSpeech} returns.
  *
@@ -69,7 +36,7 @@ export function recordingSpeech(): {
  */
 export interface RecordingSpeech extends SessionSpeech {
   /** Every `say`, oldest first. */
-  readonly said: readonly SaidLine[];
+  readonly said: SaidLine[];
   /** How many times `interrupt()` was called. */
   readonly interrupts: number;
 }
@@ -98,13 +65,28 @@ export interface RecordingSpeech extends SessionSpeech {
  * @public
  */
 export function createRecordingSpeech(): RecordingSpeech {
-  const recorder = recordingSpeech();
+  const said: SaidLine[] = [];
+  let interrupts = 0;
   return {
-    say: recorder.speech.say,
-    interrupt: recorder.speech.interrupt,
-    said: recorder.said,
+    // Every line settles `"played"`: there is no call to cut it, so a handler
+    // awaiting `done` runs on to the end, as it would when a caller heard the
+    // whole line.
+    say(text: string, options?: SayOptions): SpeechHandle {
+      said.push({
+        text,
+        interrupt: options?.interrupt === true,
+        interruptible: options?.interruptible !== false,
+        record: options?.record !== false,
+      });
+      return { done: Promise.resolve("played"), interrupt: () => undefined };
+    },
+    interrupt(): boolean {
+      interrupts += 1;
+      return true;
+    },
+    said,
     get interrupts() {
-      return recorder.interrupts();
+      return interrupts;
     },
   };
 }

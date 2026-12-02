@@ -1,6 +1,7 @@
 // Copyright 2025 the AAI authors. MIT license.
 
-import type { ClientEventMap, StandardSchemaResult } from "@alexkroman1/aai";
+import type { ClientEventMap, StandardSchemaResult, StandardSchemaV1 } from "@alexkroman1/aai";
+import { formatSchemaIssues, isThenable } from "@alexkroman1/aai/internal";
 import { useEffect, useRef } from "react";
 import { tryParseJSON } from "./_utils.ts";
 import { useSessionSelector } from "./context.ts";
@@ -226,22 +227,6 @@ export function useToolResult(...args: unknown[]): void {
 }
 
 /**
- * The part of a [Standard Schema](https://standardschema.dev) that
- * {@link useEvent} uses to check an event's `data`: zod, ArkType and valibot
- * schemas all have it.
- *
- * @input
- * @public
- */
-export type EventDataSchema<Output> = {
-  readonly "~standard": {
-    readonly validate: (
-      value: unknown,
-    ) => StandardSchemaResult<Output> | Promise<StandardSchemaResult<Output>>;
-  };
-};
-
-/**
  * `E` unless `ClientEventMap` declares it: the event names {@link useEvent}'s
  * unchecked overload takes.
  *
@@ -322,7 +307,7 @@ export function useEvent<K extends keyof ClientEventMap>(
  */
 export function useEvent<Output>(
   event: string,
-  schema: EventDataSchema<Output>,
+  schema: StandardSchemaV1<unknown, Output>,
   callback: (data: Output) => void,
 ): void;
 /**
@@ -339,7 +324,7 @@ export function useEvent<T = unknown, E extends string = string>(
 ): void;
 export function useEvent(
   event: string,
-  schemaOrCallback: EventDataSchema<unknown> | ((data: unknown) => void),
+  schemaOrCallback: StandardSchemaV1 | ((data: unknown) => void),
   maybeCallback?: (data: unknown) => void,
 ): void {
   const schema = typeof schemaOrCallback === "function" ? undefined : schemaOrCallback;
@@ -378,7 +363,7 @@ export function useEvent(
 function deliverEvent(
   event: string,
   data: unknown,
-  schema: EventDataSchema<unknown> | undefined,
+  schema: StandardSchemaV1 | undefined,
   callback: { readonly current: ((data: unknown) => void) | undefined },
   warned: { current: boolean },
 ): void {
@@ -395,11 +380,11 @@ function deliverEvent(
     warned.current = true;
     console.warn(
       `useEvent("${event}"): dropped an event whose data does not match its schema: ` +
-        result.issues.map((issue) => issue.message).join("; "),
+        formatSchemaIssues(result.issues),
     );
   };
   const result = schema["~standard"].validate(data);
-  if (result instanceof Promise) void result.then(deliver);
+  if (isThenable(result)) void result.then(deliver);
   else deliver(result);
 }
 

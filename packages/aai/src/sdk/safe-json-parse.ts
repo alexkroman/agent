@@ -22,3 +22,17 @@ export function safeJsonParse(text: string): unknown {
     // Malformed JSON — fall through to the implicit undefined return.
   }
 }
+
+/**
+ * Unwrap a ```` ```json ```` fence, which models add however firmly they are
+ * told not to.
+ *
+ * Refusing one would cost a whole retry for a reply that was otherwise correct.
+ * Text that carries no fence is returned trimmed and otherwise untouched.
+ *
+ * @public
+ */
+export function stripJsonFence(reply: string): string {
+  const fenced = /^\s*```(?:json)?\s*\n([\s\S]*?)\n?\s*```\s*$/.exec(reply);
+  return (fenced?.[1] ?? reply).trim();
+}

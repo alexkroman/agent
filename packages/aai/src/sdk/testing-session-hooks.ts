@@ -15,7 +15,7 @@
  * @module testing-session-hooks
  */
 
-import { createSlotStore, createToolContext } from "./_testing-context.ts";
+import { createSlotStore, nextTestSessionId } from "./_testing-context.ts";
 import type {
   AgentSessionLifecycle,
   SessionContext,
@@ -91,7 +91,7 @@ export async function runSessionContext(
   const hook = agent.sessionContext;
   if (hook === undefined) throw refuse(agent, "sessionContext");
   const args: SessionContextArgs = {
-    sessionId: createToolContext().sessionId,
+    sessionId: nextTestSessionId(),
     env: {},
     signal: new AbortController().signal,
     ...omitUndefined(overrides),
@@ -142,7 +142,7 @@ export async function runSessionEnd(
   if (hook === undefined) throw refuse(agent, "onSessionEnd");
   const transcript = overrides.transcript ?? [];
   const ctx: SessionEndContext = {
-    sessionId: createToolContext().sessionId,
+    sessionId: nextTestSessionId(),
     env: {},
     slots: createSlotStore(),
     transcript,

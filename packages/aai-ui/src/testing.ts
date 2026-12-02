@@ -145,9 +145,14 @@ export function createTestSession(options: TestSessionOptions = {}): TestSession
       calls.push({ method, args });
       effect?.(...args);
     };
-  const start = () => set({ started: true, running: true });
-  const end = () => set({ started: false, running: false, recording: false });
 
+  // `restart` and `resume`, composed from the two methods THROUGH the session
+  // rather than given an effect of their own, so neither can claim one the
+  // real pair does not have, and a spy on `end`/`start` sees the pair.
+  const cycle = () => {
+    session.end();
+    session.start();
+  };
   const session: Omit<TestSession, typeof browserSessionBrand> = {
     getSnapshot: () => snapshot,
     subscribe(callback) {
@@ -177,20 +182,11 @@ export function createTestSession(options: TestSessionOptions = {}): TestSession
     resetState: record("resetState"),
     reset: record("reset"),
     disconnect: record("disconnect"),
-    start: record("start", start),
+    start: record("start", () => set({ started: true, running: true })),
     toggle: record("toggle", () => set({ running: !snapshot.running })),
-    end: record("end", end),
-    // Composed from the two methods THROUGH the session rather than given an
-    // effect of their own, so a restart cannot claim one the real pair does
-    // not have, and a spy on `end`/`start` sees the pair.
-    restart: record("restart", () => {
-      session.end();
-      session.start();
-    }),
-    resume: record("resume", () => {
-      session.end();
-      session.start();
-    }),
+    end: record("end", () => set({ started: false, running: false, recording: false })),
+    restart: record("restart", cycle),
+    resume: record("resume", cycle),
     update(patch) {
       set({ contentVersion: snapshot.contentVersion + 1, ...patch });
     },

@@ -1,9 +1,10 @@
 // @vitest-environment jsdom
 
+import type { StandardSchemaV1 } from "@alexkroman1/aai";
 import { act } from "@testing-library/react";
 import { describe, expect, it, onTestFinished, vi } from "vitest";
 import { createMockSessionCore, renderHookWithSession } from "./_react-test-utils.ts";
-import { type EventDataSchema, useEvent, useToolCallStart, useToolResult } from "./hooks.ts";
+import { useEvent, useToolCallStart, useToolResult } from "./hooks.ts";
 import type { ToolCallInfo } from "./types.ts";
 
 function createMockCore(toolCalls: ToolCallInfo[] = []) {
@@ -230,7 +231,7 @@ describe("useEvent", () => {
 });
 
 /** A Standard Schema built by hand (zod is not a dependency here): `{ score: number }`. */
-function scoreSchema(async = false): EventDataSchema<{ score: number }> {
+function scoreSchema(async = false): StandardSchemaV1<unknown, { score: number }> {
   const check = (value: unknown) =>
     typeof value === "object" &&
     value !== null &&
@@ -239,7 +240,11 @@ function scoreSchema(async = false): EventDataSchema<{ score: number }> {
       ? { value: { score: value.score } }
       : { issues: [{ message: "expected { score: number }" }] };
   return {
-    "~standard": { validate: (value) => (async ? Promise.resolve(check(value)) : check(value)) },
+    "~standard": {
+      version: 1,
+      vendor: "hand-built",
+      validate: (value) => (async ? Promise.resolve(check(value)) : check(value)),
+    },
   };
 }
 

@@ -1,9 +1,8 @@
 // Copyright 2026 the AAI authors. MIT license.
 /**
  * The one Standard-Schema check the testing fakes share: `parseSchemaInput`
- * and `createWorkflowContext`'s `schema` option. (`stubDelegate` does not
- * throw on a mis-shaped reply; it runs the runner's own `checkDelegateShape`.)
- * A leaf module, so it can sit low in the import graph.
+ * and `createWorkflowContext`'s `schema` option. A leaf module, so it can sit
+ * low in the import graph.
  *
  * @module _testing-schema-check
  */

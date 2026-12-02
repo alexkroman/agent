@@ -104,9 +104,6 @@ export const CAPTURE_STOP_ACK_TIMEOUT_MS = 250;
 // @public
 export const CHANNEL_POST_TIMEOUT_MS: number;
 
-// @internal
-export function checkDelegateShape(sub: SpeakerDef, text: string): Promise<DelegateShape>;
-
 // @public
 export function clampWorkflowWait(requested: number | undefined): number;
 
@@ -285,12 +282,6 @@ interface DelegateResult extends DelegateAnswer {
     revisions: number;
 }
 
-// @internal
-export type DelegateShape = {
-    value?: unknown;
-    issue?: string;
-};
-
 // @public @sealed
 interface DelegateToolCall {
     input: unknown;
@@ -414,6 +405,9 @@ export function isRegistryModuleFile(name: string): boolean;
 
 // @internal
 export function isTextAssetPath(assetPath: string): boolean;
+
+// @public
+export function isThenable(value: unknown): value is PromiseLike<unknown>;
 
 // @public
 export function jitteredBackoff(attempt: number, options: JitteredBackoffOptions): number;
@@ -666,6 +660,14 @@ interface SessionSpeech {
     interrupt(): boolean;
     say(text: string, options?: SayOptions): SpeechHandle;
 }
+
+// @internal
+export function settleDelegateReply(sub: SpeakerDef, text: string, judge: () => string | undefined | Promise<string | undefined>): Promise<SettledReply>;
+
+// @internal
+export type SettledReply = Pick<DelegateResult, "accepted" | "complaint"> & {
+    readonly object?: unknown;
+};
 
 // @public @input
 type SignalOptions = {

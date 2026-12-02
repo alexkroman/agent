@@ -1,10 +1,11 @@
 // Copyright 2026 the AAI authors. MIT license.
 import { describe, expect, test } from "vitest";
-import { createRecordingSpeech, recordingSpeech } from "./_testing-session-speech.ts";
+import { createRecordingSpeech } from "./_testing-session-speech.ts";
 
-describe("recordingSpeech", () => {
+describe("createRecordingSpeech, as a recorder", () => {
   test("records each say with its interrupt flag, in order, and settles it PLAYED", async () => {
-    const { speech, said } = recordingSpeech();
+    const speech = createRecordingSpeech();
+    const { said } = speech;
     const first = speech.say("One.");
     speech.say("Two.", { interrupt: true, interruptible: false, record: false });
     await expect(first.done).resolves.toBe("played");
@@ -15,12 +16,12 @@ describe("recordingSpeech", () => {
   });
 
   test("counts interrupts, and each recorder counts its own", () => {
-    const a = recordingSpeech();
-    const b = recordingSpeech();
-    expect(a.speech.interrupt()).toBe(true);
-    a.speech.interrupt();
-    expect(a.interrupts()).toBe(2);
-    expect(b.interrupts()).toBe(0);
+    const a = createRecordingSpeech();
+    const b = createRecordingSpeech();
+    expect(a.interrupt()).toBe(true);
+    a.interrupt();
+    expect(a.interrupts).toBe(2);
+    expect(b.interrupts).toBe(0);
   });
 });
 

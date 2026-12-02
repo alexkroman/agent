@@ -425,7 +425,7 @@ test("useWorkflowStream, useWorkflowRuns and <WorkflowFields> take the agent for
 
 /**
  * `useEvent`'s schema overload against a REAL zod schema (a devDependency
- * only: `EventDataSchema` is structural, so no schema library ships with this
+ * only: the parameter is a Standard Schema, so no schema library ships with this
  * package): `data` is the schema's output, and the unchecked form is still
  * there, typed by its assertion.
  */

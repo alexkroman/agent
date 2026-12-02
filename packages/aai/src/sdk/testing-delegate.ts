@@ -18,8 +18,7 @@
  */
 
 import { scriptRouter } from "./_testing-script.ts";
-import { checkDelegateShape } from "./delegate-shape.ts";
-import { omitUndefined } from "./omit-undefined.ts";
+import { settleDelegateReply } from "./delegate-shape.ts";
 import type {
   DelegateFn,
   DelegateOptions,
@@ -237,13 +236,6 @@ export function stubStepDelegate(script: StubDelegateScript): StubStepDelegate {
 async function envelope(sub: SpeakerDef, reply: StubDelegateReply): Promise<DelegateResult> {
   const staged = typeof reply === "string" ? { text: reply } : reply;
   const toolCalls = staged.toolCalls ?? [];
-  // The RUNNER's own shape check, so a scripted reply that misses the schema
-  // comes back the way a real one does: resolved `accepted: false`, the issue
-  // as the complaint, no `object` — not a rejection, which would make a spec's
-  // `try`/`catch` the branch it tests and production take the other one. The
-  // shape is checked before the guardrail there, so its issue wins here.
-  const shape = await checkDelegateShape(sub, staged.text);
-  const complaint = shape.issue ?? staged.complaint;
   return {
     text: staged.text,
     // `steps` defaults to one MORE than the tool calls, not to zero: a run that
@@ -252,9 +244,11 @@ async function envelope(sub: SpeakerDef, reply: StubDelegateReply): Promise<Dele
     steps: staged.steps ?? toolCalls.length + 1,
     toolCalls,
     revisions: staged.revisions ?? 0,
-    ...("value" in shape ? { object: shape.value } : {}),
-    // A complaint IS the rejection — see `StubDelegateReply.complaint`.
-    accepted: complaint === undefined,
-    ...omitUndefined({ complaint }),
+    // Settled by the RUNNER's own function, the staged complaint standing in
+    // for its guardrail: a reply that misses the schema comes back the way a
+    // real one does — resolved `accepted: false`, the issue as the complaint,
+    // no `object` — not a rejection, which would make a spec's `try`/`catch`
+    // the branch it tests and production take the other one.
+    ...(await settleDelegateReply(sub, staged.text, () => staged.complaint)),
   };
 }

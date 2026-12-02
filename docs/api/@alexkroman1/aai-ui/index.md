@@ -3129,7 +3129,7 @@ function Cart() {
 ```ts
 function useEvent<Output>(
    event: string, 
-   schema: EventDataSchema<Output>, 
+   schema: StandardSchemaV1<unknown, Output>, 
    callback: (data: Output) => void
 ): void;
 ```
@@ -3151,7 +3151,7 @@ typed as its output. See the first overload.
 
 ###### schema
 
-[`EventDataSchema`](#eventdataschema)\<`Output`\>
+[`StandardSchemaV1`](../aai/index.md#standardschemav1)\<`unknown`, `Output`\>
 
 ###### callback
 
@@ -7362,52 +7362,6 @@ headers?: Record<string, string> | (() => Record<string, string>);
 Headers sent with each clip — an `authorization` for a route behind a
 bearer. A FUNCTION is read per request, so a token that rotates is never
 sent stale.
-
-***
-
-### EventDataSchema
-
-```ts
-type EventDataSchema<Output> = {
-  "~standard": {
-     validate: (value: unknown) => 
-        | StandardSchemaResult<Output>
-       | Promise<StandardSchemaResult<Output>>;
-  };
-};
-```
-
-**`Input`**
-
-The part of a [Standard Schema](https://standardschema.dev) that
-[useEvent](#useevent) uses to check an event's `data`: zod, ArkType and valibot
-schemas all have it.
-
-#### Type Parameters
-
-##### Output
-
-`Output`
-
-#### Properties
-
-##### ~standard
-
-```ts
-readonly "~standard": {
-  validate: (value: unknown) => 
-     | StandardSchemaResult<Output>
-    | Promise<StandardSchemaResult<Output>>;
-};
-```
-
-###### validate
-
-```ts
-(value: unknown) => 
-  | StandardSchemaResult<Output>
-| Promise<StandardSchemaResult<Output>>
-```
 
 ***
 

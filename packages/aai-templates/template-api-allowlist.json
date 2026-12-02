@@ -397,7 +397,6 @@
     "ConversationViewProps",
     "CreateInboxOptions",
     "DictationTranscriberOptions",
-    "EventDataSchema",
     "FactsProps",
     "FetchClientConfigOptions",
     "Field",

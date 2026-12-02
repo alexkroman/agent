@@ -3357,7 +3357,7 @@ How many times `interrupt()` was called.
 ##### said
 
 ```ts
-readonly said: readonly SaidLine[];
+readonly said: SaidLine[];
 ```
 
 Every `say`, oldest first.

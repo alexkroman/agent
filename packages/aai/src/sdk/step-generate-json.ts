@@ -36,7 +36,7 @@
 import { isRecord } from "./is-record.ts";
 import { omitUndefined } from "./omit-undefined.ts";
 import { previewBody } from "./response-body.ts";
-import { safeJsonParse } from "./safe-json-parse.ts";
+import { safeJsonParse, stripJsonFence } from "./safe-json-parse.ts";
 import {
   formatSchemaIssues,
   type InferSchemaOutput,
@@ -210,16 +210,6 @@ function shapeInstruction(shape: Record<string, unknown>): string {
   );
 }
 
-/**
- * Unwrap a ```` ```json ```` fence, which models add however firmly they are
- * told not to.
- *
- * Refusing one would cost a whole retry for a reply that was otherwise correct.
- * Text that carries no fence is returned trimmed and otherwise untouched.
- *
- * @public
- */
-export function stripJsonFence(reply: string): string {
-  const fenced = /^\s*```(?:json)?\s*\n([\s\S]*?)\n?\s*```\s*$/.exec(reply);
-  return (fenced?.[1] ?? reply).trim();
-}
+// Lives beside `safeJsonParse`, a leaf, so the delegated-reply check reaches it
+// without this module's provider graph; still exported from here for `/step`.
+export { stripJsonFence } from "./safe-json-parse.ts";

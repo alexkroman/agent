@@ -35,7 +35,9 @@ export function createMockSessionCore(
 /**
  * `renderHook` under a `<SessionProvider>` for `core` — the wrapper some twenty
  * hook specs had each spelled out by hand. `options` is everything else
- * `renderHook` takes (`initialProps`, …); the wrapper is this helper's.
+ * `renderHook` takes (`initialProps`, …); the wrapper is this helper's. Takes
+ * any `BrowserSession`, real ones included, so it cannot use
+ * `TestSession.wrapper`.
  */
 export function renderHookWithSession<Result, Props>(
   hook: (props: Props) => Result,

@@ -593,7 +593,7 @@ export type RecordedStep = {
 // @public @sealed
 export interface RecordingSpeech extends SessionSpeech {
     readonly interrupts: number;
-    readonly said: readonly SaidLine[];
+    readonly said: SaidLine[];
 }
 
 // @public @sealed

@@ -25,7 +25,7 @@ import { MemoExoticComponent } from 'react';
 import { ReactNode } from 'react';
 import type { SelectHTMLAttributes } from 'react';
 import { SessionErrorCode } from '@alexkroman1/aai/protocol';
-import type { StandardSchemaResult } from '@alexkroman1/aai';
+import type { StandardSchemaV1 } from '@alexkroman1/aai';
 import type { StateProjection } from '@alexkroman1/aai';
 import type { TextareaHTMLAttributes } from 'react';
 import type { UploadParallelOption } from '@alexkroman1/aai/workflow-api';
@@ -342,13 +342,6 @@ export type DictationTranscriberOptions = {
 };
 
 export { errorMessage }
-
-// @public @input
-export type EventDataSchema<Output> = {
-    readonly "~standard": {
-        readonly validate: (value: unknown) => StandardSchemaResult<Output> | Promise<StandardSchemaResult<Output>>;
-    };
-};
 
 // @public
 export function Facts(input: FactsProps): ReactNode;
@@ -931,7 +924,7 @@ export type UseDownloadUrlResult = {
 export function useEvent<K extends keyof ClientEventMap>(event: K, callback: (data: ClientEventMap[K]) => void): void;
 
 // @public
-export function useEvent<Output>(event: string, schema: EventDataSchema<Output>, callback: (data: Output) => void): void;
+export function useEvent<Output>(event: string, schema: StandardSchemaV1<unknown, Output>, callback: (data: Output) => void): void;
 
 // @public
 export function useEvent<T = unknown, E extends string = string>(event: UndeclaredEvent<E>, callback: (data: T) => void): void;
