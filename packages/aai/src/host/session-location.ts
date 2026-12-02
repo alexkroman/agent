@@ -9,7 +9,7 @@
  * geocode is paid once per location rather than once per call, and the town
  * extraction a place-name geocoder wants.
  *
- * The value is an address — treat it as PII: never log it.
+ * The value is an address or a browser's "lat,lng" fix — treat it as PII: never log it.
  */
 
 import {
@@ -37,11 +37,27 @@ export async function sessionCoords(
   const entry = sessionLocationEntry(ctx.sessionId);
   if (!entry) return;
   if (entry.coords !== undefined) return entry.coords ?? undefined;
-  const coords = await resolve(entry.location);
+  const coords = coordsOf(entry.location) ?? (await resolve(entry.location));
   // Re-read: the session may have reported a new location while this awaited.
   const now = sessionLocationEntry(ctx.sessionId);
   if (now?.location === entry.location) now.coords = coords ?? null;
   return coords;
+}
+
+/**
+ * A location that already IS coordinates — `"41.8781,-87.6298"`, what a page reporting
+ * the browser's geolocation sends — as coordinates; `undefined` for an address or a
+ * place name, and for numbers off the globe. Never handed to a geocoder: Places text
+ * search answers a coordinate pair with a 400 ("Coordinates are not valid input"), which
+ * left a located session with no bias and no drive distances.
+ */
+export function coordsOf(location: string): SessionCoords | undefined {
+  const match = /^(-?\d+(?:\.\d+)?)\s*,\s*(-?\d+(?:\.\d+)?)$/.exec(location.trim());
+  if (!match) return;
+  const latitude = Number(match[1]);
+  const longitude = Number(match[2]);
+  if (Math.abs(latitude) > 90 || Math.abs(longitude) > 180) return;
+  return { latitude, longitude };
 }
 
 /**
