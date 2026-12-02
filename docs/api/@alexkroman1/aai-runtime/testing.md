@@ -6781,6 +6781,11 @@ projection: `executeToolCall` serializes every result — a thrown error
 included, which arrives as a failure string the model can read — because a
 tool result is a wire value. So a tool returning `5` reads back `"5"`.
 
+A call the AI SDK refused before any tool ran — a name no tool declares,
+which is how a tool a gate DROPPED is met — reads back as the SDK's error
+text (`"AI_NoSuchToolError: Model tried to call unavailable tool …"`),
+because that is what the model was sent.
+
 `undefined` for a call the turn never came back from: an aborted turn, or
 one the step budget ended on the call.
 
