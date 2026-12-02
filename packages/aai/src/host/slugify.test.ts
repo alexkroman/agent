@@ -111,7 +111,8 @@ describe("slugifyName", () => {
     expect(slugifyName("b", MAX_SLUG_LENGTH)).toBe("b");
     expect(slugifyName("日X", MAX_SLUG_LENGTH)).toBe("x");
     expect(slugifyName("\té+日", MAX_SLUG_LENGTH)).toBe("e");
-    expect(slugifyName("Ⅻ Y+-", MAX_SLUG_LENGTH)).toBe("y");
+    // (`Ⅻ Y+-` was this case until slugify 4 began transliterating `Ⅻ` to `xii`.)
+    expect(slugifyName("日 Y+-", MAX_SLUG_LENGTH)).toBe("y");
     expect(slugifyName("ab cd", 1)).toBe("a");
     for (const short of ["b", "x", "e", "y", "a"]) {
       expect(VALID_SLUG_RE.test(short), String(short)).toBe(false);

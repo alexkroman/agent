@@ -29,7 +29,9 @@ describe("FileNav", () => {
   });
 
   test("lists root files before directories", () => {
-    const paths = [...Array.from({ length: 8 }, (_, i) => `tools/tool_${i}.ts`), "agent.ts"].sort();
+    const paths = [...Array.from({ length: 8 }, (_, i) => `tools/tool_${i}.ts`), "agent.ts"].sort(
+      (a, b) => Number(a > b) - Number(a < b),
+    );
     render(<FileNav paths={paths} currentFile={null} onSelectFile={vi.fn()} />);
     const buttons = screen.getAllByRole("button");
     expect(buttons[0]).toHaveTextContent(/^agent\.ts$/);

@@ -95,7 +95,7 @@ function declaredTables(): string[] {
   // Code-unit order, never `localeCompare`: with no explicit locale that answers
   // to the runtime's ICU default, so the same input could order differently on
   // another machine.
-  return [...created].sort();
+  return [...created].sort((a, b) => Number(a > b) - Number(a < b));
 }
 
 /** The body of the LAST `sweep_terminal_workflow_runs` definition in apply order. */
@@ -251,7 +251,9 @@ describe("every aai_platform table has a retention verdict", () => {
     // Both directions. A table with no verdict is the leak this file exists to
     // catch; a verdict naming no table is a rule guarding something that moved,
     // which is how a list like this rots into decoration.
-    expect(declaredTables()).toEqual(Object.keys(RETENTION).sort());
+    expect(declaredTables()).toEqual(
+      Object.keys(RETENTION).sort((a, b) => Number(a > b) - Number(a < b)),
+    );
   });
 
   test("the schema is really being read", () => {

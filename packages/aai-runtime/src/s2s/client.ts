@@ -384,7 +384,7 @@ export async function connectS2s(opts: ConnectS2sOptions): Promise<S2sHandle> {
 
   ws.addEventListener("close", (ev) => {
     const code = ev.code ?? 0;
-    const reason = ev.reason || (lastSocketError ?? "");
+    const reason = ev.reason ? ev.reason : (lastSocketError ?? "");
     log.info("S2S WebSocket closed", { code, reason });
     if (connect.isOpening()) {
       connect.fail(new Error(`WebSocket closed before open (code: ${code})`));

@@ -73,7 +73,7 @@ export async function pollGuestHealth(
   let lastError = "no response";
   await raceGuestExit(
     (async () => {
-      for (;;) {
+      while (true) {
         try {
           const res = await fetchFn(url, { signal: AbortSignal.timeout(AGENT_HEALTH_ATTEMPT_MS) });
           if (res.ok) return;

@@ -144,7 +144,7 @@ function referencedTables(): Set<string> {
 describe("platform schema migrations", () => {
   test("declare every aai_platform table the code queries", () => {
     const sql = migrationSql();
-    const referenced = [...referencedTables()].sort();
+    const referenced = [...referencedTables()].sort((a, b) => Number(a > b) - Number(a < b));
     expect(referenced.length).toBeGreaterThan(0);
     const missing = referenced.filter(
       (table) => !sql.includes(`create table if not exists aai_platform.${table}`),

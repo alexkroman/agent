@@ -69,7 +69,10 @@ export function shapeOf(create: () => unknown): string | undefined {
     return undefined;
   }
   if (Array.isArray(value)) return "array";
-  if (isRecord(value)) return `{${Object.keys(value).sort().join(",")}}`;
+  if (isRecord(value))
+    return `{${Object.keys(value)
+      .sort((a, b) => Number(a > b) - Number(a < b))
+      .join(",")}}`;
   return value === null ? "null" : typeof value;
 }
 

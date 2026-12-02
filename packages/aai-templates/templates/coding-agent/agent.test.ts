@@ -57,7 +57,7 @@ describeAgent(agentDef, (run) => {
   });
 
   test("declares the nine workspace tools, by the names the model calls", () => {
-    expect(Object.keys(agentDef.tools).sort()).toEqual([
+    expect(Object.keys(agentDef.tools).sort((a, b) => Number(a > b) - Number(a < b))).toEqual([
       "bash",
       "delete_file",
       "edit_file",

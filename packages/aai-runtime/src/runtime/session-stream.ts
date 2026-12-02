@@ -72,7 +72,7 @@ export async function readAllEvents(
   // Bounded by the tail the first read reports: a session that is emitting while
   // this runs must not be able to keep the loop going. Anything appended after
   // is by definition not part of the conversation being restored.
-  for (;;) {
+  while (true) {
     const page = await stream.read(sessionId, from, SESSION_EVENT_READ_LIMIT);
     all.push(...page.events);
     from += page.events.length;

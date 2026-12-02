@@ -394,7 +394,7 @@ export function createStudioClient(origin: string, key: string): StudioClient {
       // single read races it and returns an empty project, i.e. a capability
       // check that fails everything.
       const deadline = Date.now() + WORKSPACE_TIMEOUT_MS;
-      for (;;) {
+      while (true) {
         const read = (await api(`/projects/${project}`).catch(() => undefined)) as
           | { files?: Record<string, string> }
           | undefined;

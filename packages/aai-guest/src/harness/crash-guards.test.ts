@@ -24,7 +24,10 @@ beforeEach(() => {
 
 describe("installCrashGuards", () => {
   test("registers both guards", () => {
-    expect([...handlers.keys()].sort()).toEqual(["uncaughtException", "unhandledRejection"]);
+    expect([...handlers.keys()].sort((a, b) => Number(a > b) - Number(a < b))).toEqual([
+      "uncaughtException",
+      "unhandledRejection",
+    ]);
   });
 
   test("an unhandled rejection is logged and swallowed — the process survives", () => {

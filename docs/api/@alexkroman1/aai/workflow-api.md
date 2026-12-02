@@ -251,7 +251,7 @@ schema, so zod's types stay off the contract; the schema is typed against it.
 ##### greeting?
 
 ```ts
-optional greeting?: string;
+greeting?: string;
 ```
 
 The agent's greeting.
@@ -259,7 +259,7 @@ The agent's greeting.
 ##### name?
 
 ```ts
-optional name?: string;
+name?: string;
 ```
 
 Agent display name.
@@ -275,7 +275,7 @@ The front door: a voice page, or a static workflow-app page with no socket.
 ##### sessionToken?
 
 ```ts
-optional sessionToken?: string;
+sessionToken?: string;
 ```
 
 A ticket the session socket presents, when the server mints one.
@@ -283,7 +283,7 @@ A ticket the session socket presents, when the server mints one.
 ##### sessionUrl?
 
 ```ts
-optional sessionUrl?: string;
+sessionUrl?: string;
 ```
 
 Absolute WebSocket URL of the live session endpoint, when the server brokers one.
@@ -291,7 +291,7 @@ Absolute WebSocket URL of the live session endpoint, when the server brokers one
 ##### tools?
 
 ```ts
-optional tools?: Record<string, ToolUi>;
+tools?: Record<string, ToolUi>;
 ```
 
 Each tool's declared icon and label, by name — see `ToolDef.ui`.
@@ -303,7 +303,7 @@ Each tool's declared icon and label, by name — see `ToolDef.ui`.
 ```ts
 type AgentClient = WorkflowApi & {
   baseUrl: string;
-  config: Promise<ClientConfigResponse>;
+  config(): Promise<ClientConfigResponse>;
 };
 ```
 
@@ -365,7 +365,7 @@ type AnyWorkflowDef<R = unknown> = {
   output?: StandardSchemaV1<unknown, R>;
   run: WorkflowBody<never, R>;
   uploads?: readonly string[];
-  describeRun?: string;
+  describeRun?(run: never): string;
 };
 ```
 
@@ -392,7 +392,7 @@ parameter type — which is exactly right for a position that only ever reads
 ##### describeRun()?
 
 ```ts
-optional describeRun(run: never): string;
+describeRun?(run: never): string;
 ```
 
 ###### Parameters
@@ -410,25 +410,25 @@ optional describeRun(run: never): string;
 ##### cancelNote?
 
 ```ts
-optional cancelNote?: string;
+cancelNote?: string;
 ```
 
 ##### description?
 
 ```ts
-optional description?: string;
+description?: string;
 ```
 
 ##### input?
 
 ```ts
-optional input?: ToolInputSchema;
+input?: ToolInputSchema;
 ```
 
 ##### output?
 
 ```ts
-optional output?: StandardSchemaV1<unknown, R>;
+output?: StandardSchemaV1<unknown, R>;
 ```
 
 ##### run
@@ -440,7 +440,7 @@ run: WorkflowBody<never, R>;
 ##### uploads?
 
 ```ts
-optional uploads?: readonly string[];
+uploads?: readonly string[];
 ```
 
 ***
@@ -505,7 +505,7 @@ Options for `WorkflowClient.findByKey`.
 ##### limit?
 
 ```ts
-optional limit?: number;
+limit?: number;
 ```
 
 Most runs to return, newest first ACROSS workflows. Defaults to
@@ -515,7 +515,7 @@ each workflow is read to the same limit before the merge.
 ##### since?
 
 ```ts
-optional since?: number | Date;
+since?: number | Date;
 ```
 
 Only runs created at or after this instant (epoch milliseconds or a `Date`).
@@ -523,7 +523,7 @@ Only runs created at or after this instant (epoch milliseconds or a `Date`).
 ##### statuses?
 
 ```ts
-optional statuses?: readonly WorkflowRunStatus[];
+statuses?: readonly WorkflowRunStatus[];
 ```
 
 Only runs in one of these statuses. Omitted, every status.
@@ -531,7 +531,7 @@ Only runs in one of these statuses. Omitted, every status.
 ##### withOutput?
 
 ```ts
-optional withOutput?: boolean;
+withOutput?: boolean;
 ```
 
 `false` to leave a completed run's `output` unread — it is `undefined` on
@@ -560,7 +560,7 @@ Options for `WorkflowClient.find`.
 ##### limit?
 
 ```ts
-optional limit?: number;
+limit?: number;
 ```
 
 Most runs to return, newest first. Defaults to
@@ -586,7 +586,7 @@ Options for `WorkflowClient.signal` and `WorkflowClient.signalRun`.
 ##### holdMs?
 
 ```ts
-optional holdMs?: number;
+holdMs?: number;
 ```
 
 How long to HOLD the payload for a wait the run has not reached yet, in
@@ -632,7 +632,7 @@ speak into.
 ##### dedupeKey?
 
 ```ts
-optional dedupeKey?: string;
+dedupeKey?: string;
 ```
 
 Start at most ONE run of this workflow per `dedupeKey`: when a run started
@@ -654,7 +654,7 @@ run later.
 ##### key?
 
 ```ts
-optional key?: string;
+key?: string;
 ```
 
 A caller's own handle on this run, for looking it up again later with
@@ -688,7 +688,7 @@ dropped rather than recorded as the five-letter string.
 ##### label?
 
 ```ts
-optional label?: string;
+label?: string;
 ```
 
 What this run IS, in a line a person reads — `"call the plumber, due 5 PM"`.
@@ -712,7 +712,7 @@ left empty means no label. Set once, at start; there is no way to change it.
 ##### notify?
 
 ```ts
-optional notify?: boolean | string;
+notify?: boolean | string;
 ```
 
 Have the agent SAY SOMETHING when this run finishes, without being asked.
@@ -755,7 +755,7 @@ Options for `WorkflowClient.stream`.
 ##### namespace?
 
 ```ts
-optional namespace?: string;
+namespace?: string;
 ```
 
 Which of the run's streams to read. A run may keep several — `getWritable`
@@ -765,7 +765,7 @@ output. Omitted, this is the run's default stream.
 ##### startIndex?
 
 ```ts
-optional startIndex?: number;
+startIndex?: number;
 ```
 
 Chunk index to start from, 0-based and INCLUSIVE — the chunk at this index
@@ -839,7 +839,7 @@ Options for an upload.
 ##### name?
 
 ```ts
-optional name?: string;
+name?: string;
 ```
 
 Filename to store. Defaults to a `File`'s own `name`, else `""`.
@@ -847,7 +847,7 @@ Filename to store. Defaults to a `File`'s own `name`, else `""`.
 ##### onProgress?
 
 ```ts
-optional onProgress?: (progress: UploadProgress) => void;
+onProgress?: (progress: UploadProgress) => void;
 ```
 
 Called as the bytes leave, so a page can draw a progress bar over the one
@@ -877,7 +877,7 @@ same URL, same headers, same failures.
 ##### parallel?
 
 ```ts
-optional parallel?: UploadParallelOption;
+parallel?: UploadParallelOption;
 ```
 
 Cut the file up and send the pieces at once, instead of in one request.
@@ -901,7 +901,7 @@ caller who knows something about their own link that this does not.
 ##### resume?
 
 ```ts
-optional resume?: boolean;
+resume?: boolean;
 ```
 
 Continue an upload already begun under this id, sending only the windows that
@@ -932,7 +932,7 @@ different file is a corrupted upload only its owner can read.
 ##### signal?
 
 ```ts
-optional signal?: AbortSignal;
+signal?: AbortSignal;
 ```
 
 Abort the upload. Its own option rather than the client's `timeoutMs`,
@@ -943,7 +943,7 @@ on this surface that is expensive to redo.
 ##### type?
 
 ```ts
-optional type?: string;
+type?: string;
 ```
 
 MIME type to store. Defaults to a `Blob`'s own `type`, else octet-stream.
@@ -982,7 +982,7 @@ that just wants the speed passes `parallel: true` and never sees this type.
 ##### concurrency?
 
 ```ts
-optional concurrency?: number;
+concurrency?: number;
 ```
 
 Parts in flight at once. Defaults to 4 (`UPLOAD_PART_CONCURRENCY`).
@@ -990,7 +990,7 @@ Parts in flight at once. Defaults to 4 (`UPLOAD_PART_CONCURRENCY`).
 ##### partBytes?
 
 ```ts
-optional partBytes?: number;
+partBytes?: number;
 ```
 
 Bytes per part. Defaults to 8 MiB (`UPLOAD_PART_BYTES`).
@@ -1135,7 +1135,7 @@ Options for `WorkflowClient.wakeUp`.
 ##### correlationIds?
 
 ```ts
-optional correlationIds?: string[];
+correlationIds?: string[];
 ```
 
 Interrupt only the `sleep()` calls carrying these correlation ids. Omitted,
@@ -1148,22 +1148,22 @@ button means.
 
 ```ts
 type WorkflowApi = {
-  cancel: Promise<boolean>;
-  download: Promise<Blob>;
-  find: Promise<WorkflowRunSnapshot[]>;
-  follow: AsyncIterable<WorkflowRunSnapshot>;
-  followOutput: AsyncIterable<unknown>;
-  get: Promise<WorkflowRunSnapshot | undefined>;
-  list: Promise<WorkflowSummary[]>;
-  recent: Promise<WorkflowRunSnapshot[]>;
-  start: Promise<string>;
-  startAndWait: Promise<WorkflowRunSnapshot>;
-  streamOutput: Promise<Response>;
-  upload: Promise<UploadRef>;
-  uploadInfo: Promise<UploadRecord>;
-  uploadStream: Promise<UploadRef>;
-  wake: Promise<number>;
-  watch: Promise<Response>;
+  cancel(runId: string, options?: WorkflowApiCallOptions): Promise<boolean>;
+  download(id: string, options?: WorkflowApiCallOptions): Promise<Blob>;
+  find(workflow: string, key: string, options?: WorkflowRunListOptions): Promise<WorkflowRunSnapshot[]>;
+  follow(runId: string, options?: WorkflowApiCallOptions): AsyncIterable<WorkflowRunSnapshot>;
+  followOutput(runId: string, options?: WorkflowFollowOutputOptions): AsyncIterable<unknown>;
+  get(runId: string, options?: WorkflowGetOptions): Promise<WorkflowRunSnapshot | undefined>;
+  list(options?: WorkflowApiCallOptions): Promise<WorkflowSummary[]>;
+  recent(workflow: string, options?: WorkflowRunListOptions): Promise<WorkflowRunSnapshot[]>;
+  start(workflow: string, input?: unknown, options?: WorkflowStartOptions): Promise<string>;
+  startAndWait(workflow: string, input?: unknown, options?: WorkflowStartAndWaitOptions): Promise<WorkflowRunSnapshot>;
+  streamOutput(runId: string, options?: WorkflowStreamOutputOptions): Promise<Response>;
+  upload(file: UploadBody, options?: UploadOptions): Promise<UploadRef>;
+  uploadInfo(id: string, options?: WorkflowApiCallOptions): Promise<UploadRecord>;
+  uploadStream(id: string, file: UploadBody, options?: UploadOptions): Promise<UploadRef>;
+  wake(runId: string, options?: WakeUpOptions & WorkflowApiCallOptions): Promise<number>;
+  watch(runId: string, signal?: AbortSignal): Promise<Response>;
 };
 ```
 
@@ -1710,7 +1710,7 @@ What every [WorkflowApi](#workflowapi) call takes: an abort signal, and nothing 
 ##### signal?
 
 ```ts
-optional signal?: AbortSignal;
+signal?: AbortSignal;
 ```
 
 ***
@@ -1750,7 +1750,7 @@ browser client (`createWorkflowApi` in `@alexkroman1/aai-ui`).
 ##### timeoutMs?
 
 ```ts
-optional timeoutMs?: number;
+timeoutMs?: number;
 ```
 
 Per-request deadline, in ms. Absent means none, which is what a page with
@@ -1768,7 +1768,7 @@ being cut in the middle of a wait the agent agreed to.
 ##### token?
 
 ```ts
-optional token?: string;
+token?: string;
 ```
 
 Bearer for an agent whose operator set `AAI_WORKFLOW_API_TOKEN`.
@@ -1806,7 +1806,7 @@ agentDef>("digest")`, `runWorkflow(agentDef, "digest", input)`).
 ##### workflows?
 
 ```ts
-readonly optional workflows?: Readonly<Record<string, AnyWorkflowDef>>;
+readonly workflows?: Readonly<Record<string, AnyWorkflowDef>>;
 ```
 
 ***
@@ -1907,19 +1907,19 @@ type WorkflowFollowOutputOptions = {
 ##### fromIndex?
 
 ```ts
-optional fromIndex?: number;
+fromIndex?: number;
 ```
 
 ##### namespace?
 
 ```ts
-optional namespace?: string;
+namespace?: string;
 ```
 
 ##### signal?
 
 ```ts
-optional signal?: AbortSignal;
+signal?: AbortSignal;
 ```
 
 ***
@@ -1942,13 +1942,13 @@ type WorkflowGetOptions = {
 ##### signal?
 
 ```ts
-optional signal?: AbortSignal;
+signal?: AbortSignal;
 ```
 
 ##### wait?
 
 ```ts
-optional wait?: number;
+wait?: number;
 ```
 
 ***
@@ -2013,7 +2013,7 @@ When the run was created, as epoch ms.
 ##### key?
 
 ```ts
-optional key?: string;
+key?: string;
 ```
 
 The correlation key [WorkflowClient.start](index.md#start-2) was given, when it was given one.
@@ -2021,7 +2021,7 @@ The correlation key [WorkflowClient.start](index.md#start-2) was given, when it 
 ##### label?
 
 ```ts
-optional label?: string;
+label?: string;
 ```
 
 What the run is, as [WorkflowClient.start](index.md#start-2) was told in
@@ -2036,7 +2036,7 @@ runId: string;
 ##### settledAt?
 
 ```ts
-optional settledAt?: number;
+settledAt?: number;
 ```
 
 When the run reached its terminal status, as epoch ms — `completed`,
@@ -2046,7 +2046,7 @@ When the run reached its terminal status, as epoch ms — `completed`,
 ##### startedAt?
 
 ```ts
-optional startedAt?: number;
+startedAt?: number;
 ```
 
 When the run's FIRST delivery began walking the body, as epoch ms.
@@ -2086,13 +2086,13 @@ runs to answer.
 ##### limit?
 
 ```ts
-optional limit?: number;
+limit?: number;
 ```
 
 ##### signal?
 
 ```ts
-optional signal?: AbortSignal;
+signal?: AbortSignal;
 ```
 
 ***
@@ -2192,19 +2192,19 @@ the `wait` budget, clamped to `MAX_WORKFLOW_WAIT_MS` at both ends.
 ##### key?
 
 ```ts
-optional key?: string;
+key?: string;
 ```
 
 ##### signal?
 
 ```ts
-optional signal?: AbortSignal;
+signal?: AbortSignal;
 ```
 
 ##### wait?
 
 ```ts
-optional wait?: number;
+wait?: number;
 ```
 
 ***
@@ -2233,13 +2233,13 @@ one carries `signal` where that one carries `notify`; the two share only
 ##### key?
 
 ```ts
-optional key?: string;
+key?: string;
 ```
 
 ##### signal?
 
 ```ts
-optional signal?: AbortSignal;
+signal?: AbortSignal;
 ```
 
 ***
@@ -2263,19 +2263,19 @@ type WorkflowStreamOutputOptions = {
 ##### namespace?
 
 ```ts
-optional namespace?: string;
+namespace?: string;
 ```
 
 ##### signal?
 
 ```ts
-optional signal?: AbortSignal;
+signal?: AbortSignal;
 ```
 
 ##### startIndex?
 
 ```ts
-optional startIndex?: number;
+startIndex?: number;
 ```
 
 ***
@@ -2305,7 +2305,7 @@ from it.
 ##### description?
 
 ```ts
-optional description?: string;
+description?: string;
 ```
 
 The workflow's own `description`, when it declared one.
@@ -2313,7 +2313,7 @@ The workflow's own `description`, when it declared one.
 ##### inputSchema?
 
 ```ts
-optional inputSchema?: unknown;
+inputSchema?: unknown;
 ```
 
 JSON Schema for the run input, when the workflow declared one — what a page
@@ -2331,7 +2331,7 @@ Key the workflow is declared under in `agent({ workflows })`.
 ##### outputSchema?
 
 ```ts
-optional outputSchema?: unknown;
+outputSchema?: unknown;
 ```
 
 JSON Schema for what a completed run answers with, when the workflow
@@ -2350,7 +2350,7 @@ parsed value, where that same field is always present.
 ##### uploads?
 
 ```ts
-optional uploads?: readonly string[];
+uploads?: readonly string[];
 ```
 
 Input properties that carry an upload id — see `WorkflowDef.uploads`.

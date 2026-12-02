@@ -85,7 +85,11 @@ function sdkSources() {
     .split("\n")
     .filter((file) => /\.ts$/.test(file) && !/\.test(-d)?\.ts$/.test(file))
     .map((file) => join(ROOT, file));
-  return new Map([...new Set(listed)].sort().map((path) => [path, readFileSync(path, "utf8")]));
+  return new Map(
+    [...new Set(listed)]
+      .sort((a, b) => Number(a > b) - Number(a < b))
+      .map((path) => [path, readFileSync(path, "utf8")]),
+  );
 }
 
 /**

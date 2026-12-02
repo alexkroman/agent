@@ -205,7 +205,7 @@ export function CodeView({
   onSave,
   onSyncToGithub,
 }: CodeViewProps) {
-  const paths = Object.keys(files).sort();
+  const paths = Object.keys(files).sort((a, b) => Number(a > b) - Number(a < b));
   // min-w-0 matters: without it the nav's intrinsic width propagates up
   // the flex tree and stretches the whole page sideways.
   return (

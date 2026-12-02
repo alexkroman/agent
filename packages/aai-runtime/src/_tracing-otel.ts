@@ -63,7 +63,7 @@ import type {
   TextMapSetter,
   Tracer,
 } from "@opentelemetry/api";
-import type { SpanExporter } from "@opentelemetry/sdk-trace-base";
+import type { SpanExporter } from "@opentelemetry/sdk-trace";
 import { registerTelemetry, type Telemetry } from "ai";
 import pTimeout from "p-timeout";
 import { parseTraceparent } from "./_trace-context.ts";
@@ -113,7 +113,7 @@ export type OtelPeers = {
   contextHooks: typeof import("@opentelemetry/context-async-hooks");
   exporter: typeof import("@opentelemetry/exporter-trace-otlp-proto");
   resources: typeof import("@opentelemetry/resources");
-  sdk: typeof import("@opentelemetry/sdk-trace-base");
+  sdk: typeof import("@opentelemetry/sdk-trace");
 };
 
 /**
@@ -129,7 +129,7 @@ export async function loadOtelPeers(): Promise<OtelPeers> {
     import("@opentelemetry/context-async-hooks"),
     import("@opentelemetry/exporter-trace-otlp-proto"),
     import("@opentelemetry/resources"),
-    import("@opentelemetry/sdk-trace-base"),
+    import("@opentelemetry/sdk-trace"),
   ]);
   return { api, contextHooks, exporter, resources, sdk };
 }
@@ -338,11 +338,11 @@ export function startTracingOtel(
   const { api, contextHooks, resources, sdk } = peers;
   const { context: otelContext, ROOT_CONTEXT, trace } = api;
   const { defaultResource, resourceFromAttributes } = resources;
-  const { BasicTracerProvider, BatchSpanProcessor } = sdk;
+  const { TracerProvider, BatchSpanProcessor } = sdk;
   const propagator = createTraceparentPropagator(api);
-  const provider = new BasicTracerProvider({
+  const provider = new TracerProvider({
     resource: defaultResource().merge(resourceFromAttributes({ "service.name": serviceName })),
-    spanProcessors: [new BatchSpanProcessor(createExporter())],
+    spanProcessors: [new BatchSpanProcessor({ exporter: createExporter() })],
   });
   trace.setGlobalTracerProvider(provider);
   // The library's own context manager, registered so `otelContext.active()`

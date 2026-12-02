@@ -138,7 +138,8 @@ if (malformed.length > 0) {
     `check-migration-order: ${malformed.length} migration(s) are not ` +
       "`<14 digits>_<name>.sql`:\n",
   );
-  for (const name of [...new Set(malformed)].sort()) console.error(`  ${name}`);
+  for (const name of [...new Set(malformed)].sort((a, b) => Number(a > b) - Number(a < b)))
+    console.error(`  ${name}`);
   console.error(
     "\nThe version is the leading timestamp and the remote history compares it as TEXT,\n" +
       "so a version of a different digit length sorts between two 14-digit ones and\n" +

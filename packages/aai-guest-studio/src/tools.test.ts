@@ -167,10 +167,14 @@ describe("guest workspace tools", () => {
         typecheck: async () => ({ ok: true, skipped: false }),
       },
     );
-    const names = [...Object.keys(def.tools), ...(def.builtinTools ?? [])].sort();
+    const names = [...Object.keys(def.tools), ...(def.builtinTools ?? [])].sort(
+      (a, b) => Number(a > b) - Number(a < b),
+    );
     // A tool without a label renders as raw snake_case in the UI; a label
     // without a tool is dead weight. Keep the two lists identical.
-    expect(Object.keys(STUDIO_TOOL_LABELS).sort()).toEqual(names);
+    expect(Object.keys(STUDIO_TOOL_LABELS).sort((a, b) => Number(a > b) - Number(a < b))).toEqual(
+      names,
+    );
     // A file-touching tool missing here loses its edits on a mid-turn crash
     // (the checkpointer never fires for it).
     expect(MUTATING_TOOLS.size).toBeGreaterThan(0);

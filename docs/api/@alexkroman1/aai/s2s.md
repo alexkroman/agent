@@ -104,7 +104,7 @@ Options for [openAIS2s](#openais2s).
 ##### apiKeyEnv?
 
 ```ts
-optional apiKeyEnv?: string;
+apiKeyEnv?: string;
 ```
 
 Env var holding this stage's credential, replacing the provider default.
@@ -117,7 +117,7 @@ Names a VARIABLE, not a key.
 ##### model?
 
 ```ts
-optional model?: 
+model?: 
   | string & {
 }
   | "gpt-realtime-2"
@@ -130,7 +130,7 @@ Realtime model identifier. Default applied by the host (currently
 ##### url?
 
 ```ts
-optional url?: string;
+url?: string;
 ```
 
 Override the WebSocket base URL (testing/proxy).
@@ -138,7 +138,7 @@ Override the WebSocket base URL (testing/proxy).
 ##### voice?
 
 ```ts
-optional voice?: OpenAIS2sVoice;
+voice?: OpenAIS2sVoice;
 ```
 
 TTS voice. Default applied by the host (currently `"alloy"`).

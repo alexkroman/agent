@@ -424,7 +424,7 @@ Options for [installStubGateway](#installstubgateway): `stubGateway`'s, plus the
 ##### apiKey?
 
 ```ts
-optional apiKey?: string | false;
+apiKey?: string | false;
 ```
 
 The `ASSEMBLYAI_API_KEY` to seed for this test, when the process holds
@@ -524,7 +524,7 @@ exited `0`.
 ##### exitCode?
 
 ```ts
-readonly optional exitCode?: number;
+readonly exitCode?: number;
 ```
 
 Exit code. Defaults to `0`; anything else is an `exit` failure.
@@ -532,7 +532,7 @@ Exit code. Defaults to `0`; anything else is an `exit` failure.
 ##### spawnError?
 
 ```ts
-readonly optional spawnError?: Error;
+readonly spawnError?: Error;
 ```
 
 Fail the SPAWN itself with this error instead of running — `ENOENT`, say.
@@ -540,7 +540,7 @@ Fail the SPAWN itself with this error instead of running — `ENOENT`, say.
 ##### stderr?
 
 ```ts
-readonly optional stderr?: string;
+readonly stderr?: string;
 ```
 
 What the child wrote to stderr — `loudnorm`'s block, an error line.
@@ -548,7 +548,7 @@ What the child wrote to stderr — `loudnorm`'s block, an error line.
 ##### stdout?
 
 ```ts
-readonly optional stdout?: string | Uint8Array;
+readonly stdout?: string | Uint8Array;
 ```
 
 What the child wrote to stdout — ffprobe's JSON, or a `pipe:1` output.
@@ -607,7 +607,7 @@ first and the one most specs of one want.
 ##### agent?
 
 ```ts
-optional agent?: WorkflowAppLike;
+agent?: WorkflowAppLike;
 ```
 
 The agent under test, whose declared `workflows` are what `listing()`
@@ -617,7 +617,7 @@ Pass `agentDef`; an explicit `names` wins over it.
 ##### lastLine?
 
 ```ts
-optional lastLine?: unknown;
+lastLine?: unknown;
 ```
 
 What `lastLine` resolves with. Defaults to `undefined`, which means "the
@@ -627,7 +627,7 @@ reason this has a default rather than being left to reject.
 ##### names?
 
 ```ts
-optional names?: readonly string[];
+names?: readonly string[];
 ```
 
 Workflow names `listing()` reports, in order — normally the one the agent
@@ -637,7 +637,7 @@ under test declares. Defaults to the keys of [StubWorkflowsOptions.agent](#agent
 ##### runId?
 
 ```ts
-optional runId?: string;
+runId?: string;
 ```
 
 What `start` resolves with. Defaults to `"wrun_stub"`.
@@ -645,7 +645,7 @@ What `start` resolves with. Defaults to `"wrun_stub"`.
 ##### runs?
 
 ```ts
-optional runs?: readonly WorkflowRunSnapshot[];
+runs?: readonly WorkflowRunSnapshot[];
 ```
 
 The runs `get`, `find` and `recent` answer from — `get` with the first,
@@ -747,7 +747,7 @@ through, each optional, each installed only when named.
 ##### apiKey?
 
 ```ts
-readonly optional apiKey?: string | false;
+readonly apiKey?: string | false;
 ```
 
 The `ASSEMBLYAI_API_KEY` to seed for this test, when the process holds
@@ -757,7 +757,7 @@ none for the test, whatever the shell exports.
 ##### model?
 
 ```ts
-readonly optional model?: string | readonly string[];
+readonly model?: string | readonly string[];
 ```
 
 What the LLM gateway answers, in order, the last repeating — `stubGatewayRoute`'s
@@ -769,7 +769,7 @@ Absent, a completion request falls through to the other legs.
 ##### pages?
 
 ```ts
-readonly optional pages?: 
+readonly pages?: 
   | FetchRouteTable
   | readonly FetchRouteHandler[]
   | FetchRouteHandler;
@@ -785,7 +785,7 @@ your own has declined it.
 ##### reporter?
 
 ```ts
-readonly optional reporter?: boolean;
+readonly reporter?: boolean;
 ```
 
 Publish the recording reporter (`installStubReporter`). Defaults to
@@ -799,7 +799,7 @@ publishes one; `true` always does.
 ##### speech?
 
 ```ts
-readonly optional speech?: StubSpeechOptions | true;
+readonly speech?: StubSpeechOptions | true;
 ```
 
 Publish a recording synthesizer — `installStubSpeech`'s options, or `true` for the defaults.
@@ -807,7 +807,7 @@ Publish a recording synthesizer — `installStubSpeech`'s options, or `true` for
 ##### transcribe?
 
 ```ts
-readonly optional transcribe?: StubTranscribeOptions;
+readonly transcribe?: StubTranscribeOptions;
 ```
 
 Answer AssemblyAI's transcription endpoints — `installStubTranscribe`'s
@@ -819,7 +819,7 @@ the slot. An `otherwise` of your own runs after both.
 ##### uploads?
 
 ```ts
-readonly optional uploads?: StubUploadsOptions & {
+readonly uploads?: StubUploadsOptions & {
   files?: Readonly<Record<string, StubUpload>>;
 };
 ```
@@ -834,7 +834,7 @@ one a step may write into, read back on `files`.
 ###### files?
 
 ```ts
-readonly optional files?: Readonly<Record<string, StubUpload>>;
+readonly files?: Readonly<Record<string, StubUpload>>;
 ```
 
 ## References

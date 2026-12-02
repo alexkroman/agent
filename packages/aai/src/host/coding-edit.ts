@@ -218,7 +218,7 @@ function replaceAllMatches(haystack: string, needle: string, to: string): [strin
   const out: string[] = [];
   let rest = haystack;
   let count = 0;
-  for (;;) {
+  while (true) {
     const match = findText(rest, needle);
     if (!match) break;
     out.push(rest.slice(0, match.start), to);

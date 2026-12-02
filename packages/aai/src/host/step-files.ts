@@ -538,7 +538,7 @@ async function* fileChunks(path: string, windowBytes: number): AsyncIterable<Uin
   const handle = await stepFilesFs.open(path, "r");
   try {
     const buffer = new Uint8Array(windowBytes);
-    for (;;) {
+    while (true) {
       const { bytesRead } = await handle.read(buffer, 0, buffer.length, null);
       if (bytesRead === 0) return;
       yield buffer.subarray(0, bytesRead).slice();

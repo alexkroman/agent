@@ -32,7 +32,9 @@ describe("template discovery", () => {
       )
       .map(({ name }) => name);
     expect(onDisk.length).toBeGreaterThan(0);
-    expect([...templatePromptFiles].toSorted()).toEqual(onDisk.toSorted());
+    expect([...templatePromptFiles].toSorted((a, b) => Number(a > b) - Number(a < b))).toEqual(
+      onDisk.toSorted(),
+    );
   });
 
   test("withTemplateTools attaches exactly the template's own tools/ files", async () => {

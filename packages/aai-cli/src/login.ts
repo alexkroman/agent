@@ -174,7 +174,7 @@ async function pollForGrant(
   opts: { intervalMs: number; deadline: number },
 ): Promise<{ apiKey: string; email?: string }> {
   let lastTransportError: unknown;
-  for (;;) {
+  while (true) {
     let res: Response | null = null;
     try {
       res = await fetchFn(`${serverUrl}/studio/cli-link/exchange`, {

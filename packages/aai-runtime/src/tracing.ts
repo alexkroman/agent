@@ -245,7 +245,7 @@ async function orInstallLine<T>(load: () => Promise<T>): Promise<T> {
     throw new Error(
       "A collector is configured, which needs the optional OpenTelemetry peers. " +
         "Install them alongside `@alexkroman1/aai-runtime`: `npm i " +
-        "@opentelemetry/api @opentelemetry/sdk-trace-base " +
+        "@opentelemetry/api @opentelemetry/sdk-trace " +
         "@opentelemetry/exporter-trace-otlp-proto @opentelemetry/resources " +
         "@opentelemetry/context-async-hooks`.",
       { cause },

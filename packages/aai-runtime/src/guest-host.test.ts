@@ -14,7 +14,7 @@ import { createServerForRuntime } from "./server/index.ts";
 describe("GUEST_HOST", () => {
   test("names exactly the fields the harness reads, at the declared version", () => {
     expect(GUEST_HOST.version).toBe(GUEST_HOST_VERSION);
-    expect(Object.keys(GUEST_HOST).sort()).toEqual(
+    expect(Object.keys(GUEST_HOST).sort((a, b) => Number(a > b) - Number(a < b))).toEqual(
       [
         "SESSION_SECRET_ENV",
         "agentServerEnv",
@@ -26,7 +26,7 @@ describe("GUEST_HOST", () => {
         "startTracingDetached",
         "verifySessionToken",
         "version",
-      ].sort(),
+      ].sort((a, b) => Number(a > b) - Number(a < b)),
     );
   });
 

@@ -529,7 +529,7 @@ export async function consumeLlmStream(params: ConsumeLlmStreamParams): Promise<
     let useAdopted = adopted;
     // At most one stall retry per turn — see `settleOrRetry`.
     let stallRetried = false;
-    for (;;) {
+    while (true) {
       const { entries, steps, isStall } = openPass(useAdopted, () =>
         startLlmStream({
           ...params,

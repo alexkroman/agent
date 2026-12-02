@@ -101,7 +101,9 @@ describe("cli", () => {
     const registered = Object.keys(mainCommand.subCommands as Record<string, unknown>).filter(
       (name) => name !== "deploy",
     );
-    expect([...documented].sort()).toEqual([...registered].sort());
+    expect([...documented].sort((a, b) => Number(a > b) - Number(a < b))).toEqual(
+      [...registered].sort((a, b) => Number(a > b) - Number(a < b)),
+    );
   });
 });
 

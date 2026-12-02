@@ -155,7 +155,7 @@ function resolveBuildArgs({ sdkSource, sdkPackDir }) {
     BASE_IMAGE: resolveBaseImage(),
     // SORTED, so reordering the declaration is not a change — the same
     // canonicalization `systemPackageList()` applies.
-    SYSTEM_PACKAGES: [...systemPackages].sort().join(" "),
+    SYSTEM_PACKAGES: [...systemPackages].sort((a, b) => Number(a > b) - Number(a < b)).join(" "),
     SDK_SPECS: sdkSpecsFor(sdkSource, guestRoot, sdkPackDir).join(" "),
     GUEST_ROOT: guestRoot,
   };

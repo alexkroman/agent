@@ -125,11 +125,7 @@ import { httpInstrumentationMiddleware } from "@hono/otel";
 import { propagation, trace } from "@opentelemetry/api";
 import { OTLPTraceExporter } from "@opentelemetry/exporter-trace-otlp-proto";
 import { defaultResource, resourceFromAttributes } from "@opentelemetry/resources";
-import {
-  BasicTracerProvider,
-  BatchSpanProcessor,
-  type SpanExporter,
-} from "@opentelemetry/sdk-trace-base";
+import { BatchSpanProcessor, type SpanExporter, TracerProvider } from "@opentelemetry/sdk-trace";
 import type { MiddlewareHandler } from "hono";
 import pTimeout from "p-timeout";
 import { createLogger } from "./logger.ts";
@@ -226,9 +222,9 @@ export function startTracing(opts: TracingOptions = {}): Tracing | undefined {
   if (started) return started;
 
   const exporter = (opts.createExporter ?? (() => new OTLPTraceExporter()))();
-  const provider = new BasicTracerProvider({
+  const provider = new TracerProvider({
     resource: defaultResource().merge(resourceFromAttributes({ "service.name": serviceName(env) })),
-    spanProcessors: [new BatchSpanProcessor(exporter)],
+    spanProcessors: [new BatchSpanProcessor({ exporter })],
   });
   // The globals rather than `provider.register()`: that helper also installs
   // OTel's own composite propagator, which would put a second `traceparent`

@@ -170,7 +170,9 @@ describe("client.readOnlyTools", () => {
 
   test("keeps search and schemas, gates execute, drops the workbench and anything else", () => {
     const cut = composio().readOnlyTools(ctx, { ...tools, other: meta("other") });
-    expect(Object.keys(cut).sort()).toEqual([names.execute, names.schemas, names.search].sort());
+    expect(Object.keys(cut).sort((a, b) => Number(a > b) - Number(a < b))).toEqual(
+      [names.execute, names.schemas, names.search].sort((a, b) => Number(a > b) - Number(a < b)),
+    );
   });
 
   test("execute runs only when EVERY action in the call is a read", async () => {

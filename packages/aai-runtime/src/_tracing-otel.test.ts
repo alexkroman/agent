@@ -18,11 +18,11 @@
 
 import { SpanStatusCode, trace } from "@opentelemetry/api";
 import {
-  BasicTracerProvider,
   InMemorySpanExporter,
   type ReadableSpan,
   SimpleSpanProcessor,
-} from "@opentelemetry/sdk-trace-base";
+  TracerProvider,
+} from "@opentelemetry/sdk-trace";
 import { generateText, stepCountIs, tool } from "ai";
 import { MockLanguageModelV3 } from "ai/test";
 import { describe, expect, onTestFinished, test } from "vitest";
@@ -181,7 +181,7 @@ describe("exported spans", () => {
     // asserted exhaustively rather than by presence: this list is the other
     // half of the redaction claim, so a field quietly joining it should fail
     // here and be looked at.
-    expect([...keys].toSorted()).toEqual([
+    expect([...keys].toSorted((a, b) => Number(a > b) - Number(a < b))).toEqual([
       "ai.operation_id",
       "ai.step",
       "gen_ai.request.model",
@@ -282,8 +282,8 @@ describe("the allow-list", () => {
 
   function spansFor(drive: (t: ReturnType<typeof buildIntegration>) => void) {
     const exporter = new InMemorySpanExporter();
-    const provider = new BasicTracerProvider({
-      spanProcessors: [new SimpleSpanProcessor(exporter)],
+    const provider = new TracerProvider({
+      spanProcessors: [new SimpleSpanProcessor({ exporter })],
     });
     onTestFinished(async () => {
       await provider.shutdown();

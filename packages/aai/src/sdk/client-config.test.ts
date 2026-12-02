@@ -8,7 +8,10 @@ describe("buildClientConfig", () => {
     const config = buildClientConfig({ name: "a" });
     expect(config).toEqual({ name: "a", page: "voice" });
     // The body crosses JSON, where a present-but-undefined key is a phantom.
-    expect(Object.keys(config).sort()).toEqual(["name", "page"]);
+    expect(Object.keys(config).sort((a, b) => Number(a > b) - Number(a < b))).toEqual([
+      "name",
+      "page",
+    ]);
   });
 
   test("carries every field it was given", () => {

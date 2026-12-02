@@ -101,7 +101,9 @@ function trackedTypeScript() {
 
 /** Package directory names under `packages/`, from git rather than a walk. */
 function packageDirs(files) {
-  return [...new Set(files.map((f) => f.split("/")[1]).filter(Boolean))].sort();
+  return [...new Set(files.map((f) => f.split("/")[1]).filter(Boolean))].sort(
+    (a, b) => Number(a > b) - Number(a < b),
+  );
 }
 
 function main() {

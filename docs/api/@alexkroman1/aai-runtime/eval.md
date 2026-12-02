@@ -157,7 +157,7 @@ expect(output.headline).toMatch(/otter/i);
 
 ```ts
 function createStubSttOpener(name: string): SttOpener & {
-  last: StubSttSession | undefined;
+  last(): StubSttSession | undefined;
 };
 ```
 
@@ -172,7 +172,7 @@ One fake STT stage, and the last stream it opened.
 #### Returns
 
 [`SttOpener`](#sttopener) & \{
-  `last`: [`StubSttSession`](#stubsttsession) \| `undefined`;
+  `last`(): [`StubSttSession`](#stubsttsession) \| `undefined`;
 \}
 
 ***
@@ -181,7 +181,7 @@ One fake STT stage, and the last stream it opened.
 
 ```ts
 function createStubTtsOpener(name: string): TtsOpener & {
-  last: StubTtsSession | undefined;
+  last(): StubTtsSession | undefined;
 };
 ```
 
@@ -196,7 +196,7 @@ One fake TTS stage, and the last stream it opened.
 #### Returns
 
 [`TtsOpener`](#ttsopener) & \{
-  `last`: [`StubTtsSession`](#stubttssession) \| `undefined`;
+  `last`(): [`StubTtsSession`](#stubttssession) \| `undefined`;
 \}
 
 ***
@@ -2042,7 +2042,7 @@ The agent to run — an ordinary `agent()` definition.
 ##### call?
 
 ```ts
-readonly optional call?: SessionCall;
+readonly call?: SessionCall;
 ```
 
 The placed phone call this session IS — what `sessionContext` and
@@ -2061,7 +2061,7 @@ the carrier socket are below it, and an eval drives neither.
 ##### clientId?
 
 ```ts
-readonly optional clientId?: string;
+readonly clientId?: string;
 ```
 
 The client id this session's device connected with — what
@@ -2079,7 +2079,7 @@ runtime's own recorder on a non-authoring subpath to get past that.
 ##### env?
 
 ```ts
-readonly optional env?: Record<string, string>;
+readonly env?: Record<string, string>;
 ```
 
 The agent's own env, i.e. what its tools read as `ctx.env`. Defaults to
@@ -2089,7 +2089,7 @@ implicitly.
 ##### fetch?
 
 ```ts
-optional fetch?: {
+fetch?: {
   (input: URL | RequestInfo, init?: RequestInit): Promise<Response>;
   (input: string | URL | Request, init?: RequestInit): Promise<Response>;
 };
@@ -2150,7 +2150,7 @@ to keep a spec or an eval case off the network.
 ##### llm?
 
 ```ts
-readonly optional llm?: LlmProvider;
+readonly llm?: LlmProvider;
 ```
 
 Override the LLM the case runs on. Defaults to the agent's own.
@@ -2158,7 +2158,7 @@ Override the LLM the case runs on. Defaults to the agent's own.
 ##### logger?
 
 ```ts
-optional logger?: Logger;
+logger?: Logger;
 ```
 
 Structured logger. Each entry point documents its own default.
@@ -2170,7 +2170,7 @@ Structured logger. Each entry point documents its own default.
 ##### phone?
 
 ```ts
-readonly optional phone?: string;
+readonly phone?: string;
 ```
 
 The phone number the client reported — what `sessionClientPhone(ctx)`
@@ -2185,7 +2185,7 @@ would turn into a case measuring an agent with no number at all.
 ##### providerEnv?
 
 ```ts
-optional providerEnv?: ProviderEnv;
+providerEnv?: ProviderEnv;
 ```
 
 Where provider credentials (STT/TTS/LLM) are resolved from, when that is
@@ -2203,7 +2203,7 @@ exist in production. Each entry point documents its own default.
 ##### runCode?
 
 ```ts
-optional runCode?: RunCodeExecutor;
+runCode?: RunCodeExecutor;
 ```
 
 Isolated executor for the `run_code` builtin: the guest's in-sandbox one on
@@ -2218,7 +2218,7 @@ permanently refuses — nothing here evaluates code in the host process.
 ##### toolTimeoutMs?
 
 ```ts
-optional toolTimeoutMs?: number;
+toolTimeoutMs?: number;
 ```
 
 Per-tool-call deadline. Defaults to `TOOL_EXECUTION_TIMEOUT_MS` (30s),
@@ -2234,13 +2234,13 @@ caller's trade to make.
 ##### turnTimeoutMs?
 
 ```ts
-readonly optional turnTimeoutMs?: number;
+readonly turnTimeoutMs?: number;
 ```
 
 ##### workflows?
 
 ```ts
-optional workflows?: WorkflowClient;
+workflows?: WorkflowClient;
 ```
 
 `ctx.workflows`, supplied rather than built — what a tool that starts a
@@ -2295,7 +2295,7 @@ The agent to run — an ordinary `agent()` definition.
 ##### env?
 
 ```ts
-readonly optional env?: Record<string, string>;
+readonly env?: Record<string, string>;
 ```
 
 The agent's own env, i.e. what its tools read as `ctx.env`. Defaults to
@@ -2305,7 +2305,7 @@ implicitly.
 ##### fetch?
 
 ```ts
-optional fetch?: {
+fetch?: {
   (input: URL | RequestInfo, init?: RequestInit): Promise<Response>;
   (input: string | URL | Request, init?: RequestInit): Promise<Response>;
 };
@@ -2366,7 +2366,7 @@ to keep a spec or an eval case off the network.
 ##### llm?
 
 ```ts
-readonly optional llm?: LlmProvider;
+readonly llm?: LlmProvider;
 ```
 
 Override the LLM the case runs on. Defaults to the agent's own.
@@ -2379,7 +2379,7 @@ see the module doc on why that is what makes the keyless fallback honest.
 ##### logger?
 
 ```ts
-optional logger?: Logger;
+logger?: Logger;
 ```
 
 Structured logger. Each entry point documents its own default.
@@ -2391,7 +2391,7 @@ Structured logger. Each entry point documents its own default.
 ##### providerEnv?
 
 ```ts
-optional providerEnv?: ProviderEnv;
+providerEnv?: ProviderEnv;
 ```
 
 Where provider credentials (STT/TTS/LLM) are resolved from, when that is
@@ -2409,7 +2409,7 @@ exist in production. Each entry point documents its own default.
 ##### runCode?
 
 ```ts
-optional runCode?: RunCodeExecutor;
+runCode?: RunCodeExecutor;
 ```
 
 Isolated executor for the `run_code` builtin: the guest's in-sandbox one on
@@ -2424,7 +2424,7 @@ permanently refuses — nothing here evaluates code in the host process.
 ##### toolTimeoutMs?
 
 ```ts
-optional toolTimeoutMs?: number;
+toolTimeoutMs?: number;
 ```
 
 Per-tool-call deadline. Defaults to `TOOL_EXECUTION_TIMEOUT_MS` (30s),
@@ -2440,7 +2440,7 @@ caller's trade to make.
 ##### turnTimeoutMs?
 
 ```ts
-readonly optional turnTimeoutMs?: number;
+readonly turnTimeoutMs?: number;
 ```
 
 How long one turn may take before it is cancelled. Defaults to 90s.
@@ -2448,7 +2448,7 @@ How long one turn may take before it is cancelled. Defaults to 90s.
 ##### workflows?
 
 ```ts
-optional workflows?: WorkflowClient;
+workflows?: WorkflowClient;
 ```
 
 `ctx.workflows`, supplied rather than built — what a tool that starts a
@@ -2492,7 +2492,7 @@ The agent to run — an ordinary `agent()` definition.
 ##### fetch?
 
 ```ts
-optional fetch?: {
+fetch?: {
   (input: URL | RequestInfo, init?: RequestInit): Promise<Response>;
   (input: string | URL | Request, init?: RequestInit): Promise<Response>;
 };
@@ -2549,7 +2549,7 @@ to keep a spec or an eval case off the network.
 ##### logger?
 
 ```ts
-optional logger?: Logger;
+logger?: Logger;
 ```
 
 Structured logger. Each entry point documents its own default.
@@ -2557,7 +2557,7 @@ Structured logger. Each entry point documents its own default.
 ##### providerEnv?
 
 ```ts
-optional providerEnv?: ProviderEnv;
+providerEnv?: ProviderEnv;
 ```
 
 Where provider credentials (STT/TTS/LLM) are resolved from, when that is
@@ -2571,7 +2571,7 @@ exist in production. Each entry point documents its own default.
 ##### runCode?
 
 ```ts
-optional runCode?: RunCodeExecutor;
+runCode?: RunCodeExecutor;
 ```
 
 Isolated executor for the `run_code` builtin: the guest's in-sandbox one on
@@ -2582,7 +2582,7 @@ permanently refuses — nothing here evaluates code in the host process.
 ##### toolTimeoutMs?
 
 ```ts
-optional toolTimeoutMs?: number;
+toolTimeoutMs?: number;
 ```
 
 Per-tool-call deadline. Defaults to `TOOL_EXECUTION_TIMEOUT_MS` (30s),
@@ -2594,7 +2594,7 @@ caller's trade to make.
 ##### workflows?
 
 ```ts
-optional workflows?: WorkflowClient;
+workflows?: WorkflowClient;
 ```
 
 `ctx.workflows`, supplied rather than built — what a tool that starts a
@@ -2754,7 +2754,7 @@ signal: AbortSignal;
 ##### sttPrompt?
 
 ```ts
-optional sttPrompt?: string;
+sttPrompt?: string;
 ```
 
 ***
@@ -2780,7 +2780,7 @@ close(): Promise<void>;
 ##### forceEndOfTurn()?
 
 ```ts
-optional forceEndOfTurn(): void;
+forceEndOfTurn?(): void;
 ```
 
 End the current turn NOW, as a pause would have — what `userTurnLimit` is
@@ -2848,7 +2848,7 @@ Push one PCM16 audio frame from the client into the transcriber.
 ##### updateEndpointing()?
 
 ```ts
-optional updateEndpointing(minTurnSilenceMs: number): void;
+updateEndpointing?(minTurnSilenceMs: number): void;
 ```
 
 Move the end-of-turn silence window mid-stream, in ms — what the
@@ -2876,7 +2876,7 @@ Today only AssemblyAI has it (`UpdateConfiguration.min_turn_silence`).
 ##### updateKeyterms()?
 
 ```ts
-optional updateKeyterms(terms: readonly string[]): void;
+updateKeyterms?(terms: readonly string[]): void;
 ```
 
 Replace the terms the transcriber is biased toward, mid-stream — what the
@@ -3122,7 +3122,7 @@ type CallVerdict = {
   pass: boolean;
   scripted: boolean;
   summary: string;
-  explain: string;
+  explain(): string;
 };
 ```
 
@@ -3310,12 +3310,12 @@ The stream the step named.
 type EvalNetwork<State = unknown> = {
   fetch: typeof globalThis.fetch;
   state: State;
-  calls: readonly EvalRequest[];
-  expectNoOutbound: void;
-  expectNothingRefused: void;
-  refused: readonly EvalRequest[];
-  requests: readonly EvalRequest[];
-  reset: void;
+  calls(host: string | RegExp): readonly EvalRequest[];
+  expectNoOutbound(filter: EvalRequestFilter): void;
+  expectNothingRefused(): void;
+  refused(): readonly EvalRequest[];
+  requests(filter?: EvalRequestFilter): readonly EvalRequest[];
+  reset(): void;
 };
 ```
 
@@ -3478,7 +3478,7 @@ What [evalNetwork](#evalnetwork-1) takes.
 ##### passthrough?
 
 ```ts
-readonly optional passthrough?: readonly string[];
+readonly passthrough?: readonly string[];
 ```
 
 Keys (same forms as `routes`) that reach the REAL network. Leave the live
@@ -3488,7 +3488,7 @@ only when a case genuinely means to leave the machine.
 ##### refuse?
 
 ```ts
-readonly optional refuse?: "throw" | "403";
+readonly refuse?: "throw" | "403";
 ```
 
 How an unrouted request is refused. `"throw"` (the default) rejects the
@@ -3499,7 +3499,7 @@ swallows network errors but reports statuses. Either way it is recorded.
 ##### routes?
 
 ```ts
-readonly optional routes?: Readonly<Record<string, EvalRoute<State>>>;
+readonly routes?: Readonly<Record<string, EvalRoute<State>>>;
 ```
 
 Handlers by where they answer. A key is an optional METHOD, then one of:
@@ -3518,7 +3518,7 @@ without one. The vocabulary is `stubFetchRoutes`'s, from one matcher.
 ##### state?
 
 ```ts
-readonly optional state?: () => State;
+readonly state?: () => State;
 ```
 
 The fake services' STATE — the rows a fake database holds — built by
@@ -3631,7 +3631,7 @@ What became of it: answered by a `route`, sent on to the real network
 ##### route?
 
 ```ts
-readonly optional route?: string;
+readonly route?: string;
 ```
 
 The route key that answered it, for `outcome: "routed"`.
@@ -3639,7 +3639,7 @@ The route key that answered it, for `outcome: "routed"`.
 ##### status?
 
 ```ts
-readonly optional status?: number;
+readonly status?: number;
 ```
 
 The response's status, for a request that got one.
@@ -3731,7 +3731,7 @@ Per-run knobs.
 ##### timeoutMs?
 
 ```ts
-readonly optional timeoutMs?: number;
+readonly timeoutMs?: number;
 ```
 
 Overrides [DEFAULT\_RUN\_TIMEOUT\_MS](#default_run_timeout_ms) for this run.
@@ -3745,12 +3745,12 @@ type EvalSession = {
   ended: boolean;
   id: string;
   refused: string | undefined;
-  close: Promise<void>;
-  events: readonly SessionEvent[];
-  said: readonly string[];
-  say: Promise<EvalTurn>;
-  sayAll: Promise<readonly EvalTurn[]>;
-  toolCalls: readonly EvalToolCall[];
+  close(): Promise<void>;
+  events(): readonly SessionEvent[];
+  said(): readonly string[];
+  say(text: string): Promise<EvalTurn>;
+  sayAll(lines: readonly string[]): Promise<readonly EvalTurn[]>;
+  toolCalls(): readonly EvalToolCall[];
 };
 ```
 
@@ -3935,8 +3935,12 @@ first `say()`, with the app's own words in the message.
 
 ```ts
 type EvalSimulationContext = {
-  judge: Promise<CallVerdict>;
-  simulate: Promise<SimulatedCall>;
+  judge(input: JudgeInput, criteria: readonly string[], options?: {
+     context?: string;
+  }): Promise<CallVerdict>;
+  simulate(caller: SimulatedCaller, options?: {
+     maxTurns?: number;
+  }): Promise<SimulatedCall>;
 };
 ```
 
@@ -4045,7 +4049,7 @@ The agent under evaluation. Live, the caller and the judge default to its model.
 ##### callerLlm?
 
 ```ts
-readonly optional callerLlm?: LlmProvider;
+readonly callerLlm?: LlmProvider;
 ```
 
 The model that PLAYS the caller when live. Defaults to the agent's model.
@@ -4053,7 +4057,7 @@ The model that PLAYS the caller when live. Defaults to the agent's model.
 ##### env?
 
 ```ts
-readonly optional env?: Record<string, string>;
+readonly env?: Record<string, string>;
 ```
 
 The agent env, for live credentials. Defaults to none.
@@ -4061,7 +4065,7 @@ The agent env, for live credentials. Defaults to none.
 ##### judgeLlm?
 
 ```ts
-readonly optional judgeLlm?: LlmProvider;
+readonly judgeLlm?: LlmProvider;
 ```
 
 The model that JUDGES when live. Defaults to the agent's model.
@@ -4069,7 +4073,7 @@ The model that JUDGES when live. Defaults to the agent's model.
 ##### llm?
 
 ```ts
-readonly optional llm?: LlmProvider;
+readonly llm?: LlmProvider;
 ```
 
 The model the AGENT was evaluated on, when the suite overrode it (its
@@ -4087,7 +4091,7 @@ caller and the judge too; a keyless simulation checks wiring, not behaviour.
 ##### providerEnv?
 
 ```ts
-readonly optional providerEnv?: ProviderEnv;
+readonly providerEnv?: ProviderEnv;
 ```
 
 Provider credentials when live. Defaults to `env` plus the host's own.
@@ -4095,7 +4099,7 @@ Provider credentials when live. Defaults to `env` plus the host's own.
 ##### stubCaller?
 
 ```ts
-readonly optional stubCaller?: StubScript;
+readonly stubCaller?: StubScript;
 ```
 
 The simulated caller's lines in a keyless run, one per caller turn. End it
@@ -4105,7 +4109,7 @@ one line and hangs up.
 ##### stubJudge?
 
 ```ts
-readonly optional stubJudge?: readonly boolean[];
+readonly stubJudge?: readonly boolean[];
 ```
 
 The rulings a keyless judge hands back, one per criterion in order —
@@ -4170,12 +4174,12 @@ them the body reached.
 ```ts
 type EvalTextAgent = {
   id: string;
-  close: Promise<void>;
-  events: readonly SessionEvent[];
-  said: readonly string[];
-  send: Promise<EvalTurn>;
-  sendAll: Promise<readonly EvalTurn[]>;
-  toolCalls: readonly EvalToolCall[];
+  close(): Promise<void>;
+  events(): readonly SessionEvent[];
+  said(): readonly string[];
+  send(text: string): Promise<EvalTurn>;
+  sendAll(lines: readonly string[]): Promise<readonly EvalTurn[]>;
+  toolCalls(): readonly EvalToolCall[];
 };
 ```
 
@@ -4349,7 +4353,7 @@ readonly name: string;
 ##### result?
 
 ```ts
-readonly optional result?: string;
+readonly result?: string;
 ```
 
 The serialized result, or undefined when the call never completed.
@@ -4421,7 +4425,7 @@ cancelled. A cancelled reply is a finding, not a failure of the harness.
 ##### dtmf?
 
 ```ts
-readonly optional dtmf?: readonly string[];
+readonly dtmf?: readonly string[];
 ```
 
 The keys the agent pressed during this turn — one entry per `sendDtmf`
@@ -4437,7 +4441,7 @@ Optional for the same reason as [endedSession](#endedsession); [openEvalSession]
 ##### endedSession?
 
 ```ts
-readonly optional endedSession?: boolean;
+readonly endedSession?: boolean;
 ```
 
 A tool ended the session during this turn — the agent HUNG UP
@@ -4495,7 +4499,7 @@ still carries every call.
 ##### workflowStarts?
 
 ```ts
-readonly optional workflowStarts?: readonly EvalWorkflowStart[];
+readonly workflowStarts?: readonly EvalWorkflowStart[];
 ```
 
 The workflow runs a tool STARTED during this turn, in order — one entry
@@ -4652,11 +4656,19 @@ The key the workflow is declared under in `agent({ workflows })`.
 ```ts
 type EvalWorkflows = {
   client: WorkflowClient;
-  close: Promise<void>;
-  run: Promise<EvalWorkflowRun<R>>;
-  runs: Promise<readonly EvalWorkflowRun<unknown>[]>;
-  settle: Promise<EvalWorkflowRun<R>>;
-  settleAll: Promise<readonly EvalWorkflowRun<unknown>[]>;
+  close(): Promise<void>;
+  run<P, R>(workflow: WorkflowDef<P, R>, input: InferSchemaOutput<P>, options?: EvalRunOptions): Promise<EvalWorkflowRun<R>>;
+  run(workflow: string, input?: unknown, options?: EvalRunOptions): Promise<EvalWorkflowRun<unknown>>;
+  runs(): Promise<readonly EvalWorkflowRun<unknown>[]>;
+  settle<R>(runId: string, workflow: AnyWorkflowDef<R>, options?: {
+     timeoutMs?: number;
+  }): Promise<EvalWorkflowRun<R>>;
+  settle(runId: string, workflow?: undefined, options?: {
+     timeoutMs?: number;
+  }): Promise<EvalWorkflowRun<unknown>>;
+  settleAll(options?: {
+     timeoutMs?: number;
+  }): Promise<readonly EvalWorkflowRun<unknown>[]>;
 };
 ```
 
@@ -4938,7 +4950,7 @@ The agent under eval — an ordinary `agent()` or `workflowApp()` definition.
 ##### env?
 
 ```ts
-readonly optional env?: Record<string, string>;
+readonly env?: Record<string, string>;
 ```
 
 The agent env a step reads with `stepEnv` / `requireStepEnv`.
@@ -4951,7 +4963,7 @@ own key. A value passed here always wins.
 ##### logger?
 
 ```ts
-readonly optional logger?: Logger;
+readonly logger?: Logger;
 ```
 
 Defaults to silent. Pass `consoleLogger` when diagnosing a case.
@@ -4959,7 +4971,7 @@ Defaults to silent. Pass `consoleLogger` when diagnosing a case.
 ##### speech?
 
 ```ts
-readonly optional speech?: (request: {
+readonly speech?: (request: {
   apiKey: string;
   language?: string;
   sampleRate: number;
@@ -5008,7 +5020,7 @@ nothing by default, so an unpublished slot fails by name. A case supplies
 ##### stepFetch?
 
 ```ts
-readonly optional stepFetch?: (url: string, init?: {
+readonly stepFetch?: (url: string, init?: {
   body?: Uint8Array | string | AsyncIterable<Uint8Array>;
   headers?: Record<string, string>;
   method?: string;
@@ -5058,7 +5070,7 @@ not — it is on a non-semver subpath.
 ##### timeoutMs?
 
 ```ts
-readonly optional timeoutMs?: number;
+readonly timeoutMs?: number;
 ```
 
 Overrides the default per-run timeout for every run of this app.
@@ -5127,7 +5139,7 @@ What [judgeCall](#judgecall) takes.
 ##### context?
 
 ```ts
-readonly optional context?: string;
+readonly context?: string;
 ```
 
 Extra context the judge should know — the agent's purpose, a policy.
@@ -5153,7 +5165,7 @@ The JUDGING model. Any `@alexkroman1/aai/llm` descriptor.
 ##### providerEnv?
 
 ```ts
-readonly optional providerEnv?: ProviderEnv;
+readonly providerEnv?: ProviderEnv;
 ```
 
 Where the judge's credential is resolved from. Defaults to this machine's.
@@ -5490,7 +5502,7 @@ caller's lines (`{ tool: "end_call", args: { reason } }` ends it).
 ##### maxTurns?
 
 ```ts
-readonly optional maxTurns?: number;
+readonly maxTurns?: number;
 ```
 
 The most caller turns before the harness hangs up for them. Default
@@ -5499,7 +5511,7 @@ The most caller turns before the harness hangs up for them. Default
 ##### providerEnv?
 
 ```ts
-readonly optional providerEnv?: ProviderEnv;
+readonly providerEnv?: ProviderEnv;
 ```
 
 Where the caller model's credential is resolved from. Defaults to this
@@ -5521,7 +5533,7 @@ type SimulatedCall = {
   greeting: readonly string[];
   metrics: SimulationMetrics;
   turns: readonly SimulatedTurn[];
-  transcript: string;
+  transcript(): string;
 };
 ```
 
@@ -5627,7 +5639,7 @@ caller would.
 ##### opening?
 
 ```ts
-readonly optional opening?: string;
+readonly opening?: string;
 ```
 
 The caller's first line. Absent, the model writes one — after the
@@ -5778,12 +5790,12 @@ Caller turns taken.
 ```ts
 type SimulationTarget = 
   | {
-  said: readonly string[];
-  say: Promise<EvalTurn>;
+  said(): readonly string[];
+  say(text: string): Promise<EvalTurn>;
 }
   | {
-  said: readonly string[];
-  send: Promise<EvalTurn>;
+  said(): readonly string[];
+  send(text: string): Promise<EvalTurn>;
 };
 ```
 
@@ -5891,7 +5903,7 @@ that a provider gaining a signal does not change any existing call site.
 ##### endOfTurnConfidence?
 
 ```ts
-optional endOfTurnConfidence?: number;
+endOfTurnConfidence?: number;
 ```
 
 The service's confidence that the user's turn has ENDED, 0..1, as of this
@@ -5919,7 +5931,7 @@ guessed at, on a provider whose interims carry it.
 ##### inputPeakDbfs?
 
 ```ts
-optional inputPeakDbfs?: number;
+inputPeakDbfs?: number;
 ```
 
 The loudest inbound audio under this transcript's words, in dBFS: RMS
@@ -5938,7 +5950,7 @@ omitted level never blocks anything.
 ##### spokenMs?
 
 ```ts
-optional spokenMs?: number;
+spokenMs?: number;
 ```
 
 How long the caller actually spoke for this transcript, in ms: the span
@@ -5954,7 +5966,7 @@ reads it that way; an omitted span never blocks anything.
 ##### trailingSilenceMs?
 
 ```ts
-optional trailingSilenceMs?: number;
+trailingSilenceMs?: number;
 ```
 
 How long before this transcript was emitted the caller's last word ENDED,
@@ -5974,7 +5986,7 @@ The pipeline transport anchors the turn's opening dead-air filler on it
 type StubLlm = {
   env: Record<string, string>;
   llm: LlmProvider;
-  release: void;
+  release(): void;
 };
 ```
 
@@ -6033,9 +6045,9 @@ type StubSpeechProviders = {
   env: Record<string, string>;
   stt: SttProvider;
   tts: TtsProvider;
-  release: void;
-  sttSession: StubSttSession | undefined;
-  ttsSession: StubTtsSession | undefined;
+  release(): void;
+  sttSession(): StubSttSession | undefined;
+  ttsSession(): StubTtsSession | undefined;
 };
 ```
 
@@ -6133,8 +6145,8 @@ and would be skipped in exactly the environment that cannot have a key.
 
 ```ts
 type StubSttSession = SttSession & {
-  commit: void;
-  partial: void;
+  commit(text: string): void;
+  partial(text: string): void;
 };
 ```
 
@@ -6337,7 +6349,7 @@ What [createVmRunCode](#createvmruncode) takes.
 ##### globals?
 
 ```ts
-readonly optional globals?: Record<string, unknown>;
+readonly globals?: Record<string, unknown>;
 ```
 
 Extra globals the evaluated code may see, merged over the capturing
@@ -6351,7 +6363,7 @@ and the smallest thing that makes an answer readable.
 ##### timeoutMs?
 
 ```ts
-readonly optional timeoutMs?: number;
+readonly timeoutMs?: number;
 ```
 
 Wall-clock budget for one evaluation, in milliseconds. Defaults to 1000.
@@ -6380,7 +6392,7 @@ Knobs for [walkPhoneTree](#walkphonetree).
 ##### invalidPrefix?
 
 ```ts
-readonly optional invalidPrefix?: string;
+readonly invalidPrefix?: string;
 ```
 
 Said before the menu replays after an entry it has no option for.
@@ -6388,7 +6400,7 @@ Said before the menu replays after an entry it has no option for.
 ##### maxPrompts?
 
 ```ts
-readonly optional maxPrompts?: number;
+readonly maxPrompts?: number;
 ```
 
 Most menu prompts played before the walk gives up — where an agent looping on a wrong key ends. Default 10.
@@ -6396,7 +6408,7 @@ Most menu prompts played before the walk gives up — where an agent looping on 
 ##### noInputPrefix?
 
 ```ts
-readonly optional noInputPrefix?: string;
+readonly noInputPrefix?: string;
 ```
 
 Said before the menu replays after the agent pressed nothing.

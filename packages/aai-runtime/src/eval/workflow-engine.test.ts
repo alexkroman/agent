@@ -121,7 +121,11 @@ describe("createEvalWorkflowEngine", () => {
 
     expect(record.output).toEqual(["A", "B", "C"]);
     // Order is completion order, which is what a real fan-out's log is too.
-    expect([...record.reported].sort()).toEqual(["handling a", "handling b", "handling c"]);
+    expect([...record.reported].sort((a, b) => Number(a > b) - Number(a < b))).toEqual([
+      "handling a",
+      "handling b",
+      "handling c",
+    ]);
   });
 
   test("lists a workflow's own runs, newest first", async () => {

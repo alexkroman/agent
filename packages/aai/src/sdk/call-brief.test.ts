@@ -73,7 +73,10 @@ describe("signCallBrief", () => {
 
   test("an empty prompt is a brief with no chunks, and still round-trips", async () => {
     const params = await signCallBrief({ id: "call_1", prompt: "" }, SECRET);
-    expect(Object.keys(params).sort()).toEqual(["call", "sig"]);
+    expect(Object.keys(params).sort((a, b) => Number(a > b) - Number(a < b))).toEqual([
+      "call",
+      "sig",
+    ]);
     expect(await readCallBrief({ parameters: params }, SECRET)).toEqual({
       id: "call_1",
       prompt: "",

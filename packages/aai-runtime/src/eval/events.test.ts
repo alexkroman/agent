@@ -125,7 +125,10 @@ describe("toolCallsInEvents", () => {
 
 describe("TURN_ENDS", () => {
   test("is the two reply terminators, and nothing that merely looks like one", () => {
-    expect([...TURN_ENDS].sort()).toEqual(["reply.cancelled", "reply.completed"]);
+    expect([...TURN_ENDS].sort((a, b) => Number(a > b) - Number(a < b))).toEqual([
+      "reply.cancelled",
+      "reply.completed",
+    ]);
     expect(TURN_ENDS.has("agentTranscript.committed")).toBe(false);
   });
 });

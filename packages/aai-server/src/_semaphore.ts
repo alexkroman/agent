@@ -52,7 +52,7 @@ export function createSemaphore(limit: number): Semaphore {
    * path — the slot moves from one holder to the next without ever being free.
    */
   const handOff = (): void => {
-    for (;;) {
+    while (true) {
       const next = queue.shift();
       if (!next) {
         active--;

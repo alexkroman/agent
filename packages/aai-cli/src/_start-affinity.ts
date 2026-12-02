@@ -69,7 +69,7 @@ export function mintIdForSlot(
   slots: number,
   uuid: () => string = randomUUID,
 ): string {
-  for (;;) {
+  while (true) {
     const id = uuid();
     if (slotOf(sessionKey(id), slots) === slot) return id;
   }

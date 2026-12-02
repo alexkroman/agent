@@ -64,7 +64,7 @@ export type TypecheckResult = { ok: true; skipped: boolean } | { ok: false; outp
  */
 function findTypescriptPackage(cwd: string): string | undefined {
   let dir = path.resolve(cwd);
-  for (;;) {
+  while (true) {
     const candidate = path.join(dir, "node_modules", "typescript");
     if (existsSync(path.join(candidate, "package.json"))) return candidate;
     const parent = path.dirname(dir);

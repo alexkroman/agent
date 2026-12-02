@@ -110,7 +110,7 @@ export async function waitForRun(
   // reader takes that read on this call rather than on a timer.
   let within = 0;
   try {
-    for (;;) {
+    while (true) {
       const run = await watch.next(within);
       if (isTerminal(run) || gone) return run;
       // A run the agent does not know will not start being known, so there is

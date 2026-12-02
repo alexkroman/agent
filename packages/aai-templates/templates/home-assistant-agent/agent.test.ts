@@ -51,7 +51,9 @@ describeAgent(deployedDef, (run) => {
     test("declares its prompt, its builtins and both workflows", () => {
       const config = expectDeployable(deployedDef);
       expect(config.name).toBe("Home Assistant");
-      expect(Object.keys(deployedDef.workflows ?? {}).sort()).toEqual(["remind", "research"]);
+      expect(
+        Object.keys(deployedDef.workflows ?? {}).sort((a, b) => Number(a > b) - Number(a < b)),
+      ).toEqual(["remind", "research"]);
       // Every builtin the prompt names is one the agent declared.
       expect(() => expectPromptBuiltinsDeclared(deployedDef)).not.toThrow();
     });
@@ -69,7 +71,9 @@ describeAgent(deployedDef, (run) => {
     });
 
     test("the custom tools are exactly tools/, and none shadows a builtin", () => {
-      const tools = Object.keys(deployedDef.tools ?? {}).sort();
+      const tools = Object.keys(deployedDef.tools ?? {}).sort(
+        (a, b) => Number(a > b) - Number(a < b),
+      );
       expect(tools).toEqual(["cancel_reminders", "deep_research", "remind_me", "stop"]);
       for (const name of tools) expect(agentDef.builtinTools).not.toContain(name);
     });
@@ -93,10 +97,9 @@ describeAgent(deployedDef, (run) => {
     });
 
     test("are the pair the page reads and cancels through", () => {
-      expect(Object.keys(agentDef.routes ?? {}).sort()).toEqual([
-        "DELETE /tasks/:runId",
-        "GET /tasks",
-      ]);
+      expect(
+        Object.keys(agentDef.routes ?? {}).sort((a, b) => Number(a > b) - Number(a < b)),
+      ).toEqual(["DELETE /tasks/:runId", "GET /tasks"]);
     });
 
     test("list this speaker's reminders and research, a research run with its newest line", async () => {

@@ -78,7 +78,7 @@ function minted(name: string): {
 describe("rosterToolset()", () => {
   it("is every speaking entry's tools plus `handoff` and `delegate`, in one roster toolset", () => {
     expect(rosterSet().source).toBe("roster");
-    expect(Object.keys(rosterSet().list()).sort()).toEqual([
+    expect(Object.keys(rosterSet().list()).sort((a, b) => Number(a > b) - Number(a < b))).toEqual([
       DELEGATE_TOOL_NAME,
       HANDOFF_TOOL_NAME,
       "lookup_invoice",
@@ -90,10 +90,9 @@ describe("rosterToolset()", () => {
   it("mints only the routing tool a roster needs", () => {
     const speaking = (agent({ name: "x", roster: roster([triage, billing]) }) as ResolvedAgentDef)
       .toolsets?.[0];
-    expect(Object.keys(speaking?.list() ?? {}).sort()).toEqual([
-      HANDOFF_TOOL_NAME,
-      "lookup_invoice",
-    ]);
+    expect(
+      Object.keys(speaking?.list() ?? {}).sort((a, b) => Number(a > b) - Number(a < b)),
+    ).toEqual([HANDOFF_TOOL_NAME, "lookup_invoice"]);
     const offLine = (agent({ name: "y", roster: roster([refunds, tech]) }) as ResolvedAgentDef)
       .toolsets?.[0];
     expect(Object.keys(offLine?.list() ?? {})).toEqual([DELEGATE_TOOL_NAME]);

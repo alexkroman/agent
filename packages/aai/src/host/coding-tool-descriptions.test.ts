@@ -21,8 +21,12 @@ import { createCodingTools } from "./coding-tools.ts";
 
 describe("the coding tool descriptions", () => {
   test("describe exactly the tools the factory builds", () => {
-    expect(Object.keys(CODING_TOOL_DESCRIPTIONS).sort()).toEqual(
-      Object.keys(createCodingTools({ dir: import.meta.dirname })).sort(),
+    expect(
+      Object.keys(CODING_TOOL_DESCRIPTIONS).sort((a, b) => Number(a > b) - Number(a < b)),
+    ).toEqual(
+      Object.keys(createCodingTools({ dir: import.meta.dirname })).sort(
+        (a, b) => Number(a > b) - Number(a < b),
+      ),
     );
   });
 

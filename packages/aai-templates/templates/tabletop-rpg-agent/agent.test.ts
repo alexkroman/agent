@@ -207,7 +207,7 @@ describeAgent(agentDef, (run) => {
       await run(setupCharacter, SETUP_ARGS, ctx);
       const state = gameSlot.get(ctx);
       const stats = [state.edge, state.heart, state.iron, state.shadow, state.wits];
-      expect([...stats].sort()).toEqual([1, 1, 2, 2, 3]);
+      expect([...stats].sort((a, b) => Number(a > b) - Number(a < b))).toEqual([1, 1, 2, 2, 3]);
       // investigator biases wits (index 4) to the high stat
       expect(state.wits).toBe(3);
     });

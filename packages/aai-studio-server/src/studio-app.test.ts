@@ -191,12 +191,9 @@ describe("createStudioApp", () => {
       expect(routeOpts.last?.previewQueue).toBe(previewQueue);
       expect(routeOpts.last?.replicaId).toBe("replica-7");
       // …and nothing else was invented alongside them.
-      expect(Object.keys(routeOpts.last ?? {}).sort()).toEqual([
-        "previewQueue",
-        "rateLimiters",
-        "replicaId",
-        "sessionRegistry",
-      ]);
+      expect(
+        Object.keys(routeOpts.last ?? {}).sort((a, b) => Number(a > b) - Number(a < b)),
+      ).toEqual(["previewQueue", "rateLimiters", "replicaId", "sessionRegistry"]);
     });
 
     it("omits an absent dependency rather than passing undefined", () => {
@@ -214,7 +211,9 @@ describe("createStudioApp", () => {
       const { previewQueue: chosen } = makeApp({ replicaId: "replica-7" });
       expect(routeOpts.last?.previewQueue).toBe(chosen);
       expect(routeOpts.last?.replicaId).toBe("replica-7");
-      expect(Object.keys(routeOpts.last ?? {}).sort()).toEqual(["previewQueue", "replicaId"]);
+      expect(
+        Object.keys(routeOpts.last ?? {}).sort((a, b) => Number(a > b) - Number(a < b)),
+      ).toEqual(["previewQueue", "replicaId"]);
     });
   });
 });

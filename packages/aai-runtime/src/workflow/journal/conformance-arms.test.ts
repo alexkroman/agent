@@ -220,7 +220,7 @@ describe("the reverse direction, and the floors under both", () => {
           (site) => site.file,
         ),
       ),
-    ].sort();
+    ].sort((a, b) => Number(a > b) - Number(a < b));
     expect(running).toEqual([
       "aai-runtime/src/workflow/journal/conformance-postgres.scenario.test.ts",
       "aai-runtime/src/workflow/journal/conformance.test.ts",

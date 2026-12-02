@@ -241,14 +241,16 @@ describeWithStack("the pg_cron sweep bodies", () => {
     await sql(JOBS.find((j) => j.name === "aai-sweep-orphan-previews")?.command ?? "");
 
     const rows = await sql("select slug from aai_platform.agents where slug like 'orphan-%'");
-    expect(rows.map((r) => String(r.slug)).sort()).toEqual([claimed, young].sort());
+    expect(rows.map((r) => String(r.slug)).sort()).toEqual(
+      [claimed, young].sort((a, b) => Number(a > b) - Number(a < b)),
+    );
     // The Vault row goes too, and only the reaped one's — a survivor's credential
     // deleted here is an agent that exists and cannot boot.
     const secrets = await sql(
       "select name from vault.secrets where name like 'agent-env:orphan-%'",
     );
     expect(secrets.map((r) => String(r.name)).sort()).toEqual(
-      [`agent-env:${claimed}`, `agent-env:${young}`].sort(),
+      [`agent-env:${claimed}`, `agent-env:${young}`].sort((a, b) => Number(a > b) - Number(a < b)),
     );
   });
 

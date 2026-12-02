@@ -20,7 +20,7 @@ describe("workflowKeyIds", () => {
     const uid = workflowKeyIds("lbl");
     const ids = [uid(), uid(), uid()];
     expect(new Set(ids).size).toBe(3);
-    expect([...ids].sort()).toEqual(ids);
+    expect([...ids].sort((a, b) => Number(a > b) - Number(a < b))).toEqual(ids);
     expect(ids[0]?.startsWith(`wkey-lbl-${process.pid}-`)).toBe(true);
   });
 });

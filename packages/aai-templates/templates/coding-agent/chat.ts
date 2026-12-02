@@ -48,7 +48,7 @@ const messages: Parameters<typeof chat.stream>[0]["messages"] = [];
 const io = createInterface({ input: process.stdin, output: process.stdout });
 console.log(`Working in ${WORKSPACE_DIR}\n(ctrl-c to quit)\n`);
 
-for (;;) {
+while (true) {
   const line = (await io.question("> ")).trim();
   if (line.length === 0) continue;
   messages.push({ role: "user", content: line });

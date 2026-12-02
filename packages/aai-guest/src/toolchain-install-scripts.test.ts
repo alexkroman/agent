@@ -65,6 +65,8 @@ describe("guest toolchain install scripts", () => {
       .filter(([, entry]) => entry.hasInstallScript === true)
       .map(([path]) => packageName(path));
 
-    expect([...new Set(withScripts)].sort()).toEqual(Object.keys(VOUCHED).sort());
+    expect([...new Set(withScripts)].sort((a, b) => Number(a > b) - Number(a < b))).toEqual(
+      Object.keys(VOUCHED).sort((a, b) => Number(a > b) - Number(a < b)),
+    );
   });
 });

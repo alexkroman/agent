@@ -263,7 +263,7 @@ describe("a turn whose stream breaks mid-way", () => {
   async function readTurn(stream: ReadableStream<{ type: string }>): Promise<string[]> {
     const types: string[] = [];
     const reader = stream.getReader();
-    for (;;) {
+    while (true) {
       const { done, value } = await reader.read();
       if (done) return types;
       types.push(value.type);

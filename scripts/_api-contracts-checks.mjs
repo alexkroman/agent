@@ -165,7 +165,9 @@ function checkInventory(pkg, table) {
     if (isMirror(contract)) continue;
     const current = latestEpoch(contract);
     const dir = dirname(epochPath(pkg, capability, 1));
-    const expected = Array.from({ length: current }, (_, index) => `v${index + 1}.json`).sort();
+    const expected = Array.from({ length: current }, (_, index) => `v${index + 1}.json`).sort(
+      (a, b) => Number(a > b) - Number(a < b),
+    );
     const actual = existsSync(dir)
       ? readdirSync(dir)
           .filter((name) => name.endsWith(".json"))

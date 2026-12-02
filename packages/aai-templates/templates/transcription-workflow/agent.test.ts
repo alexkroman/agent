@@ -1838,14 +1838,9 @@ describe("the batch run is DURABLE", () => {
     // One key set, so the page's summary line renders every flow's output. A field on
     // one flow and not the others is a panel that shows it for some runs and not
     // others, with nothing saying why.
-    expect(Object.keys(run.output as Transcript).sort()).toEqual([
-      "durationMs",
-      "elapsedMs",
-      "segments",
-      "source",
-      "transcript",
-      "words",
-    ]);
+    expect(
+      Object.keys(run.output as Transcript).sort((a, b) => Number(a > b) - Number(a < b)),
+    ).toEqual(["durationMs", "elapsedMs", "segments", "source", "transcript", "words"]);
   });
 
   test("reports the elapsed from the run's OWN start, not the resuming walk's", async () => {

@@ -416,9 +416,7 @@ new FatalError(message: string, options?: {
 
 ###### Overrides
 
-```ts
-Error.constructor
-```
+`Error.constructor`
 
 #### Methods
 
@@ -493,9 +491,7 @@ new RetryableError(message: string, options?: RetryableErrorOptions): RetryableE
 
 ###### Overrides
 
-```ts
-Error.constructor
-```
+`Error.constructor`
 
 #### Methods
 
@@ -532,7 +528,7 @@ moment the caller meant.
 ##### retryAfterNamed?
 
 ```ts
-readonly optional retryAfterNamed?: boolean;
+readonly retryAfterNamed?: boolean;
 ```
 
 Whether the thrower NAMED the delay, or [retryAfter](step.md#retryafter) is the
@@ -555,7 +551,7 @@ that spends an attempt. Every instance this constructor makes sets it.
 ### ErrorClass
 
 ```ts
-type ErrorClass = (...args: never[]) => Error;
+type ErrorClass = abstract new (...args: never[]) => Error;
 ```
 
 An error CLASS, as [orFatal](#orfatal) takes one: anything `new`-able that makes
@@ -615,13 +611,13 @@ What [RetryableError](#retryableerror) accepts for its delay.
 ##### cause?
 
 ```ts
-optional cause?: unknown;
+cause?: unknown;
 ```
 
 ##### retryAfter?
 
 ```ts
-optional retryAfter?: number | Date;
+retryAfter?: number | Date;
 ```
 
 When the next attempt may run: a delay in MILLISECONDS, or the absolute

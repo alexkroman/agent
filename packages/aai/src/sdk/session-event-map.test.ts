@@ -12,8 +12,12 @@ import {
 
 describe("SessionEventMap", () => {
   test("is keyed by exactly the schema's event names", () => {
-    const fromSchema = SESSION_EVENT_UNION.options.map((o) => o.shape.type.value).sort();
-    expect([...SESSION_EVENT_TYPES].sort()).toEqual(fromSchema);
+    const fromSchema = SESSION_EVENT_UNION.options
+      .map((o) => o.shape.type.value)
+      .sort((a, b) => Number(a > b) - Number(a < b));
+    expect([...SESSION_EVENT_TYPES].sort((a, b) => Number(a > b) - Number(a < b))).toEqual(
+      fromSchema,
+    );
     expectTypeOf<SessionEventType>().toEqualTypeOf<
       (typeof SESSION_EVENT_UNION.options)[number]["shape"]["type"]["value"]
     >();

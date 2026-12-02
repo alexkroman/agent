@@ -176,7 +176,7 @@ async function createReclaimingName<T>(
   build: () => { create(): Promise<T> },
   name: string,
   sdk: {
-    get(name: string): Promise<{ status: string }>;
+    get(name: string): Promise<{ status(): Promise<string> }>;
     remove(name: string): Promise<void>;
   },
 ): Promise<T> {
@@ -186,7 +186,7 @@ async function createReclaimingName<T>(
     if (!isNameTaken(err)) throw err;
     const status = await sdk
       .get(name)
-      .then((handle) => handle.status)
+      .then((handle) => handle.status())
       .catch(() => undefined);
     if (status !== undefined && LIVE_STATUSES.has(status)) {
       throw new SandboxNameTakenError(name, { cause: err });

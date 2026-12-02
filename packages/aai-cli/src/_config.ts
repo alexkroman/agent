@@ -190,7 +190,7 @@ async function withGlobalConfigLock<T>(dir: string, fn: () => Promise<T>): Promi
 /** True when this process created the lockfile; false means "proceed unlocked". */
 async function acquireConfigLock(dir: string, lockPath: string): Promise<boolean> {
   const deadline = Date.now() + CONFIG_LOCK_TIMEOUT_MS;
-  for (;;) {
+  while (true) {
     try {
       await fs.mkdir(dir, { recursive: true, mode: 0o700 });
       // "wx" fails when the file exists — the atomic test-and-set.

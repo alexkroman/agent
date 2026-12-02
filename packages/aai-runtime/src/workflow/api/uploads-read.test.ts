@@ -36,7 +36,7 @@ afterEach(async () => {
 
 /** A counter's value once it has stopped moving. */
 async function settledCount(count: () => number): Promise<number> {
-  for (;;) {
+  while (true) {
     const before = count();
     await tick();
     if (count() === before) return before;

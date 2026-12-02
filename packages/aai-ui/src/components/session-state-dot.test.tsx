@@ -57,7 +57,7 @@ describe("SessionStateDot", () => {
     "paints the %s dot from the palette, and titles it with the raw state",
     (state) => {
       const { dot } = mount(state);
-      expect(dot).toHaveStyle({ background: hex(COLORS[state]) });
+      expect(dot).toHaveStyle({ backgroundColor: hex(COLORS[state]) });
       expect(dot).toHaveAttribute("title", state);
     },
   );
@@ -79,8 +79,15 @@ describe("SessionStateDot", () => {
   });
 
   test("pulses while listening and (faster) while thinking", () => {
-    expect(mount("listening").dot.style.animation).toMatch(/aai-pulse 1500ms/);
-    expect(mount("thinking").dot.style.animation).toMatch(/aai-pulse 800ms/);
+    // Longhands, not the shorthand: its serialisation order is the DOM's choice.
+    expect(mount("listening").dot.style).toMatchObject({
+      animationName: "aai-pulse",
+      animationDuration: "1500ms",
+    });
+    expect(mount("thinking").dot.style).toMatchObject({
+      animationName: "aai-pulse",
+      animationDuration: "800ms",
+    });
   });
 
   test.each(["disconnected", "connecting", "ready", "speaking", "error"] as const)(
@@ -98,30 +105,32 @@ describe("SessionStateDot", () => {
   test("follows the session: a state change repaints without a re-mount", () => {
     const { core, dot, label } = mount("ready");
     act(() => core.update({ state: "thinking" }));
-    expect(dot).toHaveStyle({ background: hex(COLORS.thinking) });
+    expect(dot).toHaveStyle({ backgroundColor: hex(COLORS.thinking) });
     expect(label.textContent).toBe(AGENT_STATE_LABELS.thinking);
   });
 
   test("a state the palette does not name is painted from the theme", () => {
     // `#18181B` is the default theme's primary, which `ready` takes.
     expect(mount("ready", { colors: { speaking: "#123456" } }).dot).toHaveStyle({
-      background: hex("#18181B"),
+      backgroundColor: hex("#18181B"),
     });
-    expect(mount("ready", { colors: undefined }).dot).toHaveStyle({ background: hex("#18181B") });
+    expect(mount("ready", { colors: undefined }).dot).toHaveStyle({
+      backgroundColor: hex("#18181B"),
+    });
   });
 
   test("a coarse group paints every state in it, and an exact state wins over its group", () => {
     const colors = { idle: "#111111", live: "#222222", busy: "#333333", speaking: "#444444" };
-    expect(mount("disconnected", { colors }).dot).toHaveStyle({ background: hex("#111111") });
-    expect(mount("connecting", { colors }).dot).toHaveStyle({ background: hex("#111111") });
-    expect(mount("ready", { colors }).dot).toHaveStyle({ background: hex("#222222") });
-    expect(mount("listening", { colors }).dot).toHaveStyle({ background: hex("#222222") });
-    expect(mount("thinking", { colors }).dot).toHaveStyle({ background: hex("#333333") });
-    expect(mount("speaking", { colors }).dot).toHaveStyle({ background: hex("#444444") });
+    expect(mount("disconnected", { colors }).dot).toHaveStyle({ backgroundColor: hex("#111111") });
+    expect(mount("connecting", { colors }).dot).toHaveStyle({ backgroundColor: hex("#111111") });
+    expect(mount("ready", { colors }).dot).toHaveStyle({ backgroundColor: hex("#222222") });
+    expect(mount("listening", { colors }).dot).toHaveStyle({ backgroundColor: hex("#222222") });
+    expect(mount("thinking", { colors }).dot).toHaveStyle({ backgroundColor: hex("#333333") });
+    expect(mount("speaking", { colors }).dot).toHaveStyle({ backgroundColor: hex("#444444") });
     // `error` has no group: its red is semantic and only an exact key replaces it.
-    expect(mount("error", { colors }).dot).toHaveStyle({ background: hex("#B3261E") });
+    expect(mount("error", { colors }).dot).toHaveStyle({ backgroundColor: hex("#B3261E") });
     expect(mount("error", { colors: { ...colors, error: "#555555" } }).dot).toHaveStyle({
-      background: hex("#555555"),
+      backgroundColor: hex("#555555"),
     });
   });
 
@@ -129,9 +138,10 @@ describe("SessionStateDot", () => {
     const { dot } = mount("disconnected", { colors: undefined });
     // jsdom normalises the hex arguments to rgb(); the mix and the share are
     // what this pins — the default theme's text, half over its ground.
-    // (…and drops a 50% share, the default, from the serialisation.)
+    // (jsdom has both dropped and spelled out the default 50% shares; either
+    // serialisation is the same mix.)
     expect(dot.style.background).toMatch(
-      /^color-mix\(in srgb, rgb\(24, 24, 27\)(?: 50%)?, rgb\(250, 250, 250\)\)$/,
+      /^color-mix\(in srgb, rgb\(24, 24, 27\)(?: 50%)?, rgb\(250, 250, 250\)(?: 50%)?\)$/,
     );
   });
 
@@ -170,9 +180,13 @@ describe("StateDot", () => {
   test("is the shared dot: a colour and a pulse length, nothing read from a session", () => {
     const { container } = render(<StateDot color="#abcdef" pulseMs={1600} className="w-1 h-1" />);
     const dot = container.firstElementChild as HTMLElement;
-    expect(dot).toHaveStyle({
-      background: hex("#abcdef"),
-      animation: "aai-pulse 1600ms ease-in-out infinite",
+    expect(dot).toHaveStyle({ backgroundColor: hex("#abcdef") });
+    // The inline longhands, as written: a computed duration reads `1.6s`.
+    expect(dot.style).toMatchObject({
+      animationName: "aai-pulse",
+      animationDuration: "1600ms",
+      animationTimingFunction: "ease-in-out",
+      animationIterationCount: "infinite",
     });
     expect(dot).toHaveClass("w-1", "h-1");
   });

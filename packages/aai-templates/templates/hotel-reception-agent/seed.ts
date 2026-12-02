@@ -880,7 +880,7 @@ export function seedHotel(today: string): HotelSeed {
       checkIn,
       checkOut: addDays(checkIn, nights),
       guests,
-      extras: [...extras].sort(),
+      extras: [...extras].sort((a, b) => Number(a > b) - Number(a < b)),
       total: priced.total,
       cardLast4: card4,
       status,

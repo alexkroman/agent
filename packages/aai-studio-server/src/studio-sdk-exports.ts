@@ -56,7 +56,7 @@ const PKG_RELATIVE = path.join("node_modules", "@alexkroman1", "aai", "package.j
 /** Walk up from `from` looking for the installed SDK's package.json. */
 function findSdkPackageJson(from: string): string | undefined {
   let dir = from;
-  for (;;) {
+  while (true) {
     const candidate = path.join(dir, PKG_RELATIVE);
     if (existsSync(candidate)) return candidate;
     const parent = path.dirname(dir);

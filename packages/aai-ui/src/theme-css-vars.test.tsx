@@ -76,7 +76,7 @@ describe("the theme as CSS custom properties", () => {
       "--aai-border": "#27272A",
       "--aai-primary": "#ff0000",
     });
-    expect(document.body).toHaveStyle({ background: "rgb(9, 9, 11)" });
+    expect(document.body).toHaveStyle({ backgroundColor: "rgb(9, 9, 11)" });
   });
 
   test("republishes when a field other than the background changes", () => {
@@ -129,8 +129,8 @@ describe("the theme as CSS custom properties", () => {
     // The regression this guards is invisible in a unit render and obvious on a
     // 2560px monitor. It has happened once.
     mount({ bg: "#123456" });
-    expect(document.body).toHaveStyle({ background: "rgb(18, 52, 86)" });
-    expect(document.documentElement).toHaveStyle({ background: "rgb(18, 52, 86)" });
+    expect(document.body).toHaveStyle({ backgroundColor: "rgb(18, 52, 86)" });
+    expect(document.documentElement).toHaveStyle({ backgroundColor: "rgb(18, 52, 86)" });
   });
 });
 

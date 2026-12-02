@@ -116,7 +116,7 @@ describe("useSessionActions", () => {
     // of those reachable by widening the type back.
     const core = createMockSessionCore();
     const { result } = renderHookWithSession(() => useSessionActions(), core);
-    expect(Object.keys(result.current).toSorted()).toEqual([
+    expect(Object.keys(result.current).toSorted((a, b) => Number(a > b) - Number(a < b))).toEqual([
       "cancel",
       "disconnect",
       "end",
@@ -315,8 +315,8 @@ describe("useTheme", () => {
       wrapper: ({ children }: { children: ReactNode }) =>
         React.createElement(ThemeProvider, { value: undefined }, children),
     });
-    expect(document.body).toHaveStyle({ background: "rgb(250, 250, 250)" });
-    expect(document.documentElement).toHaveStyle({ background: "rgb(250, 250, 250)" });
+    expect(document.body).toHaveStyle({ backgroundColor: "rgb(250, 250, 250)" });
+    expect(document.documentElement).toHaveStyle({ backgroundColor: "rgb(250, 250, 250)" });
   });
 
   it("a custom theme repaints the page too", () => {
@@ -324,7 +324,7 @@ describe("useTheme", () => {
       wrapper: ({ children }: { children: ReactNode }) =>
         React.createElement(ThemeProvider, { value: { bg: "#123456" } }, children),
     });
-    expect(document.body).toHaveStyle({ background: "rgb(18, 52, 86)" });
+    expect(document.body).toHaveStyle({ backgroundColor: "rgb(18, 52, 86)" });
   });
 
   it("keeps merged theme identity stable across re-renders", () => {
@@ -358,11 +358,11 @@ describe("useTheme", () => {
     const wrapper = ({ children }: { children: ReactNode }) =>
       React.createElement(ThemeProvider, { value }, children);
     const { rerender } = renderHook(() => useTheme(), { wrapper });
-    expect(document.body).toHaveStyle({ background: "rgb(18, 52, 86)" });
+    expect(document.body).toHaveStyle({ backgroundColor: "rgb(18, 52, 86)" });
 
     value = { bg: "#654321" };
     rerender();
-    expect(document.body).toHaveStyle({ background: "rgb(101, 67, 33)" });
+    expect(document.body).toHaveStyle({ backgroundColor: "rgb(101, 67, 33)" });
   });
 
   it("restores the page background it found on unmount", () => {
@@ -376,11 +376,11 @@ describe("useTheme", () => {
       wrapper: ({ children }: { children: ReactNode }) =>
         React.createElement(ThemeProvider, { value: { bg: "#123456" } }, children),
     });
-    expect(document.body).toHaveStyle({ background: "rgb(18, 52, 86)" });
+    expect(document.body).toHaveStyle({ backgroundColor: "rgb(18, 52, 86)" });
 
     unmount();
-    expect(document.body).toHaveStyle({ background: "rgb(1, 2, 3)" });
-    expect(document.documentElement).toHaveStyle({ background: "rgb(4, 5, 6)" });
+    expect(document.body).toHaveStyle({ backgroundColor: "rgb(1, 2, 3)" });
+    expect(document.documentElement).toHaveStyle({ backgroundColor: "rgb(4, 5, 6)" });
   });
 
   it("fills missing theme fields with defaults", () => {

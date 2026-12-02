@@ -142,7 +142,9 @@ describe("a compatible change is not recorded; old revisions still count", () =>
         { revision: 2, rule: RULE, sha256: "c" },
       ],
     });
-    expect([...(epochs.recordShas?.(revised) ?? [])].sort()).toEqual(["b", "c"]);
+    expect(
+      [...(epochs.recordShas?.(revised) ?? [])].sort((a, b) => Number(a > b) - Number(a < b)),
+    ).toEqual(["b", "c"]);
     expect(epochs.recordShas?.(record("x", { rule: 1 })).size).toBe(0);
   });
 

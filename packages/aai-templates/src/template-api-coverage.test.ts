@@ -240,7 +240,9 @@ describe("template API coverage ratchet", () => {
   });
 
   test("allowlist keys match the scoped module list", () => {
-    expect(Object.keys(allowlist).sort()).toEqual([...specs].sort());
+    expect(Object.keys(allowlist).sort((a, b) => Number(a > b) - Number(a < b))).toEqual(
+      [...specs].sort((a, b) => Number(a > b) - Number(a < b)),
+    );
   });
 
   test.each(specs)("%s: unexercised exports match the allowlist", (spec) => {

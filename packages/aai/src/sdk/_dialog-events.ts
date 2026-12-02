@@ -106,7 +106,12 @@ export function assertDialogSessionEvents(key: string, machine: AnyStateMachine)
       const type = descriptor.slice(SESSION_EVENT_PREFIX.length);
       if (SESSION_EVENT_TYPES.has(type)) continue;
       throw new Error(
-        `Dialog "${key}" transitions on "${descriptor}" in state "${pathOf(node)}", which is not a session event. An "@" name is a wire event type — the runtime sends it, so a name it never sends can never fire. The session events are: ${[...SESSION_EVENT_TYPES].sort().map(toDialogEventType).join(", ")}.`,
+        `Dialog "${key}" transitions on "${descriptor}" in state "${pathOf(node)}", which is not a session event. An "@" name is a wire event type — the runtime sends it, so a name it never sends can never fire. The session events are: ${[
+          ...SESSION_EVENT_TYPES,
+        ]
+          .sort((a, b) => Number(a > b) - Number(a < b))
+          .map(toDialogEventType)
+          .join(", ")}.`,
       );
     }
   }

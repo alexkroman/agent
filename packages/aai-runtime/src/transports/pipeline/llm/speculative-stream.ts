@@ -152,7 +152,7 @@ export function startSpeculativeStream(
   /** Replay the tape, then follow it as the drain loop keeps filling it. */
   async function* follow(): AsyncGenerator<TapeEntry> {
     let i = 0;
-    for (;;) {
+    while (true) {
       while (i < tape.length) yield tape[i++] as TapeEntry;
       if (finished) return;
       await arrival.promise;

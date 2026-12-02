@@ -170,7 +170,9 @@ function changedSince(base) {
   const mergeBase = git(["merge-base", base, "HEAD"]).trim();
   const modified = git(["diff", "--name-only", mergeBase], { allowNoMatch: true });
   const untracked = git(["ls-files", "--others", "--exclude-standard"], { allowNoMatch: true });
-  return [...new Set(`${modified}\n${untracked}`.split("\n").filter(Boolean))].sort();
+  return [...new Set(`${modified}\n${untracked}`.split("\n").filter(Boolean))].sort(
+    (a, b) => Number(a > b) - Number(a < b),
+  );
 }
 
 /**

@@ -290,7 +290,7 @@ function relayLiveStream(
       });
       void (async () => {
         try {
-          for (;;) {
+          while (true) {
             const { done, value } = await reader.read();
             if (done) break;
             controller.enqueue(value);

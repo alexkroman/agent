@@ -57,7 +57,11 @@ describe("layerScaffoldFiles", () => {
     expect(writes["agent.ts"]).toBeUndefined();
     expect(writes["tsconfig.json"]).toBeUndefined();
     expect(writes[".gitignore"]).toBeUndefined();
-    expect(Object.keys(writes).sort()).toEqual([".env.example", "CLAUDE.md", "package.json"]);
+    expect(Object.keys(writes).sort((a, b) => Number(a > b) - Number(a < b))).toEqual([
+      ".env.example",
+      "CLAUDE.md",
+      "package.json",
+    ]);
   });
 
   test("a complete manifest is not rewritten", () => {

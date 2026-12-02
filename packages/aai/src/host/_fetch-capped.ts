@@ -81,7 +81,7 @@ async function readCapped(
   const chunks: Uint8Array[] = [];
   let total = 0;
   try {
-    for (;;) {
+    while (true) {
       const { done, value } = await reader.read();
       if (done) break;
       if (value === undefined || value.byteLength === 0) continue;

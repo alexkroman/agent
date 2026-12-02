@@ -301,7 +301,7 @@ async function runUntilAccepted(run: GuardedRun): Promise<DelegateResult> {
 
   const budget = budgetFor(usage);
 
-  for (;;) {
+  while (true) {
     budget.check();
     const result = await agent.generate({
       messages,

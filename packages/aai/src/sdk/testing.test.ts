@@ -31,7 +31,7 @@ describe("createStubWorkflows", () => {
     for (const [name, value] of Object.entries(workflows)) {
       expect(typeof value, name).toBe("function");
     }
-    expect(Object.keys(workflows).sort()).toEqual([
+    expect(Object.keys(workflows).sort((a, b) => Number(a > b) - Number(a < b))).toEqual([
       "cancel",
       "cancelAll",
       "find",

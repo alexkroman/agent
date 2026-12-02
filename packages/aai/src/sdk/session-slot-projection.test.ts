@@ -52,7 +52,9 @@ describe("projected", () => {
     viewedSlot.update(ctx, (cart) => cart.items.push("apple"));
     const pushed = viewedSlot.projected(ctx.slots.read("viewed"));
 
-    expect(Object.keys(pushed).sort()).toEqual(Object.keys(beforeFirstPush).sort());
+    expect(Object.keys(pushed).sort((a, b) => Number(a > b) - Number(a < b))).toEqual(
+      Object.keys(beforeFirstPush).sort((a, b) => Number(a > b) - Number(a < b)),
+    );
     // And the same view, not merely the same keys: the count really moved.
     expect(beforeFirstPush).toEqual({ count: 0 });
     expect(pushed).toEqual({ count: 1 });

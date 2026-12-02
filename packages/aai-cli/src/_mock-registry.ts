@@ -91,12 +91,14 @@ type VerdaccioProcess = ResultPromise<{ ipc: true; stdout: "ignore"; stderr: "ig
  * shape worth recognising: `pnpm check:local` never runs this tier, so only the
  * pre-push hook or CI sees it.
  *
- * `./package.json` is exported (and a package that stops exporting it cannot be
- * resolved by anything), so reading `bin` from there and joining it to the
- * package root asks the package where its CLI is instead of guessing.
+ * Nor `require.resolve("verdaccio/package.json")`: verdaccio 7 narrowed
+ * `exports` again, to `.` alone. So resolve the one entry every package must
+ * export, walk up to the manifest that names the package, and read `bin` from
+ * there — which asks the package where its CLI is instead of guessing, and
+ * depends on no subpath.
  */
 function resolveVerdaccioBin(): string {
-  const manifestPath = require.resolve("verdaccio/package.json");
+  const manifestPath = ownManifest(require.resolve("verdaccio"), "verdaccio");
   // The same read the CLI does for the project's `tsc` and `vitest` bins —
   // both spellings of `bin` (a string, or a map) handled in one place.
   const entry = binFromPackageJson(manifestPath, "verdaccio");
@@ -104,6 +106,24 @@ function resolveVerdaccioBin(): string {
     throw new Error("mock registry: verdaccio's package.json declares no `bin` entry to run.");
   }
   return entry;
+}
+
+/**
+ * The `package.json` of package `name` that owns the file `resolved`: the
+ * nearest one walking up whose `name` is `name`. A nested `package.json` (a
+ * `build/esm/package.json` carrying only `type`) is skipped by the name check.
+ */
+function ownManifest(resolved: string, name: string): string {
+  for (let dir = path.dirname(resolved); ; dir = path.dirname(dir)) {
+    const candidate = path.join(dir, "package.json");
+    if (fs.existsSync(candidate)) {
+      const manifest: unknown = JSON.parse(fs.readFileSync(candidate, "utf8"));
+      if (isRecord(manifest) && manifest.name === name) return candidate;
+    }
+    if (path.dirname(dir) === dir) {
+      throw new Error(`mock registry: no package.json for ${name} above ${resolved}.`);
+    }
+  }
 }
 
 // The subprocess is returned wrapped in an object: a ResultPromise is itself

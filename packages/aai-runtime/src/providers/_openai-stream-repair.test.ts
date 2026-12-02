@@ -312,8 +312,13 @@ describe("assemblyai LLM gateway wiring", () => {
     expect(installed).toHaveBeenCalledTimes(1);
   });
 
-  it("documents the raw SDK failure the wrapper exists to fix", async () => {
-    // Same stream, but straight through @ai-sdk/openai with no repair.
+  it("records that the raw SDK now tolerates an id-less tool call (defect 1)", async () => {
+    // Same stream, but straight through @ai-sdk/openai with no repair. This
+    // threw `Expected 'id' to be a string` until `@ai-sdk/provider-utils`
+    // 5.0.83, which falls back to a generated id. The id half of the wrapper is
+    // therefore redundant on today's SDK, but kept: it is harmless, and defect
+    // 2 (`"choices": null`) still needs the wrapper. If this starts failing,
+    // the SDK regressed and the wrapper is load-bearing again.
     const { createOpenAI } = await import("@ai-sdk/openai");
     const model = createOpenAI({
       apiKey: "test-key",
@@ -321,12 +326,11 @@ describe("assemblyai LLM gateway wiring", () => {
       fetch: sseFetch(toolCallStream),
     }).chat("claude-sonnet-4-6");
     const result = streamText({ model, prompt: "list the files" });
-    await expect(
-      (async () => {
-        for await (const part of result.fullStream) {
-          if (part.type === "error") throw part.error;
-        }
-      })(),
-    ).rejects.toThrow(/Expected 'id' to be a string/);
+    for await (const part of result.fullStream) {
+      if (part.type === "error") throw part.error;
+    }
+    const calls = await result.toolCalls;
+    expect(calls).toHaveLength(1);
+    expect(calls[0]?.toolCallId).toBeTruthy();
   });
 });

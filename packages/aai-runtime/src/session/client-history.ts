@@ -102,7 +102,7 @@ async function readIndexed(deps: ClientHistoryDeps, sessionId: string): Promise<
   await deps.stream.flush(sessionId);
   const out: IndexedEvent[] = [];
   let from = 0;
-  for (;;) {
+  while (true) {
     const page = await deps.backend.readEvents(sessionId, from, SESSION_EVENT_READ_LIMIT);
     for (const row of page) {
       try {

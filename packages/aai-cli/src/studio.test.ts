@@ -105,7 +105,10 @@ describe("collectSourceFiles", () => {
     await fs.writeFile(path.join(dir, "src/client.tsx"), "ui");
 
     const { files, warnings } = await collectSourceFiles(dir);
-    expect(Object.keys(files).sort()).toEqual(["agent.ts", "src/client.tsx"]);
+    expect(Object.keys(files).sort((a, b) => Number(a > b) - Number(a < b))).toEqual([
+      "agent.ts",
+      "src/client.tsx",
+    ]);
     expect(warnings.some((w) => w.includes("huge.txt"))).toBe(true);
   });
 
@@ -138,7 +141,7 @@ describe("collectSourceFiles", () => {
     await fs.writeFile(path.join(dir, "utf8.txt"), "héllo — ünïcødé ✅");
 
     const { files, warnings } = await collectSourceFiles(dir);
-    expect(Object.keys(files).sort()).toEqual([
+    expect(Object.keys(files).sort((a, b) => Number(a > b) - Number(a < b))).toEqual([
       "agent.ts",
       "bom.txt",
       "crlf.txt",

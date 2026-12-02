@@ -105,7 +105,7 @@ const files = [
       // A tracked file deleted in the working tree is not a guide any more.
       .filter((path) => existsSync(join(ROOT, path))),
   ),
-].sort();
+].sort((a, b) => Number(a > b) - Number(a < b));
 
 if (files.length === 0) {
   console.error("check-claude-md: found no guide files — is the glob still right?");

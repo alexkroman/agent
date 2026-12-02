@@ -15,13 +15,9 @@ describe("WORKFLOW_STATUS_LABELS", () => {
     // made once at the SDK boundary: the type is `Record<WorkflowRunStatus, …>`,
     // so a status added upstream is a compile error here rather than a
     // fall-through in each page. This pins the runtime side of that.
-    expect(Object.keys(WORKFLOW_STATUS_LABELS).sort()).toEqual([
-      "cancelled",
-      "completed",
-      "failed",
-      "pending",
-      "running",
-    ]);
+    expect(
+      Object.keys(WORKFLOW_STATUS_LABELS).sort((a, b) => Number(a > b) - Number(a < b)),
+    ).toEqual(["cancelled", "completed", "failed", "pending", "running"]);
   });
 
   test("the three the SDK calls terminal all have a settled-sounding label", () => {
@@ -30,7 +26,11 @@ describe("WORKFLOW_STATUS_LABELS", () => {
     const terminal = Object.keys(WORKFLOW_STATUS_LABELS).filter((status) =>
       isTerminal({ status } as WorkflowRun),
     );
-    expect(terminal.sort()).toEqual(["cancelled", "completed", "failed"]);
+    expect(terminal.sort((a, b) => Number(a > b) - Number(a < b))).toEqual([
+      "cancelled",
+      "completed",
+      "failed",
+    ]);
   });
 
   test("every label is non-empty, so no status renders as a blank line", () => {

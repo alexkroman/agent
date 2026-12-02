@@ -54,7 +54,7 @@ function stallOn(
 }
 
 function consume(
-  overrides: Partial<ConsumeArgs> & Pick<ConsumeArgs, "llm">,
+  overrides: Partial<Omit<ConsumeArgs, "llm">> & Pick<ConsumeArgs, "llm">,
 ): ReturnType<typeof consumeLlmStream> {
   return consumeLlmStream({
     sid: "s",

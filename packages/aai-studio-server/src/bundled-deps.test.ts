@@ -30,7 +30,7 @@ function serverSpecifiers(): string[] {
     const source = readFileSync(path.join(PACKAGE_DIR, name), "utf-8");
     for (const m of source.matchAll(/from "(aai-server(?:\/[^"]*)?)"/g)) found.add(m[1] as string);
   }
-  return [...found].sort();
+  return [...found].sort((a, b) => Number(a > b) - Number(a < b));
 }
 
 describe("bundled workspace deps", () => {
@@ -121,7 +121,7 @@ describe("workspace siblings of the bundled server", () => {
     }
     // Compiled in on purpose, and the whole reason this check exists.
     found.delete("aai-server");
-    return [...found].sort();
+    return [...found].sort((a, b) => Number(a > b) - Number(a < b));
   }
 
   test("are declared here, so they stay external", () => {

@@ -121,7 +121,10 @@ describe("tool discovery", { timeout: BUILD_TIMEOUT_MS }, () => {
 
     const agentDef = await loadWorker(dir);
     // Registered under the FILE name, with nothing in agent.ts saying so.
-    expect(Object.keys(agentDef.tools).sort()).toEqual(["read_menu", "roll_dice"]);
+    expect(Object.keys(agentDef.tools).sort((a, b) => Number(a > b) - Number(a < b))).toEqual([
+      "read_menu",
+      "roll_dice",
+    ]);
   });
 
   test("a project with no tools/ directory builds and declares none", async ({ tmpDir: dir }) => {
@@ -303,7 +306,7 @@ describe("system-prompt.md discovery", { timeout: BUILD_TIMEOUT_MS }, () => {
     await fs.writeFile(
       path.join(dir, "agent.ts"),
       `import prompt from "./system-prompt.md?raw";\n` +
-        'export default { name: "T", systemPrompt: (ctx) => `${prompt}\\nSession ${ctx.sessionId}.` };\n',
+        `export default { name: "T", systemPrompt: (ctx) => \`\${prompt}\\nSession \${ctx.sessionId}.\` };\n`,
       "utf-8",
     );
     await fs.writeFile(path.join(dir, "system-prompt.md"), PROMPT, "utf-8");

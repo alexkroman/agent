@@ -195,7 +195,7 @@ describeWithPg("the workflow correlation-key index over a real Postgres", () => 
     // contract. Spelled as a JS sort of the same ids rather than as a literal, so
     // the assertion is that the SERVER's collation agrees with ULID's ordering
     // rather than that both agree with something typed by hand.
-    const newestFirst = [...started].sort().reverse();
+    const newestFirst = [...started].sort((a, b) => Number(a > b) - Number(a < b)).reverse();
     expect(await store.lookup("wf-tie", "caller", 20)).toEqual(newestFirst);
     // And on a plan that has to SORT. This is the arm the tiebreak lives in:
     // the index already encodes `run_id desc`, so an index scan answers

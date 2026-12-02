@@ -55,7 +55,13 @@ describe("toAgentConfig", () => {
     // `toEqual` treats a present-but-undefined key as absent, so check key
     // presence explicitly — the config crosses a structured-clone/JSON
     // boundary where phantom keys are visible.
-    expect(Object.keys(config).sort()).toEqual(["greeting", "mode", "name", "s2s", "systemPrompt"]);
+    expect(Object.keys(config).sort((a, b) => Number(a > b) - Number(a < b))).toEqual([
+      "greeting",
+      "mode",
+      "name",
+      "s2s",
+      "systemPrompt",
+    ]);
   });
 
   test("a systemPrompt RESOLVER is DROPPED — the wire carries the schema default", () => {

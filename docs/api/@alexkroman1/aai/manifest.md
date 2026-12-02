@@ -288,7 +288,7 @@ the runtime.
 ##### builtinTools?
 
 ```ts
-optional builtinTools?: readonly string[];
+builtinTools?: readonly string[];
 ```
 
 ##### clientInbox?
@@ -302,7 +302,7 @@ optional builtinTools?: readonly string[];
 ##### errorPhrase?
 
 ```ts
-optional errorPhrase?: string;
+errorPhrase?: string;
 ```
 
 ##### greeting
@@ -314,13 +314,13 @@ greeting: string;
 ##### idleTimeoutMs?
 
 ```ts
-optional idleTimeoutMs?: number;
+idleTimeoutMs?: number;
 ```
 
 ##### interruption?
 
 ```ts
-optional interruption?: 
+interruption?: 
   | "off"
   | {
   backoffMs?: number;
@@ -334,37 +334,37 @@ optional interruption?:
 ##### listing?
 
 ```ts
-optional listing?: string;
+listing?: string;
 ```
 
 ##### llm?
 
 ```ts
-optional llm?: ProviderDescriptor<string, Record<string, unknown>>;
+llm?: ProviderDescriptor<string, Record<string, unknown>>;
 ```
 
 ##### maxOutputTokens?
 
 ```ts
-optional maxOutputTokens?: number;
+maxOutputTokens?: number;
 ```
 
 ##### maxRetries?
 
 ```ts
-optional maxRetries?: number;
+maxRetries?: number;
 ```
 
 ##### maxSteps?
 
 ```ts
-optional maxSteps?: number;
+maxSteps?: number;
 ```
 
 ##### mcpServers?
 
 ```ts
-optional mcpServers?: Record<string, {
+mcpServers?: Record<string, {
   allowedTools?: readonly string[];
   pinnedTools?: Record<string, string>;
   tokenEnv?: string;
@@ -375,7 +375,7 @@ optional mcpServers?: Record<string, {
 ##### mode?
 
 ```ts
-optional mode?: "s2s" | "pipeline" | "text" | "workflow-app";
+mode?: "s2s" | "pipeline" | "text" | "workflow-app";
 ```
 
 ##### name
@@ -387,25 +387,25 @@ name: string;
 ##### promptContext?
 
 ```ts
-optional promptContext?: string;
+promptContext?: string;
 ```
 
 ##### requiredEnv?
 
 ```ts
-optional requiredEnv?: readonly string[];
+requiredEnv?: readonly string[];
 ```
 
 ##### resetToolChoice?
 
 ```ts
-optional resetToolChoice?: boolean;
+resetToolChoice?: boolean;
 ```
 
 ##### s2s?
 
 ```ts
-optional s2s?: ProviderDescriptor<string, Record<string, unknown>>;
+s2s?: ProviderDescriptor<string, Record<string, unknown>>;
 ```
 
 ##### silence?
@@ -423,19 +423,19 @@ optional s2s?: ProviderDescriptor<string, Record<string, unknown>>;
 ##### startFailurePhrase?
 
 ```ts
-optional startFailurePhrase?: string;
+startFailurePhrase?: string;
 ```
 
 ##### stt?
 
 ```ts
-optional stt?: ProviderDescriptor<string, Record<string, unknown>>;
+stt?: ProviderDescriptor<string, Record<string, unknown>>;
 ```
 
 ##### sttPrompt?
 
 ```ts
-optional sttPrompt?: string;
+sttPrompt?: string;
 ```
 
 ##### systemPrompt
@@ -447,19 +447,19 @@ systemPrompt: string;
 ##### telephony?
 
 ```ts
-optional telephony?: boolean | readonly string[];
+telephony?: boolean | readonly string[];
 ```
 
 ##### temperature?
 
 ```ts
-optional temperature?: number;
+temperature?: number;
 ```
 
 ##### toolChoice?
 
 ```ts
-optional toolChoice?: 
+toolChoice?: 
   | "auto"
   | "required"
   | "none"
@@ -472,7 +472,7 @@ optional toolChoice?:
 ##### tts?
 
 ```ts
-optional tts?: ProviderDescriptor<string, Record<string, unknown>>;
+tts?: ProviderDescriptor<string, Record<string, unknown>>;
 ```
 
 ##### turnTaking?
@@ -502,7 +502,7 @@ optional tts?: ProviderDescriptor<string, Record<string, unknown>>;
 ##### voicePresets?
 
 ```ts
-optional voicePresets?: readonly string[];
+voicePresets?: readonly string[];
 ```
 
 ***
@@ -794,7 +794,7 @@ readonly tools: ToolMap;
 ##### toolsets?
 
 ```ts
-readonly optional toolsets?: readonly Toolset[];
+readonly toolsets?: readonly Toolset[];
 ```
 
 ***
@@ -907,7 +907,7 @@ readonly executor: ToolExecutor;
 ##### timeoutMs?
 
 ```ts
-readonly optional timeoutMs?: number;
+readonly timeoutMs?: number;
 ```
 
 A per-call deadline the entry carries (a `clientTool`'s `timeoutMs`).
@@ -981,7 +981,7 @@ spread call sites (`{...agent, stt: maybeUndefined}`) legal under
 ##### mcpServers?
 
 ```ts
-optional mcpServers?: McpServers;
+mcpServers?: McpServers;
 ```
 
 Wider than the wire's record for the same reason: an `McpServerConfig` may
@@ -991,7 +991,7 @@ strips them (see `wireMcpServers`).
 ##### mode?
 
 ```ts
-optional mode?: AgentMode;
+mode?: AgentMode;
 ```
 
 See `AgentDef.mode`; `undefined` from a spread means the default.
@@ -999,7 +999,7 @@ See `AgentDef.mode`; `undefined` from a spread means the default.
 ##### promptContext?
 
 ```ts
-optional promptContext?: AgentPromptContext;
+promptContext?: AgentPromptContext;
 ```
 
 The same widening for `promptContext`, whose function half is dropped the same way.
@@ -1007,7 +1007,7 @@ The same widening for `promptContext`, whose function half is dropped the same w
 ##### systemPrompt?
 
 ```ts
-optional systemPrompt?: AgentSystemPrompt;
+systemPrompt?: AgentSystemPrompt;
 ```
 
 Wider than the config's own `string`, because `AgentDef.systemPrompt`
@@ -1049,7 +1049,7 @@ toolset, so the public `AgentDef` does not carry the field's type.
 ##### toolsets?
 
 ```ts
-readonly optional toolsets?: readonly Toolset[];
+readonly toolsets?: readonly Toolset[];
 ```
 
 ***
@@ -1161,7 +1161,7 @@ description: string;
 ##### effect?
 
 ```ts
-optional effect?: ToolEffect;
+effect?: ToolEffect;
 ```
 
 What the tool does to the world — see `ToolDef.effect`. A host-mode client
@@ -1171,7 +1171,7 @@ server's `readOnlyHint`. Never sent to the model.
 ##### messages?
 
 ```ts
-optional messages?: ToolMessages;
+messages?: ToolMessages;
 ```
 
 The tool's spoken messages, NORMALIZED — see [ToolMessages](index.md#toolmessages).
@@ -1208,7 +1208,7 @@ type: "function";
 ##### ui?
 
 ```ts
-optional ui?: ToolUi;
+ui?: ToolUi;
 ```
 
 How a page displays the tool — see `ToolUi` (`tool-def.ts`). Rides here
@@ -1247,7 +1247,7 @@ What [withWorkflows](#withworkflows) may be told.
 ##### warn?
 
 ```ts
-optional warn?: (message: string) => void;
+warn?: (message: string) => void;
 ```
 
 Where a name-clash warning goes. Default `console.warn`, which under

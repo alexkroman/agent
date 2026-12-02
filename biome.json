@@ -1,5 +1,5 @@
 {
-  "$schema": "https://biomejs.dev/schemas/2.5.14/schema.json",
+  "$schema": "https://biomejs.dev/schemas/2.6.9/schema.json",
   "files": {
     "includes": [
       "packages/**",
@@ -16,6 +16,8 @@
       "examples/**",
       "docs/**",
       "!API-EXPORTS.json",
+      "!**/*.md",
+      "!**/*.mdx",
       "!**/node_modules",
       "!**/dist",
       "!docs/public/reference",
@@ -114,7 +116,8 @@
         "noMultiAssign": "error",
         "noMultilineString": "error",
         "useSpreadOverApply": "error",
-        "useErrorCause": "error"
+        "useErrorCause": "error",
+        "useImportsFirst": "error"
       },
       "suspicious": {
         "preset": "recommended",
@@ -140,10 +143,12 @@
         "noProto": "error",
         "noReturnAssign": "error",
         "noParametersOnlyUsedInRecursion": "error",
-        "useArraySortCompare": "error"
+        "useArraySortCompare": "error",
+        "noConditionalExpect": "error"
       },
       "complexity": {
         "preset": "recommended",
+        "noImportantStyles": "warn",
         "noExcessiveCognitiveComplexity": "error",
         "noStaticOnlyClass": "error",
         "useDateNow": "error",
@@ -158,7 +163,8 @@
         "useWhile": "error",
         "noUselessReturn": "error",
         "noRedundantDefaultExport": "error",
-        "useArrayFind": "error"
+        "useArrayFind": "error",
+        "useArraySome": "error"
       },
       "performance": {
         "useTopLevelRegex": "off",
@@ -176,10 +182,7 @@
       "nursery": {
         "noFloatingPromises": "error",
         "noMisusedPromises": "error",
-        "noConditionalExpect": "error",
-        "useArraySome": "error",
         "useExhaustiveSwitchCases": "error",
-        "useImportsFirst": "error",
         "useNullishCoalescing": "error"
       }
     }
@@ -322,10 +325,8 @@
       "includes": ["**/_*-harness.ts"],
       "linter": {
         "rules": {
-          "nursery": {
-            "noConditionalExpect": "off"
-          },
           "suspicious": {
+            "noConditionalExpect": "off",
             "noMisplacedAssertion": "off"
           }
         }
@@ -343,19 +344,18 @@
       "linter": {
         "rules": {
           "correctness": {
-            "noUndeclaredDependencies": "off"
-          },
-          "nursery": {
-            "noConditionalExpect": "off",
-            "useImportsFirst": "off"
+            "noUndeclaredDependencies": "off",
+            "noComponentHookFactories": "off"
           },
           "security": {
             "noSecrets": "off"
           },
           "style": {
-            "noRestrictedImports": "off"
+            "noRestrictedImports": "off",
+            "useImportsFirst": "off"
           },
           "suspicious": {
+            "noConditionalExpect": "off",
             "noExportsInTest": "off"
           }
         }

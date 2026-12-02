@@ -82,7 +82,9 @@ const NAME = "Line";
  * is what lets `aai build` serialize it into the bundle.
  */
 function shape(stage: ProviderDescriptor<string, Record<string, unknown>>): string {
-  return `${stage.kind}(${Object.keys(stage.options).sort().join(", ")})`;
+  return `${stage.kind}(${Object.keys(stage.options)
+    .sort((a, b) => Number(a > b) - Number(a < b))
+    .join(", ")})`;
 }
 
 describe("the LLM stage: one factory, the provider is data", () => {

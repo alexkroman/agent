@@ -162,7 +162,7 @@ async function peek(
   reader: ReadableStreamDefaultReader<StreamPart>,
   prefix: StreamPart[],
 ): Promise<"content" | "done" | StreamFailure> {
-  for (;;) {
+  while (true) {
     let read: Awaited<ReturnType<typeof reader.read>>;
     try {
       read = await reader.read();

@@ -93,18 +93,15 @@ describeAgent(deployedDef, (run) => {
   describe("the agent", () => {
     test("deploys with its tools, routes and workflows", () => {
       expect(expectDeployable(deployedDef).name).toBe("Front Door");
-      expect(Object.keys(deployedDef.tools ?? {}).sort()).toEqual(["leave_message", "link_phone"]);
-      expect(Object.keys(deployedDef.routes ?? {}).sort()).toEqual([
-        "GET /pair/:runId",
-        "POST /digest",
-        "POST /pair",
-        "POST /ring",
-      ]);
-      expect(Object.keys(deployedDef.workflows ?? {}).sort()).toEqual([
-        "announce",
-        "digest",
-        "pair",
-      ]);
+      expect(
+        Object.keys(deployedDef.tools ?? {}).sort((a, b) => Number(a > b) - Number(a < b)),
+      ).toEqual(["leave_message", "link_phone"]);
+      expect(
+        Object.keys(deployedDef.routes ?? {}).sort((a, b) => Number(a > b) - Number(a < b)),
+      ).toEqual(["GET /pair/:runId", "POST /digest", "POST /pair", "POST /ring"]);
+      expect(
+        Object.keys(deployedDef.workflows ?? {}).sort((a, b) => Number(a > b) - Number(a < b)),
+      ).toEqual(["announce", "digest", "pair"]);
     });
   });
 

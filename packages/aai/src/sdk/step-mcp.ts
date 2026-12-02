@@ -173,7 +173,7 @@ export function stubStepMcp(tools: ToolMap = {}): {
   const calls: { keys: string[]; options: StepMcpOptions }[] = [];
   const previous = STEP_MCP_SLOT.get();
   publishStepMcp(async (servers, options) => {
-    const keys = Object.keys(servers).sort();
+    const keys = Object.keys(servers).sort((a, b) => Number(a > b) - Number(a < b));
     calls.push({ keys, options });
     return {
       tools,

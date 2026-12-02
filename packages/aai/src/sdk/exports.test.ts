@@ -144,7 +144,9 @@ describe("export surface stability", { timeout: IMPORT_TIMEOUT_MS }, () => {
   });
 
   test("the table covers every published subpath", () => {
-    const covered = SUBPATH_IMPORTS.map((entry) => entry.subpath).sort();
+    const covered = SUBPATH_IMPORTS.map((entry) => entry.subpath).sort(
+      (a, b) => Number(a > b) - Number(a < b),
+    );
     expect(covered, "add the new subpath to SUBPATH_IMPORTS, with a literal import()").toEqual(
       publishedSubpaths(),
     );

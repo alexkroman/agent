@@ -36,5 +36,5 @@ export const GUEST_SYSTEM_PACKAGES = ["ffmpeg"] as const;
  * spawns resolve an image that silently lacks the binary a step calls.
  */
 export function systemPackageList(systemPackages: readonly string[]): string {
-  return [...systemPackages].sort().join(" ");
+  return [...systemPackages].sort((a, b) => Number(a > b) - Number(a < b)).join(" ");
 }

@@ -211,7 +211,10 @@ describeAgent(agentDef, (run) => {
 
       const first = await playthrough(createSeededRandom(7));
       expect(await playthrough(createSeededRandom(7))).toEqual(first);
-      expect([...new Set(first)].sort()).toEqual([false, true]);
+      expect([...new Set(first)].sort((a, b) => Number(a > b) - Number(a < b))).toEqual([
+        false,
+        true,
+      ]);
       expect(await playthrough(createSeededRandom(8))).not.toEqual(first);
     });
   });

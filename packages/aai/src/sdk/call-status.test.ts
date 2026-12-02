@@ -20,8 +20,10 @@ describe("isCallOver", () => {
   });
 
   test("the terminal set is the five Twilio ends a placed call can reach", () => {
-    expect([...CALL_OVER_STATUSES].sort()).toEqual(
-      ["busy", "canceled", "completed", "failed", "no-answer"].sort(),
+    expect([...CALL_OVER_STATUSES].sort((a, b) => Number(a > b) - Number(a < b))).toEqual(
+      ["busy", "canceled", "completed", "failed", "no-answer"].sort(
+        (a, b) => Number(a > b) - Number(a < b),
+      ),
     );
   });
 });

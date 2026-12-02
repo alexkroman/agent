@@ -131,10 +131,10 @@ describe("scaffold deltas", () => {
     // contract: `update_dependencies` refuses to bump one a workspace names by
     // hand, so a package added to the scaffold and missed here would become
     // bumpable out from under the baked copy.
-    expect([...WORKSPACE_DEPENDENCIES].sort()).toEqual(
+    expect([...WORKSPACE_DEPENDENCIES].sort((a, b) => Number(a > b) - Number(a < b))).toEqual(
       Object.keys(dependencies)
         .filter((name) => !NOT_YET_PLATFORM_OWNED.has(name))
-        .sort(),
+        .sort((a, b) => Number(a > b) - Number(a < b)),
     );
   });
 

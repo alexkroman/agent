@@ -4103,9 +4103,7 @@ new KeyedLockTimeoutError(
 
 ###### Overrides
 
-```ts
-Error.constructor
-```
+`Error.constructor`
 
 #### Properties
 
@@ -4153,9 +4151,7 @@ new ProcedureNotFinishedError(procedure: string, aborted: boolean): ProcedureNot
 
 ###### Overrides
 
-```ts
-Error.constructor
-```
+`Error.constructor`
 
 #### Properties
 
@@ -4212,9 +4208,7 @@ Throws a `RangeError` for a status that is not 4xx or 5xx.
 
 ###### Overrides
 
-```ts
-Error.constructor
-```
+`Error.constructor`
 
 #### Properties
 
@@ -4243,7 +4237,7 @@ The device-inbox half of an agent declaration — see this module's header.
 ##### clientInbox?
 
 ```ts
-optional clientInbox?: ClientInboxOptions;
+clientInbox?: ClientInboxOptions;
 ```
 
 Defaults for what a workflow pushes to a device over `WS /inbox`: today the
@@ -4288,7 +4282,17 @@ caller are both cut from those groups, so no field skips either.
 
 #### Extends
 
-- [`PipelineTuning`](#pipelinetuning).[`PipelinePhrases`](#pipelinephrases).[`AgentModelTuning`](#agentmodeltuning).[`AgentGuardrails`](#agentguardrails).[`AgentObservation`](#agentobservation).[`AgentVoicePresets`](#agentvoicepresets).[`AgentSessionLifecycle`](#agentsessionlifecycle).[`AgentRoutes`](#agentroutes).[`AgentClientInbox`](#agentclientinbox).[`AgentInstructions`](#agentinstructions).[`AgentListing`](#agentlisting)
+- [`PipelineTuning`](#pipelinetuning)
+- [`PipelinePhrases`](#pipelinephrases)
+- [`AgentModelTuning`](#agentmodeltuning)
+- [`AgentGuardrails`](#agentguardrails)
+- [`AgentObservation`](#agentobservation)
+- [`AgentVoicePresets`](#agentvoicepresets)
+- [`AgentSessionLifecycle`](#agentsessionlifecycle)
+- [`AgentRoutes`](#agentroutes)
+- [`AgentClientInbox`](#agentclientinbox)
+- [`AgentInstructions`](#agentinstructions)
+- [`AgentListing`](#agentlisting)
 
 #### Extended by
 
@@ -4299,7 +4303,7 @@ caller are both cut from those groups, so no field skips either.
 ##### builtinTools?
 
 ```ts
-optional builtinTools?: readonly BuiltinTool[];
+builtinTools?: readonly BuiltinTool[];
 ```
 
 Built-in server-side tools enabled for this agent. Unset enables only
@@ -4315,7 +4319,7 @@ the field REPLACES the default — include `"think"` to keep it, and pass
 ##### clientInbox?
 
 ```ts
-optional clientInbox?: ClientInboxOptions;
+clientInbox?: ClientInboxOptions;
 ```
 
 Defaults for what a workflow pushes to a device over `WS /inbox`: today the
@@ -4335,7 +4339,7 @@ export default agent({ name: "Speaker", clientInbox: { sampleRate: 16_000 } });
 ##### dialogs?
 
 ```ts
-optional dialogs?: readonly AnyDialog[];
+dialogs?: readonly AnyDialog[];
 ```
 
 The dialogs this agent runs — see [dialog](#dialog-3). **Declaring one here is
@@ -4348,7 +4352,7 @@ is running. An UNDECLARED dialog is unchanged. Host-only, like `tools`.
 ##### errorPhrase?
 
 ```ts
-optional errorPhrase?: string;
+errorPhrase?: string;
 ```
 
 Phrase spoken when the turn's LLM stream fails — a failed turn produces no
@@ -4366,7 +4370,7 @@ again?"` (`DEFAULT_ERROR_PHRASE`)
 ##### events?
 
 ```ts
-optional events?: SessionEventHandlers;
+events?: SessionEventHandlers;
 ```
 
 Observe the session's own event stream — an audit log, per-turn metrics, or
@@ -4432,7 +4436,7 @@ with?"` (`DEFAULT_GREETING`)
 ##### idleTimeoutMs?
 
 ```ts
-optional idleTimeoutMs?: number;
+idleTimeoutMs?: number;
 ```
 
 How long the session may go with no inbound audio before it is closed
@@ -4446,7 +4450,7 @@ How long the session may go with no inbound audio before it is closed
 ##### inputGuardrails?
 
 ```ts
-optional inputGuardrails?: readonly AgentGuardrail[];
+inputGuardrails?: readonly AgentGuardrail[];
 ```
 
 Check what the CALLER said, before the turn is sent to the model.
@@ -4483,7 +4487,7 @@ check so both failures are survivable.
 ##### interruption?
 
 ```ts
-optional interruption?: InterruptionTuning | "off";
+interruption?: InterruptionTuning | "off";
 ```
 
 When the caller may cut the agent off — see [InterruptionTuning](#interruptiontuning);
@@ -4496,7 +4500,7 @@ When the caller may cut the agent off — see [InterruptionTuning](#interruption
 ##### listing?
 
 ```ts
-optional listing?: string;
+listing?: string;
 ```
 
 What this agent IS, in one line, for whoever is reading a LIST of them.
@@ -4519,7 +4523,7 @@ what such a consumer wants and could not get.
 ##### llm?
 
 ```ts
-optional llm?: LlmProvider;
+llm?: LlmProvider;
 ```
 
 Pluggable LLM provider descriptor from `@alexkroman1/aai/llm` (e.g.
@@ -4532,7 +4536,7 @@ using credentials from the agent's env.
 ##### maxOutputTokens?
 
 ```ts
-optional maxOutputTokens?: number;
+maxOutputTokens?: number;
 ```
 
 Cap on generated tokens per step, passed straight through to the provider.
@@ -4553,7 +4557,7 @@ provider stops emitting rather than wrapping up.
 ##### maxRetries?
 
 ```ts
-optional maxRetries?: number;
+maxRetries?: number;
 ```
 
 How many times a FAILED provider call is retried before the step is given
@@ -4595,7 +4599,7 @@ capped turn still answers rather than stopping mid-chain in silence.
 ##### mcpServers?
 
 ```ts
-optional mcpServers?: Readonly<Record<string, McpServerConfig>>;
+mcpServers?: Readonly<Record<string, McpServerConfig>>;
 ```
 
 MCP servers whose tools the model may call alongside this agent's own.
@@ -4625,7 +4629,7 @@ to the deploy's env check (see [AgentDeclaration.requiredEnv](#requiredenv)).
 ##### mode?
 
 ```ts
-optional mode?: AgentMode;
+mode?: AgentMode;
 ```
 
 Which kind of agent this is — see [AgentMode](#agentmode), which says what each
@@ -4652,7 +4656,7 @@ Display name shown by the default client UI.
 ##### onSessionEnd?
 
 ```ts
-optional onSessionEnd?: (ctx: SessionEndContext) => unknown;
+onSessionEnd?: (ctx: SessionEndContext) => unknown;
 ```
 
 Called each time a session stops — hang-up, disconnect or idle timeout —
@@ -4681,7 +4685,7 @@ at-least-once across a restart, so key the work it starts (see
 ##### outputGuardrails?
 
 ```ts
-optional outputGuardrails?: readonly AgentGuardrail[];
+outputGuardrails?: readonly AgentGuardrail[];
 ```
 
 Check what the AGENT is about to say, before any of it is spoken.
@@ -4720,7 +4724,7 @@ agent opts into rather than a hook every agent pays for.
 ##### promptContext?
 
 ```ts
-optional promptContext?: AgentPromptContext;
+promptContext?: AgentPromptContext;
 ```
 
 Context appended under the agent's instructions — the discovered
@@ -4735,7 +4739,7 @@ A workflow app refuses it: nothing there reads a prompt.
 ##### requiredEnv?
 
 ```ts
-optional requiredEnv?: readonly string[];
+requiredEnv?: readonly string[];
 ```
 
 Env var names this agent's code reads that nothing else declares. Deploys
@@ -4756,7 +4760,7 @@ tool context and reads them with `stepEnv` / `requireStepEnv` from
 ##### resetToolChoice?
 
 ```ts
-optional resetToolChoice?: boolean;
+resetToolChoice?: boolean;
 ```
 
 Put `toolChoice` back to `"auto"` after the FIRST step of a reply.
@@ -4791,7 +4795,7 @@ contributes no keys at all.
 ##### roster?
 
 ```ts
-optional roster?: Roster<string>;
+roster?: Roster<string>;
 ```
 
 The [SpeakerDef](#speakerdef)s the MODEL routes to: `handoff` puts a `speaks: true`
@@ -4802,7 +4806,7 @@ or `tools/delegate.ts` beside it is a collision. Host-only. See `sdk/roster.ts`.
 ##### routes?
 
 ```ts
-optional routes?: Record<string, RouteHandler>;
+routes?: Record<string, RouteHandler>;
 ```
 
 JSON endpoints served under `/api`, keyed `"<METHOD> <path>"`:
@@ -4824,7 +4828,7 @@ As open as the server itself — see this module's security note.
 ##### s2s?
 
 ```ts
-optional s2s?: S2sProvider;
+s2s?: S2sProvider;
 ```
 
 Pluggable S2S provider descriptor — the explicit opt-in to
@@ -4836,7 +4840,7 @@ pipeline triple.
 ##### sessionContext?
 
 ```ts
-optional sessionContext?: (ctx: SessionContextArgs) => 
+sessionContext?: (ctx: SessionContextArgs) => 
   | SessionContext
   | Promise<SessionContext | undefined>
   | undefined;
@@ -4883,7 +4887,7 @@ answering.
 ##### silence?
 
 ```ts
-optional silence?: SilenceTuning;
+silence?: SilenceTuning;
 ```
 
 Dead air and the silence nudge — see [SilenceTuning](#silencetuning).
@@ -4895,7 +4899,7 @@ Dead air and the silence nudge — see [SilenceTuning](#silencetuning).
 ##### startFailurePhrase?
 
 ```ts
-optional startFailurePhrase?: string;
+startFailurePhrase?: string;
 ```
 
 Phrase spoken when a provider fails to open, so a session that cannot
@@ -4915,7 +4919,7 @@ cannot hear you. Please hang up and call back."`
 ##### stt?
 
 ```ts
-optional stt?: SttProvider;
+stt?: SttProvider;
 ```
 
 Pluggable STT provider for pipeline mode. Unset (with no `s2s`), the
@@ -4926,7 +4930,7 @@ optional, and unset stages are filled from the all-AssemblyAI pipeline
 ##### sttPrompt?
 
 ```ts
-optional sttPrompt?: string;
+sttPrompt?: string;
 ```
 
 Bias prompt for transcription — use it to teach the transcriber the agent's
@@ -4947,7 +4951,7 @@ was ignoring the field without a warning.
 ##### syncState?
 
 ```ts
-optional syncState?: Readonly<Record<string, StateProjection<unknown>>>;
+syncState?: Readonly<Record<string, StateProjection<unknown>>>;
 ```
 
 The per-session state projected to the browser client, keyed by each
@@ -5021,7 +5025,7 @@ VALUE cannot usefully be inlined; read the constant.
 ##### telephony?
 
 ```ts
-optional telephony?: TelephonyAccess;
+telephony?: TelephonyAccess;
 ```
 
 Which phone carriers may open a media stream against this agent — and so
@@ -5050,7 +5054,7 @@ export default agent({ name: "Support", telephony: ["twilio"] });
 ##### temperature?
 
 ```ts
-optional temperature?: number;
+temperature?: number;
 ```
 
 Sampling temperature.
@@ -5067,7 +5071,7 @@ researcher subagent and the voice that relays what it found.
 ##### toolChoice?
 
 ```ts
-optional toolChoice?: ToolChoice;
+toolChoice?: ToolChoice;
 ```
 
 How the LLM selects tools each step.
@@ -5083,7 +5087,7 @@ take a tool-choice parameter.
 ##### tts?
 
 ```ts
-optional tts?: TtsProvider;
+tts?: TtsProvider;
 ```
 
 Pluggable TTS provider for pipeline mode. Unset (with no `s2s`), the
@@ -5093,7 +5097,7 @@ stage defaults to `assemblyAITts()`. A voice is this descriptor's option
 ##### turnTaking?
 
 ```ts
-optional turnTaking?: TurnTakingTuning;
+turnTaking?: TurnTakingTuning;
 ```
 
 When the caller's turn ends — see [TurnTakingTuning](#turntakingtuning).
@@ -5105,7 +5109,7 @@ When the caller's turn ends — see [TurnTakingTuning](#turntakingtuning).
 ##### usageLimits?
 
 ```ts
-optional usageLimits?: UsageLimits;
+usageLimits?: UsageLimits;
 ```
 
 Bound what one session may spend — see [UsageLimits](#usagelimits-3).
@@ -5125,7 +5129,7 @@ session emits nothing rather than spending a durable event per model step.
 ##### voicePresets?
 
 ```ts
-optional voicePresets?: readonly VoicePresetName[];
+voicePresets?: readonly VoicePresetName[];
 ```
 
 Opt-in prompt presets — named reliability behaviours, composed into the
@@ -5161,7 +5165,7 @@ prompt's shape.
 ##### workflows?
 
 ```ts
-optional workflows?: Readonly<Record<string, WorkflowDef>>;
+workflows?: Readonly<Record<string, WorkflowDef>>;
 ```
 
 Durable workflows this agent may start, keyed by workflow name.
@@ -5201,7 +5205,7 @@ means "not configured". Write an [AgentParams](#agentparams) member; read this.
 ##### builtinTools?
 
 ```ts
-optional builtinTools?: readonly BuiltinTool[];
+builtinTools?: readonly BuiltinTool[];
 ```
 
 Built-in server-side tools enabled for this agent. Unset enables only
@@ -5221,7 +5225,7 @@ the field REPLACES the default — include `"think"` to keep it, and pass
 ##### clientInbox?
 
 ```ts
-optional clientInbox?: ClientInboxOptions;
+clientInbox?: ClientInboxOptions;
 ```
 
 Defaults for what a workflow pushes to a device over `WS /inbox`: today the
@@ -5241,7 +5245,7 @@ export default agent({ name: "Speaker", clientInbox: { sampleRate: 16_000 } });
 ##### dialogs?
 
 ```ts
-optional dialogs?: readonly AnyDialog[];
+dialogs?: readonly AnyDialog[];
 ```
 
 The dialogs this agent runs — see [dialog](#dialog-3). **Declaring one here is
@@ -5258,7 +5262,7 @@ is running. An UNDECLARED dialog is unchanged. Host-only, like `tools`.
 ##### errorPhrase?
 
 ```ts
-optional errorPhrase?: string;
+errorPhrase?: string;
 ```
 
 Phrase spoken when the turn's LLM stream fails — a failed turn produces no
@@ -5276,7 +5280,7 @@ again?"` (`DEFAULT_ERROR_PHRASE`)
 ##### events?
 
 ```ts
-optional events?: SessionEventHandlers;
+events?: SessionEventHandlers;
 ```
 
 Observe the session's own event stream — an audit log, per-turn metrics, or
@@ -5346,7 +5350,7 @@ with?"` (`DEFAULT_GREETING`)
 ##### idleTimeoutMs?
 
 ```ts
-optional idleTimeoutMs?: number;
+idleTimeoutMs?: number;
 ```
 
 How long the session may go with no inbound audio before it is closed
@@ -5364,7 +5368,7 @@ How long the session may go with no inbound audio before it is closed
 ##### inputGuardrails?
 
 ```ts
-optional inputGuardrails?: readonly AgentGuardrail[];
+inputGuardrails?: readonly AgentGuardrail[];
 ```
 
 Check what the CALLER said, before the turn is sent to the model.
@@ -5401,7 +5405,7 @@ check so both failures are survivable.
 ##### interruption?
 
 ```ts
-optional interruption?: InterruptionTuning | "off";
+interruption?: InterruptionTuning | "off";
 ```
 
 When the caller may cut the agent off — see [InterruptionTuning](#interruptiontuning);
@@ -5414,7 +5418,7 @@ When the caller may cut the agent off — see [InterruptionTuning](#interruption
 ##### listing?
 
 ```ts
-optional listing?: string;
+listing?: string;
 ```
 
 What this agent IS, in one line, for whoever is reading a LIST of them.
@@ -5437,7 +5441,7 @@ what such a consumer wants and could not get.
 ##### llm?
 
 ```ts
-optional llm?: LlmProvider;
+llm?: LlmProvider;
 ```
 
 Pluggable LLM provider descriptor from `@alexkroman1/aai/llm` (e.g.
@@ -5454,7 +5458,7 @@ using credentials from the agent's env.
 ##### maxOutputTokens?
 
 ```ts
-optional maxOutputTokens?: number;
+maxOutputTokens?: number;
 ```
 
 Cap on generated tokens per step, passed straight through to the provider.
@@ -5475,7 +5479,7 @@ provider stops emitting rather than wrapping up.
 ##### maxRetries?
 
 ```ts
-optional maxRetries?: number;
+maxRetries?: number;
 ```
 
 How many times a FAILED provider call is retried before the step is given
@@ -5521,7 +5525,7 @@ capped turn still answers rather than stopping mid-chain in silence.
 ##### mcpServers?
 
 ```ts
-optional mcpServers?: Readonly<Record<string, McpServerConfig>>;
+mcpServers?: Readonly<Record<string, McpServerConfig>>;
 ```
 
 MCP servers whose tools the model may call alongside this agent's own.
@@ -5555,7 +5559,7 @@ to the deploy's env check (see [AgentDeclaration.requiredEnv](#requiredenv)).
 ##### mode?
 
 ```ts
-optional mode?: AgentMode;
+mode?: AgentMode;
 ```
 
 Which kind of agent this is — see [AgentMode](#agentmode), which says what each
@@ -5590,7 +5594,7 @@ Display name shown by the default client UI.
 ##### onSessionEnd?
 
 ```ts
-optional onSessionEnd?: (ctx: SessionEndContext) => unknown;
+onSessionEnd?: (ctx: SessionEndContext) => unknown;
 ```
 
 Called each time a session stops — hang-up, disconnect or idle timeout —
@@ -5619,7 +5623,7 @@ at-least-once across a restart, so key the work it starts (see
 ##### outputGuardrails?
 
 ```ts
-optional outputGuardrails?: readonly AgentGuardrail[];
+outputGuardrails?: readonly AgentGuardrail[];
 ```
 
 Check what the AGENT is about to say, before any of it is spoken.
@@ -5658,7 +5662,7 @@ agent opts into rather than a hook every agent pays for.
 ##### promptContext?
 
 ```ts
-optional promptContext?: AgentPromptContext;
+promptContext?: AgentPromptContext;
 ```
 
 Context appended under the agent's instructions — the discovered
@@ -5673,7 +5677,7 @@ A workflow app refuses it: nothing there reads a prompt.
 ##### requiredEnv?
 
 ```ts
-optional requiredEnv?: readonly string[];
+requiredEnv?: readonly string[];
 ```
 
 Env var names this agent's code reads that nothing else declares. Deploys
@@ -5698,7 +5702,7 @@ tool context and reads them with `stepEnv` / `requireStepEnv` from
 ##### resetToolChoice?
 
 ```ts
-optional resetToolChoice?: boolean;
+resetToolChoice?: boolean;
 ```
 
 Put `toolChoice` back to `"auto"` after the FIRST step of a reply.
@@ -5733,7 +5737,7 @@ contributes no keys at all.
 ##### roster?
 
 ```ts
-optional roster?: Roster<string>;
+roster?: Roster<string>;
 ```
 
 The [SpeakerDef](#speakerdef)s the MODEL routes to: `handoff` puts a `speaks: true`
@@ -5748,7 +5752,7 @@ or `tools/delegate.ts` beside it is a collision. Host-only. See `sdk/roster.ts`.
 ##### routes?
 
 ```ts
-optional routes?: Record<string, RouteHandler>;
+routes?: Record<string, RouteHandler>;
 ```
 
 JSON endpoints served under `/api`, keyed `"<METHOD> <path>"`:
@@ -5770,7 +5774,7 @@ As open as the server itself — see this module's security note.
 ##### s2s?
 
 ```ts
-optional s2s?: S2sProvider;
+s2s?: S2sProvider;
 ```
 
 Pluggable S2S provider descriptor — the explicit opt-in to
@@ -5786,7 +5790,7 @@ pipeline triple.
 ##### sessionContext?
 
 ```ts
-optional sessionContext?: (ctx: SessionContextArgs) => 
+sessionContext?: (ctx: SessionContextArgs) => 
   | SessionContext
   | Promise<SessionContext | undefined>
   | undefined;
@@ -5833,7 +5837,7 @@ answering.
 ##### silence?
 
 ```ts
-optional silence?: SilenceTuning;
+silence?: SilenceTuning;
 ```
 
 Dead air and the silence nudge — see [SilenceTuning](#silencetuning).
@@ -5845,7 +5849,7 @@ Dead air and the silence nudge — see [SilenceTuning](#silencetuning).
 ##### startFailurePhrase?
 
 ```ts
-optional startFailurePhrase?: string;
+startFailurePhrase?: string;
 ```
 
 Phrase spoken when a provider fails to open, so a session that cannot
@@ -5865,7 +5869,7 @@ cannot hear you. Please hang up and call back."`
 ##### stt?
 
 ```ts
-optional stt?: SttProvider;
+stt?: SttProvider;
 ```
 
 Pluggable STT provider for pipeline mode. Unset (with no `s2s`), the
@@ -5880,7 +5884,7 @@ optional, and unset stages are filled from the all-AssemblyAI pipeline
 ##### sttPrompt?
 
 ```ts
-optional sttPrompt?: string;
+sttPrompt?: string;
 ```
 
 Bias prompt for transcription — use it to teach the transcriber the agent's
@@ -5905,7 +5909,7 @@ was ignoring the field without a warning.
 ##### syncState?
 
 ```ts
-optional syncState?: Readonly<Record<string, StateProjection<unknown>>>;
+syncState?: Readonly<Record<string, StateProjection<unknown>>>;
 ```
 
 The per-session state projected to the browser client, keyed by each
@@ -5983,7 +5987,7 @@ VALUE cannot usefully be inlined; read the constant.
 ##### telephony?
 
 ```ts
-optional telephony?: TelephonyAccess;
+telephony?: TelephonyAccess;
 ```
 
 Which phone carriers may open a media stream against this agent — and so
@@ -6016,7 +6020,7 @@ export default agent({ name: "Support", telephony: ["twilio"] });
 ##### temperature?
 
 ```ts
-optional temperature?: number;
+temperature?: number;
 ```
 
 Sampling temperature.
@@ -6033,7 +6037,7 @@ researcher subagent and the voice that relays what it found.
 ##### toolChoice?
 
 ```ts
-optional toolChoice?: ToolChoice;
+toolChoice?: ToolChoice;
 ```
 
 How the LLM selects tools each step.
@@ -6072,7 +6076,7 @@ no state type: a tool reaches session state through [sessionSlot](#sessionslot-1
 ##### tts?
 
 ```ts
-optional tts?: TtsProvider;
+tts?: TtsProvider;
 ```
 
 Pluggable TTS provider for pipeline mode. Unset (with no `s2s`), the
@@ -6086,7 +6090,7 @@ stage defaults to `assemblyAITts()`. A voice is this descriptor's option
 ##### turnTaking?
 
 ```ts
-optional turnTaking?: TurnTakingTuning;
+turnTaking?: TurnTakingTuning;
 ```
 
 When the caller's turn ends — see [TurnTakingTuning](#turntakingtuning).
@@ -6098,7 +6102,7 @@ When the caller's turn ends — see [TurnTakingTuning](#turntakingtuning).
 ##### usageLimits?
 
 ```ts
-optional usageLimits?: UsageLimits;
+usageLimits?: UsageLimits;
 ```
 
 Bound what one session may spend — see [UsageLimits](#usagelimits-3).
@@ -6118,7 +6122,7 @@ session emits nothing rather than spending a durable event per model step.
 ##### voicePresets?
 
 ```ts
-optional voicePresets?: readonly VoicePresetName[];
+voicePresets?: readonly VoicePresetName[];
 ```
 
 Opt-in prompt presets — named reliability behaviours, composed into the
@@ -6154,7 +6158,7 @@ prompt's shape.
 ##### workflows?
 
 ```ts
-optional workflows?: Readonly<Record<string, WorkflowDef>>;
+workflows?: Readonly<Record<string, WorkflowDef>>;
 ```
 
 Durable workflows this agent may start, keyed by workflow name.
@@ -6192,7 +6196,7 @@ what each can actually prevent.
 ##### inputGuardrails?
 
 ```ts
-optional inputGuardrails?: readonly AgentGuardrail[];
+inputGuardrails?: readonly AgentGuardrail[];
 ```
 
 Check what the CALLER said, before the turn is sent to the model.
@@ -6225,7 +6229,7 @@ check so both failures are survivable.
 ##### outputGuardrails?
 
 ```ts
-optional outputGuardrails?: readonly AgentGuardrail[];
+outputGuardrails?: readonly AgentGuardrail[];
 ```
 
 Check what the AGENT is about to say, before any of it is spoken.
@@ -6277,7 +6281,7 @@ wire, function half resolved per session) is this module's.
 ##### promptContext?
 
 ```ts
-optional promptContext?: AgentPromptContext;
+promptContext?: AgentPromptContext;
 ```
 
 Context appended under the agent's instructions — the discovered
@@ -6302,7 +6306,7 @@ The listing field group — see this module's header.
 ##### listing?
 
 ```ts
-optional listing?: string;
+listing?: string;
 ```
 
 What this agent IS, in one line, for whoever is reading a LIST of them.
@@ -6344,7 +6348,7 @@ and it spends on its PARENT's budget, which is where `usageLimits` lives.
 ##### maxOutputTokens?
 
 ```ts
-optional maxOutputTokens?: number;
+maxOutputTokens?: number;
 ```
 
 Cap on generated tokens per step, passed straight through to the provider.
@@ -6365,7 +6369,7 @@ provider stops emitting rather than wrapping up.
 ##### maxRetries?
 
 ```ts
-optional maxRetries?: number;
+maxRetries?: number;
 ```
 
 How many times a FAILED provider call is retried before the step is given
@@ -6393,7 +6397,7 @@ line do the work.
 ##### resetToolChoice?
 
 ```ts
-optional resetToolChoice?: boolean;
+resetToolChoice?: boolean;
 ```
 
 Put `toolChoice` back to `"auto"` after the FIRST step of a reply.
@@ -6424,7 +6428,7 @@ contributes no keys at all.
 ##### temperature?
 
 ```ts
-optional temperature?: number;
+temperature?: number;
 ```
 
 Sampling temperature.
@@ -6441,7 +6445,7 @@ researcher subagent and the voice that relays what it found.
 ##### usageLimits?
 
 ```ts
-optional usageLimits?: UsageLimits;
+usageLimits?: UsageLimits;
 ```
 
 Bound what one session may spend — see [UsageLimits](#usagelimits-3).
@@ -6471,7 +6475,7 @@ The observe-only half of an agent declaration — see this module's header.
 ##### events?
 
 ```ts
-optional events?: SessionEventHandlers;
+events?: SessionEventHandlers;
 ```
 
 Observe the session's own event stream — an audit log, per-turn metrics, or
@@ -6520,7 +6524,7 @@ of them was reachable from `agent.ts`.
 ##### syncState?
 
 ```ts
-optional syncState?: Readonly<Record<string, StateProjection<unknown>>>;
+syncState?: Readonly<Record<string, StateProjection<unknown>>>;
 ```
 
 The per-session state projected to the browser client, keyed by each
@@ -6572,7 +6576,7 @@ The `routes` field of an agent declaration — see this module's header.
 ##### routes?
 
 ```ts
-optional routes?: Record<string, RouteHandler>;
+routes?: Record<string, RouteHandler>;
 ```
 
 JSON endpoints served under `/api`, keyed `"<METHOD> <path>"`:
@@ -6662,7 +6666,7 @@ header.
 ##### onSessionEnd?
 
 ```ts
-optional onSessionEnd?: (ctx: SessionEndContext) => unknown;
+onSessionEnd?: (ctx: SessionEndContext) => unknown;
 ```
 
 Called each time a session stops — hang-up, disconnect or idle timeout —
@@ -6687,7 +6691,7 @@ at-least-once across a restart, so key the work it starts (see
 ##### sessionContext?
 
 ```ts
-optional sessionContext?: (ctx: SessionContextArgs) => 
+sessionContext?: (ctx: SessionContextArgs) => 
   | SessionContext
   | Promise<SessionContext | undefined>
   | undefined;
@@ -6750,7 +6754,7 @@ cost: **every name in the list is paid for on every model request**, and
 ##### voicePresets?
 
 ```ts
-optional voicePresets?: readonly VoicePresetName[];
+voicePresets?: readonly VoicePresetName[];
 ```
 
 Opt-in prompt presets — named reliability behaviours, composed into the
@@ -6824,7 +6828,7 @@ The agent-env variable holding the key, e.g. `"CALLS_API_KEY"`.
 ##### header?
 
 ```ts
-optional header?: string;
+header?: string;
 ```
 
 The request header the caller sends the key in, lower-case. Default
@@ -6845,7 +6849,7 @@ and self-hosted alone.
 ##### maxTurnSilenceMs?
 
 ```ts
-optional maxTurnSilenceMs?: number;
+maxTurnSilenceMs?: number;
 ```
 
 See [AssemblyAIPipelineOptions.minTurnSilenceMs](#minturnsilencems).
@@ -6853,7 +6857,7 @@ See [AssemblyAIPipelineOptions.minTurnSilenceMs](#minturnsilencems).
 ##### minTurnSilenceMs?
 
 ```ts
-optional minTurnSilenceMs?: number;
+minTurnSilenceMs?: number;
 ```
 
 End-of-turn window for the STT stage, in ms — the same two settings
@@ -6869,7 +6873,7 @@ finished utterance. Read `DEFAULT_MAX_TURN_SILENCE_MS` and
 ##### region?
 
 ```ts
-optional region?: "us" | "eu";
+region?: "us" | "eu";
 ```
 
 EU data residency. Applies to all three stages: STT, the LLM gateway, and
@@ -6883,7 +6887,7 @@ preset's descriptor including its region.
 ##### voice?
 
 ```ts
-optional voice?: AssemblyAITtsVoice;
+voice?: AssemblyAITtsVoice;
 ```
 
 TTS voice id, e.g. `"aai-jane"`, `"aai-michael"`, `"aai-alba"`. Defaults
@@ -6922,7 +6926,7 @@ entity-aware — it waits out a spelled-out value — and setting
 ##### apiKeyEnv?
 
 ```ts
-optional apiKeyEnv?: string;
+apiKeyEnv?: string;
 ```
 
 Env var holding this stage's credential, replacing the provider default.
@@ -6935,7 +6939,7 @@ Names a VARIABLE, not a key.
 ##### keyterms?
 
 ```ts
-optional keyterms?: readonly string[];
+keyterms?: readonly string[];
 ```
 
 Domain terms to bias transcription toward (`input.keyterms`) — product
@@ -6945,7 +6949,7 @@ mis-hear. Complements `sttPrompt`, which is prose rather than a term list.
 ##### languages?
 
 ```ts
-optional languages?: readonly string[];
+languages?: readonly string[];
 ```
 
 Language codes to bias transcription toward (`input.language_codes`).
@@ -6959,7 +6963,7 @@ toward a known subset while keeping code-switching.
 ##### voice?
 
 ```ts
-optional voice?: string;
+voice?: string;
 ```
 
 Voice for the agent's synthesized speech (`output.voice`). Unset uses the
@@ -7033,7 +7037,7 @@ When the run was created, as epoch ms — the list is in this order, oldest firs
 ##### detail?
 
 ```ts
-optional detail?: string;
+detail?: string;
 ```
 
 One line about it, when there is one: `options.detail`'s answer; else, for
@@ -7104,7 +7108,7 @@ Options for [clientRunsRoutes](#clientrunsroutes).
 ##### detail?
 
 ```ts
-optional detail?: (run: WorkflowRunSnapshot) => string | undefined;
+detail?: (run: WorkflowRunSnapshot) => string | undefined;
 ```
 
 The run's `detail`, when you have a better one — a completed call's own
@@ -7124,7 +7128,7 @@ summary of what happened, say. `undefined` falls back to the defaults
 ##### include?
 
 ```ts
-optional include?: (run: WorkflowRunSnapshot) => boolean;
+include?: (run: WorkflowRunSnapshot) => boolean;
 ```
 
 Whether to list this run at all, before the recent-window rule. Default:
@@ -7144,7 +7148,7 @@ an event judged not worth telling anyone about.
 ##### limit?
 
 ```ts
-optional limit?: number;
+limit?: number;
 ```
 
 Most runs read per request, newest first, before filtering. Default 100 (the ceiling).
@@ -7152,7 +7156,7 @@ Most runs read per request, newest first, before filtering. Default 100 (the cei
 ##### path?
 
 ```ts
-optional path?: string;
+path?: string;
 ```
 
 The routes' path, as an `agent({ routes })` key spells it: the list is
@@ -7161,7 +7165,7 @@ The routes' path, as an `agent({ routes })` key spells it: the list is
 ##### progressFor?
 
 ```ts
-optional progressFor?: (run: WorkflowRunSnapshot) => boolean;
+progressFor?: (run: WorkflowRunSnapshot) => boolean;
 ```
 
 Whether to read this RUNNING run's newest progress line
@@ -7182,7 +7186,7 @@ narrate. A line that cannot be read is simply not shown.
 ##### recentMs?
 
 ```ts
-optional recentMs?: number;
+recentMs?: number;
 ```
 
 A finished run is listed while it was created less than this long ago
@@ -7251,7 +7255,7 @@ Per-call options for [DelegateFn](#delegatefn).
 ##### context?
 
 ```ts
-optional context?: string;
+context?: string;
 ```
 
 Extra context appended after the subagent's own `systemPrompt` for this
@@ -7262,7 +7266,7 @@ conversation to make sense is one whose task was underspecified.
 ##### maxSteps?
 
 ```ts
-optional maxSteps?: number;
+maxSteps?: number;
 ```
 
 Override the subagent's step budget for this call.
@@ -7314,7 +7318,7 @@ reading a bad answer out loud.
 ##### complaint?
 
 ```ts
-optional complaint?: string;
+complaint?: string;
 ```
 
 The guardrail's last complaint. Present exactly when `accepted` is `false`
@@ -7746,7 +7750,7 @@ The machine's event union.
 ##### reset?
 
 ```ts
-optional reset?: true;
+reset?: true;
 ```
 
 Start the dialog over BEFORE the body runs — for a setup tool (`start_order`,
@@ -7764,7 +7768,7 @@ started over, which `when` says nothing about). The initial state's
 ##### send?
 
 ```ts
-optional send?: E;
+send?: E;
 ```
 
 The event to send once `execute` has succeeded — how the conversation moves
@@ -7783,7 +7787,7 @@ logged — the same for `sendFrom`.
 ##### sendFrom?
 
 ```ts
-optional sendFrom?: DialogSendFrom<R, E, K>;
+sendFrom?: DialogSendFrom<R, E, K>;
 ```
 
 The event to send, decided by the RESULT — for a tool whose outcome picks
@@ -7823,7 +7827,7 @@ that rule is the second argument, [DialogSendOptions](#dialogsendoptions).
 ##### when?
 
 ```ts
-optional when?: string | readonly string[];
+when?: string | readonly string[];
 ```
 
 The state(s) this tool may run in, as [DialogPosition.state](#state) spells
@@ -7923,7 +7927,7 @@ Options for [dialog](#dialog-3).
 ##### durable?
 
 ```ts
-optional durable?: boolean;
+durable?: boolean;
 ```
 
 Whether this dialog's position is stored durably. Defaults to `true` — see
@@ -7955,7 +7959,7 @@ Whether the machine has reached a final state.
 ##### instruction?
 
 ```ts
-readonly optional instruction?: string;
+readonly instruction?: string;
 ```
 
 The active state's `meta.instruction`, when it declares one — what the
@@ -7967,7 +7971,7 @@ wins over its parent's rather than being merged with it.
 ##### persona?
 
 ```ts
-readonly optional persona?: string;
+readonly persona?: string;
 ```
 
 The persona the active state pins, when it declares one — see
@@ -8103,7 +8107,7 @@ where full XState lives.
 ##### final?
 
 ```ts
-optional final?: true;
+final?: true;
 ```
 
 Whether reaching this state ENDS the dialog — XState's `type: "final"`.
@@ -8111,7 +8115,7 @@ Whether reaching this state ENDS the dialog — XState's `type: "final"`.
 ##### initial?
 
 ```ts
-optional initial?: string;
+initial?: string;
 ```
 
 For a state with `states`: which child it starts in.
@@ -8119,7 +8123,7 @@ For a state with `states`: which child it starts in.
 ##### instruction?
 
 ```ts
-optional instruction?: string;
+instruction?: string;
 ```
 
 What the agent is supposed to be doing here, in this state's own words.
@@ -8129,7 +8133,7 @@ is what a refusal quotes and what every gated tool's result carries.
 ##### interruption?
 
 ```ts
-optional interruption?: InterruptionTuning | "off";
+interruption?: InterruptionTuning | "off";
 ```
 
 How interruptible the agent is here — the same
@@ -8141,7 +8145,7 @@ the first word. See [InterruptionTuning](#interruptiontuning).
 ##### on?
 
 ```ts
-optional on?: Record<string, string>;
+on?: Record<string, string>;
 ```
 
 The transitions out of this state: event name to target state, exactly as
@@ -8158,7 +8162,7 @@ an author does not send `@speech.started` by hand, the runtime does.
 ##### onEnter?
 
 ```ts
-optional onEnter?: (ctx: SlotHolder) => void;
+onEnter?: (ctx: SlotHolder) => void;
 ```
 
 Run when the dialog ENTERS this state — by [Dialog.send](#send) or
@@ -8194,7 +8198,7 @@ machine's `meta`; the spec form only (a machine passes XState's own `entry`).
 ##### persona?
 
 ```ts
-optional persona?: string;
+persona?: string;
 ```
 
 The persona that speaks while the conversation is in this state, by name —
@@ -8206,7 +8210,7 @@ Checked against the roster by `agent()`.
 ##### states?
 
 ```ts
-optional states?: Record<string, DialogStateSpec>;
+states?: Record<string, DialogStateSpec>;
 ```
 
 Nested states, addressed as `parent.child` by `when` and by `matches`.
@@ -8214,7 +8218,7 @@ Nested states, addressed as `parent.child` by `when` and by `matches`.
 ##### temperature?
 
 ```ts
-optional temperature?: number;
+temperature?: number;
 ```
 
 The model's sampling temperature while this state is active.
@@ -8222,7 +8226,7 @@ The model's sampling temperature while this state is active.
 ##### timeout?
 
 ```ts
-optional timeout?: DialogTimeoutSpec;
+timeout?: DialogTimeoutSpec;
 ```
 
 How long the dialog may stay in this state, and what to send when it has
@@ -8237,7 +8241,7 @@ state (or one containing it) already handles, checked at declaration.
 ##### toolChoice?
 
 ```ts
-optional toolChoice?: ToolChoice;
+toolChoice?: ToolChoice;
 ```
 
 The model's tool-choice policy while this state is active.
@@ -8245,7 +8249,7 @@ The model's tool-choice policy while this state is active.
 ##### voice?
 
 ```ts
-optional voice?: string;
+voice?: string;
 ```
 
 The TTS voice for this phase of the call — a different voice for the
@@ -8356,7 +8360,8 @@ phrased by the model (it carries the state's own instruction) declares
 
 #### Extends
 
-- `Omit`\<[`ToolDef`](#tooldef)\<`P`, `R`\>, `"execute"`\>.[`DialogGate`](#dialoggate)\<`R`, `E`, `K`\>
+- `Omit`\<[`ToolDef`](#tooldef)\<`P`, `R`\>, `"execute"`\>
+- [`DialogGate`](#dialoggate)\<`R`, `E`, `K`\>
 
 #### Type Parameters
 
@@ -8434,14 +8439,12 @@ Human-readable description shown to the LLM.
 
 ###### Inherited from
 
-```ts
-Omit.description
-```
+`Omit.description`
 
 ##### effect?
 
 ```ts
-optional effect?: ToolEffect;
+effect?: ToolEffect;
 ```
 
 What the tool does to the world. `"write"` declares something that changes
@@ -8480,14 +8483,12 @@ export default tool({
 
 ###### Inherited from
 
-```ts
-Omit.effect
-```
+`Omit.effect`
 
 ##### inputSchema?
 
 ```ts
-optional inputSchema?: P;
+inputSchema?: P;
 ```
 
 Schema for the tool's input, shown to the LLM and used to validate each
@@ -8501,14 +8502,12 @@ absent key.
 
 ###### Inherited from
 
-```ts
-Omit.inputSchema
-```
+`Omit.inputSchema`
 
 ##### messages?
 
 ```ts
-optional messages?: ToolMessagesInput;
+messages?: ToolMessagesInput;
 ```
 
 What the agent SAYS while this tool runs, and what it says when it lands.
@@ -8557,14 +8556,12 @@ export default tool({
 
 ###### Inherited from
 
-```ts
-Omit.messages
-```
+`Omit.messages`
 
 ##### onError?
 
 ```ts
-optional onError?: ToolErrorHandler;
+onError?: ToolErrorHandler;
 ```
 
 What to do when `execute` throws — and, by omission, the SDK's default.
@@ -8622,14 +8619,12 @@ export default tool({
 
 ###### Inherited from
 
-```ts
-Omit.onError
-```
+`Omit.onError`
 
 ##### reset?
 
 ```ts
-optional reset?: true;
+reset?: true;
 ```
 
 Start the dialog over BEFORE the body runs — for a setup tool (`start_order`,
@@ -8651,7 +8646,7 @@ started over, which `when` says nothing about). The initial state's
 ##### send?
 
 ```ts
-optional send?: E;
+send?: E;
 ```
 
 The event to send once `execute` has succeeded — how the conversation moves
@@ -8674,7 +8669,7 @@ logged — the same for `sendFrom`.
 ##### sendFrom?
 
 ```ts
-optional sendFrom?: DialogSendFrom<R, E, K>;
+sendFrom?: DialogSendFrom<R, E, K>;
 ```
 
 The event to send, decided by the RESULT — for a tool whose outcome picks
@@ -8718,7 +8713,7 @@ that rule is the second argument, [DialogSendOptions](#dialogsendoptions).
 ##### ui?
 
 ```ts
-optional ui?: ToolUi;
+ui?: ToolUi;
 ```
 
 How a page displays this tool's calls — see [ToolUi](#toolui). Carried on the
@@ -8728,14 +8723,12 @@ and on the platform.
 
 ###### Inherited from
 
-```ts
-Omit.ui
-```
+`Omit.ui`
 
 ##### when?
 
 ```ts
-optional when?: string | readonly string[];
+when?: string | readonly string[];
 ```
 
 The state(s) this tool may run in, as [DialogPosition.state](#state) spells
@@ -8799,7 +8792,7 @@ Whether the machine has reached a final state.
 ##### instruction?
 
 ```ts
-readonly optional instruction?: string;
+readonly instruction?: string;
 ```
 
 The active state's `meta.instruction`, when it declares one — what the
@@ -8815,7 +8808,7 @@ wins over its parent's rather than being merged with it.
 ##### persona?
 
 ```ts
-readonly optional persona?: string;
+readonly persona?: string;
 ```
 
 The persona the active state pins, when it declares one — see
@@ -8864,7 +8857,7 @@ through `structuredClone` for a `durable` session.
 ##### interruption?
 
 ```ts
-readonly optional interruption?: InterruptionTuning | "off";
+readonly interruption?: InterruptionTuning | "off";
 ```
 
 How interruptible the agent is here — the agent's own
@@ -8874,7 +8867,7 @@ while this state is active (`"off"`: nothing cuts the agent off).
 ##### temperature?
 
 ```ts
-readonly optional temperature?: number;
+readonly temperature?: number;
 ```
 
 The model's sampling temperature while this state is active.
@@ -8882,7 +8875,7 @@ The model's sampling temperature while this state is active.
 ##### toolChoice?
 
 ```ts
-readonly optional toolChoice?: ToolChoice;
+readonly toolChoice?: ToolChoice;
 ```
 
 The model's tool-choice policy while this state is active.
@@ -8890,7 +8883,7 @@ The model's tool-choice policy while this state is active.
 ##### voice?
 
 ```ts
-readonly optional voice?: string;
+readonly voice?: string;
 ```
 
 The TTS voice for this phase of the call.
@@ -8908,7 +8901,7 @@ Per-call options for [Roster.handoff](#handoff-1).
 ##### note?
 
 ```ts
-optional note?: string;
+note?: string;
 ```
 
 What the next speaker should know that the transcript does not say — "the
@@ -8953,7 +8946,7 @@ What the MODEL should do next — its prompt section has already changed.
 ##### note?
 
 ```ts
-readonly optional note?: string;
+readonly note?: string;
 ```
 
 The note that travelled with it, when one did.
@@ -8988,7 +8981,7 @@ may override, field by field, while they are active.
 ##### backoffMs?
 
 ```ts
-optional backoffMs?: number;
+backoffMs?: number;
 ```
 
 How long agent audio stays blocked after a real interruption, in ms
@@ -9003,7 +8996,7 @@ are one deadline, `max(floor, backoff)`.
 ##### continuationWindowMs?
 
 ```ts
-optional continuationWindowMs?: number;
+continuationWindowMs?: number;
 ```
 
 When the caller starts speaking again within this many ms of a committed
@@ -9020,7 +9013,7 @@ half the sentence first. `0` disables.
 ##### minDurationMs?
 
 ```ts
-optional minDurationMs?: number;
+minDurationMs?: number;
 ```
 
 Minimum sustained speech (ms since the utterance's first interim
@@ -9035,7 +9028,7 @@ duration gate beside [minWords](#minwords), mirroring LiveKit's
 ##### minWords?
 
 ```ts
-optional minWords?: number;
+minWords?: number;
 ```
 
 Minimum words in an interim transcript before user speech barges in on
@@ -9050,7 +9043,7 @@ cough or an echo from doing so.
 ##### resumeFalseInterruption?
 
 ```ts
-optional resumeFalseInterruption?: boolean;
+resumeFalseInterruption?: boolean;
 ```
 
 Resume the agent's reply when a barge-in aborts it and no user turn ever
@@ -9272,7 +9265,7 @@ Options for [createMetricsCollector](#createmetricscollector).
 ##### maxSamples?
 
 ```ts
-optional maxSamples?: number;
+maxSamples?: number;
 ```
 
 How many recent samples per measurement the percentiles are computed
@@ -9306,7 +9299,7 @@ The reply was cut short.
 ##### latencyMs?
 
 ```ts
-optional latencyMs?: number;
+latencyMs?: number;
 ```
 
 From the caller's committed turn to the reply's first audio.
@@ -9314,7 +9307,7 @@ From the caller's committed turn to the reply's first audio.
 ##### llm?
 
 ```ts
-optional llm?: {
+llm?: {
   durationMs: number;
   inputTokens?: number;
   outputTokens?: number;
@@ -9332,13 +9325,13 @@ durationMs: number;
 ###### inputTokens?
 
 ```ts
-optional inputTokens?: number;
+inputTokens?: number;
 ```
 
 ###### outputTokens?
 
 ```ts
-optional outputTokens?: number;
+outputTokens?: number;
 ```
 
 ###### steps
@@ -9350,13 +9343,13 @@ steps: number;
 ###### ttftMs?
 
 ```ts
-optional ttftMs?: number;
+ttftMs?: number;
 ```
 
 ##### stt?
 
 ```ts
-optional stt?: {
+stt?: {
   endpointingMs?: number;
 };
 ```
@@ -9364,13 +9357,13 @@ optional stt?: {
 ###### endpointingMs?
 
 ```ts
-optional endpointingMs?: number;
+endpointingMs?: number;
 ```
 
 ##### tts?
 
 ```ts
-optional tts?: {
+tts?: {
   characters: number;
   ttfbMs?: number;
 };
@@ -9385,7 +9378,7 @@ characters: number;
 ###### ttfbMs?
 
 ```ts
-optional ttfbMs?: number;
+ttfbMs?: number;
 ```
 
 ***
@@ -9410,7 +9403,7 @@ Of those, how many were cut short.
 ##### latencyMs?
 
 ```ts
-optional latencyMs?: MetricStat;
+latencyMs?: MetricStat;
 ```
 
 Committed caller turn → first reply audio.
@@ -9418,7 +9411,7 @@ Committed caller turn → first reply audio.
 ##### llmDurationMs?
 
 ```ts
-optional llmDurationMs?: MetricStat;
+llmDurationMs?: MetricStat;
 ```
 
 Request → the stream settling.
@@ -9446,7 +9439,7 @@ llmSteps: number;
 ##### llmTtftMs?
 
 ```ts
-optional llmTtftMs?: MetricStat;
+llmTtftMs?: MetricStat;
 ```
 
 Request → the model's first content part.
@@ -9462,7 +9455,7 @@ Replies collected.
 ##### sttEndpointingMs?
 
 ```ts
-optional sttEndpointingMs?: MetricStat;
+sttEndpointingMs?: MetricStat;
 ```
 
 Last partial with words → committed final.
@@ -9476,7 +9469,7 @@ ttsCharacters: number;
 ##### ttsTtfbMs?
 
 ```ts
-optional ttsTtfbMs?: MetricStat;
+ttsTtfbMs?: MetricStat;
 ```
 
 First text into TTS → its first audio.
@@ -9546,7 +9539,7 @@ Options for [mintCode](#mintcode).
 ##### length?
 
 ```ts
-optional length?: number;
+length?: number;
 ```
 
 The suffix length. Four characters over a 31-symbol alphabet is about
@@ -9556,7 +9549,7 @@ collides rarely and re-draws cheaply.
 ##### random?
 
 ```ts
-optional random?: () => number;
+random?: () => number;
 ```
 
 The randomness source, `[0, 1)`. Defaults to `Math.random`; pass
@@ -9570,7 +9563,7 @@ value instead of a fresh one on every run.
 ##### taken?
 
 ```ts
-optional taken?: ReadonlySet<string>;
+taken?: ReadonlySet<string>;
 ```
 
 Codes already issued. A generated code that collides is discarded and
@@ -9605,7 +9598,7 @@ mode, so it may set `temperature` and `maxOutputTokens` — but not
 ##### maxOutputTokens?
 
 ```ts
-optional maxOutputTokens?: number;
+maxOutputTokens?: number;
 ```
 
 Cap on generated tokens per step, passed straight through to the provider.
@@ -9622,7 +9615,7 @@ provider stops emitting rather than wrapping up.
 ##### maxRetries?
 
 ```ts
-optional maxRetries?: number;
+maxRetries?: number;
 ```
 
 How many times a FAILED provider call is retried before the step is given
@@ -9646,7 +9639,7 @@ line do the work.
 ##### temperature?
 
 ```ts
-optional temperature?: number;
+temperature?: number;
 ```
 
 Sampling temperature.
@@ -9675,7 +9668,7 @@ conversation back instead of going silent. Pipeline-only, like
 ##### errorPhrase?
 
 ```ts
-optional errorPhrase?: string;
+errorPhrase?: string;
 ```
 
 Phrase spoken when the turn's LLM stream fails — a failed turn produces no
@@ -9689,7 +9682,7 @@ again?"` (`DEFAULT_ERROR_PHRASE`)
 ##### startFailurePhrase?
 
 ```ts
-optional startFailurePhrase?: string;
+startFailurePhrase?: string;
 ```
 
 Phrase spoken when a provider fails to open, so a session that cannot
@@ -9731,7 +9724,7 @@ export default agent({
 ##### interruption?
 
 ```ts
-optional interruption?: InterruptionTuning | "off";
+interruption?: InterruptionTuning | "off";
 ```
 
 When the caller may cut the agent off — see [InterruptionTuning](#interruptiontuning);
@@ -9740,7 +9733,7 @@ When the caller may cut the agent off — see [InterruptionTuning](#interruption
 ##### silence?
 
 ```ts
-optional silence?: SilenceTuning;
+silence?: SilenceTuning;
 ```
 
 Dead air and the silence nudge — see [SilenceTuning](#silencetuning).
@@ -9748,7 +9741,7 @@ Dead air and the silence nudge — see [SilenceTuning](#silencetuning).
 ##### turnTaking?
 
 ```ts
-optional turnTaking?: TurnTakingTuning;
+turnTaking?: TurnTakingTuning;
 ```
 
 When the caller's turn ends — see [TurnTakingTuning](#turntakingtuning).
@@ -9823,7 +9816,7 @@ Options for one [Procedure.run](#run).
 ##### signal?
 
 ```ts
-optional signal?: AbortSignal;
+signal?: AbortSignal;
 ```
 
 Abort the run — pass `ctx.signal` and a barge-in stops the procedure.
@@ -9885,7 +9878,7 @@ briefly.
 ##### apiKeyEnv?
 
 ```ts
-optional apiKeyEnv?: string;
+apiKeyEnv?: string;
 ```
 
 Env var holding this stage's credential, replacing the provider default.
@@ -9942,7 +9935,7 @@ Options for [resolveOne](#resolveone).
 ##### code?
 
 ```ts
-optional code?: (candidate: T) => string;
+code?: (candidate: T) => string;
 ```
 
 The candidate's CODE, if it has one — an order number, a policy number, a
@@ -9994,7 +9987,7 @@ failure lists, so it has to be enough to choose between them out loud.
 ##### label?
 
 ```ts
-optional label?: string;
+label?: string;
 ```
 
 What the candidates are called, for the failure sentences. Defaults to
@@ -10003,7 +9996,7 @@ What the candidates are called, for the failure sentences. Defaults to
 ##### match?
 
 ```ts
-optional match?: (candidate: T) => string;
+match?: (candidate: T) => string;
 ```
 
 The candidate's own text, for the WORD-OVERLAP scorer this module ships —
@@ -10045,7 +10038,7 @@ so a domain scorer can break a tie the words leave.
 ##### score?
 
 ```ts
-optional score?: (candidate: T, text: string) => number;
+score?: (candidate: T, text: string) => number;
 ```
 
 How well a candidate matches the utterance — higher wins, `0` means no
@@ -10113,7 +10106,7 @@ name: string;
 ##### result?
 
 ```ts
-optional result?: string;
+result?: string;
 ```
 
 ##### status
@@ -10392,7 +10385,7 @@ What [route](#route) takes.
 ##### body?
 
 ```ts
-optional body?: S;
+body?: S;
 ```
 
 A Standard Schema the JSON body must satisfy; the handler gets its output.
@@ -10423,7 +10416,7 @@ The handler, with what the checks above guarantee typed in.
 ##### requireClient?
 
 ```ts
-optional requireClient?: Client;
+requireClient?: Client;
 ```
 
 `true`: a request without a well-formed `?client=` is a 400.
@@ -10457,7 +10450,7 @@ is not JSON is refused with a 400 before the handler runs.
 ##### clientId?
 
 ```ts
-optional clientId?: string;
+clientId?: string;
 ```
 
 The `?client=` the request named, when it is a well-formed client id — the
@@ -10511,7 +10504,7 @@ The query string, first value per key. `?client=` is in it too.
 ##### rawBody?
 
 ```ts
-optional rawBody?: string;
+rawBody?: string;
 ```
 
 The request body exactly as received, as UTF-8 text — present whenever
@@ -10543,7 +10536,7 @@ Sent as JSON; `undefined` sends no body at all (a 204, say).
 ##### headers?
 
 ```ts
-readonly optional headers?: Readonly<Record<string, string>>;
+readonly headers?: Readonly<Record<string, string>>;
 ```
 
 Extra response headers, when the route set any (`routeResponse`'s `headers`).
@@ -10569,7 +10562,7 @@ The optional half of [routeResponse](#routeresponse-1).
 ##### headers?
 
 ```ts
-optional headers?: Readonly<Record<string, string>>;
+headers?: Readonly<Record<string, string>>;
 ```
 
 Response headers to send beside the JSON body — a `Location` for a 201, a
@@ -10589,7 +10582,7 @@ What [AgentSessionLifecycle.sessionContext](#sessioncontext-2) is called with.
 ##### call?
 
 ```ts
-optional call?: SessionCall;
+call?: SessionCall;
 ```
 
 The phone call, for a session that arrived on `WS /phone`: the carrier, its
@@ -10601,7 +10594,7 @@ when it is not one. The same object `sessionCall(ctx)` reads.
 ##### clientId?
 
 ```ts
-optional clientId?: string;
+clientId?: string;
 ```
 
 The client the socket named with `?client=`, when it named one — the key
@@ -10647,7 +10640,7 @@ What [AgentSessionLifecycle.onSessionEnd](#onsessionend-2) is called with.
 ##### call?
 
 ```ts
-optional call?: SessionCall;
+call?: SessionCall;
 ```
 
 The phone call it was, for a `WS /phone` session — see [SessionContextArgs.call](#call).
@@ -10655,7 +10648,7 @@ The phone call it was, for a `WS /phone` session — see [SessionContextArgs.cal
 ##### clientId?
 
 ```ts
-optional clientId?: string;
+clientId?: string;
 ```
 
 The client it belonged to (`?client=`), when it named one.
@@ -10745,7 +10738,7 @@ misspelled name, where the `Extract` silently resolves to `never`.
 ##### agentTranscript.committed
 
 ```ts
-agentTranscript.committed: {
+"agentTranscript.committed": {
   meta: SessionEventMeta;
   recorded?: false;
   recovery?: AgentTranscriptRecovery;
@@ -10767,13 +10760,13 @@ meta: SessionEventMeta;
 ###### recorded?
 
 ```ts
-optional recorded?: false;
+recorded?: false;
 ```
 
 ###### recovery?
 
 ```ts
-optional recovery?: AgentTranscriptRecovery;
+recovery?: AgentTranscriptRecovery;
 ```
 
 ###### text
@@ -10791,7 +10784,7 @@ type: "agentTranscript.committed";
 ##### agentTranscript.updated
 
 ```ts
-agentTranscript.updated: {
+"agentTranscript.updated": {
   meta: SessionEventMeta;
   text: string;
   type: "agentTranscript.updated";
@@ -10822,7 +10815,7 @@ type: "agentTranscript.updated";
 ##### audio.completed
 
 ```ts
-audio.completed: {
+"audio.completed": {
   meta: SessionEventMeta;
   type: "audio.completed";
 };
@@ -10845,7 +10838,7 @@ type: "audio.completed";
 ##### custom.emitted
 
 ```ts
-custom.emitted: {
+"custom.emitted": {
   data: unknown;
   event: string;
   meta: SessionEventMeta;
@@ -10882,7 +10875,7 @@ type: "custom.emitted";
 ##### error.reported
 
 ```ts
-error.reported: {
+"error.reported": {
   code: SessionErrorCode;
   fatal: boolean;
   message: string;
@@ -10926,7 +10919,7 @@ type: "error.reported";
 ##### guardrail.blocked
 
 ```ts
-guardrail.blocked: {
+"guardrail.blocked": {
   direction:   | string & {
    }
      | "input"
@@ -10970,7 +10963,7 @@ type: "guardrail.blocked";
 ##### history.restored
 
 ```ts
-history.restored: {
+"history.restored": {
   messages: {
      content: string;
      role: "user" | "assistant";
@@ -11013,7 +11006,7 @@ type: "history.restored";
 ##### metrics.collected
 
 ```ts
-metrics.collected: {
+"metrics.collected": {
   interrupted: boolean;
   latencyMs?: number;
   llm?: {
@@ -11048,7 +11041,7 @@ The reply was cut short; its stages are still reported.
 ###### latencyMs?
 
 ```ts
-optional latencyMs?: number;
+latencyMs?: number;
 ```
 
 From the caller's committed turn to the reply's first audio.
@@ -11097,7 +11090,7 @@ type: "metrics.collected";
 ##### provider.failedOver
 
 ```ts
-provider.failedOver: {
+"provider.failedOver": {
   from: string;
   meta: SessionEventMeta;
   reason: string;
@@ -11157,7 +11150,7 @@ type: "provider.failedOver";
 ##### reply.cancelled
 
 ```ts
-reply.cancelled: {
+"reply.cancelled": {
   meta: SessionEventMeta;
   type: "reply.cancelled";
 };
@@ -11180,7 +11173,7 @@ type: "reply.cancelled";
 ##### reply.completed
 
 ```ts
-reply.completed: {
+"reply.completed": {
   meta: SessionEventMeta;
   type: "reply.completed";
 };
@@ -11203,7 +11196,7 @@ type: "reply.completed";
 ##### session.configured
 
 ```ts
-session.configured: {
+"session.configured": {
   audioFormat: string;
   meta: SessionEventMeta;
   sampleRate: number;
@@ -11257,7 +11250,7 @@ type: "session.configured";
 ##### session.reset
 
 ```ts
-session.reset: {
+"session.reset": {
   meta: SessionEventMeta;
   type: "session.reset";
 };
@@ -11280,7 +11273,7 @@ type: "session.reset";
 ##### session.timedOut
 
 ```ts
-session.timedOut: {
+"session.timedOut": {
   meta: SessionEventMeta;
   type: "session.timedOut";
 };
@@ -11303,7 +11296,7 @@ type: "session.timedOut";
 ##### speech.started
 
 ```ts
-speech.started: {
+"speech.started": {
   meta: SessionEventMeta;
   type: "speech.started";
 };
@@ -11326,7 +11319,7 @@ type: "speech.started";
 ##### speech.stopped
 
 ```ts
-speech.stopped: {
+"speech.stopped": {
   meta: SessionEventMeta;
   type: "speech.stopped";
 };
@@ -11347,7 +11340,7 @@ type: "speech.stopped";
 ##### state.updated
 
 ```ts
-state.updated: {
+"state.updated": {
   meta: SessionEventMeta;
   state: Record<string, unknown>;
   type: "state.updated";
@@ -11377,7 +11370,7 @@ type: "state.updated";
 ##### tool.called
 
 ```ts
-tool.called: {
+"tool.called": {
   args: Record<string, unknown>;
   meta: SessionEventMeta;
   toolCallId: string;
@@ -11419,7 +11412,7 @@ type: "tool.called";
 ##### tool.completed
 
 ```ts
-tool.completed: {
+"tool.completed": {
   meta: SessionEventMeta;
   result: string;
   toolCallId: string;
@@ -11454,7 +11447,7 @@ type: "tool.completed";
 ##### usage.updated
 
 ```ts
-usage.updated: {
+"usage.updated": {
   inputTokens: number;
   meta: SessionEventMeta;
   outputTokens: number;
@@ -11505,7 +11498,7 @@ type: "usage.updated";
 ##### userTranscript.committed
 
 ```ts
-userTranscript.committed: {
+"userTranscript.committed": {
   meta: SessionEventMeta;
   text: string;
   type: "userTranscript.committed";
@@ -11535,7 +11528,7 @@ type: "userTranscript.committed";
 ##### userTranscript.updated
 
 ```ts
-userTranscript.updated: {
+"userTranscript.updated": {
   eotConfidence?: number;
   meta: SessionEventMeta;
   text: string;
@@ -11548,7 +11541,7 @@ Interim user transcript — live captions while the user is still speaking.
 ###### eotConfidence?
 
 ```ts
-optional eotConfidence?: number;
+eotConfidence?: number;
 ```
 
 The STT service's confidence, 0..1, that the user's turn has ENDED as of
@@ -11575,7 +11568,7 @@ type: "userTranscript.updated";
 ##### userTurn.exceeded
 
 ```ts
-userTurn.exceeded: {
+"userTurn.exceeded": {
   durationMs: number;
   limit:   | string & {
    }
@@ -12263,7 +12256,7 @@ updateTool<P extends ToolInputSchema | undefined = ToolInputSchema, R = unknown,
 ##### caps?
 
 ```ts
-readonly optional caps?: Readonly<Partial<Record<string, number>>>;
+readonly caps?: Readonly<Partial<Record<string, number>>>;
 ```
 
 The caps the slot DECLARED ([SessionSlotOptions.caps](#caps-1)), when it
@@ -12284,7 +12277,7 @@ declared otherwise — see [SessionSlotOptions.durable](#durable-2).
 ##### empty?
 
 ```ts
-readonly optional empty?: () => T;
+readonly empty?: () => T;
 ```
 
 The seeded slot's blank ([SessionSlotOptions.empty](#empty-1)), when declared.
@@ -12366,7 +12359,7 @@ What [SessionSlotOptions.view](#view) projects to, inferred from
 ##### after?
 
 ```ts
-optional after?: (draft: T) => After & RejectThenable<After>;
+after?: ((draft: T) => After) & RejectThenable<After>;
 ```
 
 Invariant restoration, run on the value at the end of every successful
@@ -12406,7 +12399,7 @@ the hook and defaults to `void`, so a caller never writes it.
 ##### caps?
 
 ```ts
-optional caps?: SlotCaps<T>;
+caps?: SlotCaps<T>;
 ```
 
 Growth caps on the slot's top-level arrays, enforced by the SLOT on every
@@ -12452,7 +12445,7 @@ export const deskSlot = sessionSlot(
 ##### durable?
 
 ```ts
-optional durable?: boolean;
+durable?: boolean;
 ```
 
 Whether this slot's value is STORED. Defaults to `true`.
@@ -12472,7 +12465,7 @@ store a copy of it.
 ##### empty?
 
 ```ts
-optional empty?: () => T;
+empty?: () => T;
 ```
 
 What [SessionSlot.projected](#projected) projects for a session that has not
@@ -12491,7 +12484,7 @@ and `caps` like any stored value.
 ##### sync?
 
 ```ts
-optional sync?: boolean;
+sync?: boolean;
 ```
 
 Register [SessionSlot.projected](#projected) with `agent()`, which collects
@@ -12510,7 +12503,7 @@ build loads afterwards.
 ##### view?
 
 ```ts
-optional view?: (value: DeepReadonly<T>) => V;
+view?: (value: DeepReadonly<T>) => V;
 ```
 
 What this slot shows the BROWSER — declared here so it is written once and
@@ -12657,7 +12650,7 @@ assistant proactively takes a turn. Nudges are capped at
 ##### prompt?
 
 ```ts
-optional prompt?: string;
+prompt?: string;
 ```
 
 Instruction injected as a synthetic user turn when [afterMs](#afterms-2)
@@ -12683,7 +12676,7 @@ What the agent does about silence — its own, and the caller's.
 ##### deadAirCoverMs?
 
 ```ts
-optional deadAirCoverMs?: number;
+deadAirCoverMs?: number;
 ```
 
 How long a turn may send nothing to the caller before the transport speaks
@@ -12698,7 +12691,7 @@ wording is internal and purely declarative — see `DEAD_AIR_COVER_PHRASES`.
 ##### nudge?
 
 ```ts
-optional nudge?: SilenceNudge;
+nudge?: SilenceNudge;
 ```
 
 Take a turn after the CALLER has been silent this long — see
@@ -12770,7 +12763,7 @@ The dialog this tool is gated on.
 ##### reset?
 
 ```ts
-optional reset?: true;
+reset?: true;
 ```
 
 Start the dialog over BEFORE the body runs — for a setup tool (`start_order`,
@@ -12792,7 +12785,7 @@ started over, which `when` says nothing about). The initial state's
 ##### send?
 
 ```ts
-optional send?: NoInfer<E>;
+send?: NoInfer<E>;
 ```
 
 The event to send once `execute` has succeeded — how the conversation moves
@@ -12815,7 +12808,7 @@ logged — the same for `sendFrom`.
 ##### sendFrom?
 
 ```ts
-optional sendFrom?: DialogSendFrom<Awaited<R>, NoInfer<E> & {
+sendFrom?: DialogSendFrom<Awaited<R>, NoInfer<E> & {
   type: EventNameOf<NoInfer<E>>;
 }, K>;
 ```
@@ -12844,7 +12837,7 @@ itself, so a payload an event declares is still required and
 ##### when?
 
 ```ts
-optional when?: string | readonly string[];
+when?: string | readonly string[];
 ```
 
 The state(s) this tool may run in, as [DialogPosition.state](#state) spells
@@ -13006,14 +12999,12 @@ Human-readable description shown to the LLM.
 
 ###### Inherited from
 
-```ts
-Omit.description
-```
+`Omit.description`
 
 ##### effect?
 
 ```ts
-optional effect?: ToolEffect;
+effect?: ToolEffect;
 ```
 
 What the tool does to the world. `"write"` declares something that changes
@@ -13052,14 +13043,12 @@ export default tool({
 
 ###### Inherited from
 
-```ts
-Omit.effect
-```
+`Omit.effect`
 
 ##### inputSchema?
 
 ```ts
-optional inputSchema?: P;
+inputSchema?: P;
 ```
 
 Schema for the tool's input, shown to the LLM and used to validate each
@@ -13073,14 +13062,12 @@ absent key.
 
 ###### Inherited from
 
-```ts
-Omit.inputSchema
-```
+`Omit.inputSchema`
 
 ##### messages?
 
 ```ts
-optional messages?: ToolMessagesInput;
+messages?: ToolMessagesInput;
 ```
 
 What the agent SAYS while this tool runs, and what it says when it lands.
@@ -13129,14 +13116,12 @@ export default tool({
 
 ###### Inherited from
 
-```ts
-Omit.messages
-```
+`Omit.messages`
 
 ##### onError?
 
 ```ts
-optional onError?: ToolErrorHandler;
+onError?: ToolErrorHandler;
 ```
 
 What to do when `execute` throws — and, by omission, the SDK's default.
@@ -13194,14 +13179,12 @@ export default tool({
 
 ###### Inherited from
 
-```ts
-Omit.onError
-```
+`Omit.onError`
 
 ##### report?
 
 ```ts
-optional report?: (stored: DeepReadonly<T>, partial: NoInfer<Exclude<R, ToolFailure>>) => R2;
+report?: (stored: DeepReadonly<T>, partial: NoInfer<Exclude<R, ToolFailure>>) => R2;
 ```
 
 Complete the body's result from the value ACTUALLY STORED — after the
@@ -13241,14 +13224,12 @@ unchanged: a failure has no partial result to complete.
 
 ###### Inherited from
 
-```ts
-Omit.report
-```
+`Omit.report`
 
 ##### require?
 
 ```ts
-optional require?: (value: DeepReadonly<T>, args: InferSchemaOutput<P>) => ToolFailure | undefined;
+require?: (value: DeepReadonly<T>, args: InferSchemaOutput<P>) => ToolFailure | undefined;
 ```
 
 A precondition on the FROZEN value, checked before the body — and before
@@ -13280,14 +13261,12 @@ change during the await is caught.
 
 ###### Inherited from
 
-```ts
-Omit.require
-```
+`Omit.require`
 
 ##### ui?
 
 ```ts
-optional ui?: ToolUi;
+ui?: ToolUi;
 ```
 
 How a page displays this tool's calls — see [ToolUi](#toolui). Carried on the
@@ -13297,9 +13276,7 @@ and on the platform.
 
 ###### Inherited from
 
-```ts
-Omit.ui
-```
+`Omit.ui`
 
 ***
 
@@ -13399,14 +13376,12 @@ Human-readable description shown to the LLM.
 
 ###### Inherited from
 
-```ts
-Omit.description
-```
+`Omit.description`
 
 ##### effect?
 
 ```ts
-optional effect?: ToolEffect;
+effect?: ToolEffect;
 ```
 
 What the tool does to the world. `"write"` declares something that changes
@@ -13445,14 +13420,12 @@ export default tool({
 
 ###### Inherited from
 
-```ts
-Omit.effect
-```
+`Omit.effect`
 
 ##### inputSchema?
 
 ```ts
-optional inputSchema?: P;
+inputSchema?: P;
 ```
 
 Schema for the tool's input, shown to the LLM and used to validate each
@@ -13466,14 +13439,12 @@ absent key.
 
 ###### Inherited from
 
-```ts
-Omit.inputSchema
-```
+`Omit.inputSchema`
 
 ##### messages?
 
 ```ts
-optional messages?: ToolMessagesInput;
+messages?: ToolMessagesInput;
 ```
 
 What the agent SAYS while this tool runs, and what it says when it lands.
@@ -13522,14 +13493,12 @@ export default tool({
 
 ###### Inherited from
 
-```ts
-Omit.messages
-```
+`Omit.messages`
 
 ##### onError?
 
 ```ts
-optional onError?: ToolErrorHandler;
+onError?: ToolErrorHandler;
 ```
 
 What to do when `execute` throws — and, by omission, the SDK's default.
@@ -13587,14 +13556,12 @@ export default tool({
 
 ###### Inherited from
 
-```ts
-Omit.onError
-```
+`Omit.onError`
 
 ##### require?
 
 ```ts
-optional require?: (value: DeepReadonly<V>, args: InferSchemaOutput<P>) => ToolFailure | undefined;
+require?: (value: DeepReadonly<V>, args: InferSchemaOutput<P>) => ToolFailure | undefined;
 ```
 
 A precondition on the FROZEN value, checked before the body — and before
@@ -13627,7 +13594,7 @@ change during the await is caught.
 ##### ui?
 
 ```ts
-optional ui?: ToolUi;
+ui?: ToolUi;
 ```
 
 How a page displays this tool's calls — see [ToolUi](#toolui). Carried on the
@@ -13637,9 +13604,7 @@ and on the platform.
 
 ###### Inherited from
 
-```ts
-Omit.ui
-```
+`Omit.ui`
 
 ***
 
@@ -13723,7 +13688,7 @@ The await, handed the frozen value; a [ToolFailure](#toolfailure) ends the trans
 ##### require?
 
 ```ts
-optional require?: (value: DeepReadonly<T>) => ToolFailure | undefined;
+require?: (value: DeepReadonly<T>) => ToolFailure | undefined;
 ```
 
 A precondition on the frozen value — see [SlotToolDef.require](#require-1). Run before `prepare` and again before `commit`.
@@ -13834,7 +13799,7 @@ Human-readable description shown to the LLM.
 ##### effect?
 
 ```ts
-optional effect?: ToolEffect;
+effect?: ToolEffect;
 ```
 
 What the tool does to the world. `"write"` declares something that changes
@@ -13878,7 +13843,7 @@ export default tool({
 ##### inputSchema?
 
 ```ts
-optional inputSchema?: P;
+inputSchema?: P;
 ```
 
 Schema for the tool's input, shown to the LLM and used to validate each
@@ -13897,7 +13862,7 @@ absent key.
 ##### messages?
 
 ```ts
-optional messages?: ToolMessagesInput;
+messages?: ToolMessagesInput;
 ```
 
 What the agent SAYS while this tool runs, and what it says when it lands.
@@ -13951,7 +13916,7 @@ export default tool({
 ##### onError?
 
 ```ts
-optional onError?: ToolErrorHandler;
+onError?: ToolErrorHandler;
 ```
 
 What to do when `execute` throws — and, by omission, the SDK's default.
@@ -14014,7 +13979,7 @@ export default tool({
 ##### report?
 
 ```ts
-optional report?: (stored: DeepReadonly<T>, partial: NoInfer<Exclude<R, ToolFailure>>) => R2;
+report?: (stored: DeepReadonly<T>, partial: NoInfer<Exclude<R, ToolFailure>>) => R2;
 ```
 
 Complete the body's result from the value ACTUALLY STORED — after the
@@ -14055,7 +14020,7 @@ unchanged: a failure has no partial result to complete.
 ##### require?
 
 ```ts
-optional require?: (value: DeepReadonly<T>, args: InferSchemaOutput<P>) => ToolFailure | undefined;
+require?: (value: DeepReadonly<T>, args: InferSchemaOutput<P>) => ToolFailure | undefined;
 ```
 
 A precondition on the FROZEN value, checked before the body — and before
@@ -14092,7 +14057,7 @@ change during the await is caught.
 ##### ui?
 
 ```ts
-optional ui?: ToolUi;
+ui?: ToolUi;
 ```
 
 How a page displays this tool's calls — see [ToolUi](#toolui). Carried on the
@@ -14142,7 +14107,7 @@ The `name`, as a literal when [speaker](#speaker-1) infers it — what
 ##### builtinTools?
 
 ```ts
-optional builtinTools?: readonly BuiltinTool[];
+builtinTools?: readonly BuiltinTool[];
 ```
 
 Builtins this subagent may call, resolved exactly as `agent({
@@ -14152,7 +14117,7 @@ enables none can still delegate to a subagent that searches the web.
 ##### description?
 
 ```ts
-optional description?: string;
+description?: string;
 ```
 
 What this speaker is FOR, in one line, written for whoever is choosing
@@ -14166,7 +14131,7 @@ and reports what it found" — not "calls web_search".
 ##### expectedOutput?
 
 ```ts
-optional expectedOutput?: string;
+expectedOutput?: string;
 ```
 
 What a GOOD final message looks like — the shape of the answer, declared
@@ -14199,7 +14164,7 @@ const researcher = speaker({
 ##### guardrail?
 
 ```ts
-optional guardrail?: SpeakerGuardrail;
+guardrail?: SpeakerGuardrail;
 ```
 
 Check the subagent's answer, and send it back with a complaint when it is
@@ -14240,7 +14205,7 @@ const researcher = speaker({
 ##### interruption?
 
 ```ts
-optional interruption?: InterruptionTuning | "off";
+interruption?: InterruptionTuning | "off";
 ```
 
 How interruptible the agent is while this speaker is ON THE LINE — the
@@ -14251,7 +14216,7 @@ agent). Read only for a `speaks: true` entry. Pipeline only.
 ##### llm?
 
 ```ts
-optional llm?: LlmSpec;
+llm?: LlmSpec;
 ```
 
 LLM for this subagent: a descriptor from `@alexkroman1/aai/llm`, or a
@@ -14265,7 +14230,7 @@ reasoning.
 ##### maxOutputTokens?
 
 ```ts
-optional maxOutputTokens?: number;
+maxOutputTokens?: number;
 ```
 
 Cap on generated tokens per step, passed straight through to the provider.
@@ -14286,7 +14251,7 @@ provider stops emitting rather than wrapping up.
 ##### maxRetries?
 
 ```ts
-optional maxRetries?: "a speaker's guardrail budget is `maxRevisions`; a delegated run takes no provider-retry setting";
+maxRetries?: "a speaker's guardrail budget is `maxRevisions`; a delegated run takes no provider-retry setting";
 ```
 
 Not a field. Typed as a message naming [SpeakerDef.maxRevisions](#maxrevisions), so
@@ -14297,7 +14262,7 @@ uses. See [SpeakerDef.maxRevisions](#maxrevisions).
 ##### maxRevisions?
 
 ```ts
-optional maxRevisions?: number;
+maxRevisions?: number;
 ```
 
 How many times a [SpeakerDef.guardrail](#guardrail) may send an answer back.
@@ -14324,7 +14289,7 @@ not the runtime — that decides what.
 ##### maxSteps?
 
 ```ts
-optional maxSteps?: number;
+maxSteps?: number;
 ```
 
 Tool-calling steps this subagent may take before it must answer. Defaults
@@ -14347,7 +14312,7 @@ argument, the id on its own requests, and what a log line names.
 ##### schema?
 
 ```ts
-optional schema?: StandardSchemaV1<unknown, unknown>;
+schema?: StandardSchemaV1<unknown, unknown>;
 ```
 
 The SHAPE the final message must have — any
@@ -14390,7 +14355,7 @@ const factChecker = speaker({
 ##### speaks?
 
 ```ts
-optional speaks?: boolean;
+speaks?: boolean;
 ```
 
 Whether the CALLER hears this speaker. `true` puts it on the roster's
@@ -14417,7 +14382,7 @@ here; `expectedOutput` is the field that remembers it for them.
 ##### temperature?
 
 ```ts
-optional temperature?: number;
+temperature?: number;
 ```
 
 Sampling temperature.
@@ -14434,7 +14399,7 @@ researcher subagent and the voice that relays what it found.
 ##### toolChoice?
 
 ```ts
-optional toolChoice?: ToolChoice;
+toolChoice?: ToolChoice;
 ```
 
 The model's tool-choice policy while this speaker is ON THE LINE.
@@ -14442,7 +14407,7 @@ The model's tool-choice policy while this speaker is ON THE LINE.
 ##### tools?
 
 ```ts
-optional tools?: Readonly<Record<string, ToolDef<ToolInputSchema | undefined, unknown>>>;
+tools?: Readonly<Record<string, ToolDef<ToolInputSchema | undefined, unknown>>>;
 ```
 
 The tools this subagent may call, by the name the model calls them by.
@@ -14474,7 +14439,7 @@ Who is on the line — what [Roster.position](#position-1) answers, the shape
 ##### from?
 
 ```ts
-readonly optional from?: string;
+readonly from?: string;
 ```
 
 Who handed off to it, when a handoff has happened this session.
@@ -14482,7 +14447,7 @@ Who handed off to it, when a handoff has happened this session.
 ##### note?
 
 ```ts
-readonly optional note?: string;
+readonly note?: string;
 ```
 
 The [HandoffOptions.note](#note) that came with that handoff.
@@ -14490,7 +14455,7 @@ The [HandoffOptions.note](#note) that came with that handoff.
 ##### pinnedBy?
 
 ```ts
-readonly optional pinnedBy?: {
+readonly pinnedBy?: {
   dialog: string;
   state: string;
 };
@@ -14573,7 +14538,7 @@ One validation issue in a failed Standard Schema result.
 ##### errors?
 
 ```ts
-readonly optional errors?: unknown;
+readonly errors?: unknown;
 ```
 
 A union's per-branch issues, one entry per branch — an off-spec VENDOR
@@ -14590,7 +14555,7 @@ requires a vendor to supply it, and no caller should produce it.
 ##### issues?
 
 ```ts
-readonly optional issues?: unknown;
+readonly issues?: unknown;
 ```
 
 The issues a vendor nested inside this one as its CAUSE — a second
@@ -14616,7 +14581,7 @@ readonly message: string;
 ##### path?
 
 ```ts
-readonly optional path?: readonly (
+readonly path?: readonly (
   | PropertyKey
   | {
   key: PropertyKey;
@@ -14650,7 +14615,7 @@ The type validation produces.
 ##### ~standard
 
 ```ts
-readonly ~standard: {
+readonly "~standard": {
   types?: {
      input: Input;
      output: Output;
@@ -14715,7 +14680,7 @@ What [verifyStandardWebhook](#verifystandardwebhook) takes beside the request an
 ##### nowS?
 
 ```ts
-optional nowS?: number;
+nowS?: number;
 ```
 
 For TESTS: "now", in seconds since the epoch.
@@ -14723,7 +14688,7 @@ For TESTS: "now", in seconds since the epoch.
 ##### toleranceS?
 
 ```ts
-optional toleranceS?: number;
+toleranceS?: number;
 ```
 
 How far `webhook-timestamp` may be from now, in seconds, before the
@@ -14803,7 +14768,7 @@ WHEN the caller's turn ends and the agent's begins.
 ##### detection?
 
 ```ts
-optional detection?: TurnDetectionMode;
+detection?: TurnDetectionMode;
 ```
 
 WHO decides that the caller's turn is over: `"auto"` (the transcriber, on a
@@ -14819,7 +14784,7 @@ generation is skipped; a [userTurnLimit](#userturnlimit) still applies.
 ##### maxSilenceMs?
 
 ```ts
-optional maxSilenceMs?: number;
+maxSilenceMs?: number;
 ```
 
 Pause tolerance for the default AssemblyAI STT stage, in ms — lowered onto
@@ -14834,7 +14799,7 @@ hesitant speech alone. Refused beside an explicit `stt` descriptor.
 ##### minSilenceMs?
 
 ```ts
-optional minSilenceMs?: number;
+minSilenceMs?: number;
 ```
 
 End-of-turn CHECK window for the default AssemblyAI STT stage, in ms —
@@ -14852,7 +14817,7 @@ refused beside one.
 ##### preemptiveGeneration?
 
 ```ts
-optional preemptiveGeneration?: boolean;
+preemptiveGeneration?: boolean;
 ```
 
 Start generating the reply from a high-confidence INTERIM transcript, and
@@ -14869,7 +14834,7 @@ cost there (net +8ms per turn, 44% of its LLM requests thrown away); see
 ##### startSpeakingFloorMs?
 
 ```ts
-optional startSpeakingFloorMs?: number;
+startSpeakingFloorMs?: number;
 ```
 
 Minimum delay between a reply starting and its first audio reaching the
@@ -14884,7 +14849,7 @@ did I decide the turn ended" from "when do I start speaking" (Vapi's
 ##### userTurnLimit?
 
 ```ts
-optional userTurnLimit?: UserTurnLimit;
+userTurnLimit?: UserTurnLimit;
 ```
 
 Cap ONE user turn's length — by words heard, by elapsed time, or both — see
@@ -14950,7 +14915,7 @@ reading a bad answer out loud.
 ##### complaint?
 
 ```ts
-optional complaint?: string;
+complaint?: string;
 ```
 
 The guardrail's last complaint. Present exactly when `accepted` is `false`
@@ -15057,7 +15022,7 @@ A [SpeakerDef](#speakerdef) that declares a [SpeakerDef.schema](#schema) — wha
 ##### builtinTools?
 
 ```ts
-optional builtinTools?: readonly BuiltinTool[];
+builtinTools?: readonly BuiltinTool[];
 ```
 
 Builtins this subagent may call, resolved exactly as `agent({
@@ -15071,7 +15036,7 @@ enables none can still delegate to a subagent that searches the web.
 ##### description?
 
 ```ts
-optional description?: string;
+description?: string;
 ```
 
 What this speaker is FOR, in one line, written for whoever is choosing
@@ -15089,7 +15054,7 @@ and reports what it found" — not "calls web_search".
 ##### expectedOutput?
 
 ```ts
-optional expectedOutput?: string;
+expectedOutput?: string;
 ```
 
 What a GOOD final message looks like — the shape of the answer, declared
@@ -15126,7 +15091,7 @@ const researcher = speaker({
 ##### guardrail?
 
 ```ts
-optional guardrail?: SpeakerGuardrail;
+guardrail?: SpeakerGuardrail;
 ```
 
 Check the subagent's answer, and send it back with a complaint when it is
@@ -15171,7 +15136,7 @@ const researcher = speaker({
 ##### interruption?
 
 ```ts
-optional interruption?: InterruptionTuning | "off";
+interruption?: InterruptionTuning | "off";
 ```
 
 How interruptible the agent is while this speaker is ON THE LINE — the
@@ -15186,7 +15151,7 @@ agent). Read only for a `speaks: true` entry. Pipeline only.
 ##### llm?
 
 ```ts
-optional llm?: LlmSpec;
+llm?: LlmSpec;
 ```
 
 LLM for this subagent: a descriptor from `@alexkroman1/aai/llm`, or a
@@ -15204,7 +15169,7 @@ reasoning.
 ##### maxOutputTokens?
 
 ```ts
-optional maxOutputTokens?: number;
+maxOutputTokens?: number;
 ```
 
 Cap on generated tokens per step, passed straight through to the provider.
@@ -15225,7 +15190,7 @@ provider stops emitting rather than wrapping up.
 ##### maxRetries?
 
 ```ts
-optional maxRetries?: "a speaker's guardrail budget is `maxRevisions`; a delegated run takes no provider-retry setting";
+maxRetries?: "a speaker's guardrail budget is `maxRevisions`; a delegated run takes no provider-retry setting";
 ```
 
 Not a field. Typed as a message naming [SpeakerDef.maxRevisions](#maxrevisions), so
@@ -15240,7 +15205,7 @@ uses. See [SpeakerDef.maxRevisions](#maxrevisions).
 ##### maxRevisions?
 
 ```ts
-optional maxRevisions?: number;
+maxRevisions?: number;
 ```
 
 How many times a [SpeakerDef.guardrail](#guardrail) may send an answer back.
@@ -15271,7 +15236,7 @@ not the runtime — that decides what.
 ##### maxSteps?
 
 ```ts
-optional maxSteps?: number;
+maxSteps?: number;
 ```
 
 Tool-calling steps this subagent may take before it must answer. Defaults
@@ -15349,7 +15314,7 @@ const factChecker = speaker({
 ##### speaks?
 
 ```ts
-optional speaks?: boolean;
+speaks?: boolean;
 ```
 
 Whether the CALLER hears this speaker. `true` puts it on the roster's
@@ -15384,7 +15349,7 @@ here; `expectedOutput` is the field that remembers it for them.
 ##### temperature?
 
 ```ts
-optional temperature?: number;
+temperature?: number;
 ```
 
 Sampling temperature.
@@ -15401,7 +15366,7 @@ researcher subagent and the voice that relays what it found.
 ##### toolChoice?
 
 ```ts
-optional toolChoice?: ToolChoice;
+toolChoice?: ToolChoice;
 ```
 
 The model's tool-choice policy while this speaker is ON THE LINE.
@@ -15413,7 +15378,7 @@ The model's tool-choice policy while this speaker is ON THE LINE.
 ##### tools?
 
 ```ts
-optional tools?: Readonly<Record<string, ToolDef<ToolInputSchema | undefined, unknown>>>;
+tools?: Readonly<Record<string, ToolDef<ToolInputSchema | undefined, unknown>>>;
 ```
 
 The tools this subagent may call, by the name the model calls them by.
@@ -15480,7 +15445,7 @@ provider actually reports.
 ##### totalTokens?
 
 ```ts
-optional totalTokens?: number;
+totalTokens?: number;
 ```
 
 Stop the session once this many total tokens (input + output, every step of
@@ -15538,7 +15503,7 @@ window gets.
 ##### maxDurationMs?
 
 ```ts
-optional maxDurationMs?: number;
+maxDurationMs?: number;
 ```
 
 End the caller's turn once it has run this long, in ms — measured from the
@@ -15547,7 +15512,7 @@ first word the transcriber reported for it. A positive integer.
 ##### maxWords?
 
 ```ts
-optional maxWords?: number;
+maxWords?: number;
 ```
 
 End the caller's turn once this many words have been heard in it. A
@@ -15575,7 +15540,7 @@ The agent-env variable holding the signing secret, e.g. `"COMPOSIO_WEBHOOK_SECRE
 ##### toleranceS?
 
 ```ts
-optional toleranceS?: number;
+toleranceS?: number;
 ```
 
 As [StandardWebhookOptions.toleranceS](#tolerances).
@@ -15585,11 +15550,11 @@ As [StandardWebhookOptions.toleranceS](#tolerances).
 ### AgentDefWith
 
 ```ts
-type AgentDefWith<M extends AgentMode, W extends WorkflowsMap> = string extends keyof W ? ModeAgentDef<M> : Omit<ModeAgentDef<M>, "workflows"> & [keyof W] extends [never] ? {
+type AgentDefWith<M extends AgentMode, W extends WorkflowsMap> = string extends keyof W ? ModeAgentDef<M> : Omit<ModeAgentDef<M>, "workflows"> & ([keyof W] extends [never] ? {
   workflows?: W;
 } : {
   workflows: W;
-};
+});
 ```
 
 **`Sealed`**
@@ -16038,7 +16003,7 @@ What an agent declares about the audio it pushes to devices over `WS /inbox`.
 ##### sampleRate?
 
 ```ts
-optional sampleRate?: number;
+sampleRate?: number;
 ```
 
 Samples per second the devices play pushed audio at — the default
@@ -16082,19 +16047,6 @@ type ClientToolDef<P extends ToolInputSchema = ToolInputSchema> = Omit<ToolDef<P
 What [clientTool](#clienttool) takes: a [ToolDef](#tooldef) without `execute`, because the
 page is the execute.
 
-#### Type Declaration
-
-##### timeoutMs?
-
-```ts
-optional timeoutMs?: number;
-```
-
-How long the call waits for the page to answer before it fails, in ms.
-Defaults to the agent's ordinary tool deadline (`TOOL_EXECUTION_TIMEOUT_MS`,
-30 000). Raise it for a handler that waits on the PERSON — a confirmation
-dialog, a file picker — rather than on the browser.
-
 #### Type Parameters
 
 ##### P
@@ -16102,6 +16054,19 @@ dialog, a file picker — rather than on the browser.
 `P` *extends* [`ToolInputSchema`](#toolinputschema) = [`ToolInputSchema`](#toolinputschema)
 
 The tool's input schema — what the page's handler receives.
+
+#### Type Declaration
+
+##### timeoutMs?
+
+```ts
+timeoutMs?: number;
+```
+
+How long the call waits for the page to answer before it fails, in ms.
+Defaults to the agent's ordinary tool deadline (`TOOL_EXECUTION_TIMEOUT_MS`,
+30 000). Raise it for a handler that waits on the PERSON — a confirmation
+dialog, a file picker — rather than on the browser.
 
 ***
 
@@ -16166,7 +16131,7 @@ once `aai build` type-checked.
 
 ```ts
 type DelegateFn = {
-<T>  (subagent: TypedSpeakerDef<T>, options: DelegateOptions): Promise<TypedDelegateResult<T>>;
+  <T>(subagent: TypedSpeakerDef<T>, options: DelegateOptions): Promise<TypedDelegateResult<T>>;
   (subagent: SpeakerDef, options: DelegateOptions): Promise<DelegateResult>;
 };
 ```
@@ -16487,8 +16452,8 @@ The machine's event union.
 
 ```ts
 type DialogSendFromMisuse<K extends string, Keys extends string> = {
-  sendFrom names a result field that holds no event name of this dialog: K;
-  the fields that do: Keys;
+  "sendFrom names a result field that holds no event name of this dialog": K;
+  "the fields that do": Keys;
 };
 ```
 
@@ -16513,13 +16478,13 @@ what `tsc` prints names the rule and the fields that would have worked.
 ##### sendFrom names a result field that holds no event name of this dialog
 
 ```ts
-readonly sendFrom names a result field that holds no event name of this dialog: K;
+readonly "sendFrom names a result field that holds no event name of this dialog": K;
 ```
 
 ##### the fields that do
 
 ```ts
-readonly the fields that do: Keys;
+readonly "the fields that do": Keys;
 ```
 
 ***
@@ -16575,7 +16540,7 @@ Options for [endSession](#endsession).
 ##### afterReply?
 
 ```ts
-optional afterReply?: boolean;
+afterReply?: boolean;
 ```
 
 Let the current reply finish SPEAKING before the session ends. Default
@@ -16635,7 +16600,7 @@ overload of [SessionSlot.tool](#tool-1) and [SessionSlot.updateTool](#updatetool
 
 ```ts
 type GenerateFn = {
-<S>  (options: GenerateOptions & {
+  <S>(options: GenerateOptions & {
   schema: S;
 }): Promise<GenerateObjectResult<InferSchemaOutput<S>>>;
   (options: GenerateOptions): Promise<GenerateResult>;
@@ -16765,7 +16730,7 @@ the module doc for why a field here would be a second, competing one.
 ##### llm?
 
 ```ts
-optional llm?: LlmSpec;
+llm?: LlmSpec;
 ```
 
 LLM provider for this call: a descriptor from `@alexkroman1/aai/llm`,
@@ -16778,7 +16743,7 @@ Credentials resolve from the agent's env — an S2S agent can use
 ##### maxOutputTokens?
 
 ```ts
-optional maxOutputTokens?: number;
+maxOutputTokens?: number;
 ```
 
 Cap on generated tokens passed through to the provider.
@@ -16794,7 +16759,7 @@ The user prompt for this call.
 ##### schema?
 
 ```ts
-optional schema?: StandardSchemaV1 | Record<string, unknown>;
+schema?: StandardSchemaV1 | Record<string, unknown>;
 ```
 
 Schema for structured output. When set, the model is constrained to the
@@ -16806,7 +16771,7 @@ case `object` is `unknown`.
 ##### system?
 
 ```ts
-optional system?: string;
+system?: string;
 ```
 
 Optional system prompt.
@@ -16814,7 +16779,7 @@ Optional system prompt.
 ##### temperature?
 
 ```ts
-optional temperature?: number;
+temperature?: number;
 ```
 
 Sampling temperature passed through to the provider.
@@ -16843,7 +16808,7 @@ object there, but nothing types it, so a caller must narrow before reading.
 ##### object?
 
 ```ts
-optional object?: unknown;
+object?: unknown;
 ```
 
 The parsed object when a plain JSON Schema was passed; absent otherwise.
@@ -16948,7 +16913,7 @@ in a custom client so the rendered shape has a single source of truth.
 ### KeyedLock
 
 ```ts
-type KeyedLock = (key: string, options?: KeyedLockOptions) => Promise<() => void> & {
+type KeyedLock = ((key: string, options?: KeyedLockOptions) => Promise<() => void>) & {
   size: number;
 };
 ```
@@ -16982,7 +16947,7 @@ type KeyedLockOptions = {
 ##### timeoutMs?
 
 ```ts
-optional timeoutMs?: number;
+timeoutMs?: number;
 ```
 
 Give up waiting after this long and reject with
@@ -17006,7 +16971,7 @@ Descriptor for an LLM provider. Returned by factories like
 ##### \_\_stage?
 
 ```ts
-readonly optional __stage?: "llm";
+readonly __stage?: "llm";
 ```
 
 Compile-time stage tag; never present at runtime.
@@ -17133,7 +17098,7 @@ One MCP server an agent may take tools from.
 ##### allowedTools?
 
 ```ts
-optional allowedTools?: readonly string[];
+allowedTools?: readonly string[];
 ```
 
 The REMOTE tool names this agent takes from the server; every other tool
@@ -17148,7 +17113,7 @@ usually a typo or a renamed tool.
 ##### headers?
 
 ```ts
-optional headers?: McpResolvable<Readonly<Record<string, string>>>;
+headers?: McpResolvable<Readonly<Record<string, string>>>;
 ```
 
 Extra request headers for this server, e.g. an `x-api-key` a vendor wants
@@ -17165,7 +17130,7 @@ origin, like `authorization` is. A `tokenEnv` bearer wins over an
 ##### pinnedTools?
 
 ```ts
-optional pinnedTools?: Readonly<Record<string, string>>;
+pinnedTools?: Readonly<Record<string, string>>;
 ```
 
 The tool definitions this agent has REVIEWED, as
@@ -17200,7 +17165,7 @@ fingerprints are reported so a pin can be adopted.
 ##### tokenEnv?
 
 ```ts
-optional tokenEnv?: string;
+tokenEnv?: string;
 ```
 
 Name of the environment variable holding a bearer token for this server —
@@ -17301,7 +17266,7 @@ The role of the message sender.
 ##### toolCallId?
 
 ```ts
-optional toolCallId?: string;
+toolCallId?: string;
 ```
 
 `role: "tool"` only — the id of the call `content` answers.
@@ -17313,7 +17278,7 @@ same tool in one turn apart.
 ##### toolName?
 
 ```ts
-optional toolName?: string;
+toolName?: string;
 ```
 
 `role: "tool"` only — the name of the tool whose result `content` is.
@@ -17352,6 +17317,12 @@ What `agent()` returns for a declaration in mode `M`: the one definition
 type, with `mode` known. Each overload returns its own, so a reader of the
 result can narrow on the mode it declared without re-deriving it.
 
+#### Type Parameters
+
+##### M
+
+`M` *extends* [`AgentMode`](#agentmode)
+
 #### Type Declaration
 
 ##### mode
@@ -17359,12 +17330,6 @@ result can narrow on the mode it declared without re-deriving it.
 ```ts
 readonly mode: M;
 ```
-
-#### Type Parameters
-
-##### M
-
-`M` *extends* [`AgentMode`](#agentmode)
 
 ***
 
@@ -17380,7 +17345,7 @@ type PipelineAgentParams = SharedAgentParams & Pick<AgentDeclaration,
   mode?: "pipeline";
   s2s?: undefined;
   tts?: TtsProvider;
-} & 
+} & (
   | {
   stt: SttProvider;
   turnTaking?: TurnTakingTuning & {
@@ -17390,7 +17355,7 @@ type PipelineAgentParams = SharedAgentParams & Pick<AgentDeclaration,
 }
   | {
   stt?: undefined;
-};
+});
 ```
 
 **`Input`**
@@ -17406,7 +17371,7 @@ default all-AssemblyAI pipeline. The only member with the
 ##### llm?
 
 ```ts
-optional llm?: LlmSpec;
+llm?: LlmSpec;
 ```
 
 See [AgentDeclaration.llm](#llm); a string is gateway model-id shorthand — a bare
@@ -17417,7 +17382,7 @@ it is written, and widened by `string & {}` so a newer model compiles.
 ##### mode?
 
 ```ts
-optional mode?: "pipeline";
+mode?: "pipeline";
 ```
 
 See [AgentDeclaration.mode](#mode). Absent means `"pipeline"`.
@@ -17425,13 +17390,13 @@ See [AgentDeclaration.mode](#mode). Absent means `"pipeline"`.
 ##### s2s?
 
 ```ts
-optional s2s?: undefined;
+s2s?: undefined;
 ```
 
 ##### tts?
 
 ```ts
-optional tts?: TtsProvider;
+tts?: TtsProvider;
 ```
 
 See [AgentDeclaration.tts](#tts). The voice is the descriptor's own option
@@ -17459,7 +17424,7 @@ type PollFirstWait = {
 ##### schema?
 
 ```ts
-optional schema?: StandardSchemaV1;
+schema?: StandardSchemaV1;
 ```
 
 What the callback must look like — `WaitForOptions.schema`. The payload is
@@ -17576,7 +17541,7 @@ The durable wait between two checks, in milliseconds. At least 1.
 ##### first?
 
 ```ts
-optional first?: PollFirstWait;
+first?: PollFirstWait;
 ```
 
 Park on a callback ONCE before the first check — `ctx.waitFor(waitFor, {
@@ -17593,7 +17558,7 @@ the poll's own answer instead.
 ##### maxAttempts?
 
 ```ts
-optional maxAttempts?: number;
+maxAttempts?: number;
 ```
 
 Each check's `StepOptions.maxAttempts`.
@@ -17612,7 +17577,7 @@ checks however long each one took.
 ##### maxWaits?
 
 ```ts
-optional maxWaits?: number;
+maxWaits?: number;
 ```
 
 Each check's `StepOptions.maxWaits` — a far side's dated `Retry-After` on
@@ -17621,7 +17586,7 @@ a check is waited out of this budget rather than spending an attempt.
 ##### onSlow?
 
 ```ts
-optional onSlow?: string;
+onSlow?: string;
 ```
 
 The line [PollOptions.slowAfterMs](#slowafterms) writes. Defaults to a sentence
@@ -17630,7 +17595,7 @@ naming the poll: `"Still waiting on <name>."`.
 ##### slowAfterMs?
 
 ```ts
-optional slowAfterMs?: number;
+slowAfterMs?: number;
 ```
 
 After this much polling, say so ONCE: `onSlow` is written as a progress
@@ -17694,7 +17659,7 @@ The last check's value — the answer when `done`, the latest reading when not.
 ##### woken?
 
 ```ts
-optional woken?: boolean;
+woken?: boolean;
 ```
 
 Whether [PollOptions.first](#first)'s callback arrived before its window
@@ -17797,7 +17762,7 @@ export) or `openAIS2s(...)` from `@alexkroman1/aai/s2s`.
 ##### \_\_stage?
 
 ```ts
-readonly optional __stage?: "s2s";
+readonly __stage?: "s2s";
 ```
 
 Compile-time stage tag; never present at runtime.
@@ -17837,7 +17802,7 @@ Spelled out rather than derived with `Omit`, so the root surface that
 ##### ackTimeoutMs?
 
 ```ts
-optional ackTimeoutMs?: number;
+ackTimeoutMs?: number;
 ```
 
 How long to wait for the device's ack — see `stepNotifyClient`.
@@ -17845,7 +17810,7 @@ How long to wait for the device's ack — see `stepNotifyClient`.
 ##### data?
 
 ```ts
-optional data?: Record<string, unknown>;
+data?: Record<string, unknown>;
 ```
 
 Anything JSON-serializable the device reads alongside `event`; `said` is set on top.
@@ -17861,7 +17826,7 @@ What the device should do with it, e.g. `"reminder"`.
 ##### id?
 
 ```ts
-optional id?: string;
+id?: string;
 ```
 
 Identifies the DELIVERY, so the device drops a repeat. Defaults to the run
@@ -17871,7 +17836,7 @@ the second its own (`${ctx.runId}:progress`), or the device drops it.
 ##### language?
 
 ```ts
-optional language?: string;
+language?: string;
 ```
 
 Spoken language, as `stepSpeak` takes it.
@@ -17879,7 +17844,7 @@ Spoken language, as `stepSpeak` takes it.
 ##### maxAttempts?
 
 ```ts
-optional maxAttempts?: number;
+maxAttempts?: number;
 ```
 
 The step's attempt budget, which is the redelivery budget. Defaults to
@@ -17888,7 +17853,7 @@ The step's attempt budget, which is the redelivery budget. Defaults to
 ##### retryAfterMs?
 
 ```ts
-optional retryAfterMs?: number;
+retryAfterMs?: number;
 ```
 
 When the step's next attempt runs after the device was unreachable.
@@ -17896,7 +17861,7 @@ When the step's next attempt runs after the device was unreachable.
 ##### sampleRate?
 
 ```ts
-optional sampleRate?: number;
+sampleRate?: number;
 ```
 
 Samples per second; defaults to the agent's `clientInbox.sampleRate`.
@@ -17904,7 +17869,7 @@ Samples per second; defaults to the agent's `clientInbox.sampleRate`.
 ##### signal?
 
 ```ts
-optional signal?: AbortSignal;
+signal?: AbortSignal;
 ```
 
 Abort the synthesis and the delivery.
@@ -17920,7 +17885,7 @@ What to say. Also sent as `data.said`.
 ##### voice?
 
 ```ts
-optional voice?: string;
+voice?: string;
 ```
 
 Voice id, as `stepSpeak` takes it.
@@ -17946,7 +17911,7 @@ Options for [SessionSpeech.say](#say).
 ##### interrupt?
 
 ```ts
-optional interrupt?: boolean;
+interrupt?: boolean;
 ```
 
 Cut off whatever the agent is saying (and drop whatever is queued) and
@@ -17956,7 +17921,7 @@ speak this next, rather than waiting its turn. The cut is exactly
 ##### interruptible?
 
 ```ts
-optional interruptible?: boolean;
+interruptible?: boolean;
 ```
 
 `false` to keep the CALLER from cutting this line off: their speech while
@@ -17971,7 +17936,7 @@ typed turn. Default `true`.
 ##### record?
 
 ```ts
-optional record?: boolean;
+record?: boolean;
 ```
 
 `false` to keep this line out of the conversation: it is spoken and
@@ -18008,7 +17973,7 @@ with `readCallBrief(call, secret)`, the one reader.
 ##### callId?
 
 ```ts
-readonly optional callId?: string;
+readonly callId?: string;
 ```
 
 The carrier's id for the call: Twilio's `CallSid` (`CA…`), Telnyx's
@@ -18057,7 +18022,7 @@ What [AgentSessionLifecycle.sessionContext](#sessioncontext-2) may answer.
 ##### greeting?
 
 ```ts
-optional greeting?: string;
+greeting?: string;
 ```
 
 The greeting for THIS session, spoken instead of `agent({ greeting })` —
@@ -18093,7 +18058,7 @@ after this hook has answered.
 ##### historySince?
 
 ```ts
-optional historySince?: number;
+historySince?: number;
 ```
 
 Epoch ms. The client's prior sessions are loaded into the new one verbatim
@@ -18105,7 +18070,7 @@ the same thing twice. Absent, the runtime's own budget decides.
 ##### instructions?
 
 ```ts
-optional instructions?: string;
+instructions?: string;
 ```
 
 Text appended to the system prompt for the WHOLE session, after the agent's
@@ -18116,7 +18081,7 @@ and the provider's prompt cache keeps working.
 ##### location?
 
 ```ts
-optional location?: string;
+location?: string;
 ```
 
 Where this client is — the street address the app has on file for it.
@@ -18131,7 +18096,7 @@ Held to the socket's rule: control characters are stripped, and one over
 ##### refuse?
 
 ```ts
-optional refuse?: string;
+refuse?: string;
 ```
 
 Refuse the session: the reason, for your logs. The runtime closes it before
@@ -18379,7 +18344,7 @@ handler.
 
 ```ts
 type SessionEventHandlers = { [K in SessionEventType]?: SessionEventHandler<SessionEvent<K>> } & {
-  *?: SessionEventHandler<AnySessionEvent>;
+  "*"?: SessionEventHandler<AnySessionEvent>;
 };
 ```
 
@@ -18400,7 +18365,7 @@ fields from its own per-name handler.
 ##### \*?
 
 ```ts
-optional *?: SessionEventHandler<AnySessionEvent>;
+"*"?: SessionEventHandler<AnySessionEvent>;
 ```
 
 Runs for every event, AFTER the typed handler for that event.
@@ -18455,7 +18420,7 @@ runs the model inside the provider's service, so it never has them.
 ##### tools?
 
 ```ts
-optional tools?: InlineToolsMisuse;
+tools?: InlineToolsMisuse;
 ```
 
 Not a field — see `InlineToolsMisuse`.
@@ -18479,7 +18444,7 @@ Per-sleep options.
 ##### correlationId?
 
 ```ts
-optional correlationId?: string;
+correlationId?: string;
 ```
 
 A name for this wait, so it can be ended early by name.
@@ -18588,8 +18553,10 @@ This session's slot storage.
 
 ```ts
 type SlotStore = {
-  read: unknown;
-  write: void;
+  read(key: string): unknown;
+  write(key: string, value: unknown, options?: {
+     durable?: boolean;
+  }): void;
 };
 ```
 
@@ -18796,7 +18763,7 @@ The schema [StepOptions.schema](#schema-4) carries, when one is
 ##### maxAttempts?
 
 ```ts
-optional maxAttempts?: number;
+maxAttempts?: number;
 ```
 
 How many times to run this step before the run fails, counting the first
@@ -18814,7 +18781,7 @@ worth retrying never are both ordinary.
 ##### maxWaits?
 
 ```ts
-optional maxWaits?: number;
+maxWaits?: number;
 ```
 
 How many times this step may WAIT OUT a far side's own `Retry-After`
@@ -18840,7 +18807,7 @@ that never stops asking cannot hold a step forever.
 ##### schema?
 
 ```ts
-optional schema?: S;
+schema?: S;
 ```
 
 The shape this step's output must have — any
@@ -18884,6 +18851,12 @@ type StepSchemaOptions<S extends StandardSchemaV1 = StandardSchemaV1> = StepOpti
 overload of `ctx.step`, whose result is the schema's output rather than
 whatever the body happened to return.
 
+#### Type Parameters
+
+##### S
+
+`S` *extends* [`StandardSchemaV1`](#standardschemav1) = [`StandardSchemaV1`](#standardschemav1)
+
 #### Type Declaration
 
 ##### schema
@@ -18893,12 +18866,6 @@ schema: S;
 ```
 
 The shape — see [StepOptions.schema](#schema-4).
-
-#### Type Parameters
-
-##### S
-
-`S` *extends* [`StandardSchemaV1`](#standardschemav1) = [`StandardSchemaV1`](#standardschemav1)
 
 ***
 
@@ -18918,7 +18885,7 @@ Descriptor for an STT provider. Returned by factories like
 ##### \_\_stage?
 
 ```ts
-readonly optional __stage?: "stt";
+readonly __stage?: "stt";
 ```
 
 Compile-time stage tag; never present at runtime.
@@ -18989,7 +18956,7 @@ audio half of the agent shape.
 ##### llm?
 
 ```ts
-optional llm?: LlmSpec;
+llm?: LlmSpec;
 ```
 
 See [AgentDeclaration.llm](#llm); a model-id string works as on the pipeline member — the one provider stage a text agent has.
@@ -19110,7 +19077,7 @@ Spoken verbatim under `role: "assistant"`; told to the model under `"system"`.
 ##### role?
 
 ```ts
-optional role?: "assistant" | "system";
+role?: "assistant" | "system";
 ```
 
 Defaults to `"assistant"`.
@@ -19118,7 +19085,7 @@ Defaults to `"assistant"`.
 ##### when?
 
 ```ts
-optional when?: ToolMessageCondition[];
+when?: ToolMessageCondition[];
 ```
 
 Conditions on the call's arguments — see [ToolMessageCondition](#toolmessagecondition).
@@ -19159,7 +19126,7 @@ type ToolContext = {
   speech: SessionSpeech;
   turn: number;
   workflows: WorkflowClient;
-  now: number;
+  now(): number;
 };
 ```
 
@@ -19584,7 +19551,7 @@ type ToolDef<P extends ToolInputSchema | undefined = ToolInputSchema | undefined
   messages?: ToolMessagesInput;
   onError?: ToolErrorHandler;
   ui?: ToolUi;
-  execute: R;
+  execute(args: InferSchemaOutput<P>, ctx: ToolContext): R;
 };
 ```
 
@@ -19687,7 +19654,7 @@ Human-readable description shown to the LLM.
 ##### effect?
 
 ```ts
-optional effect?: ToolEffect;
+effect?: ToolEffect;
 ```
 
 What the tool does to the world. `"write"` declares something that changes
@@ -19727,7 +19694,7 @@ export default tool({
 ##### inputSchema?
 
 ```ts
-optional inputSchema?: P;
+inputSchema?: P;
 ```
 
 Schema for the tool's input, shown to the LLM and used to validate each
@@ -19742,7 +19709,7 @@ absent key.
 ##### messages?
 
 ```ts
-optional messages?: ToolMessagesInput;
+messages?: ToolMessagesInput;
 ```
 
 What the agent SAYS while this tool runs, and what it says when it lands.
@@ -19792,7 +19759,7 @@ export default tool({
 ##### onError?
 
 ```ts
-optional onError?: ToolErrorHandler;
+onError?: ToolErrorHandler;
 ```
 
 What to do when `execute` throws — and, by omission, the SDK's default.
@@ -19851,7 +19818,7 @@ export default tool({
 ##### ui?
 
 ```ts
-optional ui?: ToolUi;
+ui?: ToolUi;
 ```
 
 How a page displays this tool's calls — see [ToolUi](#toolui). Carried on the
@@ -19904,7 +19871,7 @@ What is spoken.
 ##### when?
 
 ```ts
-optional when?: ToolMessageCondition[];
+when?: ToolMessageCondition[];
 ```
 
 Conditions on the call's arguments — see [ToolMessageCondition](#toolmessagecondition).
@@ -20064,7 +20031,7 @@ The argument's key, as the model sends it.
 ##### op?
 
 ```ts
-optional op?: ToolConditionOperator;
+op?: ToolConditionOperator;
 ```
 
 Defaults to `"eq"`.
@@ -20101,7 +20068,7 @@ what the runtime reads. Authors write [ToolMessagesInput](#toolmessagesinput), w
 ##### complete?
 
 ```ts
-optional complete?: ToolCompletionMessage[];
+complete?: ToolCompletionMessage[];
 ```
 
 What a settled call says — see [ToolCompletionMessage](#toolcompletionmessage).
@@ -20109,7 +20076,7 @@ What a settled call says — see [ToolCompletionMessage](#toolcompletionmessage)
 ##### delayed?
 
 ```ts
-optional delayed?: ToolDelayedMessage[];
+delayed?: ToolDelayedMessage[];
 ```
 
 The delay ladder — see [ToolDelayedMessage](#tooldelayedmessage).
@@ -20117,7 +20084,7 @@ The delay ladder — see [ToolDelayedMessage](#tooldelayedmessage).
 ##### failed?
 
 ```ts
-optional failed?: ToolCompletionMessage[];
+failed?: ToolCompletionMessage[];
 ```
 
 What a FAILED call says — a tool that returned a `ToolFailure`, or one
@@ -20128,7 +20095,7 @@ canned one, which is almost always the better answer for a failure.
 ##### start?
 
 ```ts
-optional start?: ToolStartMessage[];
+start?: ToolStartMessage[];
 ```
 
 Spoken as the call begins — see [ToolStartMessage](#toolstartmessage).
@@ -20180,7 +20147,7 @@ export default tool({
 ##### complete?
 
 ```ts
-optional complete?: 
+complete?: 
   | string
   | readonly (string | ToolCompletionMessage)[];
 ```
@@ -20190,7 +20157,7 @@ A bare string is `{ role: "assistant", content }`.
 ##### delayed?
 
 ```ts
-optional delayed?: readonly ToolDelayedMessage[];
+delayed?: readonly ToolDelayedMessage[];
 ```
 
 No shorthand: a rung without its `afterMs` is not a rung.
@@ -20198,7 +20165,7 @@ No shorthand: a rung without its `afterMs` is not a rung.
 ##### failed?
 
 ```ts
-optional failed?: 
+failed?: 
   | string
   | readonly (string | ToolCompletionMessage)[];
 ```
@@ -20208,7 +20175,7 @@ A bare string is `{ role: "assistant", content }`.
 ##### start?
 
 ```ts
-optional start?: 
+start?: 
   | boolean
   | string
   | readonly (string | ToolStartMessage)[];
@@ -20294,7 +20261,7 @@ caller is talking — see the runner.
 ##### blocking?
 
 ```ts
-optional blocking?: boolean;
+blocking?: boolean;
 ```
 
 Hold the tool call until this has been spoken. Defaults to `false`.
@@ -20317,7 +20284,7 @@ What is spoken.
 ##### when?
 
 ```ts
-optional when?: ToolMessageCondition[];
+when?: ToolMessageCondition[];
 ```
 
 Conditions on the call's arguments — see [ToolMessageCondition](#toolmessagecondition).
@@ -20349,7 +20316,7 @@ page has no such map; this declaration is the one place the icon lives.
 ##### icon?
 
 ```ts
-optional icon?: string;
+icon?: string;
 ```
 
 A short glyph or emoji drawn beside the call — `"🍕"`, `"🔎"`.
@@ -20357,7 +20324,7 @@ A short glyph or emoji drawn beside the call — `"🍕"`, `"🔎"`.
 ##### label?
 
 ```ts
-optional label?: string;
+label?: string;
 ```
 
 The words shown in place of the tool's name — `"Adding pizza"`.
@@ -20380,7 +20347,7 @@ Descriptor for a TTS provider. Returned by factories like
 ##### \_\_stage?
 
 ```ts
-readonly optional __stage?: "tts";
+readonly __stage?: "tts";
 ```
 
 Compile-time stage tag; never present at runtime.
@@ -20448,7 +20415,7 @@ both ways, as it does every type in a `SessionSlot` method's parameter:
 ##### dialog?
 
 ```ts
-readonly optional dialog?: "this def declares `dialog`, so it is a GATED tool, and the gated overload refused it: one of `when`, `send`, `sendFrom` or `reset` does not fit that dialog, or `report` was declared on `tool`";
+readonly dialog?: "this def declares `dialog`, so it is a GATED tool, and the gated overload refused it: one of `when`, `send`, `sendFrom` or `reset` does not fit that dialog, or `report` was declared on `tool`";
 ```
 
 ***
@@ -20456,9 +20423,9 @@ readonly optional dialog?: "this def declares `dialog`, so it is a GATED tool, a
 ### ValidatedRouteRequest
 
 ```ts
-type ValidatedRouteRequest<Body, Client extends boolean> = RouteRequest<Body> & Client extends true ? {
+type ValidatedRouteRequest<Body, Client extends boolean> = RouteRequest<Body> & (Client extends true ? {
   clientId: string;
-} : unknown;
+} : unknown);
 ```
 
 The request a [route](#route) handler receives: `body` already validated (the
@@ -20538,7 +20505,7 @@ way to end unanswered.
 ##### schema?
 
 ```ts
-optional schema?: S;
+schema?: S;
 ```
 
 The shape the payload must have — any
@@ -20660,6 +20627,12 @@ A tool result carrying a per-outcome instruction to the model — what
 instruction is one more key, reserved, that the runtime removes before a
 page or a later tool reads the value.
 
+#### Type Parameters
+
+##### T
+
+`T` *extends* `Record`\<`string`, `unknown`\>
+
 #### Type Declaration
 
 ##### $instruction
@@ -20667,12 +20640,6 @@ page or a later tool reads the value.
 ```ts
 readonly $instruction: string;
 ```
-
-#### Type Parameters
-
-##### T
-
-`T` *extends* `Record`\<`string`, `unknown`\>
 
 ***
 
@@ -20709,7 +20676,7 @@ See [AgentDeclaration.mode](#mode).
 ##### workflows?
 
 ```ts
-optional workflows?: AgentDeclaration["workflows"];
+workflows?: AgentDeclaration["workflows"];
 ```
 
 See [AgentDeclaration.workflows](#workflows) — the whole product.
@@ -20720,29 +20687,43 @@ See [AgentDeclaration.workflows](#workflows) — the whole product.
 
 ```ts
 type WorkflowClient = {
-  cancel: Promise<boolean>;
-  cancelAll: Promise<number>;
-  find: Promise<WorkflowRunSnapshot<R>[]>;
-  findByKey: Promise<WorkflowRunSnapshot[]>;
-  get: Promise<
+  cancel(runId: string): Promise<boolean>;
+  cancelAll<P, R>(workflow: WorkflowDef<P, R>, key: string): Promise<number>;
+  cancelAll(workflow: string, key: string): Promise<number>;
+  find<P, R>(workflow: WorkflowDef<P, R>, key: string, options?: FindOptions): Promise<WorkflowRunSnapshot<R>[]>;
+  find(workflow: string, key: string, options?: FindOptions): Promise<WorkflowRunSnapshot[]>;
+  findByKey(key: string, options?: FindByKeyOptions): Promise<WorkflowRunSnapshot[]>;
+  get<R>(runId: string, workflow: AnyWorkflowDef<R>): Promise<
      | WorkflowRunSnapshot<R>
     | undefined>;
-  lastLine: Promise<unknown>;
-  latest: Promise<
+  get(runId: string): Promise<
+     | WorkflowRunSnapshot
+    | undefined>;
+  lastLine(runId: string, options?: StreamOptions): Promise<unknown>;
+  latest<P, R>(workflow: WorkflowDef<P, R>, key?: string): Promise<
      | WorkflowRunSnapshot<R>
     | undefined>;
-  listing: WorkflowSummary[];
-  live: Promise<
+  latest(workflow: string, key?: string): Promise<
+     | WorkflowRunSnapshot
+    | undefined>;
+  listing(): WorkflowSummary[];
+  live<P, R>(workflow: WorkflowDef<P, R>, key?: string): Promise<
      | WorkflowRunSnapshot<R>
     | undefined>;
-  publicWebhookUrl: string;
-  recent: Promise<WorkflowRunSnapshot<R>[]>;
-  signal: Promise<boolean>;
-  signalRun: Promise<boolean>;
-  start: Promise<string>;
-  stream: Promise<ReadableStream<unknown>>;
-  streamTail: Promise<number>;
-  wakeUp: Promise<number>;
+  live(workflow: string, key?: string): Promise<
+     | WorkflowRunSnapshot
+    | undefined>;
+  publicWebhookUrl(token: string): string;
+  recent<P, R>(workflow: WorkflowDef<P, R>, options?: FindOptions): Promise<WorkflowRunSnapshot<R>[]>;
+  recent(workflow: string, options?: FindOptions): Promise<WorkflowRunSnapshot[]>;
+  signal(token: string, payload?: unknown, options?: SignalOptions): Promise<boolean>;
+  signalRun<P, R>(workflow: WorkflowDef<P, R>, key: string, label: string, payload?: unknown, options?: SignalOptions): Promise<boolean>;
+  signalRun(workflow: string, key: string, label: string, payload?: unknown, options?: SignalOptions): Promise<boolean>;
+  start<P, R>(workflow: WorkflowDef<P, R>, input: InferSchemaOutput<P>, options?: StartOptions): Promise<string>;
+  start(workflow: string, input?: unknown, options?: StartOptions): Promise<string>;
+  stream(runId: string, options?: StreamOptions): Promise<ReadableStream<unknown>>;
+  streamTail(runId: string, options?: StreamOptions): Promise<number>;
+  wakeUp(runId: string, options?: WakeUpOptions): Promise<number>;
 };
 ```
 
@@ -21676,17 +21657,24 @@ type WorkflowContext = {
   key: string | undefined;
   runId: string;
   workflow: string;
-  now: Promise<number>;
-  poll: Promise<PollResult<T>>;
-  random: Promise<number>;
-  report: Promise<void>;
-  sayOnClient: Promise<string>;
-  signalToken: string;
-  sleep: Promise<void>;
-  step: Promise<InferSchemaOutput<S>>;
-  uuid: Promise<string>;
-  waitFor: Promise<InferSchemaOutput<S> | undefined>;
-  waitForSignal: Promise<InferSchemaOutput<S> | undefined>;
+  now(): Promise<number>;
+  poll<T, Name>(name: Name & Literal<Name>, check: () => T | Promise<T>, options: PollOptions<T>): Promise<PollResult<T>>;
+  random(): Promise<number>;
+  report<Name>(name: Name & Literal<Name>, line: string): Promise<void>;
+  sayOnClient<Name>(name: Name & Literal<Name>, clientId: string, notice: SayOnClientNotice): Promise<string>;
+  signalToken(label: string): string;
+  sleep<Label>(label: Label & Literal<Label>, until: number | Date, options?: SleepOptions): Promise<void>;
+  step<S, Name>(name: Name & Literal<Name>, fn: () => unknown, options: StepSchemaOptions<S>): Promise<InferSchemaOutput<S>>;
+  step<T, Name>(name: Name & Literal<Name>, fn: () => T | Promise<T>, options?: StepOptions): Promise<T>;
+  uuid(): Promise<string>;
+  waitFor<S>(token: string, options: WaitForOptions<S> & WaitForSchemaOptions<S>): Promise<InferSchemaOutput<S> | undefined>;
+  waitFor<S>(token: string, options: WaitForSchemaOptions<S>): Promise<InferSchemaOutput<S>>;
+  waitFor<T>(token: string): Promise<T>;
+  waitFor<T>(token: string, options: WaitForOptions): Promise<T | undefined>;
+  waitForSignal<S>(label: string, options: WaitForOptions<S> & WaitForSchemaOptions<S>): Promise<InferSchemaOutput<S> | undefined>;
+  waitForSignal<S>(label: string, options: WaitForSchemaOptions<S>): Promise<InferSchemaOutput<S>>;
+  waitForSignal<T>(label: string): Promise<T>;
+  waitForSignal<T>(label: string, options: WaitForOptions): Promise<T | undefined>;
 };
 ```
 
@@ -22523,8 +22511,8 @@ type WorkflowDeclaration<P extends ToolInputSchema = ToolInputSchema, R = unknow
   onFailure?: WorkflowFailureHandler<InferSchemaOutput<P>>;
   output?: StandardSchemaV1<unknown, R>;
   uploads?: readonly string[];
-  body: WorkflowDef<P, R>;
-  describeRun?: string;
+  body(run: WorkflowBody<InferSchemaOutput<P>, R>): WorkflowDef<P, R>;
+  describeRun?(run: WorkflowRunSnapshot<R>): string;
 };
 ```
 
@@ -22606,7 +22594,7 @@ Attach the body, answering the finished definition.
 ##### describeRun()?
 
 ```ts
-optional describeRun(run: WorkflowRunSnapshot<R>): string;
+describeRun?(run: WorkflowRunSnapshot<R>): string;
 ```
 
 ###### Parameters
@@ -22624,37 +22612,37 @@ optional describeRun(run: WorkflowRunSnapshot<R>): string;
 ##### cancelNote?
 
 ```ts
-optional cancelNote?: string;
+cancelNote?: string;
 ```
 
 ##### description?
 
 ```ts
-optional description?: string;
+description?: string;
 ```
 
 ##### input?
 
 ```ts
-optional input?: P;
+input?: P;
 ```
 
 ##### onFailure?
 
 ```ts
-optional onFailure?: WorkflowFailureHandler<InferSchemaOutput<P>>;
+onFailure?: WorkflowFailureHandler<InferSchemaOutput<P>>;
 ```
 
 ##### output?
 
 ```ts
-optional output?: StandardSchemaV1<unknown, R>;
+output?: StandardSchemaV1<unknown, R>;
 ```
 
 ##### uploads?
 
 ```ts
-optional uploads?: readonly string[];
+uploads?: readonly string[];
 ```
 
 ***
@@ -22670,7 +22658,7 @@ type WorkflowDef<P extends ToolInputSchema = ToolInputSchema, R = unknown> = {
   output?: StandardSchemaV1<unknown, R>;
   run: WorkflowBody<InferSchemaOutput<P>, R>;
   uploads?: readonly string[];
-  describeRun?: string;
+  describeRun?(run: WorkflowRunSnapshot<R>): string;
 };
 ```
 
@@ -22704,7 +22692,7 @@ What the body resolves with — inferred from the declared
 ##### describeRun()?
 
 ```ts
-optional describeRun(run: WorkflowRunSnapshot<R>): string;
+describeRun?(run: WorkflowRunSnapshot<R>): string;
 ```
 
 One spoken line about a run of this workflow — what the `workflow_status`
@@ -22732,7 +22720,7 @@ sentence per status.
 ##### cancelNote?
 
 ```ts
-optional cancelNote?: string;
+cancelNote?: string;
 ```
 
 What the `workflow_cancel` builtin says once it has stopped a run of this
@@ -22741,7 +22729,7 @@ workflow — `"Okay, I've stopped the digest."` Absent, it names the workflow.
 ##### description?
 
 ```ts
-optional description?: string;
+description?: string;
 ```
 
 What this workflow does. Not shown to an LLM — workflows are started by code, not chosen by a model.
@@ -22749,7 +22737,7 @@ What this workflow does. Not shown to an LLM — workflows are started by code, 
 ##### input?
 
 ```ts
-optional input?: P;
+input?: P;
 ```
 
 Schema for the run input, validated at `start()` so a bad payload fails at the call site.
@@ -22757,7 +22745,7 @@ Schema for the run input, validated at `start()` so a bad payload fails at the c
 ##### onFailure?
 
 ```ts
-optional onFailure?: WorkflowFailureHandler<InferSchemaOutput<P>>;
+onFailure?: WorkflowFailureHandler<InferSchemaOutput<P>>;
 ```
 
 What to do when a run FAILS for good — say so on the channel its result
@@ -22795,7 +22783,7 @@ export const digest = workflow({
 ##### output?
 
 ```ts
-optional output?: StandardSchemaV1<unknown, R>;
+output?: StandardSchemaV1<unknown, R>;
 ```
 
 Schema for what a COMPLETED run answers with — `input` from the other end.
@@ -22842,7 +22830,7 @@ and a schema describes one value.
 ##### uploads?
 
 ```ts
-optional uploads?: readonly string[];
+uploads?: readonly string[];
 ```
 
 Input properties that carry an UPLOAD ID rather than a value of their own.
@@ -22947,7 +22935,7 @@ type WorkflowFailureHandler<I = unknown> =
 ###### maxAttempts?
 
 ```ts
-optional maxAttempts?: number;
+maxAttempts?: number;
 ```
 
 The hook step's `maxAttempts`. Defaults to `DEFAULT_STEP_MAX_ATTEMPTS`.

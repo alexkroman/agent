@@ -127,7 +127,11 @@ export function changedFields(d: BookingDraft, booking: RoomBooking, room: Room)
   // unchanged — the whole point of moving an unhappy guest.
   if (d.roomType !== null && (d.roomType !== room.type || d.view !== null)) changed.push("room");
   if (d.smoking !== room.smoking) changed.push("smoking");
-  if ([...d.extras].sort().join() !== [...booking.extras].sort().join()) changed.push("extras");
+  if (
+    [...d.extras].sort((a, b) => Number(a > b) - Number(a < b)).join() !==
+    [...booking.extras].sort((a, b) => Number(a > b) - Number(a < b)).join()
+  )
+    changed.push("extras");
   return changed;
 }
 

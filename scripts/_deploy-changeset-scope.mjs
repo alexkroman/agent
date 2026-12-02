@@ -172,5 +172,5 @@ export function namedCarriers(entries) {
   for (const { name } of entries) {
     if (DEPLOY_CARRIERS.includes(name)) named.add(name);
   }
-  return [...named].sort();
+  return [...named].sort((a, b) => Number(a > b) - Number(a < b));
 }

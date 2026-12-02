@@ -224,7 +224,9 @@ const listAll = () =>
 const listStaged = () =>
   git(["diff", "--cached", "--name-only", "--diff-filter=ACM"]).filter(isMeasured);
 
-const files = [...new Set(STAGED ? listStaged() : listAll())].sort();
+const files = [...new Set(STAGED ? listStaged() : listAll())].sort(
+  (a, b) => Number(a > b) - Number(a < b),
+);
 
 if (!STAGED && files.length < MIN_CORPUS) {
   console.error(

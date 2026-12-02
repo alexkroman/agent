@@ -351,7 +351,7 @@ describe("the journal DDL parser sees both schemas", () => {
   test("parses seven tables (five journal, two progress) on each side, and the pairing is a bijection", () => {
     expect(runtime.size).toBe(7);
     expect(platform.size).toBe(7);
-    expect([...platform.keys()].sort()).toEqual(
+    expect([...platform.keys()].sort((a, b) => Number(a > b) - Number(a < b))).toEqual(
       TABLE_PAIRS.map(([, name]) => name).sort((a, b) => (a < b ? -1 : 1)),
     );
     for (const table of [...platform.values(), ...runtime.values()]) {
@@ -380,7 +380,8 @@ describe.each(TABLE_PAIRS)("%s mirrors %s", (runtimeName, platformName) => {
     // platform, which is a physical detail no statement here depends on. Every
     // claim that DOES matter (type, nullability, default, primary key) is
     // asserted by name below.
-    const sorted = (names: readonly string[]) => [...names].sort();
+    const sorted = (names: readonly string[]) =>
+      [...names].sort((a, b) => Number(a > b) - Number(a < b));
     const platformOwn = new Set(
       Object.keys(PLATFORM_ONLY_COLUMNS)
         .filter((entry) => entry.startsWith(`${shortName}.`))

@@ -391,7 +391,7 @@ const ROUTES: readonly Route[] = [
  */
 export const WORKFLOW_API_METHODS: readonly string[] = [
   ...new Set(ROUTES.map((r) => r.method)),
-].sort();
+].sort((a, b) => Number(a > b) - Number(a < b));
 
 /**
  * Create the workflow API request handler.

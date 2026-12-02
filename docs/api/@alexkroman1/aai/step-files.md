@@ -293,7 +293,7 @@ Options for [readUploadToFile](#readuploadtofile).
 ##### concurrency?
 
 ```ts
-optional concurrency?: number;
+concurrency?: number;
 ```
 
 How many windows to read at once. Defaults to
@@ -307,7 +307,7 @@ see [readUploadToFile](#readuploadtofile), which is where the two paths are cut 
 ##### size?
 
 ```ts
-optional size?: number;
+size?: number;
 ```
 
 How many bytes the upload holds. Defaults to what `stepRequireCompleteUpload`
@@ -328,7 +328,7 @@ whole bug this default now refuses, since that number IS the prefix.
 ##### windowBytes?
 
 ```ts
-optional windowBytes?: number;
+windowBytes?: number;
 ```
 
 Bytes per read. Defaults to [STEP\_FILE\_WINDOW\_BYTES](#step_file_window_bytes).
@@ -373,7 +373,7 @@ flags applied); without `args` it stores `stepSpeak`'s WAV as it is.
 ###### args?
 
 ```ts
-optional args?: readonly string[];
+args?: readonly string[];
 ```
 
 Filter and encoder flags, e.g. `["-af", "loudnorm=I=-16:TP=-1.5:LRA=11"]`.
@@ -416,7 +416,7 @@ container and the name to store under.
 ##### master?
 
 ```ts
-optional master?: SpeakMaster;
+master?: SpeakMaster;
 ```
 
 `"wav"` stores the synthesized WAV as it is; `"mp3"` masters it with ffmpeg
@@ -436,7 +436,7 @@ browser will not play.
 ##### timeoutMs?
 
 ```ts
-optional timeoutMs?: number;
+timeoutMs?: number;
 ```
 
 Wall-clock budget for the mastering run. Defaults to `DEFAULT_FFMPEG_TIMEOUT_MS`.
@@ -533,7 +533,7 @@ The stored output's id, as `writeUploadFromFile` minted it.
 ##### info?
 
 ```ts
-optional info?: MediaInfo;
+info?: MediaInfo;
 ```
 
 What ffprobe made of the source, when `probe` was asked for.
@@ -617,7 +617,7 @@ readonly `string`[]
 ##### loglevel?
 
 ```ts
-optional loglevel?: string;
+loglevel?: string;
 ```
 
 `ffmpegBaseArgs`'s `loglevel`. Defaults to `"error"`.
@@ -651,7 +651,7 @@ type: string;
 ##### probe?
 
 ```ts
-optional probe?: boolean;
+probe?: boolean;
 ```
 
 Also run `ffprobe` over the materialized source FIRST, hand its
@@ -662,7 +662,7 @@ they were handed.
 ##### signal?
 
 ```ts
-optional signal?: AbortSignal;
+signal?: AbortSignal;
 ```
 
 Kill the run when this aborts. Combined with `timeoutMs`, not replaced by it.
@@ -670,7 +670,7 @@ Kill the run when this aborts. Combined with `timeoutMs`, not replaced by it.
 ##### timeoutMs?
 
 ```ts
-optional timeoutMs?: number;
+timeoutMs?: number;
 ```
 
 Wall-clock budget for the ffmpeg run. Defaults to `DEFAULT_FFMPEG_TIMEOUT_MS`.
@@ -694,7 +694,7 @@ Options for [withTempDir](#withtempdir).
 ##### prefix?
 
 ```ts
-optional prefix?: string;
+prefix?: string;
 ```
 
 Prefix for the directory's name, under the OS temp directory.
@@ -723,7 +723,7 @@ Options for [writeUploadFromFile](#writeuploadfromfile) — [WriteUploadOptions]
 ##### windowBytes?
 
 ```ts
-optional windowBytes?: number;
+windowBytes?: number;
 ```
 
 Bytes per read. Defaults to [STEP\_FILE\_WINDOW\_BYTES](#step_file_window_bytes).

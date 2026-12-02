@@ -3966,7 +3966,7 @@ process whose latency budget is a person waiting for an answer.
 so they are not in your `node_modules` until you ask for them:
 
 ```sh
-npm i @opentelemetry/api @opentelemetry/sdk-trace-base \
+npm i @opentelemetry/api @opentelemetry/sdk-trace \
       @opentelemetry/exporter-trace-otlp-proto @opentelemetry/resources \
       @opentelemetry/context-async-hooks
 ```

@@ -416,7 +416,7 @@ async function buildPostgresDb(
           `query returned more than ${MAX_DB_RESULT_ROWS} rows; add a LIMIT (paginate with LIMIT/OFFSET)`,
         );
       }
-      return [...rows] as T[];
+      return Array.from(rows) as T[];
     };
 
   return {

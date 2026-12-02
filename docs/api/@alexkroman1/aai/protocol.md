@@ -215,7 +215,7 @@ event log could see.
 ##### close()?
 
 ```ts
-optional close(reason?: string): void;
+close?(reason?: string): void;
 ```
 
 Close the underlying connection (best-effort, idempotent). Used when the

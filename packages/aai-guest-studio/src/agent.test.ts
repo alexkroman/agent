@@ -150,8 +150,12 @@ describe("the studio coding agent's definition", () => {
     // a missing entry shows the user a raw snake_case name and an extra one is
     // dead weight. (Also asserted from the tools side in studio/tools.test.ts;
     // this is the assertion the registry itself owes.)
-    const exposed = [...Object.keys(makeAgent().tools), ...declaredBuiltins()].sort();
-    expect(Object.keys(STUDIO_TOOL_LABELS).sort()).toEqual(exposed);
+    const exposed = [...Object.keys(makeAgent().tools), ...declaredBuiltins()].sort(
+      (a, b) => Number(a > b) - Number(a < b),
+    );
+    expect(Object.keys(STUDIO_TOOL_LABELS).sort((a, b) => Number(a > b) - Number(a < b))).toEqual(
+      exposed,
+    );
     for (const label of Object.values(STUDIO_TOOL_LABELS)) expect(label).not.toBe("");
   });
 

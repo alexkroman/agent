@@ -242,7 +242,7 @@ type CallOptions = {
 ##### fetch?
 
 ```ts
-optional fetch?: typeof globalThis.fetch;
+fetch?: typeof globalThis.fetch;
 ```
 
 For TESTS, and callers must leave it unset — same rule as `safeFetch`'s.
@@ -252,7 +252,7 @@ this whole module exists to keep.
 ##### signal?
 
 ```ts
-optional signal?: AbortSignal;
+signal?: AbortSignal;
 ```
 
 Cancel the request — pass `ctx.signal`, which a tool always has.
@@ -291,7 +291,7 @@ What [fetchJson](#fetchjson) takes beside the URL.
 ##### body?
 
 ```ts
-optional body?: unknown;
+body?: unknown;
 ```
 
 A request body, sent as JSON (`content-type: application/json`).
@@ -299,7 +299,7 @@ A request body, sent as JSON (`content-type: application/json`).
 ##### headers?
 
 ```ts
-optional headers?: Record<string, string>;
+headers?: Record<string, string>;
 ```
 
 Extra headers. Credential and routing headers (`authorization`, `cookie`, `host`…) are dropped, as the builtin drops them.
@@ -307,7 +307,7 @@ Extra headers. Credential and routing headers (`authorization`, `cookie`, `host`
 ##### method?
 
 ```ts
-optional method?: string;
+method?: string;
 ```
 
 The HTTP method, e.g. `"POST"`. Defaults to GET, or POST when a `body` is

@@ -121,7 +121,7 @@ function parseSwallowed(output) {
     if (!m) break;
     names.push(/** @type {string} */ (m[1]));
   }
-  return names.sort();
+  return names.sort((a, b) => Number(a > b) - Number(a < b));
 }
 
 /**
@@ -169,7 +169,7 @@ if (swallowed === null || swallowed.length === 0) {
 
 /** @type {{ inlined: string[] }} */
 const baseline = JSON.parse(readFileSync(BASELINE, "utf-8"));
-const expected = [...baseline.inlined].sort();
+const expected = [...baseline.inlined].sort((a, b) => Number(a > b) - Number(a < b));
 
 const added = swallowed.filter((n) => !expected.includes(n));
 const removed = expected.filter((n) => !swallowed.includes(n));

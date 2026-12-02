@@ -91,6 +91,7 @@ function fakeResponse(): { res: ServerResponse; body: () => string } {
     end: () => undefined,
     on: () => res,
     once: () => res,
+    off: () => res,
   };
   return { res: res as unknown as ServerResponse, body: () => written.join("") };
 }
