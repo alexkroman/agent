@@ -42,6 +42,13 @@ import { playbackProcessorSource } from "./playback-processor.ts";
 const QUANTUM = 128;
 
 /**
+ * These properties check rendered samples bit for bit against the source, so
+ * the worklet's edge ramps (which deliberately reshape a turn's first and last
+ * ms) are off; `playback-processor.test.ts` covers the ramps.
+ */
+const NO_RAMPS = { declick: false };
+
+/**
  * States the generators must actually reach, counted after each property and
  * floored where the state is reliably reached.
  *
@@ -235,7 +242,7 @@ describe("playback stress", () => {
     // must be real — the full ramp, in order, exactly.
     fc.assert(
       fc.property(sizesArb(4097), (sizes) => {
-        const w = instantiateWorklet(playbackProcessorSource, {}, 24_000);
+        const w = instantiateWorklet(playbackProcessorSource, NO_RAMPS, 24_000);
         const source = Array.from({ length: 24_000 }, (_, i) => i + 1);
         for (const chunk of chunkBySizes(toBytes(source), sizes)) {
           w.sendMessage({ event: "write", buffer: chunk });
@@ -265,7 +272,7 @@ describe("playback stress", () => {
     // in the no-overflow/no-underrun window, so it is computed, not chosen. Only
     // the chunk sizes are free, and a fixed repeating pattern of odd sizes
     // exercises the wrap boundary as well as a generated one.
-    const w = instantiateWorklet(playbackProcessorSource, {}, 500);
+    const w = instantiateWorklet(playbackProcessorSource, NO_RAMPS, 500);
     const source = Array.from({ length: 70_000 }, (_, i) => (i % 30_000) + 1);
     const rendered: number[] = [];
 
@@ -300,7 +307,7 @@ describe("playback stress", () => {
     // concealment test". `playback-processor.test.ts` is the concealment test.
     fc.assert(
       fc.property(sizesArb(3000), pacingArb, (sizes, pacing) => {
-        const w = instantiateWorklet(playbackProcessorSource, {}, 24_000);
+        const w = instantiateWorklet(playbackProcessorSource, NO_RAMPS, 24_000);
         const source = Array.from({ length: 12_000 }, (_, i) => i + 1);
         const chunks = chunkBySizes(toBytes(source), sizes);
         const rendered: number[] = [];
@@ -339,7 +346,7 @@ describe("playback stress", () => {
     // otherwise); every turn must end exactly once with the right reason.
     fc.assert(
       fc.property(fc.array(stormTurnArb, { minLength: 1, maxLength: 24 }), (turns) => {
-        const w = instantiateWorklet(playbackProcessorSource, {}, 24_000);
+        const w = instantiateWorklet(playbackProcessorSource, NO_RAMPS, 24_000);
         let interrupts = 0;
         let dones = 0;
 
@@ -366,6 +373,85 @@ describe("playback stress", () => {
       22,
     ); // 80-120
     expect(reached.completions, "no turn ever played out in full").toBeGreaterThan(2); // 9-33
+  }, 60_000);
+});
+
+describe("playback stress at a converted device rate", () => {
+  type Op =
+    | { kind: "write"; samples: number }
+    | { kind: "render" }
+    | { kind: "interrupt" }
+    | { kind: "done" };
+  const opArb: fc.Arbitrary<Op> = fc.oneof(
+    {
+      weight: 4,
+      arbitrary: fc
+        .integer({ min: 1, max: 6000 })
+        .map((samples): Op => ({ kind: "write", samples })),
+    },
+    { weight: 6, arbitrary: fc.constant<Op>({ kind: "render" }) },
+    { weight: 1, arbitrary: fc.constant<Op>({ kind: "interrupt" }) },
+    { weight: 1, arbitrary: fc.constant<Op>({ kind: "done" }) },
+  );
+
+  /** Fail on a sample no 0.5-peak source could produce through the worklet. */
+  const checkBounded = (out: Float32Array): void => {
+    for (const v of out) {
+      if (!Number.isFinite(v) || Math.abs(v) > 0.6) {
+        throw new Error(`rendered ${v} from a source peaking at 0.5`);
+      }
+    }
+  };
+
+  /** Apply one op; true when it was an interrupt (which must end its turn at once). */
+  function applyOp(w: WorkletHarness, op: Op, tone: { phase: number }): boolean {
+    if (op.kind === "write") {
+      const pcm = Array.from({ length: op.samples }, () =>
+        Math.round(0x40_00 * Math.sin((2 * Math.PI * 440 * tone.phase++) / 24_000)),
+      );
+      w.sendMessage({ event: "write", buffer: toBytes(pcm) });
+    } else if (op.kind === "render") {
+      checkBounded(render(w));
+    } else if (op.kind === "done") {
+      w.sendMessage({ event: "done" });
+    } else {
+      const before = stops(w.posted).length;
+      w.sendMessage({ event: "interrupt" });
+      if (stops(w.posted).length !== before + 1) {
+        throw new Error("an interrupt did not end its turn on the spot");
+      }
+      return true;
+    }
+    return false;
+  }
+
+  test("any mix of writes, renders, interrupts and dones stays bounded and ends cleanly", () => {
+    // The ramps and the interrupt tail carry state ACROSS turn resets (a tail
+    // still playing when the next interrupt lands, a ramp interrupted by a
+    // drain). Whatever the order: nothing non-finite or louder than the
+    // source, every interrupt ends its turn on the spot, and a final done
+    // always drains to a stop.
+    fc.assert(
+      fc.property(
+        fc.constantFrom(16_000, 44_100, 48_000),
+        fc.array(opArb, { minLength: 1, maxLength: 60 }),
+        (outRate, ops) => {
+          const w = instantiateWorklet(playbackProcessorSource, { inputRate: 24_000 }, outRate);
+          const tone = { phase: 0 };
+          let interrupts = 0;
+          for (const op of ops) {
+            if (applyOp(w, op, tone)) interrupts++;
+          }
+          w.sendMessage({ event: "done" });
+          const rendered: number[] = [];
+          drainToStop(w, rendered, 2000);
+          checkBounded(Float32Array.from(rendered));
+          expect(stops(w.posted).filter((m) => m.reason === "interrupt")).toHaveLength(interrupts);
+          expect(stops(w.posted).at(-1)?.reason).toBe("done");
+        },
+      ),
+      { numRuns: 60 },
+    );
   }, 60_000);
 });
 
@@ -484,7 +570,7 @@ describe("capture stress", () => {
         const fed = feedQuanta(cap, signal, 40, { at: 0 });
         cap.sendMessage({ event: "stop" });
 
-        const play = instantiateWorklet(playbackProcessorSource, {}, 16_000);
+        const play = instantiateWorklet(playbackProcessorSource, NO_RAMPS, 16_000);
         for (const p of cap.posted) {
           const msg = p as { event: string; buffer?: ArrayBuffer };
           if (msg.event === "chunk" && msg.buffer) {

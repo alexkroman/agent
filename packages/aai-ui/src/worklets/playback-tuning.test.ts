@@ -46,6 +46,7 @@ import {
   overNetwork,
   type PacerProfile,
   pacedSends,
+  QUANTUM,
   type RenderResult,
   renderSchedule,
   runBench,
@@ -349,6 +350,56 @@ describe.skipIf(!present)("playback tuning against a real TTS reply", () => {
     // With the term at zero the cursor is already accurate to tens of ms, which
     // is the evidence that it is a network hop and not a buffer depth.
     expect(Math.abs(heardErrorMs(SHIPPED_PACER, TYPICAL, 0))).toBeLessThan(150);
+  });
+
+  test("the device's rate changes nothing the jitter buffer does (44.1 and 48 kHz output)", () => {
+    // The worklet converts TTS to the context's rate, and everything that
+    // describes the BUFFER stays in TTS samples, so a phone at 48 kHz must
+    // wait, starve and conceal exactly as a desktop at 24 kHz does. Compared
+    // in ms: counters are at the output rate.
+    const profiles = [PERFECT, TYPICAL, MOBILE, STARVED, stall(STALL_AT_MS, 1500)];
+    const table: Record<string, Record<string, string>> = {};
+    for (const net of profiles) {
+      const at = (outputRate: number) => {
+        const r = runBench({ trace, pacer: SHIPPED_PACER, net, settings: SHIPPED, outputRate });
+        const ms = (n: number): number => (n / r.sampleRate) * 1000;
+        return {
+          startMs: r.timeToFirstAudioMs,
+          concealedMs: ms(r.stats.concealedSamples),
+          silentMs: ms(r.stats.silentConcealedSamples),
+          events: r.stats.concealmentEvents,
+          playedMs: r.playedMs,
+          quantumMs: (QUANTUM / r.sampleRate) * 1000,
+        };
+      };
+      const base = at(trace.sampleRate);
+      for (const outputRate of [44_100, 48_000]) {
+        const r = at(outputRate);
+        const slack = r.quantumMs + base.quantumMs;
+        const name = `${net.name} @ ${outputRate}`;
+        table[name] = {
+          start: `${r.startMs.toFixed(1)} vs ${base.startMs.toFixed(1)}`,
+          concealed: `${r.concealedMs.toFixed(1)} vs ${base.concealedMs.toFixed(1)}`,
+          episodes: `${r.events} vs ${base.events}`,
+          played: `${r.playedMs.toFixed(0)} vs ${base.playedMs.toFixed(0)}`,
+        };
+        expect.soft(Math.abs(r.startMs - base.startMs), `${name} start`).toBeLessThan(slack);
+        expect.soft(r.events, `${name} episodes`).toBe(base.events);
+        // Each episode can land up to a quantum later or earlier at the
+        // other rate's quantum grid.
+        const episodeSlack = slack * Math.max(1, base.events);
+        expect
+          .soft(Math.abs(r.concealedMs - base.concealedMs), `${name} concealed`)
+          .toBeLessThanOrEqual(episodeSlack);
+        expect
+          .soft(Math.abs(r.silentMs - base.silentMs), `${name} silent`)
+          .toBeLessThanOrEqual(episodeSlack);
+        expect
+          .soft(Math.abs(r.playedMs - base.playedMs), `${name} played`)
+          .toBeLessThanOrEqual(episodeSlack + slack);
+      }
+    }
+    if (process.env.AAI_BENCH_PRINT) console.table(table);
   });
 
   test("PIPELINE_PLAYBACK_GRACE_MS clears what barge-in actually requires", () => {

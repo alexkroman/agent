@@ -30,11 +30,11 @@ length; `pcm` is in `KNOWN_BINARY` in `scripts/_ratchet.mjs` for that reason.
 Three harnesses sit behind it, all excluded from coverage by the `_*-harness.ts`
 glob:
 
-| Harness                      | Job                                                                                                                                                                                                      |
-| ---------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `_tts-trace-harness.ts`      | capture (`captureTtsTrace`, needs a live key, takes an INJECTED opener because `resolveTts` is on no published subpath) and replay (`readTtsTraceSync`, keyless and offline)                             |
-| `_playback-bench-harness.ts` | provider frames -> pacer model -> network profile -> the real worklet, on a virtual sample clock. ~3 ms per 17-second render, so a sweep of hundreds of settings is instant and byte-identical every run |
-| `_playback-bench-page.ts`    | the same thing in a real browser: a real `AudioContext` at the trace's rate, the real worklet, audible output, sliders, and a tap node that captures exactly what reached the destination                |
+| Harness                      | Job                                                                                                                                                                                                                               |
+| ---------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `_tts-trace-harness.ts`      | capture (`captureTtsTrace`, needs a live key, takes an INJECTED opener because `resolveTts` is on no published subpath) and replay (`readTtsTraceSync`, keyless and offline)                                                      |
+| `_playback-bench-harness.ts` | provider frames -> pacer model -> network profile -> the real worklet, on a virtual sample clock. ~3 ms per 17-second render, so a sweep of hundreds of settings is instant and byte-identical every run                          |
+| `_playback-bench-page.ts`    | the same thing in a real browser: a real `AudioContext` at the device's rate (the worklet converts the trace to it), the real worklet, audible output, sliders, and a tap node that captures exactly what reached the destination |
 
 **The browser half is not decoration — it is what makes the offline sweep
 believable.** Cross-checked over four link profiles x three settings, concealed

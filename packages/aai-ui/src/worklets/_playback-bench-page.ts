@@ -90,10 +90,10 @@ export type BenchRunOptions = {
  * Build the bench page.
  *
  * `pcmUrl` is fetched once and sliced per delivery, so the page replays the
- * same bytes the offline renderer does. `sampleRate` must be the trace's: the
- * context is created at it and the page REFUSES to run if the browser grants
- * another, exactly as `audio/voice-io.ts` does — PCM written into a context at the wrong
- * rate plays at the wrong speed, which would look like a tuning result.
+ * same bytes the offline renderer does. `sampleRate` must be the trace's: it is
+ * the worklet's `inputRate`, and the context runs at the device's own rate, as
+ * `audio/voice-io.ts` does — so the page measures the conversion the phone
+ * actually runs.
  */
 export function benchPageHtml(opts: {
   pcmUrl: string;
@@ -180,18 +180,16 @@ let running = null;
 /** One run. Resolves with the tap's samples and the worklet's own stats. */
 async function run(o) {
   if (!ctx) {
-    ctx = new AudioContext({ sampleRate: SAMPLE_RATE, latencyHint: "playback" });
-    if (ctx.sampleRate !== SAMPLE_RATE) {
-      throw new Error("browser refused " + SAMPLE_RATE + " Hz, gave " + ctx.sampleRate +
-        " — every number this bench produces would be at the wrong speed");
-    }
+    // At the device's own rate, as production runs it: the worklet converts
+    // the trace (SAMPLE_RATE) to whatever the hardware plays at.
+    ctx = new AudioContext({ latencyHint: "playback" });
     await ctx.audioWorklet.addModule(blobUrl(PLAYBACK_SRC));
     await ctx.audioWorklet.addModule(blobUrl(TAP_SRC));
   }
   await ctx.resume();
 
   const node = new AudioWorkletNode(ctx, "playback-processor", {
-    processorOptions: { fillMs: o.fillMs },
+    processorOptions: { fillMs: o.fillMs, inputRate: SAMPLE_RATE },
   });
   const tap = new AudioWorkletNode(ctx, "tap-processor");
   const gain = new GainNode(ctx, { gain: o.muted ? 0 : 1 });
@@ -270,7 +268,8 @@ async function run(o) {
   return { ...result, samples };
 }
 
-const ms = (n) => ((n / SAMPLE_RATE) * 1000).toFixed(0) + " ms";
+// Stats and the tap are at the CONTEXT's rate, not the trace's.
+const ms = (n) => ((n / ctx.sampleRate) * 1000).toFixed(0) + " ms";
 const blobUrl = (src) => URL.createObjectURL(new Blob([src], { type: "application/javascript" }));
 
 let last = null;
@@ -303,7 +302,7 @@ el("stop").addEventListener("click", () => { running?.(); });
 el("save").addEventListener("click", () => {
   if (!last) return;
   const a = document.createElement("a");
-  a.href = URL.createObjectURL(new Blob([wav(last.samples, SAMPLE_RATE)], { type: "audio/wav" }));
+  a.href = URL.createObjectURL(new Blob([wav(last.samples, ctx.sampleRate)], { type: "audio/wav" }));
   a.download = "heard-fill" + el("fill").value + "-" + sel.value + ".wav";
   a.click();
 });

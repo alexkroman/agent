@@ -51,13 +51,35 @@ describe("createVoiceIO", () => {
     await io.close();
   });
 
-  test("plays back on a context at the TTS sample rate", async () => {
-    const io = await createVoiceIO(voiceOpts());
+  test("plays back on a context at the device's own rate, not the TTS rate", async () => {
+    // Asking for 24 kHz makes the browser convert at the output, which is
+    // where Safari's clicks came from; the worklet converts instead.
+    const device = installAudioMocks({ deviceSampleRate: 48_000 });
+    const io = await createVoiceIO(voiceOpts({ sttSampleRate: 16_000, ttsSampleRate: 24_000 }));
     io.enqueue(new Int16Array([1, 2, 3]).buffer);
-    const playNode = findWorkletNode(audio.workletNodes(), "playback-processor");
-    expect(playNode.ctx.sampleRate).toBe(24_000);
+    const playNode = findWorkletNode(device.workletNodes(), "playback-processor");
+    expect(playNode.ctx.options).toEqual({ latencyHint: "playback" });
+    expect(playNode.ctx.options).not.toHaveProperty("sampleRate");
+    expect(playNode.ctx.sampleRate).toBe(48_000);
     await io.close();
   });
+
+  test("tells the playback worklet the TTS rate it converts from", async () => {
+    const io = await createVoiceIO(voiceOpts({ ttsSampleRate: 24_000 }));
+    io.enqueue(new Int16Array([1, 2, 3]).buffer);
+    const playNode = findWorkletNode(audio.workletNodes(), "playback-processor");
+    expect(playNode.options).toEqual({ processorOptions: { inputRate: 24_000 } });
+    await io.close();
+  });
+
+  test.each([16_000, 24_000, 44_100, 48_000])(
+    "accepts whatever rate the device plays at (%d Hz)",
+    async (deviceSampleRate) => {
+      installAudioMocks({ deviceSampleRate });
+      const io = await createVoiceIO(voiceOpts({ sttSampleRate: 16_000, ttsSampleRate: 24_000 }));
+      await io.close();
+    },
+  );
 
   test("loads each worklet module on the context that runs it", async () => {
     const io = await createVoiceIO(voiceOpts());
@@ -73,16 +95,15 @@ describe("createVoiceIO", () => {
     const io = await createVoiceIO(voiceOpts({ sttSampleRate: 16_000, ttsSampleRate: 24_000 }));
 
     const capNode = findWorkletNode(audio.workletNodes(), "capture-processor");
-    const playNodeCtxRates = audio.contexts().map((c) => c.sampleRate);
-    expect(playNodeCtxRates).toContain(16_000);
-    expect(playNodeCtxRates).toContain(24_000);
+    expect(audio.contexts()).toHaveLength(2);
+    expect(capNode.ctx.options).toEqual({ sampleRate: 16_000, latencyHint: "interactive" });
     // The worklet gets no rate option: the context it runs on is already at
     // the STT rate (asserted), and it reads its global sampleRate.
     expect(capNode.ctx.sampleRate).toBe(16_000);
     await io.close();
   });
 
-  test("fails when the browser will not give a context the requested rate", async () => {
+  test("fails when the browser will not give capture the requested rate", async () => {
     // Sending 48 kHz audio to a socket that declared 16 kHz garbles it, and
     // silently resampling in the worklet would alias. Neither is worth
     // shipping over a clear failure.
@@ -94,9 +115,18 @@ describe("createVoiceIO", () => {
     expect(forced.contexts().every((c) => c.closed)).toBe(true);
   });
 
-  test("reuses a single context when the capture and playback rates match", async () => {
+  test("reuses a single context when the device already runs at the STT rate", async () => {
+    const device = installAudioMocks({ deviceSampleRate: 16_000 });
+    const io = await createVoiceIO(voiceOpts({ sttSampleRate: 16_000, ttsSampleRate: 24_000 }));
+    expect(device.contexts()).toHaveLength(1);
+    await io.close();
+  });
+
+  test("gives capture its own context when the device rate differs from the STT rate", async () => {
+    // The common case now: the playback context runs at the hardware rate
+    // (44.1 kHz here), which matches neither stream.
     const io = await createVoiceIO(voiceOpts({ sttSampleRate: 24_000, ttsSampleRate: 24_000 }));
-    expect(audio.contexts()).toHaveLength(1);
+    expect(audio.contexts().map((c) => c.sampleRate)).toEqual([44_100, 24_000]);
     await io.close();
   });
 

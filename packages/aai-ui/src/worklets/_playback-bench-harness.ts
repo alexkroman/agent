@@ -310,12 +310,25 @@ const NO_CONCEALMENT: RenderResult["stats"] = {
  */
 export function renderSchedule(
   deliveries: Delivery[],
-  opts: { sampleRate: number; settings: PlaybackSettings; maxSeconds?: number },
+  opts: {
+    /** The rate the deliveries' PCM is at (the trace's). */
+    sampleRate: number;
+    settings: PlaybackSettings;
+    maxSeconds?: number;
+    /**
+     * The context's rate, which the worklet converts to — 48000 for an iPhone,
+     * 44100 for some Macs. Defaults to `sampleRate` (no conversion). Every
+     * output of the render (`rendered`, the stats, the ear) is at THIS rate,
+     * and `RenderResult.sampleRate` reports it.
+     */
+    outputRate?: number;
+  },
 ): RenderResult {
-  const { sampleRate, settings } = opts;
+  const { settings } = opts;
+  const sampleRate = opts.outputRate ?? opts.sampleRate;
   const harness = instantiateWorklet(
     playbackProcessorSource,
-    { fillMs: settings.fillMs },
+    { fillMs: settings.fillMs, inputRate: opts.sampleRate },
     sampleRate,
   );
   const msPerQuantum = (QUANTUM / sampleRate) * 1000;
@@ -373,12 +386,15 @@ export function runBench(opts: {
   pacer: PacerProfile;
   net: NetworkProfile;
   settings: PlaybackSettings;
+  /** The device rate to render at; see `renderSchedule`. */
+  outputRate?: number;
 }): RenderResult {
   const sends = pacedSends(opts.trace, opts.pacer);
   const deliveries = overNetwork(sends, opts.net);
   return renderSchedule(deliveries, {
     sampleRate: opts.trace.sampleRate,
     settings: opts.settings,
+    ...(opts.outputRate === undefined ? {} : { outputRate: opts.outputRate }),
   });
 }
 

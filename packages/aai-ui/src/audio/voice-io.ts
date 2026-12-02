@@ -14,6 +14,10 @@ import { type PreConnectCapture, startCapture } from "./preconnect.ts";
  * WebRTC's `inbound-rtp` audio stats use, so the numbers mean the same thing
  * here as in a `getStats()` dump.
  *
+ * Sample counts are at the playback context's rate — the DEVICE's, not the
+ * TTS stream's — as WebRTC counts at its playout rate; divide by the context's
+ * `sampleRate` for time.
+ *
  * A turn with `concealmentEvents: 0` never needed its jitter buffer; a turn
  * with a high `silentConcealedSamples` share starved for longer than
  * concealment can plausibly cover, which is a bandwidth problem rather than a
@@ -36,7 +40,10 @@ export type PlaybackStats = {
 export type VoiceIOOptions = {
   /** Sample rate in Hz expected by the STT engine (e.g. 16000). */
   sttSampleRate: number;
-  /** Sample rate in Hz used by the TTS engine (e.g. 22050). */
+  /**
+   * Sample rate in Hz used by the TTS engine (e.g. 24000). Playback converts it
+   * to the device's rate, so it need not match the hardware.
+   */
   ttsSampleRate: number;
   /** Source URL or data URI for the capture AudioWorklet processor. */
   captureWorkletSrc: string;
@@ -110,12 +117,15 @@ export type VoiceIO = AsyncDisposable & {
  * Create a {@link VoiceIO} instance that captures microphone audio and
  * plays back TTS audio using the Web Audio API.
  *
- * Playback runs on a context at the TTS sample rate for fidelity, and capture
- * on its own context at the STT rate so the *browser* performs the rate
- * conversion with its band-limited resampler. The two collapse into one
- * context when the rates match. A browser that declines either requested rate
- * fails init rather than falling back to converting in the worklet, which
- * would alias.
+ * Playback runs on a context at the DEVICE's own rate (48 kHz on an iPhone,
+ * 44.1 kHz on some Macs, 16 or 24 kHz on a Bluetooth headset with the mic
+ * open), and the playback worklet converts the TTS stream to it with a
+ * band-limited filter — so nothing between the worklet and the speaker
+ * converts again. Capture runs on its own context at the STT rate, so the
+ * browser converts the mic with its band-limited resampler; the two share one
+ * context only when the device already runs at the STT rate. A browser that
+ * declines the capture rate fails init rather than streaming mislabelled
+ * audio.
  *
  * @param opts - Voice I/O configuration options.
  * @returns A promise that resolves to a {@link VoiceIO} handle.
@@ -147,15 +157,16 @@ export async function createVoiceIO(opts: VoiceIOOptions): Promise<VoiceIO> {
   const adopted = preConnect?.sampleRate === sttSampleRate ? preConnect : null;
   const detached = preConnect && !adopted ? await preConnect.detach() : null;
 
-  const ctx = new AudioContext({
-    sampleRate: ttsSampleRate,
-    latencyHint: "playback",
-  });
-  // One context can only run at one rate, so capture gets its own when it
-  // needs a different one — the point being to let the browser resample the
-  // mic stream, since its resampler is band-limited. `latencyHint:
+  // No sampleRate: the context runs at the hardware rate, and the playback
+  // worklet converts the TTS stream to it (`inputRate` below). A context
+  // asked for 24 kHz on a 48 kHz device makes the browser convert at the
+  // output instead, and that conversion is where Safari's clicks came from.
+  const ctx = new AudioContext({ latencyHint: "playback" });
+  // One context can only run at one rate, so capture gets its own unless the
+  // device already runs at the STT rate — the point being to let the browser
+  // resample the mic stream, since its resampler is band-limited. `latencyHint:
   // "interactive"` because this side is barge-in sensitive, unlike playback.
-  const sharesContext = !adopted && sttSampleRate === ttsSampleRate;
+  const sharesContext = !adopted && ctx.sampleRate === sttSampleRate;
   const capCtx =
     adopted?.ctx ??
     (sharesContext
@@ -195,14 +206,11 @@ export async function createVoiceIO(opts: VoiceIOOptions): Promise<VoiceIO> {
       adopted ? undefined : capCtx.audioWorklet.addModule(captureWorkletSrc),
       ctx.audioWorklet.addModule(playbackWorkletSrc),
     ]);
-    // The requested rates are not advisory: capture audio is sent to a socket
-    // that declared sttSampleRate, and playback writes PCM at ttsSampleRate
-    // into the context verbatim, so a context running at some other rate
-    // garbles one side or the other. Fail here rather than resample in the
-    // worklet — that would alias — or stream audio that only sounds like
-    // speech to the wrong decoder.
+    // The capture rate is not advisory: capture audio is sent to a socket
+    // that declared sttSampleRate, so a context running at some other rate
+    // streams audio that only sounds like speech to the wrong decoder. The
+    // playback rate is whatever the device picked; the worklet converts.
     assertGranted(capCtx.sampleRate, sttSampleRate, "capture");
-    assertGranted(ctx.sampleRate, ttsSampleRate, "playback");
   } catch (err: unknown) {
     releaseStreamOnFailure(streamPromise);
     await closeContexts();
@@ -283,10 +291,11 @@ export async function createVoiceIO(opts: VoiceIOOptions): Promise<VoiceIO> {
   // its own per-turn state after each 'stop'.
   function ensurePlayNode(): AudioWorkletNode {
     if (playNode) return playNode;
-    // No processorOptions: the worklet reads the context rate from its
-    // global scope, and this node's context is the (rate-asserted) playback
-    // context.
-    const node = new AudioWorkletNode(ctx, "playback-processor");
+    // The worklet reads its OUTPUT rate from its global scope (this node's
+    // context, at the device rate); `inputRate` is the stream it converts from.
+    const node = new AudioWorkletNode(ctx, "playback-processor", {
+      processorOptions: { inputRate: ttsSampleRate },
+    });
     node.connect(ctx.destination);
     node.port.onmessage = (e: MessageEvent) => {
       if (e.data.event === "stop") onWorkletStop(e.data as WorkletStopMessage);

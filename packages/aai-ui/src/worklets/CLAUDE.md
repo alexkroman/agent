@@ -19,8 +19,30 @@ pacer costs playback) are in
 against a REAL recorded reply (`../fixtures/tts-reply-24k.pcm`,
 `playback-tuning.test.ts`), not a generated one.
 
-## Playback (`playback-processor.ts`)
+## Playback (`playback-processor.ts`, `resampler.ts`)
 
+- **The context runs at the DEVICE's rate; the worklet converts.**
+  `audio/voice-io.ts` creates the playback context with no `sampleRate` and
+  passes `processorOptions.inputRate` (the TTS rate); a 24 kHz context on a 48
+  kHz device made the browser convert at the output, which clicked on Safari.
+  `resampler.ts` is a 32-tap Kaiser-windowed sinc at any rational ratio, cutoff
+  0.9 × the lower Nyquist (so 24 → 16 kHz does not alias), streaming (no seams
+  at quanta), reset only per turn, and a bit-exact copy at equal rates.
+  `resampler.test.ts` pins < −60 dB error and chunking independence.
+- **Two unit systems, one rule**: what describes the BUFFER is in INPUT samples
+  (ring, `fillSamples`, `bufferedMs` — so the host's view is rate-independent);
+  what describes the OUTPUT is in output samples (concealment, ramps, report
+  cadence, and so the `PlaybackStats` counters). An underrun is
+  `avail < resampler.need(quantum)` — the quantum's input plus the filter's
+  lookahead.
+- **No hard cuts**: a turn fades in (2.5 ms) and its drained end fades out (2
+  ms, the converter padded with zeros so its tail plays); a recovery from an
+  underrun crossfades out of the concealment (5 ms, from a frozen copy of the
+  loop); an interrupt renders ~5 ms of what would have played next under a
+  falling ramp BEFORE the eager reset, and `process()` plays it ahead of the
+  next turn. `processorOptions.declick: false` turns all four off — only for the
+  bit-exact integrity properties; the click detector in
+  `playback-processor.test.ts` fails with them off.
 - **A jitter buffer with hysteresis, not a startup delay.** It fills to
   `PLAYBACK_JITTER_MS` before a turn speaks and, on an underrun, returns to
   filling — to the shorter `PLAYBACK_REFILL_MS`. The re-arm is the point: gating
@@ -41,11 +63,11 @@ against a REAL recorded reply (`../fixtures/tts-reply-24k.pcm`,
 
 ## Capture (`capture-processor.ts`)
 
-- **Its own AudioContext at the STT rate; the worklet converts no rates.** The
-  browser's resampler is band-limited; linear interpolation aliases. Playback
-  has a separate context at the TTS rate (one context when rates match). There
-  is deliberately **no fallback resampler**: `audio/voice-io.ts` asserts the
-  browser honoured both rates and fails init otherwise.
+- **Its own AudioContext at the STT rate; the capture worklet converts no
+  rates.** The browser resamples the mic. Playback runs at the device rate, so
+  the two share one context only when the device already runs at the STT rate.
+  `audio/voice-io.ts` asserts the browser honoured the CAPTURE rate and fails
+  init otherwise.
 - **Flush a `slice()` copy and keep its own buffer** — re-reading a
   just-transferred view is how a mic goes permanently deaf. Start/stop gating,
   and a stop → flush → `stopped`-ack protocol.

@@ -119,7 +119,10 @@ describe("capture-processor worklet", () => {
     const chunk = posted[0]?.buffer as ArrayBuffer;
     expect(chunk.byteLength).toBe(256);
 
-    const play = instantiateWorklet(playbackProcessorSource, { sampleRate: 24_000 });
+    const play = instantiateWorklet(playbackProcessorSource, {
+      sampleRate: 24_000,
+      declick: false,
+    });
     play.sendMessage({ event: "write", buffer: new Uint8Array(chunk) });
     play.sendMessage({ event: "done" }); // start immediately (skip jitter wait)
     const out = new Float32Array(128);

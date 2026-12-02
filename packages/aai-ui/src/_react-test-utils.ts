@@ -186,9 +186,13 @@ export class MockAudioContext {
     },
   };
   closed = false;
+  /** What the code under test passed to the constructor, verbatim. */
+  options: AudioContextOptions | undefined;
 
-  constructor(opts?: { sampleRate?: number }) {
-    this.sampleRate = opts?.sampleRate ?? 44_100;
+  /** `deviceRate` is what a context asked for no particular rate runs at. */
+  constructor(opts?: AudioContextOptions, deviceRate = 44_100) {
+    this.options = opts;
+    this.sampleRate = opts?.sampleRate ?? deviceRate;
   }
   resume() {
     return Promise.resolve();
@@ -219,6 +223,11 @@ export type AudioMockOptions = {
    * standing in for a browser that ignores the `sampleRate` hint.
    */
   forceSampleRate?: number;
+  /**
+   * The rate a context runs at when it asks for none — the hardware's, which
+   * the playback context always uses. Default 44.1 kHz.
+   */
+  deviceSampleRate?: number;
 };
 
 /**
@@ -252,10 +261,9 @@ export function installAudioMocks(mockOpts: AudioMockOptions = {}): AudioMockCon
   vi.stubGlobal(
     "AudioContext",
     class extends MockAudioContext {
-      constructor(opts?: { sampleRate?: number }) {
-        super(
-          mockOpts.forceSampleRate === undefined ? opts : { sampleRate: mockOpts.forceSampleRate },
-        );
+      constructor(opts?: AudioContextOptions) {
+        super(opts, mockOpts.forceSampleRate ?? mockOpts.deviceSampleRate);
+        if (mockOpts.forceSampleRate !== undefined) this.sampleRate = mockOpts.forceSampleRate;
         _lastContext = this;
         _contexts.push(this);
       }
