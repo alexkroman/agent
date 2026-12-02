@@ -71,7 +71,8 @@ ctx.send(event, data): void                    // push custom event to browser c
 ctx.generate(opts): Promise<{ text, object? }> // one-shot LLM call (host-side)
                                                // with a `schema`, `object` is REQUIRED and typed by it
 ctx.delegate(sub, opts): Promise<DelegateResult> // run a subagent — a whole tool loop with its own
-                                               // context window (see "Speakers")
+                                               // context window (see "Speakers"); a `schema` speaker's
+                                               // `object` is typed, but read it behind `accepted`
 ctx.signal: AbortSignal                        // aborts on barge-in, reset, session stop, or this call's timeout
 ctx.speech: SessionSpeech                      // say(text) verbatim LATER, or interrupt() — see "Saying
                                                // something from outside a turn" in PIPELINE-TUNING.md;

@@ -22,7 +22,7 @@ of it — and want the import.
 - [Browser client](#browser-client) — 214 names
 - [Testing and evals](#testing-and-evals) — 282 names
 - [Hosting and tooling](#hosting-and-tooling) — 249 names
-- [Framework internals](#framework-internals) — 533 names
+- [Framework internals](#framework-internals) — 535 names
 
 ## Agent authoring
 
@@ -360,7 +360,7 @@ What an `agent.ts`, its tools, its steps and its workflows import.
 | `TtsProvider` | type | `@alexkroman1/aai/tts` (also `@alexkroman1/aai`) | `aai:tts` | Descriptor for a TTS provider. |
 | `TurnDetectionMode` | type | `@alexkroman1/aai` |  | A turn-detection mode — `"auto"` or `"manual"`, the two this release implements (see `TurnTakingTuning.detection`), or any other string. |
 | `TurnTakingTuning` | interface | `@alexkroman1/aai` | `aai:turn-taking` | WHEN the caller's turn ends and the agent's begins. |
-| `TypedDelegateResult` | interface | `@alexkroman1/aai` | `aai:subagent` | Run a subagent to completion — the signature of `ctx.delegate`. |
+| `TypedDelegateResult` | type | `@alexkroman1/aai` | `aai:subagent` | What a run of a subagent declaring a `SpeakerDef.schema` returns: a `DelegateResult` that also carries the final message PARSED against that schema, as … |
 | `TypedSpeakerDef` | interface | `@alexkroman1/aai` | `aai:subagent` | A `SpeakerDef` that declares a `SpeakerDef.schema` — what `speaker` returns for one, so `ctx.delegate` types `object`. |
 | `UngatedDef` | type | `@alexkroman1/aai` | `aai:state` | What the UNGATED overloads of `SessionSlot.tool` and `SessionSlot.updateTool` say about `dialog`: a message, so the one line `tsc` prints for a gated def that … |
 | `UnsupportedRecordingError` | class | `@alexkroman1/aai/step` | `aai:step` | A recording `parseWav` will not read. |
@@ -1427,6 +1427,7 @@ trace or a type error can be traced back to something.
 | `DEFAULT_WORKFLOW_POLL_MS` | const | `@alexkroman1/aai-ui/internal` |  | How often `useWorkflowRun` re-reads a live run when it has to poll. |
 | `DETACHED_SESSION_SPEECH` | const · `@internal` | `@alexkroman1/aai/host-internal` |  |  |
 | `DelayedRung` | type | `@alexkroman1/aai/host-internal` |  | One rung of a delay ladder: what to say, and how long into the call. |
+| `DelegateShape` | type · `@internal` | `@alexkroman1/aai/internal` |  |  |
 | `DerivedEnvQuery` | type · `@internal` | `@alexkroman1/aai/internal` |  |  |
 | `DnsLookup` | type · `@internal` | `@alexkroman1/aai/host-internal` |  |  |
 | `DtmfSender` | type | `@alexkroman1/aai/host-internal` |  | What the runtime registers for a session — see `claimDtmfSender`. |
@@ -1687,6 +1688,7 @@ trace or a type error can be traced back to something.
 | `buildSystemPrompt` | function | `@alexkroman1/aai/host-internal` |  | Build the system prompt sent to the LLM from the agent configuration. |
 | `callParametersFromQuery` | function | `@alexkroman1/aai/internal` |  | The call parameters a webhook URL's query carries — every `param.<name>`, prefix stripped. |
 | `capToolResult` | function · `@internal` | `@alexkroman1/aai/internal` |  |  |
+| `checkDelegateShape` | function · `@internal` | `@alexkroman1/aai/internal` |  |  |
 | `claimDtmfSender` | function · `@internal` | `@alexkroman1/aai/host-internal` |  |  |
 | `claimSessionEnder` | function · `@internal` | `@alexkroman1/aai/host-internal` |  |  |
 | `clampWorkflowWait` | function | `@alexkroman1/aai/internal` |  | Clamp a requested wait to what the API will actually hold a socket open for. |

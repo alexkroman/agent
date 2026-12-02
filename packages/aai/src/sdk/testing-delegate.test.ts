@@ -1,6 +1,7 @@
 // Copyright 2026 the AAI authors. MIT license.
 
 import { describe, expect, it } from "vitest";
+import { z } from "zod";
 import { createToolContext } from "./_testing-context.ts";
 import { speaker } from "./speaker.ts";
 import { stubDelegate } from "./testing-delegate.ts";
@@ -83,6 +84,57 @@ describe("stubDelegate", () => {
     await expect(desk.delegate(checker, { task: "verify" })).rejects.toThrow(
       /no route for subagent "fact-checker".*Routed subagents: researcher/s,
     );
+  });
+});
+
+describe("stubDelegate, for a subagent declaring a schema", () => {
+  // These pin the stub to the RUNNER's outcomes (`runUntilAccepted`): both run
+  // `checkDelegateShape`, so a spec can reach every branch production has.
+  const verdict = speaker({
+    name: "verdict",
+    systemPrompt: "Decide.",
+    schema: z.object({ met: z.boolean() }),
+  });
+
+  it("parses a matching reply onto `object`, fence and all", async () => {
+    const desk = stubDelegate({ reply: '```json\n{"met":true}\n```' });
+    const result = await desk.delegate(verdict, { task: "x" });
+    expect(result).toMatchObject({ accepted: true, object: { met: true } });
+    // Narrowed the way an author's code is: no cast, no optional read.
+    expect(result.accepted && result.object.met).toBe(true);
+  });
+
+  it("RESOLVES a reply that misses the shape unaccepted, with no object", async () => {
+    const desk = stubDelegate({ reply: '{"met":"yes"}' });
+    const result = await desk.delegate(verdict, { task: "x" });
+    expect(result.accepted).toBe(false);
+    expect(result).not.toHaveProperty("object");
+    expect(result.complaint).toMatch(/did not match the required shape/);
+  });
+
+  it("RESOLVES prose unaccepted, asking for JSON", async () => {
+    const desk = stubDelegate({ reply: "I think it holds." });
+    expect(await desk.delegate(verdict, { task: "x" })).toMatchObject({
+      accepted: false,
+      complaint: expect.stringMatching(/JSON only/),
+    });
+  });
+
+  it("keeps `object` on a guardrail rejection, whose reply DID parse", async () => {
+    const desk = stubDelegate({ reply: { text: '{"met":false}', complaint: "cite a source" } });
+    expect(await desk.delegate(verdict, { task: "x" })).toMatchObject({
+      accepted: false,
+      object: { met: false },
+      complaint: "cite a source",
+    });
+  });
+
+  it("names the shape, not a staged complaint, when both miss — as the runner checks it first", async () => {
+    const desk = stubDelegate({ reply: { text: "prose", complaint: "cite a source" } });
+    expect(await desk.delegate(verdict, { task: "x" })).toMatchObject({
+      accepted: false,
+      complaint: expect.stringMatching(/JSON only/),
+    });
   });
 });
 

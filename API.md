@@ -700,9 +700,14 @@ interface TurnTakingTuning {
 }
 
 // @public @sealed
-interface TypedDelegateResult<T> extends DelegateResult {
-    object: T;
-}
+type TypedDelegateResult<T> = (DelegateResult & {
+    readonly accepted: true;
+    readonly object: T;
+}) | (DelegateResult & {
+    readonly accepted: false;
+    readonly object?: T;
+    readonly complaint: string;
+});
 
 // @public @input
 interface TypedSpeakerDef<T, N extends string = string> extends SpeakerDef<N> {
@@ -1859,9 +1864,14 @@ interface TurnTakingTuning {
 }
 
 // @public @sealed
-interface TypedDelegateResult<T> extends DelegateResult {
-    object: T;
-}
+type TypedDelegateResult<T> = (DelegateResult & {
+    readonly accepted: true;
+    readonly object: T;
+}) | (DelegateResult & {
+    readonly accepted: false;
+    readonly object?: T;
+    readonly complaint: string;
+});
 
 // @public @input
 interface TypedSpeakerDef<T, N extends string = string> extends SpeakerDef<N> {
@@ -4038,7 +4048,7 @@ type StepClientTranscriptOptions = {
 };
 
 // @internal
-export type StepDelegateFn = (subagent: SpeakerDef, options: DelegateOptions) => Promise<DelegateResult>;
+export type StepDelegateFn = DelegateFn;
 
 // @internal
 export type StepFetch = (url: string, init?: StepFetchInit) => Promise<Response>;
@@ -4315,9 +4325,14 @@ interface TurnTakingTuning {
 }
 
 // @public @sealed
-interface TypedDelegateResult<T> extends DelegateResult {
-    object: T;
-}
+type TypedDelegateResult<T> = (DelegateResult & {
+    readonly accepted: true;
+    readonly object: T;
+}) | (DelegateResult & {
+    readonly accepted: false;
+    readonly object?: T;
+    readonly complaint: string;
+});
 
 // @public @input
 interface TypedSpeakerDef<T, N extends string = string> extends SpeakerDef<N> {
@@ -6422,9 +6437,14 @@ export interface TurnTakingTuning {
 }
 
 // @public @sealed
-export interface TypedDelegateResult<T> extends DelegateResult {
-    object: T;
-}
+export type TypedDelegateResult<T> = (DelegateResult & {
+    readonly accepted: true;
+    readonly object: T;
+}) | (DelegateResult & {
+    readonly accepted: false;
+    readonly object?: T;
+    readonly complaint: string;
+});
 
 // @public @input
 export interface TypedSpeakerDef<T, N extends string = string> extends SpeakerDef<N> {
@@ -6794,6 +6814,9 @@ export const CAPTURE_STOP_ACK_TIMEOUT_MS = 250;
 // @public
 export const CHANNEL_POST_TIMEOUT_MS: number;
 
+// @internal
+export function checkDelegateShape(sub: SpeakerDef, text: string): Promise<DelegateShape>;
+
 // @public
 export function clampWorkflowWait(requested: number | undefined): number;
 
@@ -6971,6 +6994,12 @@ interface DelegateResult extends DelegateAnswer {
     complaint?: string;
     revisions: number;
 }
+
+// @internal
+export type DelegateShape = {
+    value?: unknown;
+    issue?: string;
+};
 
 // @public @sealed
 interface DelegateToolCall {
@@ -7666,9 +7695,14 @@ interface TurnTakingTuning {
 }
 
 // @public @sealed
-interface TypedDelegateResult<T> extends DelegateResult {
-    object: T;
-}
+type TypedDelegateResult<T> = (DelegateResult & {
+    readonly accepted: true;
+    readonly object: T;
+}) | (DelegateResult & {
+    readonly accepted: false;
+    readonly object?: T;
+    readonly complaint: string;
+});
 
 // @public @input
 interface TypedSpeakerDef<T, N extends string = string> extends SpeakerDef<N> {
@@ -9316,9 +9350,14 @@ interface TurnTakingTuning {
 }
 
 // @public @sealed
-interface TypedDelegateResult<T> extends DelegateResult {
-    object: T;
-}
+type TypedDelegateResult<T> = (DelegateResult & {
+    readonly accepted: true;
+    readonly object: T;
+}) | (DelegateResult & {
+    readonly accepted: false;
+    readonly object?: T;
+    readonly complaint: string;
+});
 
 // @public @input
 interface TypedSpeakerDef<T, N extends string = string> extends SpeakerDef<N> {
@@ -10751,7 +10790,7 @@ export type StepClientTranscriptOptions = {
 // @public
 export function stepDelegate<T>(subagent: TypedSpeakerDef<T>, options: DelegateOptions): Promise<TypedDelegateResult<T>>;
 
-// @public (undocumented)
+// @public
 export function stepDelegate(subagent: SpeakerDef, options: DelegateOptions): Promise<DelegateResult>;
 
 // @public
@@ -11171,9 +11210,14 @@ export const TWILIO_ACCOUNT_SID_ENV = "TWILIO_ACCOUNT_SID";
 export const TWILIO_AUTH_TOKEN_ENV = "TWILIO_AUTH_TOKEN";
 
 // @public @sealed
-interface TypedDelegateResult<T> extends DelegateResult {
-    object: T;
-}
+type TypedDelegateResult<T> = (DelegateResult & {
+    readonly accepted: true;
+    readonly object: T;
+}) | (DelegateResult & {
+    readonly accepted: false;
+    readonly object?: T;
+    readonly complaint: string;
+});
 
 // @public @input
 interface TypedSpeakerDef<T, N extends string = string> extends SpeakerDef<N> {
@@ -13427,9 +13471,14 @@ interface TurnTakingTuning {
 }
 
 // @public @sealed
-interface TypedDelegateResult<T> extends DelegateResult {
-    object: T;
-}
+type TypedDelegateResult<T> = (DelegateResult & {
+    readonly accepted: true;
+    readonly object: T;
+}) | (DelegateResult & {
+    readonly accepted: false;
+    readonly object?: T;
+    readonly complaint: string;
+});
 
 // @public @input
 interface TypedSpeakerDef<T, N extends string = string> extends SpeakerDef<N> {
@@ -14732,9 +14781,14 @@ interface TurnTakingTuning {
 }
 
 // @public @sealed
-interface TypedDelegateResult<T> extends DelegateResult {
-    object: T;
-}
+type TypedDelegateResult<T> = (DelegateResult & {
+    readonly accepted: true;
+    readonly object: T;
+}) | (DelegateResult & {
+    readonly accepted: false;
+    readonly object?: T;
+    readonly complaint: string;
+});
 
 // @public @input
 interface TypedSpeakerDef<T, N extends string = string> extends SpeakerDef<N> {
@@ -15379,9 +15433,14 @@ interface TurnTakingTuning {
 }
 
 // @public @sealed
-interface TypedDelegateResult<T> extends DelegateResult {
-    object: T;
-}
+type TypedDelegateResult<T> = (DelegateResult & {
+    readonly accepted: true;
+    readonly object: T;
+}) | (DelegateResult & {
+    readonly accepted: false;
+    readonly object?: T;
+    readonly complaint: string;
+});
 
 // @public @input
 interface TypedSpeakerDef<T, N extends string = string> extends SpeakerDef<N> {

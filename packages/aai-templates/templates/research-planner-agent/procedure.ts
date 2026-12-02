@@ -214,19 +214,32 @@ export async function executeStep(
       "\n\n",
     ),
   });
+  // An answer the runtime never accepted is not a settled step, whatever it
+  // says about itself: the run had its revisions and either still reported a
+  // step it never looked into (the guardrail's complaint) or never produced the
+  // schema's shape at all — and then there is no `object` to read, so the raw
+  // reply is the most the plan can record of what the executor found.
+  if (!result.accepted) {
+    return {
+      result: result.object?.finding ?? result.text,
+      settled: false,
+      searches: searchesOf(result),
+    };
+  }
   return {
     result: result.object.finding,
-    // An answer the guardrail never accepted is not a settled step, whatever it
-    // says about itself: the run had its revision and still reported a step it
-    // never looked into. `accepted` is the runtime's own verdict on that.
-    settled: result.object.settled && result.accepted,
-    // What the wait bought, read off the calls the run made — the desk renders
-    // these, and `toolCalls` is the only honest source for them: a search's
-    // RESULTS stayed inside the executor's context, which is the point.
-    searches: result.toolCalls.flatMap((call) =>
-      call.name === "search" ? [queryOf(call.input)] : [],
-    ),
+    settled: result.object.settled,
+    searches: searchesOf(result),
   };
+}
+
+/**
+ * What the wait bought, read off the calls the run made — the desk renders
+ * these, and `toolCalls` is the only honest source for them: a search's
+ * RESULTS stayed inside the executor's context, which is the point.
+ */
+function searchesOf(result: TypedDelegateResult<StepAnswer>): string[] {
+  return result.toolCalls.flatMap((call) => (call.name === "search" ? [queryOf(call.input)] : []));
 }
 
 /** The query one recorded `search` call named. */

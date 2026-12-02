@@ -178,6 +178,8 @@ export {
 // runtime's OWN stores; the cap is what the driver and the guest mirror
 // enforce.
 export { type Db, MAX_DB_RESULT_ROWS } from "./sdk/db.ts";
+// The delegated reply's shape check, shared by the runner and `stubDelegate`.
+export { checkDelegateShape, type DelegateShape } from "./sdk/delegate-shape.ts";
 // The env names an agent's `mcpServers` and keyed `builtinTools` imply, the
 // non-provider half of what a deploy preflight checks (`aai-cli`'s
 // `_preflight.ts`, `aai dev`'s warnings). Not authoring API: an author lists

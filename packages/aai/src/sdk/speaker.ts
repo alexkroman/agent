@@ -267,7 +267,7 @@ export interface SpeakerDef<N extends string = string> extends Omit<ModelTuning,
    * that does not match is sent BACK the way a
    * {@link SpeakerDef.guardrail} rejection is, with the schema's own issues as
    * the complaint. Declare it through {@link speaker} to get the parsed value
-   * typed on {@link TypedDelegateResult.object}.
+   * typed as {@link TypedDelegateResult}'s `object`.
    *
    * **This is not the guardrail, and the two are complementary.** A schema
    * settles the SHAPE — that a verdict is one of three words rather than a
@@ -450,6 +450,59 @@ export interface DelegateResult extends DelegateAnswer {
 }
 
 /**
+ * What a run of a subagent declaring a {@link SpeakerDef.schema} returns: a
+ * {@link DelegateResult} that also carries the final message PARSED against
+ * that schema, as `object`.
+ *
+ * A union on `accepted`, because the runner's two ways of giving up are not
+ * the same. The SHAPE is checked before the guardrail, so:
+ *
+ * - `accepted: true` — the reply parsed and passed; `object` is always there.
+ * - `accepted: false` — the retry budget ran out. `object` is there when the
+ *   last reply PARSED and the guardrail rejected it, and absent when the reply
+ *   never had the schema's shape; `complaint` says which.
+ *
+ * So read `object` behind `accepted` (or `"object" in result`): a step or a
+ * tool that reads it unguarded is reading `undefined` on exactly the run
+ * where the model could not produce the shape, which is the run the caller
+ * most needs to handle.
+ *
+ * `text` is the raw answer beside it either way — the JSON the model wrote —
+ * so a caller that wants to quote what came back can.
+ *
+ * @example
+ * ```ts
+ * import { speaker, type TypedDelegateResult } from "@alexkroman1/aai";
+ * import { z } from "zod";
+ *
+ * export const checker = speaker({
+ *   name: "checker",
+ *   systemPrompt: "Decide whether the claim holds.",
+ *   schema: z.object({ met: z.boolean() }),
+ * });
+ *
+ * export function verdict(result: TypedDelegateResult<{ met: boolean }>): boolean | undefined {
+ *   return result.accepted ? result.object.met : undefined;
+ * }
+ * ```
+ *
+ * @sealed
+ * @public
+ */
+export type TypedDelegateResult<T> =
+  | (DelegateResult & {
+      readonly accepted: true;
+      /** The final message, parsed against {@link SpeakerDef.schema}. */
+      readonly object: T;
+    })
+  | (DelegateResult & {
+      readonly accepted: false;
+      /** The last reply, parsed — absent when it never had the schema's shape. */
+      readonly object?: T;
+      readonly complaint: string;
+    });
+
+/**
  * Run a subagent to completion — the signature of `ctx.delegate`.
  *
  * Rejects when the run cannot be started (no LLM configured or named, an
@@ -458,40 +511,20 @@ export interface DelegateResult extends DelegateAnswer {
  * result, exactly as it would in the parent loop, and the subagent gets to
  * recover from it.
  *
- * A {@link SpeakerDef.guardrail} that never accepts does not reject either —
- * the run comes back with {@link DelegateResult.accepted} `false`. The two
- * rejections above are both "this delegation could not happen"; a rejected
- * answer is a delegation that happened and produced something, and a caller on
- * a live call can use the difference.
- *
- * @sealed
- * @public
- */
-export interface TypedDelegateResult<T> extends DelegateResult {
-  /**
-   * The final message, PARSED against {@link SpeakerDef.schema}.
-   *
-   * Present exactly when the subagent declares one, which is why it lives on
-   * this type rather than on {@link DelegateResult}: a caller that declared no
-   * shape should not be handed a field it has no way to read.
-   *
-   * `text` is still the raw answer beside it — the JSON the model wrote — so a
-   * caller that wants to quote what came back can, and one that wants to branch
-   * on it reads this.
-   */
-  object: T;
-}
-
-/**
- * Run a subagent to completion — the signature of `ctx.delegate`.
+ * A {@link SpeakerDef.guardrail} or {@link SpeakerDef.schema} that never
+ * accepts does not reject either — the run comes back with
+ * {@link DelegateResult.accepted} `false`. The two rejections above are both
+ * "this delegation could not happen"; a rejected answer is a delegation that
+ * happened and produced something, and a caller on a live call can use the
+ * difference.
  *
  * OVERLOADED, the way {@link GenerateFn} is and for the same reason: a subagent
- * that declares a {@link SpeakerDef.schema} answers with the parsed value
- * typed on {@link TypedDelegateResult.object}, and one that does not should not
- * be handed the field at all. Declaring the def through {@link speaker} is
- * what picks the overload — a roster entry stays a plain
- * {@link SpeakerDef}, so a model-chosen delegation is untyped, which is
- * correct: nothing at that call site knows which subagent the model picked.
+ * that declares a {@link SpeakerDef.schema} answers a
+ * {@link TypedDelegateResult}, and one that does not should not be handed the
+ * field at all. Declaring the def through {@link speaker} is what picks the
+ * overload — a roster entry stays a plain {@link SpeakerDef}, so a
+ * model-chosen delegation is untyped, which is correct: nothing at that call
+ * site knows which subagent the model picked.
  *
  * @sealed
  * @public

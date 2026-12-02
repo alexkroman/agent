@@ -63,10 +63,10 @@ interface Script {
  * One executor run's final message.
  *
  * The executor declares a `schema`, so its reply really is JSON on the wire and
- * `stubDelegate` really parses it against that schema — a script that drifted
- * from the shape fails HERE naming the subagent, rather than handing
- * `executeStep` an `object` it never had. A bare string is the settled case,
- * which is what most of these tests want to say.
+ * `stubDelegate` really parses it against that schema, with the runner's own
+ * check — a script that drifted from the shape comes back `accepted: false`
+ * with no `object`, exactly as a real reply that drifted does. A bare string is
+ * the settled case, which is what most of these tests want to say.
  */
 function stepReply(answer: string | StepAnswer): string {
   return JSON.stringify(typeof answer === "string" ? { finding: answer, settled: true } : answer);
@@ -212,6 +212,16 @@ describeAgent(agentDef, (run) => {
 
       expect(outcome.settled).toBe(false);
       expect(outcome.result).toBe("Flights are cheap in May.");
+    });
+
+    test("a reply that never had the schema's shape is recorded raw and unsettled", async () => {
+      // Every revision came back prose, so the runtime gives up with NO
+      // `object` — reading `object.finding` here was a TypeError mid-call.
+      const desk = stubDelegate({ routes: { executor: "Flights look cheap in May." } });
+
+      const outcome = await executeStep(desk.delegate, "get to Lisbon", "Check prices", []);
+
+      expect(outcome).toMatchObject({ result: "Flights look cheap in May.", settled: false });
     });
   });
 

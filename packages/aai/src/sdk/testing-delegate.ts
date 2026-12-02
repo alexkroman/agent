@@ -17,10 +17,9 @@
  * RETURNS.
  */
 
-import { validatedBy } from "./_testing-schema-check.ts";
 import { scriptRouter } from "./_testing-script.ts";
+import { checkDelegateShape } from "./delegate-shape.ts";
 import { omitUndefined } from "./omit-undefined.ts";
-import { safeJsonParse } from "./safe-json-parse.ts";
 import type {
   DelegateFn,
   DelegateOptions,
@@ -29,7 +28,6 @@ import type {
   SpeakerDef,
 } from "./speaker.ts";
 import { publishStepDelegate } from "./step-delegate.ts";
-import { stripJsonFence } from "./step-generate-json.ts";
 
 /**
  * One `ctx.delegate` call, as recorded by {@link stubDelegate}.
@@ -234,53 +232,29 @@ export function stubStepDelegate(script: StubDelegateScript): StubStepDelegate {
   return { calls, restore: () => publishStepDelegate(undefined) };
 }
 
-/**
- * Parse the scripted text against the subagent's schema, when it declares one.
- *
- * A spec driving a schema-declaring subagent gets the same `object` the real
- * runner would build — so a fake whose script does not match the shape fails in
- * the spec rather than passing and leaving the tool under test to read
- * `undefined`. The failure names the subagent, because a route table's
- * scripted reply is several lines from where it is read.
- */
-async function typedObject(sub: SpeakerDef, text: string): Promise<{ object: unknown } | object> {
-  if (!sub.schema) return {};
-  const object = await validatedBy(
-    sub.schema,
-    safeJsonParse(stripJsonFence(text)),
-    (issues) =>
-      `stubDelegate: the scripted reply for subagent ${JSON.stringify(sub.name)} does not match its schema: ${issues}`,
-  );
-  return { object };
-}
-
 /** The full {@link DelegateResult} a route's shorthand stands for. */
 
 async function envelope(sub: SpeakerDef, reply: StubDelegateReply): Promise<DelegateResult> {
-  if (typeof reply === "string") {
-    return {
-      text: reply,
-      steps: 1,
-      toolCalls: [],
-      revisions: 0,
-      accepted: true,
-      ...(await typedObject(sub, reply)),
-    };
-  }
-  const toolCalls = reply.toolCalls ?? [];
+  const staged = typeof reply === "string" ? { text: reply } : reply;
+  const toolCalls = staged.toolCalls ?? [];
+  // The RUNNER's own shape check, so a scripted reply that misses the schema
+  // comes back the way a real one does: resolved `accepted: false`, the issue
+  // as the complaint, no `object` — not a rejection, which would make a spec's
+  // `try`/`catch` the branch it tests and production take the other one. The
+  // shape is checked before the guardrail there, so its issue wins here.
+  const shape = await checkDelegateShape(sub, staged.text);
+  const complaint = shape.issue ?? staged.complaint;
   return {
-    ...(await typedObject(sub, reply.text)),
-    text: reply.text,
+    text: staged.text,
     // `steps` defaults to one MORE than the tool calls, not to zero: a run that
     // called two tools took at least three steps, and a spec reading `steps` off
     // a fake that said `0` would assert a run that never happened.
-    steps: reply.steps ?? toolCalls.length + 1,
+    steps: staged.steps ?? toolCalls.length + 1,
     toolCalls,
-    revisions: reply.revisions ?? 0,
-    // A staged complaint IS the rejection — see `StubDelegateReply.complaint`.
-    // The `accepted` flag reads the same field the spread omits, which is why
-    // the two lines look like they duplicate a guard and do not.
-    accepted: reply.complaint === undefined,
-    ...omitUndefined({ complaint: reply.complaint }),
+    revisions: staged.revisions ?? 0,
+    ...("value" in shape ? { object: shape.value } : {}),
+    // A complaint IS the rejection — see `StubDelegateReply.complaint`.
+    accepted: complaint === undefined,
+    ...omitUndefined({ complaint }),
   };
 }

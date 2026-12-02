@@ -44,6 +44,7 @@
  * cheaper or a bigger model names one.
  */
 
+import type { DelegateOptions, DelegateResult, SpeakerDef } from "@alexkroman1/aai";
 import type { StepDelegateFn } from "@alexkroman1/aai/host-internal";
 import { normalizeLlm } from "@alexkroman1/aai/host-internal";
 import { ASSEMBLYAI_LLM_DEFAULT_MODEL } from "@alexkroman1/aai/llm";
@@ -72,6 +73,13 @@ export function createStepDelegate(options: {
   // for every step in a fan-out.
   const llm = normalizeLlm(ASSEMBLYAI_LLM_DEFAULT_MODEL);
   const run = createSubagentRunner({ llm, env, logger: options.logger });
-  return (subagent, delegateOptions) =>
-    run(subagent, delegateOptions, { env, ...omitUndefined({ logger: options.logger }) });
+  // Asserted rather than inferred, as `buildToolContext`'s `delegate` is: the
+  // slot is the OVERLOADED `DelegateFn`, which TypeScript cannot check against
+  // one implementation. `runUntilAccepted` backs the narrowing — it attaches
+  // `object` exactly when the def declares a schema and the reply parsed.
+  return ((subagent: SpeakerDef, delegateOptions: DelegateOptions): Promise<DelegateResult> =>
+    run(subagent, delegateOptions, {
+      env,
+      ...omitUndefined({ logger: options.logger }),
+    })) as StepDelegateFn;
 }

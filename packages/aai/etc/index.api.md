@@ -1836,9 +1836,14 @@ export interface TurnTakingTuning {
 }
 
 // @public @sealed
-export interface TypedDelegateResult<T> extends DelegateResult {
-    object: T;
-}
+export type TypedDelegateResult<T> = (DelegateResult & {
+    readonly accepted: true;
+    readonly object: T;
+}) | (DelegateResult & {
+    readonly accepted: false;
+    readonly object?: T;
+    readonly complaint: string;
+});
 
 // @public @input
 export interface TypedSpeakerDef<T, N extends string = string> extends SpeakerDef<N> {
