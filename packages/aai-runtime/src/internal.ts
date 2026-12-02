@@ -404,6 +404,12 @@ export { MAX_WORKFLOW_RUN_LABEL_CHARS, normalizeRunLabel } from "./workflow/run-
 // in order to publish a minter over it. What it fills is the step slot a workflow
 // BODY reads through `stepWebhookUrl`.
 export { handleWorkflowRequest, publishWorkflowWebhookUrl } from "./workflow/serve.ts";
+/**
+ * The cap and slack a run's PROGRESS channel drops by, and the cursor clamp, for
+ * the platform's SQL: shared so a run's retained window — and what a cursor can
+ * ask of it — does not depend on where it lives.
+ */
+export { boundedStartIndex, STREAM_CAP, STREAM_SLACK } from "./workflow/streams.ts";
 // The upload store, its two blob backends, the part addressing and the table.
 // `aai-server` is the importer — its byte route, its record handlers and the
 // store conformance suite. They were the `uploads` capability's, and no public

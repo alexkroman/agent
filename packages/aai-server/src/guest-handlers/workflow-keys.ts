@@ -34,7 +34,6 @@
  * @internal
  */
 
-import { isRecord } from "@alexkroman1/aai/utils";
 import { PLATFORM_ROUTES } from "@alexkroman1/aai-runtime/internal";
 import { HTTPException } from "hono/http-exception";
 import { isOneOf, requiredInt, requiredSize, requiredString } from "../_body-fields.ts";
@@ -45,6 +44,7 @@ import {
   guestTrace,
   notConfigured,
   type PlatformCall,
+  readMethodBody,
   withReserved,
 } from "../platform/_route.ts";
 import type { AdminDb } from "../platform/lock.ts";
@@ -180,16 +180,7 @@ export function createWorkflowKeysHandler(
     // fallback, which here would silently return the index to memory.
     if (!adminDb) throw notConfigured("platform workflow keys");
 
-    const fields: unknown = await c.req.json().catch(() => undefined);
-    if (!isRecord(fields)) {
-      throw new HTTPException(400, { message: "body must be a JSON object" });
-    }
-    if (!isMethod(fields.method)) {
-      // The value is not echoed: it is caller-supplied and this reply is a
-      // tenant's to read.
-      throw new HTTPException(400, { message: "unknown workflow-keys method" });
-    }
-    const method = fields.method;
+    const { method, fields } = await readMethodBody(c, isMethod, "workflow-keys");
     // Read BEFORE the reservation: a body this route is going to refuse must not
     // take one of `ADMIN_POOL_MAX` connections to be refused. See `PlatformCall`.
     const call = plan(method, slug, fields);

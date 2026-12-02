@@ -180,11 +180,9 @@ describe("the store conformance registry", () => {
     // unfinished work indefinitely. An entry here is a DEBT — when the twin lands
     // it moves into `STORE_CONTRACTS`, and this list should be empty again.
     //
-    // `createMemoryJournal` was here and has MOVED: `createPostgresJournal` is
-    // its twin, registered above and driven by `workflow-journal.scenario.test.ts`.
-    // The progress channel is what is left — a run's narration is still memory-only
-    // on every deployment, which is the smaller half of the same gap.
-    const pendingTwin = ["createMemoryStreams"];
+    // Empty: `createMemoryJournal` and then `createMemoryStreams` were here, and
+    // both MOVED into `STORE_CONTRACTS` when their Postgres twins landed.
+    const pendingTwin: string[] = [];
     const unregistered = declared.filter(
       (n) => !(registered.has(n) || noTwin.includes(n) || pendingTwin.includes(n)),
     );

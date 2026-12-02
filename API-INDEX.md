@@ -22,7 +22,7 @@ of it — and want the import.
 - [Browser client](#browser-client) — 212 names
 - [Testing and evals](#testing-and-evals) — 269 names
 - [Hosting and tooling](#hosting-and-tooling) — 249 names
-- [Framework internals](#framework-internals) — 530 names
+- [Framework internals](#framework-internals) — 533 names
 
 ## Agent authoring
 
@@ -1549,6 +1549,8 @@ trace or a type error can be traced back to something.
 | `STEP_FETCH_PIPELINING` | const · `@internal` | `@alexkroman1/aai/host-internal` |  |  |
 | `STEP_SPEAK_TIMEOUT_MS` | const | `@alexkroman1/aai/internal` |  | How long one `stepSpeak` call may take before it is abandoned. |
 | `STEP_WEBHOOK_URL_UNAVAILABLE_MESSAGE` | const · `@internal` | `@alexkroman1/aai/host-internal` |  |  |
+| `STREAM_CAP` | const | `@alexkroman1/aai-runtime/internal` |  | How many chunks one namespace keeps before the oldest are dropped. |
+| `STREAM_SLACK` | const · `@internal` | `@alexkroman1/aai-runtime/internal` |  |  |
 | `STT_CONNECT_MAX_RETRIES` | const · `@internal` | `@alexkroman1/aai/host-internal` |  |  |
 | `STT_CONNECT_RETRY_DELAY_MS` | const · `@internal` | `@alexkroman1/aai/host-internal` |  |  |
 | `STT_CONNECT_TIMEOUT_MS` | const · `@internal` | `@alexkroman1/aai/host-internal` |  |  |
@@ -1659,6 +1661,7 @@ trace or a type error can be traced back to something.
 | `assertUploadToken` | function · `@internal` | `@alexkroman1/aai/host-internal` |  |  |
 | `authorInstructions` | function · `@internal` | `@alexkroman1/aai/host-internal` |  |  |
 | `bindClientToolCall` | function · `@internal` | `@alexkroman1/aai/internal` |  |  |
+| `boundedStartIndex` | function · `@internal` | `@alexkroman1/aai-runtime/internal` |  |  |
 | `buildAgentUrl` | function · `@internal` | `@alexkroman1/aai-ui/internal` |  |  |
 | `buildSystemPrompt` | function | `@alexkroman1/aai/host-internal` |  | Build the system prompt sent to the LLM from the agent configuration. |
 | `callParametersFromQuery` | function | `@alexkroman1/aai/internal` |  | The call parameters a webhook URL's query carries — every `param.<name>`, prefix stripped. |

@@ -62,7 +62,7 @@
  */
 
 import { errorMessage } from "@alexkroman1/aai";
-import { omitUndefined } from "@alexkroman1/aai/utils";
+import { isRecord, omitUndefined } from "@alexkroman1/aai/utils";
 import type { Logger } from "@alexkroman1/aai-runtime";
 import { traceIdOf } from "@alexkroman1/aai-runtime/internal";
 import { HTTPException } from "hono/http-exception";
@@ -147,6 +147,30 @@ export function guestTrace(c: AppContext): string | undefined {
  */
 export function notConfigured(what: string): HTTPException {
   return new HTTPException(501, { message: `${what} not configured` });
+}
+
+/**
+ * A method-dispatched route's JSON body and the method it names — the first two
+ * refusals every such route makes, in one place.
+ *
+ * A body that is not an object, or a method off the route's own list, is a 400;
+ * the method is NOT echoed, being caller-supplied in a reply a tenant reads.
+ *
+ * @internal
+ */
+export async function readMethodBody<M extends string>(
+  c: AppContext,
+  isMethod: (value: unknown) => value is M,
+  route: string,
+): Promise<{ method: M; fields: Record<string, unknown> }> {
+  const fields: unknown = await c.req.json().catch(() => undefined);
+  if (!isRecord(fields)) {
+    throw new HTTPException(400, { message: "body must be a JSON object" });
+  }
+  if (!isMethod(fields.method)) {
+    throw new HTTPException(400, { message: `unknown ${route} method` });
+  }
+  return { method: fields.method, fields };
 }
 
 /**

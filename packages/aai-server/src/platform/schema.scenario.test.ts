@@ -237,6 +237,11 @@ describeWithStack("the platform migration applies and the stores work against it
       // the `workflow_run_owner` mapping table below had to exist at all.
       "workflow_attempt_leases",
       "workflow_hooks",
+      // A deployed run's PROGRESS channel and its per-channel tail
+      // (`20261201000000_workflow_progress.sql`) — what `stepReport()` writes,
+      // durable beside the journal so a resumed run keeps its progress log.
+      "workflow_progress",
+      "workflow_progress_tails",
       // The platform-owned durable-workflow QUEUE
       // (`20260827000000_workflow_world.sql`), which holds a DEPLOYED run's
       // SCHEDULE: that guest's own timers die with a sandbox that self-exits, so

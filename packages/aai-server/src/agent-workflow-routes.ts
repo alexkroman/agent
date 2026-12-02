@@ -63,6 +63,11 @@ import {
   MAX_WORKFLOW_KEYS_BODY_BYTES,
   WORKFLOW_KEYS_ROUTE,
 } from "./guest-handlers/workflow-keys.ts";
+import {
+  createWorkflowProgressHandler,
+  MAX_WORKFLOW_PROGRESS_BODY_BYTES,
+  WORKFLOW_PROGRESS_ROUTE,
+} from "./guest-handlers/workflow-progress.ts";
 import type { AdminDb } from "./platform/lock.ts";
 import type { RateLimiter } from "./rate-limit.ts";
 import type { ResolveSandboxOpts } from "./sandbox/resolve.ts";
@@ -193,6 +198,14 @@ export function registerAgentWorkflowRoutes(
     WORKFLOW_KEYS_ROUTE,
     limit(MAX_WORKFLOW_KEYS_BODY_BYTES),
     createWorkflowKeysHandler(omitUndefined({ adminDb: opts.adminDb })),
+  );
+
+  // A run's PROGRESS channel — what `stepReport()` writes and a page polls. Same
+  // bearer and slug-in-every-statement scoping as the journal.
+  agents.post(
+    WORKFLOW_PROGRESS_ROUTE,
+    limit(MAX_WORKFLOW_PROGRESS_BODY_BYTES),
+    createWorkflowProgressHandler(omitUndefined({ adminDb: opts.adminDb })),
   );
 
   // The guest's workflow UPLOAD records — the last piece of a guest's durable state

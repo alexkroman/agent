@@ -11,6 +11,8 @@
     "packages/aai-server/src/_tenancy-state-harness.ts": 9,
     "packages/aai-server/src/guest-handlers/session-state.ts": 6,
     "packages/aai-server/src/guest-handlers/uploads.ts": 6,
+    "packages/aai-server/src/guest-handlers/workflow-keys.ts": 13,
+    "packages/aai-server/src/guest-handlers/workflow-progress.ts": 13,
     "packages/aai/src/sdk/_dialog-events.ts": 13,
     "packages/aai/src/sdk/metrics-collector.ts": 21,
     "packages/aai/src/sdk/session-event-map.ts": 15,

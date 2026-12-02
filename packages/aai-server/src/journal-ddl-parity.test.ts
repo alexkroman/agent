@@ -60,9 +60,9 @@ const migrationSql = readdirSync(migrationsDir)
  * reported eight tables against the runtime's five and failed the bijection.
  *
  * Filled below, once the runtime side is parsed: the runtime DDL is the
- * authority on which five tables exist, and the platform names are DERIVED from
+ * authority on which seven tables exist, and the platform names are DERIVED from
  * it by {@link platformNameFor} — the same derivation the pairing uses, so a
- * sixth table on either side alone still fails the bijection rather than being
+ * eighth table on either side alone still fails the bijection rather than being
  * quietly uncompared.
  */
 let scope: ReadonlySet<string> | undefined;
@@ -147,6 +147,11 @@ const PLATFORM_ONLY_COLUMNS: Readonly<Record<string, string>> = {
   // (`workflow-queue-reconcile.ts`). A self-hosted engine runs no such pass, so
   // the column would be one nothing increments and nothing reads.
   "workflow_runs.reconciles": "the fleet-wide reconcile budget; no runtime sweep exists",
+  // The per-run progress-CHANNEL cap, counted on the run row so concurrent first
+  // writes serialize on it (`platform/workflow-progress.ts`). Platform-only: the
+  // guest naming the namespace is untrusted there, while a self-hosted database
+  // is its author's own and its store has no channel cap.
+  "workflow_runs.progress_channels": "the untrusted guest's progress-channel cap",
 };
 
 /** One parsed column, or a table-level `primary key (…)` clause. */
@@ -343,9 +348,9 @@ describe("the journal DDL parser sees both schemas", () => {
   // A floor, for the reason every counting gate in this repo has one: the whole
   // output below is a comparison, and a parser that stopped matching would
   // compare two empty maps and report perfect parity.
-  test("parses five tables on each side, and the pairing is a bijection", () => {
-    expect(runtime.size).toBe(5);
-    expect(platform.size).toBe(5);
+  test("parses seven tables (five journal, two progress) on each side, and the pairing is a bijection", () => {
+    expect(runtime.size).toBe(7);
+    expect(platform.size).toBe(7);
     expect([...platform.keys()].sort()).toEqual(
       TABLE_PAIRS.map(([, name]) => name).sort((a, b) => (a < b ? -1 : 1)),
     );

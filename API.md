@@ -18951,6 +18951,9 @@ export type AttachSessionOptions = {
     }) => void;
 };
 
+// @internal
+export function boundedStartIndex(from: number | undefined): number | undefined;
+
 // @public
 export const CARRIER_PARAM = "carrier";
 
@@ -19295,6 +19298,7 @@ export const PLATFORM_ROUTES: {
     readonly workflowJournal: "/workflow-journal";
     readonly workflowEnqueue: "/workflow-enqueue";
     readonly workflowKeys: "/workflow-keys";
+    readonly workflowProgress: "/workflow-progress";
 };
 
 // @internal
@@ -19819,6 +19823,12 @@ export type StoredSessionEvent = {
     index: number;
     json: string;
 };
+
+// @public
+export const STREAM_CAP = 1000;
+
+// @internal
+export const STREAM_SLACK = 100;
 
 // @internal
 type SubagentRunner = (subagent: SpeakerDef, options: DelegateOptions, parent: ToolCallDefaults) => Promise<DelegateResult>;

@@ -70,6 +70,8 @@
  * namespace is part of the key rather than a field on the chunk.
  */
 
+import { decodeStorageJson, encodeStorageJson } from "./typed-json.ts";
+
 /** How many chunks one namespace keeps before the oldest are dropped. */
 export const STREAM_CAP = 1000;
 
@@ -128,6 +130,43 @@ export type StreamRead = {
 
 /** One chunk and where it sits in its namespace's sequence. */
 export type StreamChunk = { index: number; value: unknown };
+
+/**
+ * A chunk's value as the durable stores keep it: the typed-JSON storage codec's
+ * TEXT, so a `Uint8Array` or `Date` in a `stepEmit` chunk survives.
+ *
+ * `undefined` becomes `null`: `JSON.stringify(undefined)` is `undefined`, which a
+ * `not null` column refuses, and `null` is what the HTTP stream route already
+ * serializes "nothing" as.
+ *
+ * @internal
+ */
+export function encodeChunk(value: unknown): string {
+  return encodeStorageJson(value) ?? "null";
+}
+
+/**
+ * A signed cursor as a durable store can bind it: a negative one is clamped to the
+ * most a channel ever holds (`CAP + SLACK`), and a positive one to
+ * `Number.MAX_SAFE_INTEGER`.
+ *
+ * The cursor is public input (`?startIndex=` on the stream route), and an
+ * unclamped `-1e20` reaches Postgres as `limit 1e20` — `bigint out of range`, a
+ * broken stream where the memory store's `slice` answered every chunk. Both
+ * clamps change no answer: no channel holds more, and no index gets that high.
+ *
+ * @internal
+ */
+export function boundedStartIndex(from: number | undefined): number | undefined {
+  if (from === undefined) return undefined;
+  if (from < 0) return Math.max(from, -(STREAM_CAP + STREAM_SLACK));
+  return Math.min(from, Number.MAX_SAFE_INTEGER);
+}
+
+/** A stored chunk row — index and codec text — as the store's shape. */
+export function toStreamChunk(row: { idx: string | number; value: string }): StreamChunk {
+  return { index: Number(row.idx), value: decodeStorageJson(row.value) };
+}
 
 /** The progress channel, as the engine and the run API need it. */
 export type StreamStore = {

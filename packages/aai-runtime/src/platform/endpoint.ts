@@ -1,11 +1,11 @@
 // Copyright 2026 the AAI authors. MIT license.
 /**
  * The guest's end of the PLATFORM wire: one credential pair, one URL builder, and
- * the five paths declared once.
+ * the six paths declared once.
  *
- * Five modules reach the platform over HTTP — `session-state-platform.ts`,
+ * Six modules reach the platform over HTTP — `session-state-platform.ts`,
  * `../uploads/platform.ts`, `workflow/journal/platform.ts`,
- * `workflow/keys-platform.ts` and
+ * `workflow/keys-platform.ts`, `workflow/streams-platform.ts` and
  * `workflow/platform-queue.ts` — and each had grown its own `{base, token, fetch?}`
  * options type, its own `` `${base.replace(/\/+$/, "")}/…` ``, and its own copy of
  * the path the platform serves it on. That last one is the expensive copy: the
@@ -61,6 +61,14 @@ export const PLATFORM_ROUTES = {
    * one 501 across two stores that are selected independently.
    */
   workflowKeys: "/workflow-keys",
+  /**
+   * A run's PROGRESS channel — what `stepReport()` writes and a page polls.
+   *
+   * Its own route for the reason `workflowKeys` has one: `StreamStore` is a
+   * different store from `JournalStore`, with its own three methods, a smaller
+   * body cap and a lossier contract (`workflow/streams.ts`).
+   */
+  workflowProgress: "/workflow-progress",
 } as const;
 
 /** One of {@link PLATFORM_ROUTES}. */
@@ -70,8 +78,8 @@ export type PlatformRoute = (typeof PLATFORM_ROUTES)[keyof typeof PLATFORM_ROUTE
  * The upgrade path a guest's MULTIPLEXED socket is opened on.
  *
  * Not a member of {@link PLATFORM_ROUTES}, and the split is the whole design: the
- * five above are what a CALL names, and this is the pipe every one of them can be
- * carried down. A frame on this socket names one of those five and is dispatched
+ * six above are what a CALL names, and this is the pipe every one of them can be
+ * carried down. A frame on this socket names one of those six and is dispatched
  * to the very same handler, so nothing here is a second copy of a route — see
  * `socket.ts` (the guest's end) and
  * `aai-server/platform-socket-handler.ts` (the platform's).

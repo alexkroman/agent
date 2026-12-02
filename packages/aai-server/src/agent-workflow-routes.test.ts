@@ -23,6 +23,7 @@ import {
   WORKFLOW_JOURNAL_ROUTE,
 } from "./guest-handlers/workflow-journal.ts";
 import { WORKFLOW_KEYS_ROUTE } from "./guest-handlers/workflow-keys.ts";
+import { WORKFLOW_PROGRESS_ROUTE } from "./guest-handlers/workflow-progress.ts";
 import { createSlotCache } from "./sandbox/slots.ts";
 import { createMemoryUploadBytes } from "./upload-bytes.ts";
 import { UPLOAD_BYTES_METHODS, UPLOAD_BYTES_ROUTE } from "./upload-handler.ts";
@@ -56,6 +57,7 @@ describe("registerAgentWorkflowRoutes", () => {
       WORKFLOW_JOURNAL_ROUTE,
       WORKFLOW_JOURNAL_METHOD_ROUTE,
       WORKFLOW_KEYS_ROUTE,
+      WORKFLOW_PROGRESS_ROUTE,
       UPLOAD_RECORDS_ROUTE,
     ]) {
       expect.soft(methodsOn(agents, path), path).toEqual(["POST"]);
