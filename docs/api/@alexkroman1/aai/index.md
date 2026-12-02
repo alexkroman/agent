@@ -4668,6 +4668,11 @@ awaited by anything the caller waits on, and a throw is logged. Delivery is
 at-least-once across a restart, so key the work it starts (see
 [SessionEndContext.workflows](#workflows-3)).
 
+Its argument is a [SessionEndContext](#sessionendcontext). A spec calls it through
+`runSessionEnd(agentDef, { sessionId, workflows })` from
+`@alexkroman1/aai/testing`, which fills the slot store, transcript and
+cursor.
+
 ###### Parameters
 
 ###### ctx
@@ -4867,6 +4872,11 @@ Bounded by `SESSION_CONTEXT_TIMEOUT_MS` (1.5 s): the caller is waiting to
 be heard. A throw, a timeout or `undefined` is logged and the session starts
 without it — a memory service that is down must not stop the speaker
 answering.
+
+Its argument is a [SessionContextArgs](#sessioncontextargs). A spec calls it through
+`runSessionContext(agentDef, { clientId })` from
+`@alexkroman1/aai/testing`, which fills the rest and needs no `| undefined`
+cast away first.
 
 ###### Parameters
 
@@ -5606,6 +5616,11 @@ awaited by anything the caller waits on, and a throw is logged. Delivery is
 at-least-once across a restart, so key the work it starts (see
 [SessionEndContext.workflows](#workflows-3)).
 
+Its argument is a [SessionEndContext](#sessionendcontext). A spec calls it through
+`runSessionEnd(agentDef, { sessionId, workflows })` from
+`@alexkroman1/aai/testing`, which fills the slot store, transcript and
+cursor.
+
 ###### Parameters
 
 ###### ctx
@@ -5817,6 +5832,11 @@ Bounded by `SESSION_CONTEXT_TIMEOUT_MS` (1.5 s): the caller is waiting to
 be heard. A throw, a timeout or `undefined` is logged and the session starts
 without it — a memory service that is down must not stop the speaker
 answering.
+
+Its argument is a [SessionContextArgs](#sessioncontextargs). A spec calls it through
+`runSessionContext(agentDef, { clientId })` from
+`@alexkroman1/aai/testing`, which fills the rest and needs no `| undefined`
+cast away first.
 
 ###### Parameters
 
@@ -6678,6 +6698,11 @@ awaited by anything the caller waits on, and a throw is logged. Delivery is
 at-least-once across a restart, so key the work it starts (see
 [SessionEndContext.workflows](#workflows-3)).
 
+Its argument is a [SessionEndContext](#sessionendcontext). A spec calls it through
+`runSessionEnd(agentDef, { sessionId, workflows })` from
+`@alexkroman1/aai/testing`, which fills the slot store, transcript and
+cursor.
+
 ###### Parameters
 
 ###### ctx
@@ -6718,6 +6743,11 @@ Bounded by `SESSION_CONTEXT_TIMEOUT_MS` (1.5 s): the caller is waiting to
 be heard. A throw, a timeout or `undefined` is logged and the session starts
 without it — a memory service that is down must not stop the speaker
 answering.
+
+Its argument is a [SessionContextArgs](#sessioncontextargs). A spec calls it through
+`runSessionContext(agentDef, { clientId })` from
+`@alexkroman1/aai/testing`, which fills the rest and needs no `| undefined`
+cast away first.
 
 ###### Parameters
 
@@ -7014,6 +7044,29 @@ export default tool({
 
 The payload is typed on the SENDING side only: on the wire it is still a
 `custom.emitted` frame whose `data` the schema admits as any JSON value.
+
+#### Properties
+
+##### hooks-test-d.order
+
+```ts
+"hooks-test-d.order": {
+  done: number;
+  total: number;
+};
+```
+
+###### done
+
+```ts
+done: number;
+```
+
+###### total
+
+```ts
+total: number;
+```
 
 ***
 
@@ -12576,6 +12629,11 @@ export default agent({
 });
 ```
 
+#### Extended by
+
+- [`RecordingSpeech`](testing.md#recordingspeech)
+- [`RecordingSpeech`](../aai-runtime/testing.md#recordingspeech)
+
 #### Methods
 
 ##### interrupt()
@@ -17695,6 +17753,10 @@ as JSON with status 200 (`undefined` is sent as `null`); return
 message)` answers that status with `{ error: message }`; any other throw is a
 500 whose body is `{ error: <the message> }` — never the stack.
 
+A helper that takes or forwards a handler's context types it as
+[RouteContext](#routecontext) (not `Parameters<RouteHandler>[1]`); a spec builds one
+with `createRouteContext()` from `@alexkroman1/aai/testing`.
+
 #### Parameters
 
 ##### req
@@ -19563,7 +19625,7 @@ Tools are the primary way to extend agent capabilities. Each tool has a
 description (shown to the LLM), an optional input schema, and an
 `execute` function that runs inside the sandboxed worker.
 
-#### Example
+#### Examples
 
 ```ts
 import { tool } from "@alexkroman1/aai";
@@ -19579,6 +19641,30 @@ const weatherTool = tool({
     return await res.json();
   },
 });
+```
+
+**Wrapping every tool's \`execute\` (logging, recording results)**
+
+Let `execute`'s parameters be inferred from the `ToolDef` it replaces and
+forward them untouched: annotating them `unknown` is what makes the inner
+call need a cast, and the result then a second one back to `ToolDef`.
+```ts
+import type { ToolDef } from "@alexkroman1/aai";
+
+function recording(tools: Record<string, ToolDef>, seen: unknown[]): Record<string, ToolDef> {
+  const out: Record<string, ToolDef> = {};
+  for (const [name, def] of Object.entries(tools)) {
+    out[name] = {
+      ...def,
+      async execute(args, ctx) {
+        const result: unknown = await def.execute(args, ctx);
+        seen.push(result);
+        return result;
+      },
+    };
+  }
+  return out;
+}
 ```
 
 #### Type Parameters

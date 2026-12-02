@@ -17,6 +17,12 @@ interface AgentSessionContext {
     turn: number;
 }
 
+// @public @input
+interface AgentSessionLifecycle {
+    onSessionEnd?: (ctx: SessionEndContext) => unknown;
+    sessionContext?: (ctx: SessionContextArgs) => Promise<SessionContext | undefined> | SessionContext | undefined;
+}
+
 // @public
 type AgentSystemPrompt = string | ((ctx: AgentSessionContext) => string);
 
@@ -99,6 +105,9 @@ type ClientTranscriptTool = {
 type ClientUnreachableReason = "offline" | "busy" | "no-ack" | "disconnected" | (string & {});
 
 // @public
+export function createRecordingSpeech(): RecordingSpeech;
+
+// @public
 export function createRecordingWorkflows(options?: RecordingWorkflowsOptions): RecordingWorkflows;
 
 // @public
@@ -118,6 +127,9 @@ export function createStubWorkflows(overrides?: Partial<WorkflowClient>): Workfl
 
 // @public
 export function createToolContext(overrides?: ToolContextOverrides): TestToolContext;
+
+// @public
+export function createTranscriptSession(input: TranscriptSessionInput): ClientTranscriptSession;
 
 // @public
 export function createWorkflowContext(options?: WorkflowContextOptions): WorkflowContextRecorder;
@@ -387,7 +399,7 @@ export function fireEvent(agent: {
     readonly name?: string | undefined;
     readonly events?: SessionEventHandlers | undefined;
     readonly dialogs?: readonly AnyDialog[] | undefined;
-}, event: SessionEvent, ctx?: SessionEventContext): Promise<FiredEvent>;
+}, event: SessionEvent, context?: Partial<SessionEventContext>): Promise<FiredEvent>;
 
 // @public @sealed
 type GatedOutput<R> = Promise<DialogToolResult<Exclude<Awaited<R>, ToolFailure>> | ToolFailure>;
@@ -579,6 +591,12 @@ export type RecordedStep = {
 };
 
 // @public @sealed
+export interface RecordingSpeech extends SessionSpeech {
+    readonly interrupts: number;
+    readonly said: readonly SaidLine[];
+}
+
+// @public @sealed
 export type RecordingWorkflows = WorkflowClient & {
     readonly starts: RecordedStart[];
     readonly signals: RecordedSignal[];
@@ -639,6 +657,18 @@ export function routeOf(routes: FetchRouteTable | readonly FetchRouteHandler[]):
 export function runGuardrail(def: SpeakerDef, text: string, answer?: Partial<DelegateAnswer>): GuardrailVerdict;
 
 // @public
+export function runSessionContext(agent: {
+    readonly name?: string | undefined;
+    readonly sessionContext?: AgentSessionLifecycle["sessionContext"] | undefined;
+}, overrides?: SessionContextOverrides): Promise<SessionContext | undefined>;
+
+// @public
+export function runSessionEnd(agent: {
+    readonly name?: string | undefined;
+    readonly onSessionEnd?: AgentSessionLifecycle["onSessionEnd"] | undefined;
+}, overrides?: SessionEndOverrides): Promise<SessionEndContext>;
+
+// @public
 export type RunSnapshotOverrides<R = unknown> = Partial<WorkflowRunBase> & ({
     status?: undefined;
 } | (WorkflowRunSnapshot<R> extends infer S ? S extends unknown ? Omit<S, keyof WorkflowRunBase> : never : never));
@@ -694,6 +724,46 @@ type SessionCall = {
     readonly carrier: string;
     readonly callId?: string;
     readonly parameters: Readonly<Record<string, string>>;
+};
+
+// @public @sealed
+type SessionContext = {
+    instructions?: string | undefined;
+    historySince?: number | undefined;
+    location?: string | undefined;
+    greeting?: string | undefined;
+    refuse?: string | undefined;
+};
+
+// @public @sealed
+interface SessionContextArgs {
+    call?: SessionCall;
+    clientId?: string;
+    env: Readonly<Partial<Record<string, string>>>;
+    sessionId: string;
+    signal: AbortSignal;
+}
+
+// @public @input
+export type SessionContextOverrides = {
+    [K in keyof SessionContextArgs]?: SessionContextArgs[K] | undefined;
+};
+
+// @public @sealed
+interface SessionEndContext {
+    call?: SessionCall;
+    clientId?: string;
+    env: Readonly<Partial<Record<string, string>>>;
+    lastEventIndex: number;
+    sessionId: string;
+    slots: SlotStore;
+    transcript: readonly ClientTranscriptMessage[];
+    workflows: WorkflowClient;
+}
+
+// @public @input
+export type SessionEndOverrides = {
+    [K in keyof SessionEndContext]?: SessionEndContext[K] | undefined;
 };
 
 // @public
@@ -1621,6 +1691,17 @@ type ToolStartMessage = {
 type ToolUi = {
     icon?: string | undefined;
     label?: string | undefined;
+};
+
+// @public @input
+export type TranscriptSessionInput = {
+    sessionId: string;
+    messages?: readonly (Omit<ClientTranscriptMessage, "at"> & {
+        at?: number | undefined;
+    })[] | undefined;
+    tools?: readonly ClientTranscriptTool[] | undefined;
+    startedAt?: number | undefined;
+    lastEventIndex?: number | undefined;
 };
 
 // @public

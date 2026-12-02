@@ -224,6 +224,10 @@ export interface RouteContext {
  * message)` answers that status with `{ error: message }`; any other throw is a
  * 500 whose body is `{ error: <the message> }` — never the stack.
  *
+ * A helper that takes or forwards a handler's context types it as
+ * {@link RouteContext} (not `Parameters<RouteHandler>[1]`); a spec builds one
+ * with `createRouteContext()` from `@alexkroman1/aai/testing`.
+ *
  * @public
  */
 export type RouteHandler = (req: RouteRequest, ctx: RouteContext) => unknown;

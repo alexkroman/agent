@@ -5,6 +5,7 @@ export default defineConfig({
     "src/index.ts",
     "src/client-dir.ts",
     "src/internal.ts",
+    "src/testing.ts",
     "src/session/index.ts",
     "src/types.ts",
     "src/audio/index.ts",

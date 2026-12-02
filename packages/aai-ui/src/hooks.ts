@@ -1,5 +1,6 @@
 // Copyright 2025 the AAI authors. MIT license.
 
+import type { ClientEventMap, StandardSchemaResult } from "@alexkroman1/aai";
 import { useEffect, useRef } from "react";
 import { tryParseJSON } from "./_utils.ts";
 import { useSessionSelector } from "./context.ts";
@@ -225,24 +226,83 @@ export function useToolResult(...args: unknown[]): void {
 }
 
 /**
+ * The part of a [Standard Schema](https://standardschema.dev) that
+ * {@link useEvent} uses to check an event's `data`: zod, ArkType and valibot
+ * schemas all have it.
+ *
+ * @input
+ * @public
+ */
+export type EventDataSchema<Output> = {
+  readonly "~standard": {
+    readonly validate: (
+      value: unknown,
+    ) => StandardSchemaResult<Output> | Promise<StandardSchemaResult<Output>>;
+  };
+};
+
+/**
+ * `E` unless `ClientEventMap` declares it: the event names {@link useEvent}'s
+ * unchecked overload takes.
+ *
+ * @public
+ */
+export type UndeclaredEvent<E extends string> = E extends keyof ClientEventMap ? never : E;
+
+/**
  * Subscribe to custom events emitted by agent tools via
  * `ctx.send(event, data)`; the callback receives each event's `data`.
  *
  * This is the preferred way to drive UI from tools — an explicit event beats
  * inferring state from tool results with {@link useToolResult}.
  *
- * @example
+ * **A name declared in `ClientEventMap` is typed from it** — the same
+ * declaration that type-checks `ctx.send` on the server, so the page and the
+ * tool read one payload type and neither restates it. A callback annotated
+ * with any other payload is a compile error, not a silent fallback.
+ *
+ * **Pass a schema to have `data` CHECKED at runtime.** With one, `data` is
+ * typed as the schema's output and an event whose `data` fails it never
+ * reaches the callback (it is warned about once per event name). The map is a
+ * compile-time promise between two sides you build together; a schema is for
+ * when that promise is not enough.
+ *
+ * Otherwise `data` is `unknown`, and a type argument (`useEvent<Item>(…)`) is
+ * an unchecked ASSERTION: nothing ties it to the `ctx.send` on the server.
+ *
+ * @example A declared event, typed on both sides
  * ```tsx
+ * // shared.ts — imported by the tool and by client.tsx
+ * declare module "@alexkroman1/aai" {
+ *   interface ClientEventMap {
+ *     "order.progress": { done: number; total: number };
+ *   }
+ * }
+ *
+ * // client.tsx
  * import { useEvent } from "@alexkroman1/aai-ui";
  * import { useState } from "react";
  *
- * type Item = { sku: string; qty: number };
+ * function Progress() {
+ *   const [text, setText] = useState("");
+ *   useEvent("order.progress", ({ done, total }) => setText(`${done} of ${total}`));
+ *   return <p>{text}</p>;
+ * }
+ * ```
+ *
+ * @example A schema, checked as each event arrives
+ * ```tsx
+ * import { useEvent } from "@alexkroman1/aai-ui";
+ * import { useState } from "react";
+ * import { z } from "zod";
+ *
+ * const Item = z.object({ sku: z.string(), qty: z.number() });
  *
  * function Cart() {
- *   const [cart, setCart] = useState<Item[]>([]);
+ *   const [cart, setCart] = useState<z.infer<typeof Item>[]>([]);
  *   // Tool: ctx.send("item_added", { sku, qty })
- *   useEvent<Item>("item_added", (data) => {
- *     setCart((cart) => [...cart, data]);
+ *   useEvent("item_added", Item, (item) => {
+ *     setCart((cart) => [...cart, item]);
  *   });
  *   return <div>{cart.length} items</div>;
  * }
@@ -250,13 +310,49 @@ export function useToolResult(...args: unknown[]): void {
  *
  * @public
  */
-export function useEvent<T = unknown>(event: string, callback: (data: T) => void): void {
+export function useEvent<K extends keyof ClientEventMap>(
+  event: K,
+  callback: (data: ClientEventMap[K]) => void,
+): void;
+/**
+ * Subscribe to custom events by name, with `data` validated by `schema` and
+ * typed as its output. See the first overload.
+ *
+ * @public
+ */
+export function useEvent<Output>(
+  event: string,
+  schema: EventDataSchema<Output>,
+  callback: (data: Output) => void,
+): void;
+/**
+ * Subscribe to an event no `ClientEventMap` entry declares, with `data`
+ * unchecked: `T` is an assertion. A DECLARED name is refused here (inferred
+ * `E` is `never` for one), so a wrong payload for it cannot land on this
+ * overload. See the first overload.
+ *
+ * @public
+ */
+export function useEvent<T = unknown, E extends string = string>(
+  event: UndeclaredEvent<E>,
+  callback: (data: T) => void,
+): void;
+export function useEvent(
+  event: string,
+  schemaOrCallback: EventDataSchema<unknown> | ((data: unknown) => void),
+  maybeCallback?: (data: unknown) => void,
+): void {
+  const schema = typeof schemaOrCallback === "function" ? undefined : schemaOrCallback;
+  const callback = typeof schemaOrCallback === "function" ? schemaOrCallback : maybeCallback;
   const customEvents = useSessionSelector((s) => s.customEvents);
   // Watermark over the monotonic event `id`: only the tail with id above it
   // is scanned, and no per-event memory accumulates in long sessions.
   const watermarkRef = useRef(0);
   const callbackRef = useRef(callback);
   callbackRef.current = callback;
+  const schemaRef = useRef(schema);
+  schemaRef.current = schema;
+  const warnedRef = useRef(false);
 
   useEffect(() => {
     if (customEvents.length === 0) {
@@ -268,9 +364,43 @@ export function useEvent<T = unknown>(event: string, callback: (data: T) => void
       const ce = customEvents[i];
       if (!ce) continue;
       watermarkRef.current = ce.id;
-      if (ce.event === event) callbackRef.current(ce.data as T);
+      if (ce.event === event)
+        deliverEvent(event, ce.data, schemaRef.current, callbackRef, warnedRef);
     }
   }, [customEvents, event]);
+}
+
+/**
+ * Hand one matching event's `data` to `useEvent`'s callback: as sent with no
+ * schema, the parsed value when it passes one, and nothing (warned about once)
+ * when it fails.
+ */
+function deliverEvent(
+  event: string,
+  data: unknown,
+  schema: EventDataSchema<unknown> | undefined,
+  callback: { readonly current: ((data: unknown) => void) | undefined },
+  warned: { current: boolean },
+): void {
+  if (schema === undefined) {
+    callback.current?.(data);
+    return;
+  }
+  const deliver = (result: StandardSchemaResult<unknown>) => {
+    if (result.issues === undefined) {
+      callback.current?.(result.value);
+      return;
+    }
+    if (warned.current) return;
+    warned.current = true;
+    console.warn(
+      `useEvent("${event}"): dropped an event whose data does not match its schema: ` +
+        result.issues.map((issue) => issue.message).join("; "),
+    );
+  };
+  const result = schema["~standard"].validate(data);
+  if (result instanceof Promise) void result.then(deliver);
+  else deliver(result);
 }
 
 /**

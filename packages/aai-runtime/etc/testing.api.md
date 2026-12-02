@@ -6,12 +6,14 @@
 
 import type { AgentDef } from '@alexkroman1/aai';
 import type { AgentEnv } from '@alexkroman1/aai/host-internal';
+import { createRecordingSpeech } from '@alexkroman1/aai/testing';
 import { createRecordingWorkflows } from '@alexkroman1/aai/testing';
 import { createRouteContext } from '@alexkroman1/aai/testing';
 import { createRunSnapshot } from '@alexkroman1/aai/testing';
 import { createSlotStore } from '@alexkroman1/aai/testing';
 import { createStubWorkflows } from '@alexkroman1/aai/testing';
 import { createToolContext } from '@alexkroman1/aai/testing';
+import { createTranscriptSession } from '@alexkroman1/aai/testing';
 import { createWorkflowContext } from '@alexkroman1/aai/testing';
 import { deployedAgent } from '@alexkroman1/aai/testing';
 import { DeployedConfig } from '@alexkroman1/aai/testing';
@@ -45,17 +47,22 @@ import { RecordedSignal } from '@alexkroman1/aai/testing';
 import { RecordedSleep } from '@alexkroman1/aai/testing';
 import { RecordedStart } from '@alexkroman1/aai/testing';
 import { RecordedStep } from '@alexkroman1/aai/testing';
+import { RecordingSpeech } from '@alexkroman1/aai/testing';
 import { RecordingWorkflows } from '@alexkroman1/aai/testing';
 import { RecordingWorkflowsOptions } from '@alexkroman1/aai/testing';
 import { RouteContextOverrides } from '@alexkroman1/aai/testing';
 import { routeHandlerOf } from '@alexkroman1/aai/testing';
 import { routeOf } from '@alexkroman1/aai/testing';
 import { runGuardrail } from '@alexkroman1/aai/testing';
+import { runSessionContext } from '@alexkroman1/aai/testing';
+import { runSessionEnd } from '@alexkroman1/aai/testing';
 import { RunSnapshotOverrides } from '@alexkroman1/aai/testing';
 import { runTool } from '@alexkroman1/aai/testing';
 import { SaidLine } from '@alexkroman1/aai/testing';
 import { schemaInputIssues } from '@alexkroman1/aai/testing';
 import { SentEvent } from '@alexkroman1/aai/testing';
+import { SessionContextOverrides } from '@alexkroman1/aai/testing';
+import { SessionEndOverrides } from '@alexkroman1/aai/testing';
 import type { SessionEvent } from '@alexkroman1/aai';
 import { sessionEvent } from '@alexkroman1/aai/testing';
 import { SessionEventFields } from '@alexkroman1/aai/testing';
@@ -132,6 +139,7 @@ import { toolOf } from '@alexkroman1/aai/testing';
 import { ToolRunner } from '@alexkroman1/aai/testing';
 import { toolRunner } from '@alexkroman1/aai/testing';
 import type { ToolSet } from 'ai';
+import { TranscriptSessionInput } from '@alexkroman1/aai/testing';
 import { WORKFLOW_CONTEXT_NOW } from '@alexkroman1/aai/testing';
 import { WorkflowAppLike } from '@alexkroman1/aai/workflow-api';
 import type { WorkflowClient } from '@alexkroman1/aai/workflow-api';
@@ -146,6 +154,8 @@ import type { WorkflowRunStatus } from '@alexkroman1/aai/workflow-api';
 // @public
 export function createMemoryJournal(): WorkflowJournal;
 
+export { createRecordingSpeech }
+
 export { createRecordingWorkflows }
 
 export { createRouteContext }
@@ -157,6 +167,8 @@ export { createSlotStore }
 export { createStubWorkflows }
 
 export { createToolContext }
+
+export { createTranscriptSession }
 
 export { createWorkflowContext }
 
@@ -253,6 +265,8 @@ export { RecordedStart }
 
 export { RecordedStep }
 
+export { RecordingSpeech }
+
 export { RecordingWorkflows }
 
 export { RecordingWorkflowsOptions }
@@ -269,6 +283,10 @@ type RunCodeExecutor = (code: string) => Promise<string | {
 }>;
 
 export { runGuardrail }
+
+export { runSessionContext }
+
+export { runSessionEnd }
 
 export { RunSnapshotOverrides }
 
@@ -318,6 +336,10 @@ export type ScriptedToolCall = {
 };
 
 export { SentEvent }
+
+export { SessionContextOverrides }
+
+export { SessionEndOverrides }
 
 export { sessionEvent }
 
@@ -501,6 +523,8 @@ export { toolOf }
 export { ToolRunner }
 
 export { toolRunner }
+
+export { TranscriptSessionInput }
 
 export { WORKFLOW_CONTEXT_NOW }
 

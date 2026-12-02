@@ -255,3 +255,4 @@ Full API reference: <https://alexkroman.github.io/agent/>
 
 - [client-dir](client-dir.md)
 - [index](index.md)
+- [testing](testing.md)

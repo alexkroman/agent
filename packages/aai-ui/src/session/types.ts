@@ -247,9 +247,9 @@ export type SendTextOptions = {
  * Uses a subscribe/getSnapshot pattern (compatible with React's
  * `useSyncExternalStore`). Implements `Disposable` for resource cleanup.
  *
- * @sealed Only `createBrowserSession` produces one — see
- * {@link browserSessionBrand}. A test double for a component is a real
- * session with no socket, not an object literal.
+ * @sealed Only this package produces one — see {@link browserSessionBrand}.
+ * A component spec's double is `createTestSession()` from
+ * `@alexkroman1/aai-ui/testing`, never an object literal.
  *
  * @public
  */

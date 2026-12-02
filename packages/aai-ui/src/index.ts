@@ -248,7 +248,9 @@ export type { ClientConfig, ClientHandle } from "./define-client.tsx";
 export { mountClient } from "./define-client.tsx";
 export { type DictationTranscriberOptions, dictationTranscriber } from "./dictation-transcriber.ts";
 export {
+  type EventDataSchema,
   selectAgentState,
+  type UndeclaredEvent,
   useAgentState,
   useEvent,
   useToolCallStart,

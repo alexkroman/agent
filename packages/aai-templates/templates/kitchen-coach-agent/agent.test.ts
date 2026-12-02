@@ -4,6 +4,7 @@ import { omitUndefined } from "@alexkroman1/aai/utils";
 import {
   createRouteContext,
   createToolContext,
+  createTranscriptSession,
   expectDeployable,
 } from "@alexkroman1/aai-runtime/testing";
 import { describeAgent } from "@alexkroman1/aai-runtime/testing/vitest";
@@ -142,17 +143,16 @@ describeAgent(agentDef, (run) => {
       body: undefined,
       ...omitUndefined({ clientId }),
     });
-    const session = (sessionId: string, startedAt: number, said: string[]) => ({
-      sessionId,
-      startedAt,
-      lastEventIndex: said.length,
-      messages: said.map((text, i) => ({
-        role: i % 2 === 0 ? "assistant" : "user",
-        text,
-        at: startedAt + i,
-      })),
-      tools: [],
-    });
+    const session = (sessionId: string, startedAt: number, said: string[]) =>
+      createTranscriptSession({
+        sessionId,
+        startedAt,
+        messages: said.map((text, i) => ({
+          role: i % 2 === 0 ? "assistant" : "user",
+          text,
+          at: startedAt + i,
+        })),
+      });
 
     test("lists this browser's conversations newest first, by what the cook said first", async () => {
       const asked: string[] = [];

@@ -62,8 +62,11 @@ import { stubStepDelegate } from "./testing-delegate.ts";
 import { expectDeployable } from "./testing-deployable.ts";
 import {
   type FetchRouteHandler,
+  type FetchRoutesOptions,
   type FetchRouteTable,
   routeOf,
+  type StubFetchRoutes,
+  stubFetchRoutes,
   toRouteRequest,
 } from "./testing-fetch-routes.ts";
 import type { StubGatewayCall, StubGatewayOptions } from "./testing-gateway.ts";
@@ -291,6 +294,38 @@ export function installStubStepDelegate(script: StubDelegateScript): StubStepDel
   const delegated = stubStepDelegate(script);
   onTestFinished(delegated.restore);
   return delegated;
+}
+
+/**
+ * Route the global `fetch` (and the published step fetch) through a table,
+ * restored when this test finishes.
+ *
+ * `stubFetchRoutes` with the bookkeeping done — see it for the route-key
+ * grammar, the call log and `options`. A trailing `net.restore()` leaks the
+ * stub into every later test of the file when an assertion fails first;
+ * `onTestFinished` runs either way.
+ *
+ * @example
+ * ```ts
+ * import { installStubFetchRoutes } from "@alexkroman1/aai/testing/vitest";
+ * import { expect, test } from "vitest";
+ *
+ * test("reads the profile", async () => {
+ *   const net = installStubFetchRoutes({ "GET supabase.test": { body: [] } });
+ *   await fetch("https://supabase.test/rest/v1/profile");
+ *   expect(net.to("GET supabase.test")).toHaveLength(1);
+ * });
+ * ```
+ *
+ * @public
+ */
+export function installStubFetchRoutes(
+  routes: FetchRouteTable | readonly FetchRouteHandler[],
+  options: FetchRoutesOptions = {},
+): StubFetchRoutes {
+  const net = stubFetchRoutes(routes, options);
+  onTestFinished(net.restore);
+  return net;
 }
 
 /**

@@ -46,6 +46,13 @@ Guides under `src/` are not published: `package.json` `files` is `dist` +
   because it imports `node:*`, which the root barrel may not
   (`ui-browser-barrel-has-no-node-module` in `konsistent.json`). A FUNCTION, not
   a constant, so a missing package fails at call time, not import time.
+- `./testing` — `createTestSession()`, a sealed `BrowserSession` with no socket
+  for a `client.tsx`'s specs: `update(patch)` moves the snapshot, `calls` logs
+  every method, `session.wrapper` is Testing Library's `wrapper`, so the REAL
+  hooks run over it. May not import `vitest` or Testing Library. The package's
+  own `createMockSessionCore` (`_react-test-utils.ts`) delegates to it — one
+  double, exercised by every hook spec. Its `restart`/`resume` call `end` and
+  `start` THROUGH the session, so a spy on either sees the pair.
 - `./internal` — what `mountClient()` installs for itself and framework tuning
   constants (`SessionProvider`, `ThemeProvider`, `ToolConfigContext`, the URL
   chips, `buildAgentUrl`, `loadClientConfig`, `VOICE_CAPTURE_CONSTRAINTS`,
@@ -53,9 +60,9 @@ Guides under `src/` are not published: `package.json` `files` is `dist` +
 
 ## Public vs internal surface
 
-Every export of `.` and `/client-dir` is `@public` and belongs to a capability
-contract (`src/contracts/CLAUDE.md`); `pnpm check:api-contracts` fails
-otherwise.
+Every export of `.`, `/client-dir` and `/testing` is `@public` and belongs to a
+capability contract (`src/contracts/CLAUDE.md`); `pnpm check:api-contracts`
+fails otherwise.
 
 - **No `@internal` export on the root barrel — the ratchet is at zero.** A name
   that should be public drops the tag and joins a capability; a name that is

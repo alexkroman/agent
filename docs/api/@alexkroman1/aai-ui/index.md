@@ -3036,8 +3036,10 @@ function Playback() {
 
 ### useEvent()
 
+#### Call Signature
+
 ```ts
-function useEvent<T = unknown>(event: string, callback: (data: T) => void): void;
+function useEvent<K extends "hooks-test-d.order">(event: K, callback: (data: ClientEventMap[K]) => void): void;
 ```
 
 Subscribe to custom events emitted by agent tools via
@@ -3046,43 +3048,153 @@ Subscribe to custom events emitted by agent tools via
 This is the preferred way to drive UI from tools — an explicit event beats
 inferring state from tool results with [useToolResult](#usetoolresult).
 
-#### Type Parameters
+**A name declared in `ClientEventMap` is typed from it** — the same
+declaration that type-checks `ctx.send` on the server, so the page and the
+tool read one payload type and neither restates it. A callback annotated
+with any other payload is a compile error, not a silent fallback.
 
-##### T
+**Pass a schema to have `data` CHECKED at runtime.** With one, `data` is
+typed as the schema's output and an event whose `data` fails it never
+reaches the callback (it is warned about once per event name). The map is a
+compile-time promise between two sides you build together; a schema is for
+when that promise is not enough.
 
-`T` = `unknown`
+Otherwise `data` is `unknown`, and a type argument (`useEvent<Item>(…)`) is
+an unchecked ASSERTION: nothing ties it to the `ctx.send` on the server.
 
-#### Parameters
+##### Type Parameters
 
-##### event
+###### K
 
-`string`
+`K` *extends* `"hooks-test-d.order"`
 
-##### callback
+##### Parameters
 
-(`data`: `T`) => `void`
+###### event
 
-#### Returns
+`K`
+
+###### callback
+
+(`data`: [`ClientEventMap`](../aai/index.md#clienteventmap)\[`K`\]) => `void`
+
+##### Returns
 
 `void`
 
-#### Example
+##### Examples
+
+**A declared event, typed on both sides**
+
+```tsx
+// shared.ts — imported by the tool and by client.tsx
+declare module "@alexkroman1/aai" {
+  interface ClientEventMap {
+    "order.progress": { done: number; total: number };
+  }
+}
+
+// client.tsx
+import { useEvent } from "@alexkroman1/aai-ui";
+import { useState } from "react";
+
+function Progress() {
+  const [text, setText] = useState("");
+  useEvent("order.progress", ({ done, total }) => setText(`${done} of ${total}`));
+  return <p>{text}</p>;
+}
+```
+
+**A schema, checked as each event arrives**
 
 ```tsx
 import { useEvent } from "@alexkroman1/aai-ui";
 import { useState } from "react";
+import { z } from "zod";
 
-type Item = { sku: string; qty: number };
+const Item = z.object({ sku: z.string(), qty: z.number() });
 
 function Cart() {
-  const [cart, setCart] = useState<Item[]>([]);
+  const [cart, setCart] = useState<z.infer<typeof Item>[]>([]);
   // Tool: ctx.send("item_added", { sku, qty })
-  useEvent<Item>("item_added", (data) => {
-    setCart((cart) => [...cart, data]);
+  useEvent("item_added", Item, (item) => {
+    setCart((cart) => [...cart, item]);
   });
   return <div>{cart.length} items</div>;
 }
 ```
+
+#### Call Signature
+
+```ts
+function useEvent<Output>(
+   event: string, 
+   schema: EventDataSchema<Output>, 
+   callback: (data: Output) => void
+): void;
+```
+
+Subscribe to custom events by name, with `data` validated by `schema` and
+typed as its output. See the first overload.
+
+##### Type Parameters
+
+###### Output
+
+`Output`
+
+##### Parameters
+
+###### event
+
+`string`
+
+###### schema
+
+[`EventDataSchema`](#eventdataschema)\<`Output`\>
+
+###### callback
+
+(`data`: `Output`) => `void`
+
+##### Returns
+
+`void`
+
+#### Call Signature
+
+```ts
+function useEvent<T = unknown, E extends string = string>(event: UndeclaredEvent<E>, callback: (data: T) => void): void;
+```
+
+Subscribe to an event no `ClientEventMap` entry declares, with `data`
+unchecked: `T` is an assertion. A DECLARED name is refused here (inferred
+`E` is `never` for one), so a wrong payload for it cannot land on this
+overload. See the first overload.
+
+##### Type Parameters
+
+###### T
+
+`T` = `unknown`
+
+###### E
+
+`E` *extends* `string` = `string`
+
+##### Parameters
+
+###### event
+
+[`UndeclaredEvent`](#undeclaredevent)\<`E`\>
+
+###### callback
+
+(`data`: `T`) => `void`
+
+##### Returns
+
+`void`
 
 ***
 
@@ -5672,9 +5784,9 @@ audio capture/playback, and agent state transitions.
 Uses a subscribe/getSnapshot pattern (compatible with React's
 `useSyncExternalStore`). Implements `Disposable` for resource cleanup.
 
- Only `createBrowserSession` produces one — see
-[browserSessionBrand](#browsersessionbrand-1). A test double for a component is a real
-session with no socket, not an object literal.
+ Only this package produces one — see [browserSessionBrand](#browsersessionbrand-1).
+A component spec's double is `createTestSession()` from
+`@alexkroman1/aai-ui/testing`, never an object literal.
 
 #### Methods
 
@@ -7250,6 +7362,52 @@ headers?: Record<string, string> | (() => Record<string, string>);
 Headers sent with each clip — an `authorization` for a route behind a
 bearer. A FUNCTION is read per request, so a token that rotates is never
 sent stale.
+
+***
+
+### EventDataSchema
+
+```ts
+type EventDataSchema<Output> = {
+  "~standard": {
+     validate: (value: unknown) => 
+        | StandardSchemaResult<Output>
+       | Promise<StandardSchemaResult<Output>>;
+  };
+};
+```
+
+**`Input`**
+
+The part of a [Standard Schema](https://standardschema.dev) that
+[useEvent](#useevent) uses to check an event's `data`: zod, ArkType and valibot
+schemas all have it.
+
+#### Type Parameters
+
+##### Output
+
+`Output`
+
+#### Properties
+
+##### ~standard
+
+```ts
+readonly "~standard": {
+  validate: (value: unknown) => 
+     | StandardSchemaResult<Output>
+    | Promise<StandardSchemaResult<Output>>;
+};
+```
+
+###### validate
+
+```ts
+(value: unknown) => 
+  | StandardSchemaResult<Output>
+| Promise<StandardSchemaResult<Output>>
+```
 
 ***
 
@@ -9554,6 +9712,23 @@ type ToolCallRowVariant = "default" | "compact";
 
 Size preset for [ToolCallRow](#toolcallrow): `"default"` is the deployed agent
 UI's scale, `"compact"` the studio transcript's denser one.
+
+***
+
+### UndeclaredEvent
+
+```ts
+type UndeclaredEvent<E extends string> = E extends keyof ClientEventMap ? never : E;
+```
+
+`E` unless `ClientEventMap` declares it: the event names [useEvent](#useevent)'s
+unchecked overload takes.
+
+#### Type Parameters
+
+##### E
+
+`E` *extends* `string`
 
 ***
 

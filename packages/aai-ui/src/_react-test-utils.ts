@@ -10,139 +10,26 @@ import { act, createElement, type ReactNode } from "react";
 import { vi } from "vitest";
 import type { SessionIdentity } from "./client-identity.ts";
 import { SessionProvider } from "./context.ts";
-import type { BrowserSession, browserSessionBrand, SessionSnapshot } from "./session/index.ts";
-import { CLEARED_SESSION_STATE } from "./session/index.ts";
+import type { BrowserSession, SessionSnapshot } from "./session/index.ts";
+import { createTestSession, type TestSession } from "./testing.ts";
 import type { WorkflowApi, WorkflowRun } from "./workflow-client.ts";
 
 /**
  * Create a mock BrowserSession for React component tests.
  *
- * Returns a `BrowserSession`-compatible object with mutable snapshot. Call
- * `core.update(partial)` to mutate the snapshot and notify subscribers,
- * triggering React re-renders.
- *
- * `BrowserSession` is SEALED (`browserSessionBrand`), so this double is built
- * without the seal and cast once — the in-package privilege a consumer's own
- * double does not have, which is the point of the seal.
+ * The published {@link createTestSession}, with the defaults these specs were
+ * written against (`running: true`, a `test.local` origin), so the package's
+ * own hook specs exercise the double a consumer's do. Call
+ * `core.update(partial)` to mutate the snapshot and notify subscribers.
  */
 export function createMockSessionCore(
   overrides?: Partial<SessionSnapshot>,
   identity?: Partial<SessionIdentity>,
-): BrowserSession & { update(partial: Partial<SessionSnapshot>): void } {
-  let snapshot: SessionSnapshot = {
-    state: "disconnected",
-    contentVersion: 0,
-    // The production definition of "nothing has happened yet", not a second
-    // copy of it: a snapshot field added there must appear in the mock too, and
-    // a copy is where that stops being true.
-    ...CLEARED_SESSION_STATE,
-    started: false,
-    running: true,
-    recording: false,
-    micMuted: false,
-    apiUrl: "ws://test.local/websocket",
-    ...overrides,
-  };
-
-  const subscribers = new Set<() => void>();
-
-  function notify() {
-    for (const sub of subscribers) sub();
-  }
-
-  type MockCore = BrowserSession & { update(partial: Partial<SessionSnapshot>): void };
-  const core: Omit<MockCore, typeof browserSessionBrand> = {
-    getSnapshot() {
-      return snapshot;
-    },
-    subscribe(cb: () => void) {
-      subscribers.add(cb);
-      return () => {
-        subscribers.delete(cb);
-      };
-    },
-    connect() {
-      /* noop */
-    },
-    cancel() {
-      /* noop */
-    },
-    // No client unless a spec names one: the mock dials nowhere, and a spec
-    // about the inbox says which client and holder it expects.
-    identity: {
-      platformUrl: "http://test.local/",
-      clientId: () => undefined,
-      holderId: () => "holder-test",
-      sessionId: () => undefined,
-      ticket: () => undefined,
-      ...identity,
-    },
-    userTurn: {
-      start() {
-        /* noop */
-      },
-      commit() {
-        /* noop */
-      },
-      clear() {
-        /* noop */
-      },
-    },
-    sendText() {
-      /* noop */
-    },
-    sendToolResult() {
-      /* noop */
-    },
-    setMicMuted(muted: boolean) {
-      snapshot = { ...snapshot, micMuted: muted };
-      notify();
-    },
-    resetState() {
-      /* noop */
-    },
-    reset() {
-      /* noop */
-    },
-    disconnect() {
-      /* noop */
-    },
-    start() {
-      snapshot = { ...snapshot, started: true, running: true };
-      notify();
-    },
-    toggle() {
-      snapshot = { ...snapshot, running: !snapshot.running };
-      notify();
-    },
-    end() {
-      snapshot = { ...snapshot, started: false, running: false, recording: false };
-      notify();
-    },
-    // Composed from the two halves rather than assigned a shape of its own, so
-    // a mock `restart` cannot claim an effect the real one does not have.
-    restart() {
-      core.end();
-      core.start();
-    },
-    // The same composition, for the same reason: `end()`, then `start()`.
-    resume() {
-      core.end();
-      core.start();
-    },
-    update(partial: Partial<SessionSnapshot>) {
-      // Mirror the real core: content changes bump contentVersion. An explicit
-      // contentVersion in `partial` wins, so tests can pin it for updates the
-      // real core would not treat as content (e.g. `recording`).
-      snapshot = { ...snapshot, contentVersion: snapshot.contentVersion + 1, ...partial };
-      notify();
-    },
-    [Symbol.dispose]() {
-      /* noop */
-    },
-  };
-
-  return core as MockCore;
+): TestSession {
+  return createTestSession({
+    snapshot: { running: true, apiUrl: "ws://test.local/websocket", ...overrides },
+    identity: { platformUrl: "http://test.local/", ...identity },
+  });
 }
 
 /**

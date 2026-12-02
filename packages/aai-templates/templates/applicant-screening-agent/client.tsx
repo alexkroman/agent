@@ -123,7 +123,7 @@ function HiringSidebar() {
  *  not reached its total yet, and nothing once it has. */
 function ScreeningTicker() {
   const [progress, setProgress] = useState<ScreeningProgress | null>(null);
-  useEvent<ScreeningProgress>(SCREENING_PROGRESS, setProgress);
+  useEvent(SCREENING_PROGRESS, setProgress);
   if (!progress || progress.done >= progress.total) return null;
   const verb = progress.phase === "scoring" ? "Scoring" : "Writing";
   return (

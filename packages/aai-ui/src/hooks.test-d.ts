@@ -16,6 +16,7 @@
 import { type DefaultToolResult, sessionSlot } from "@alexkroman1/aai";
 import type { AnyWorkflowDef, WorkflowSummary } from "@alexkroman1/aai/workflow-api";
 import { expectTypeOf, test } from "vitest";
+import { z } from "zod";
 import type { TestWorkflow } from "./_workflow-test-defs.ts";
 import type { FormValues } from "./components/form-types.ts";
 import type { WorkflowFieldsProps } from "./components/workflow-fields.tsx";
@@ -23,6 +24,7 @@ import { WorkflowFields } from "./components/workflow-fields.tsx";
 import { useSessionSelector } from "./context.ts";
 import {
   selectAgentState,
+  type UndeclaredEvent,
   useAgentState,
   useEvent,
   useToolCallStart,
@@ -419,4 +421,48 @@ test("useWorkflowStream, useWorkflowRuns and <WorkflowFields> take the agent for
   WorkflowFields<OneApp>({ workflow: "recap" });
   // Untyped: any string, as before.
   WorkflowFields({ workflow: "whatever", render: { mustCover: "lines" } });
+});
+
+/**
+ * `useEvent`'s schema overload against a REAL zod schema (a devDependency
+ * only: `EventDataSchema` is structural, so no schema library ships with this
+ * package): `data` is the schema's output, and the unchecked form is still
+ * there, typed by its assertion.
+ */
+test("useEvent infers data from a zod schema, and keeps the asserted form", () => {
+  const Item = z.object({ sku: z.string(), qty: z.number() });
+  useEvent("item_added", Item, (item) => {
+    expectTypeOf(item).toEqualTypeOf<{ sku: string; qty: number }>();
+  });
+  useEvent<{ sku: string }>("item_added", (item) => {
+    expectTypeOf(item).toEqualTypeOf<{ sku: string }>();
+  });
+  useEvent("item_added", (data) => {
+    expectTypeOf(data).toBeUnknown();
+  });
+});
+
+// A name declared the way an agent declares one for `ctx.send`. Augmenting the
+// map here applies to this package's whole type-check, so the name is one no
+// other spec uses.
+declare module "@alexkroman1/aai" {
+  interface ClientEventMap {
+    "hooks-test-d.order": { done: number; total: number };
+  }
+}
+
+/**
+ * `useEvent` reads `ClientEventMap`, the declaration that types `ctx.send`: a
+ * declared name's `data` is its payload with nothing restated, and a callback
+ * annotated with another payload fails rather than landing on the unchecked
+ * overload (which refuses declared names).
+ */
+test("useEvent types a declared event from ClientEventMap, and refuses a wrong payload for it", () => {
+  useEvent("hooks-test-d.order", (data) => {
+    expectTypeOf(data).toEqualTypeOf<{ done: number; total: number }>();
+  });
+  const setOrder = (_order: { done: number; total: number } | null) => undefined;
+  useEvent("hooks-test-d.order", setOrder);
+  expectTypeOf<UndeclaredEvent<"hooks-test-d.order">>().toBeNever();
+  expectTypeOf<UndeclaredEvent<"anything-else">>().toEqualTypeOf<"anything-else">();
 });

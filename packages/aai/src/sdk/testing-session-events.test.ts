@@ -196,3 +196,35 @@ describe("fireEvent", () => {
     await expect(bad({ type: 42 })).rejects.toThrow(/got an object whose type is number/);
   });
 });
+
+describe("fireEvent's context", () => {
+  const seen = sessionSlot("seen", () => ({ ids: [] as string[] }));
+  const def = agent({
+    name: "Listener",
+    events: {
+      "userTranscript.committed": (event, ctx) => {
+        seen.update(ctx, (draft) => {
+          draft.ids.push(`${ctx.sessionId}:${ctx.env.ROOM ?? ""}:${event.text}`);
+        });
+        ctx.speech.say(event.text);
+      },
+    },
+  });
+
+  test("a partial one is completed: the handler reads the fields given, and gets a slot store and speech", async () => {
+    await expect(
+      fireEvent(def, sessionEvent("userTranscript.committed", { text: "hi" }), {
+        sessionId: "s1",
+        env: { ROOM: "kitchen" },
+      }),
+    ).resolves.toMatchObject({ typed: true });
+  });
+
+  test("a whole one is used as passed, so a second event sees the first's writes", async () => {
+    const ctx = createToolContext({ sessionId: "s1" });
+    await fireEvent(def, sessionEvent("userTranscript.committed", { text: "a" }), ctx);
+    await fireEvent(def, sessionEvent("userTranscript.committed", { text: "b" }), ctx);
+    expect(seen.get(ctx).ids).toEqual(["s1::a", "s1::b"]);
+    expect(ctx.said.map((line) => line.text)).toEqual(["a", "b"]);
+  });
+});

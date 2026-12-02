@@ -20,6 +20,39 @@ declares it. This subpath keeps working; it is where the names are declared.
 
 ## Functions
 
+### createRecordingSpeech()
+
+```ts
+function createRecordingSpeech(): RecordingSpeech;
+```
+
+A live session's `speech` handle for a spec: records every `say` into
+`said` and counts `interrupt()`. Every line settles `"played"`.
+
+The same recorder behind `createToolContext()`'s `ctx.said`, for the
+contexts that take a `SessionSpeech` without being a tool's: a route's
+`ctx.speech(sessionId)` (`createRouteContext({ speech })`) and an `events`
+handler's `ctx.speech`. `SessionSpeech` has two methods and its `say`
+answers a two-member handle, so an object literal standing in for one is
+either incomplete (and cast) or a second copy of this.
+
+#### Returns
+
+[`RecordingSpeech`](#recordingspeech)
+
+#### Example
+
+```ts
+import { createRecordingSpeech, createRouteContext } from "@alexkroman1/aai/testing";
+
+const speech = createRecordingSpeech();
+const ctx = createRouteContext({ speech: (id) => (id === "s-1" ? speech : undefined) });
+ctx.speech("s-1")?.say("Your table is ready.");
+speech.said.map((line) => line.text); // ["Your table is ready."]
+```
+
+***
+
 ### createRecordingWorkflows()
 
 ```ts
@@ -66,6 +99,11 @@ rejects naming itself (`createStubWorkflows`), a `clientTranscript` that
 answers no sessions, a `sessionTranscript` that answers no lines, a `speech`
 that finds no live session, and a `signal` that never aborts. Override any of
 them — most specs pass `env` and a `workflows` fake of their own.
+
+The two fields whose values are themselves shaped have builders: a
+`speech` answers `createRecordingSpeech()`, and a `clientTranscript`
+session is `createTranscriptSession({ sessionId, messages })` — so no
+override needs a partial object cast to the whole.
 
 A hand-built literal has to restate every field, and it is the field the
 runtime gained LAST that it leaves out: five shipped specs each carried one,
@@ -401,6 +439,49 @@ import { createToolContext } from "@alexkroman1/aai/testing";
 const ctx = createToolContext({ generate: { reply: "A short summary." } });
 // … run the tool, then assert on what it asked:
 // expect(ctx.model.calls.map((call) => call.prompt)).toEqual([…]);
+```
+
+***
+
+### createTranscriptSession()
+
+```ts
+function createTranscriptSession(input: TranscriptSessionInput): ClientTranscriptSession;
+```
+
+One [ClientTranscriptSession](step.md#clienttranscriptsession), for a `stubClientTranscript` answer or a
+route context's `clientTranscript`, with the bookkeeping fields filled in.
+
+A hand-built session restates `lastEventIndex` and `tools` on every fixture,
+and the index is the one each spec guesses differently.
+
+#### Parameters
+
+##### input
+
+[`TranscriptSessionInput`](#transcriptsessioninput)
+
+#### Returns
+
+[`ClientTranscriptSession`](step.md#clienttranscriptsession)
+
+#### Example
+
+```ts
+import { createTranscriptSession, stubClientTranscript } from "@alexkroman1/aai/testing";
+
+const transcript = stubClientTranscript({
+  sessions: [
+    createTranscriptSession({
+      sessionId: "s1",
+      messages: [
+        { role: "user", text: "Remind me to call Sam." },
+        { role: "assistant", text: "Done — at 5." },
+      ],
+    }),
+  ],
+});
+transcript.restore();
 ```
 
 ***
@@ -1239,7 +1320,7 @@ function fireEvent(
   name?: string;
 }, 
    event: SessionEvent, 
-   ctx?: SessionEventContext
+   context?: Partial<SessionEventContext>
 ): Promise<FiredEvent>;
 ```
 
@@ -1267,6 +1348,11 @@ satisfies it, which is the point: a slot the handler wrote is read back with
 `ctx.said`. Defaults to a fresh one, i.e. a DISTINCT session; pass one
 explicitly wherever a second event is meant to see the first's writes.
 
+A context MISSING any of the four is completed by `createToolContext(ctx)`,
+so `{ sessionId, env }` is enough for a handler that reads only those; one
+that has all four is used as passed. To read back what a completed context
+recorded, build it with `createToolContext` yourself and pass that.
+
 #### Parameters
 
 ##### agent
@@ -1287,9 +1373,9 @@ readonly [`AnyDialog`](index.md#anydialog)[]
 
 [`SessionEvent`](index.md#sessionevent)
 
-##### ctx?
+##### context?
 
-[`SessionEventContext`](index.md#sessioneventcontext)
+`Partial`\<[`SessionEventContext`](index.md#sessioneventcontext)\>
 
 #### Returns
 
@@ -1644,6 +1730,133 @@ const checker = speaker({
 
 runGuardrail(checker, "Confirmed: the figure is 12%."); // true
 runGuardrail(checker, "It seems prices fell."); // "Open with a verdict word."
+```
+
+***
+
+### runSessionContext()
+
+```ts
+function runSessionContext(agent: {
+  name?: string;
+  sessionContext?: (ctx: SessionContextArgs) => 
+     | SessionContext
+     | Promise<SessionContext | undefined>
+    | undefined;
+}, overrides?: SessionContextOverrides): Promise<SessionContext | undefined>;
+```
+
+Call an agent's `sessionContext` hook as a connecting session would, and
+return what it answered.
+
+Defaults: a fresh `sessionId` per call, an empty `env`, no `clientId` and no
+`call`, and a `signal` that never aborts. The hook's own timeout
+(`SESSION_CONTEXT_TIMEOUT_MS`) is the runtime's and is not applied here; a
+throw propagates, where the runtime would log it and start without context.
+
+#### Parameters
+
+##### agent
+
+###### name?
+
+`string`
+
+###### sessionContext?
+
+(`ctx`: [`SessionContextArgs`](index.md#sessioncontextargs)) => 
+  \| [`SessionContext`](index.md#sessioncontext-3)
+  \| `Promise`\<[`SessionContext`](index.md#sessioncontext-3) \| `undefined`\>
+  \| `undefined`
+
+##### overrides?
+
+[`SessionContextOverrides`](#sessioncontextoverrides)
+
+#### Returns
+
+`Promise`\<[`SessionContext`](index.md#sessioncontext-3) \| `undefined`\>
+
+#### Throws
+
+When `agent` declares no `sessionContext`.
+
+#### Example
+
+```ts
+import { agent } from "@alexkroman1/aai";
+import { runSessionContext } from "@alexkroman1/aai/testing";
+
+const def = agent({
+  name: "Kitchen speaker",
+  sessionContext: ({ clientId }) => (clientId ? { instructions: `Speaker ${clientId}.` } : undefined),
+});
+
+await runSessionContext(def, { clientId: "spk-1" }); // { instructions: "Speaker spk-1." }
+await runSessionContext(def); // undefined
+```
+
+***
+
+### runSessionEnd()
+
+```ts
+function runSessionEnd(agent: {
+  name?: string;
+  onSessionEnd?: (ctx: SessionEndContext) => unknown;
+}, overrides?: SessionEndOverrides): Promise<SessionEndContext>;
+```
+
+Call an agent's `onSessionEnd` hook as a stopping session would, await it,
+and return the context it was called with — so a spec reads back through it
+(`slot.get(ctx)`, the `workflows` fake it passed).
+
+Defaults: a fresh `sessionId` per call, an empty `env`, a fresh real slot
+store, an empty `transcript`, a `workflows` client whose every method
+rejects as unstubbed (`createStubWorkflows`), and `lastEventIndex` one less
+than the transcript's length (`-1` when it is empty) — a lower bound of what
+a real log holds, so pass it where the hook keys work by it. Unlike the
+runtime, which discards it, a throw propagates.
+
+#### Parameters
+
+##### agent
+
+###### name?
+
+`string`
+
+###### onSessionEnd?
+
+(`ctx`: [`SessionEndContext`](index.md#sessionendcontext)) => `unknown`
+
+##### overrides?
+
+[`SessionEndOverrides`](#sessionendoverrides)
+
+#### Returns
+
+`Promise`\<[`SessionEndContext`](index.md#sessionendcontext)\>
+
+#### Throws
+
+When `agent` declares no `onSessionEnd`.
+
+#### Example
+
+```ts
+import { agent } from "@alexkroman1/aai";
+import { createRecordingWorkflows, runSessionEnd } from "@alexkroman1/aai/testing";
+
+const def = agent({
+  name: "Diary",
+  onSessionEnd: ({ sessionId, lastEventIndex, workflows }) =>
+    workflows.start("digest", { sessionId }, { key: `${sessionId}:${lastEventIndex}` }),
+});
+
+const workflows = createRecordingWorkflows();
+await runSessionEnd(def, { sessionId: "s1", lastEventIndex: 41, workflows });
+workflows.started("digest").length; // 1
 ```
 
 ***
@@ -3065,6 +3278,92 @@ The descriptor's options, as they cross the wire.
 
 ***
 
+### RecordingSpeech
+
+**`Sealed`**
+
+A [SessionSpeech](index.md#sessionspeech) that records what was said — what
+[createRecordingSpeech](#createrecordingspeech) returns.
+
+#### Extends
+
+- [`SessionSpeech`](index.md#sessionspeech)
+
+#### Methods
+
+##### interrupt()
+
+```ts
+interrupt(): boolean;
+```
+
+Stop the agent: cut off the reply in flight or still playing, abort its
+tools, and drop every reply queued behind it, exactly as the client's
+`cancel()` does. It emits `reply.cancelled`.
+
+Returns `false` when there was nothing to interrupt (the agent is silent,
+or the session has ended) and emits nothing then. S2S transports cannot
+tell whether they are replying, so there it always interrupts and returns
+`true` while the session is live.
+
+###### Returns
+
+`boolean`
+
+###### Inherited from
+
+[`SessionSpeech`](index.md#sessionspeech).[`interrupt`](index.md#interrupt)
+
+##### say()
+
+```ts
+say(text: string, options?: SayOptions): SpeechHandle;
+```
+
+Speak `text` exactly as written, as a reply of its own. See this module's
+header for how it queues, how it is cut, and what history records.
+
+Never throws: an ended session, blank text and an S2S transport are
+reported through `done`.
+
+###### Parameters
+
+###### text
+
+`string`
+
+###### options?
+
+[`SayOptions`](index.md#sayoptions)
+
+###### Returns
+
+[`SpeechHandle`](index.md#speechhandle)
+
+###### Inherited from
+
+[`SessionSpeech`](index.md#sessionspeech).[`say`](index.md#say)
+
+#### Properties
+
+##### interrupts
+
+```ts
+readonly interrupts: number;
+```
+
+How many times `interrupt()` was called.
+
+##### said
+
+```ts
+readonly said: readonly SaidLine[];
+```
+
+Every `say`, oldest first.
+
+***
+
 ### SaidLine
 
 **`Sealed`**
@@ -4164,6 +4463,32 @@ grows is one this accepts without a second edit.
 `R` = `unknown`
 
 The workflow's return type, when the caller names it.
+
+***
+
+### SessionContextOverrides
+
+```ts
+type SessionContextOverrides = { [K in keyof SessionContextArgs]?: SessionContextArgs[K] };
+```
+
+**`Input`**
+
+What [runSessionContext](#runsessioncontext) accepts: any [SessionContextArgs](index.md#sessioncontextargs) field,
+each also taking `undefined` for one the spec does not have.
+
+***
+
+### SessionEndOverrides
+
+```ts
+type SessionEndOverrides = { [K in keyof SessionEndContext]?: SessionEndContext[K] };
+```
+
+**`Input`**
+
+What [runSessionEnd](#runsessionend) accepts: any [SessionEndContext](index.md#sessionendcontext) field, each
+also taking `undefined` for one the spec does not have.
 
 ***
 
@@ -6354,6 +6679,75 @@ that binds it.
 #### Returns
 
 `Promise`\<`Awaited`\<`ReturnType`\<`T`\[`"execute"`\]\>\>\>
+
+***
+
+### TranscriptSessionInput
+
+```ts
+type TranscriptSessionInput = {
+  lastEventIndex?: number;
+  messages?: readonly (Omit<ClientTranscriptMessage, "at"> & {
+     at?: number;
+  })[];
+  sessionId: string;
+  startedAt?: number;
+  tools?: readonly ClientTranscriptTool[];
+};
+```
+
+**`Input`**
+
+What [createTranscriptSession](#createtranscriptsession) takes: the session's id, and whatever
+else the spec cares about.
+
+#### Properties
+
+##### lastEventIndex?
+
+```ts
+lastEventIndex?: number;
+```
+
+The cursor a reader resumes from. Defaults to one event per line and per
+tool call, less one (`-1` for an empty session) — a LOWER bound of what a
+real log holds, so pass it explicitly where a spec reads it back as a
+cursor (`afterEventIndex`, a `${sessionId}:${lastEventIndex}` key).
+
+##### messages?
+
+```ts
+messages?: readonly (Omit<ClientTranscriptMessage, "at"> & {
+  at?: number;
+})[];
+```
+
+Its lines, oldest first. A line without `at` is placed one second after
+the one before it, the first at `startedAt`.
+
+##### sessionId
+
+```ts
+sessionId: string;
+```
+
+The session's id — what a reader finds it by.
+
+##### startedAt?
+
+```ts
+startedAt?: number;
+```
+
+Epoch ms. Defaults to the first line's `at`, else 2026-01-01T00:00:00Z.
+
+##### tools?
+
+```ts
+tools?: readonly ClientTranscriptTool[];
+```
+
+Its settled tool calls. Defaults to none.
 
 ***
 

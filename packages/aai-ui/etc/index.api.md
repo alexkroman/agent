@@ -8,6 +8,7 @@ import { AgentClient } from '@alexkroman1/aai/workflow-api';
 import type { AnyWorkflowDef } from '@alexkroman1/aai/workflow-api';
 import type { ButtonHTMLAttributes } from 'react';
 import { ClientConfigResponse } from '@alexkroman1/aai/protocol';
+import type { ClientEventMap } from '@alexkroman1/aai';
 import { ClientRun } from '@alexkroman1/aai';
 import { ClientRunsResponse } from '@alexkroman1/aai';
 import { ClientRunStatus } from '@alexkroman1/aai';
@@ -24,6 +25,7 @@ import { MemoExoticComponent } from 'react';
 import { ReactNode } from 'react';
 import type { SelectHTMLAttributes } from 'react';
 import { SessionErrorCode } from '@alexkroman1/aai/protocol';
+import type { StandardSchemaResult } from '@alexkroman1/aai';
 import type { StateProjection } from '@alexkroman1/aai';
 import type { TextareaHTMLAttributes } from 'react';
 import type { UploadParallelOption } from '@alexkroman1/aai/workflow-api';
@@ -340,6 +342,13 @@ export type DictationTranscriberOptions = {
 };
 
 export { errorMessage }
+
+// @public @input
+export type EventDataSchema<Output> = {
+    readonly "~standard": {
+        readonly validate: (value: unknown) => StandardSchemaResult<Output> | Promise<StandardSchemaResult<Output>>;
+    };
+};
 
 // @public
 export function Facts(input: FactsProps): ReactNode;
@@ -781,6 +790,9 @@ export interface ToolCallRowProps {
 export type ToolCallRowVariant = "default" | "compact";
 
 // @public
+export type UndeclaredEvent<E extends string> = E extends keyof ClientEventMap ? never : E;
+
+// @public
 export function UploadProgressBar(input: {
     upload?: UploadStatus | undefined;
     onPause?: (() => void) | undefined;
@@ -916,7 +928,13 @@ export type UseDownloadUrlResult = {
 };
 
 // @public
-export function useEvent<T = unknown>(event: string, callback: (data: T) => void): void;
+export function useEvent<K extends keyof ClientEventMap>(event: K, callback: (data: ClientEventMap[K]) => void): void;
+
+// @public
+export function useEvent<Output>(event: string, schema: EventDataSchema<Output>, callback: (data: Output) => void): void;
+
+// @public
+export function useEvent<T = unknown, E extends string = string>(event: UndeclaredEvent<E>, callback: (data: T) => void): void;
 
 // @public
 export function useFlash<T>(ms?: number): UseFlashResult<T>;

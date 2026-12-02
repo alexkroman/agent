@@ -59,10 +59,25 @@ function makeRuntime(workflows?: () => WorkflowClient | undefined): SessionRunti
   };
 }
 
-async function get(url: string): Promise<{ status: number; body: string }> {
-  const res = await fetch(url);
-  return { status: res.status, body: await res.text() };
+/**
+ * One request to the server under test, answered in full — or a failure naming
+ * the request, on a deadline shorter than the tier's. (The webhook cases read
+ * the raw `Response` and call `fetch` themselves.) A request here once stalled
+ * under a loaded `pnpm check:local` (13 ms alone, unreproduced in 40 parallel
+ * coverage runs), and the tier timeout reported only the test's first line,
+ * not which request never answered.
+ */
+async function request(url: string, init?: RequestInit): Promise<{ status: number; body: string }> {
+  return await withDeadline(
+    (async () => {
+      const res = await fetch(url, init);
+      return { status: res.status, body: await res.text() };
+    })(),
+    `${init?.method ?? "GET"} ${new URL(url).pathname}${init?.headers ? " (with headers)" : ""} answered`,
+  );
 }
+
+const get = (url: string) => request(url);
 
 describe("a workflow app's server", () => {
   let server: ReturnType<typeof createServerForRuntime> | null = null;
@@ -191,11 +206,10 @@ describe("the workflow API mount", () => {
     });
     await server.listen(0);
     expect((await get(`http://127.0.0.1:${server.port}/workflows`)).status).toBe(401);
-    const ok = await fetch(`http://127.0.0.1:${server.port}/workflows`, {
+    const ok = await request(`http://127.0.0.1:${server.port}/workflows`, {
       headers: { Authorization: "Bearer s3cret" },
     });
     expect(ok.status).toBe(200);
-    await ok.text();
   });
 
   test("a client asset named `workflows` cannot shadow the API", async () => {
