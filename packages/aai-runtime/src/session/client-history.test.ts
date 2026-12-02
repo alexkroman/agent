@@ -1,6 +1,7 @@
 // Copyright 2026 the AAI authors. MIT license.
 
 import type { SessionEventBody } from "@alexkroman1/aai";
+import { setSessionClient } from "@alexkroman1/aai/host-internal";
 import { stepClientTranscript } from "@alexkroman1/aai/step";
 import { afterEach, beforeEach, describe, expect, test, vi } from "vitest";
 import { makeLogger } from "../_logger-test-utils.ts";
@@ -9,6 +10,7 @@ import {
   bindClientSession,
   type ClientHistoryDeps,
   loadClientHistory,
+  mayResumeSession,
   publishClientTranscripts,
   readClientTranscript,
 } from "./client-history.ts";
@@ -93,7 +95,12 @@ describe("loadClientHistory", () => {
   });
 
   test("a backend with no client log answers nothing, which is the platform's case", async () => {
-    const { bindClient: _b, clientSessions: _c, ...bare } = createMemoryStateBackend();
+    const {
+      bindClient: _b,
+      clientSessions: _c,
+      sessionClient: _s,
+      ...bare
+    } = createMemoryStateBackend();
     const plain: SessionStateBackend = bare;
     const none = { ...deps, backend: plain };
     await bindClientSession(none, "s1", CLIENT);
@@ -120,17 +127,80 @@ describe("loadClientHistory", () => {
 });
 
 describe("bindClientSession", () => {
-  test("a failed bind is a warning, never a failed start", async () => {
+  test("a failed bind is a warning and answers false: the caller fails the start", async () => {
     const logger = makeLogger();
     const failing: SessionStateBackend = {
       ...createMemoryStateBackend(),
       bindClient: () => Promise.reject(new Error("no table")),
     };
-    await bindClientSession({ ...deps, backend: failing, logger }, "session-1", CLIENT);
+    const bound = await bindClientSession(
+      { ...deps, backend: failing, logger },
+      "session-1",
+      CLIENT,
+    );
+    expect(bound).toBe(false);
     expect(logger.warn).toHaveBeenCalledWith(
       "Session not bound to its client",
       expect.objectContaining({ error: "no table" }),
     );
+  });
+});
+
+describe("mayResumeSession", () => {
+  test("only the client a session is bound to may resume it", async () => {
+    await bindClientSession(deps, "s1", CLIENT);
+    expect(await mayResumeSession(deps, "s1", CLIENT)).toBe(true);
+    expect(await mayResumeSession(deps, "s1", "hallway")).toBe(false);
+    // Naming no client is not naming its owner.
+    expect(await mayResumeSession(deps, "s1", undefined)).toBe(false);
+  });
+
+  test("this process's owner is checked before the durable bind lands, or when it failed", async () => {
+    // Recorded synchronously when the socket that opened it named a client; the
+    // backend never bound it (a bind in flight, or one that failed).
+    setSessionClient("live-unbound", CLIENT);
+    expect(await mayResumeSession(deps, "live-unbound", "hallway")).toBe(false);
+    expect(await mayResumeSession(deps, "live-unbound", undefined)).toBe(false);
+    expect(await mayResumeSession(deps, "live-unbound", CLIENT)).toBe(true);
+  });
+
+  test("an ANONYMOUS session (opened with no client, so never bound) resumes as it always did", async () => {
+    // A client-naming session cannot be in this state: a failed bind fails its
+    // start (`session-stream.ts`), so it never holds a conversation.
+    deps.stream.append("anonymous", said("hello"));
+    await deps.stream.flush("anonymous");
+    expect(await mayResumeSession(deps, "anonymous", undefined)).toBe(true);
+  });
+
+  test("an UNBOUND session id resumes as it always did, whoever asks", async () => {
+    expect(await mayResumeSession(deps, "never-bound", "hallway")).toBe(true);
+    expect(await mayResumeSession(deps, "never-bound", undefined)).toBe(true);
+  });
+
+  test("a backend with no client log has no owner to check", async () => {
+    const {
+      bindClient: _b,
+      clientSessions: _c,
+      sessionClient: _s,
+      ...bare
+    } = createMemoryStateBackend();
+    expect(await mayResumeSession({ backend: bare }, "s1", "hallway")).toBe(true);
+  });
+
+  test("an owner that cannot be read fails CLOSED, with a warning", async () => {
+    const logger = makeLogger();
+    const failing: SessionStateBackend = {
+      ...createMemoryStateBackend(),
+      sessionClient: () => Promise.reject(new Error("db down")),
+    };
+    expect(await mayResumeSession({ backend: failing, logger }, "s1", CLIENT)).toBe(false);
+    expect(logger.warn).toHaveBeenCalledWith(
+      "Session owner not read; not resuming",
+      expect.objectContaining({ error: "db down" }),
+    );
+    // And a backend that binds but cannot say to whom cannot vouch for one.
+    const { sessionClient: _s, ...mute } = createMemoryStateBackend();
+    expect(await mayResumeSession({ backend: mute }, "s1", CLIENT)).toBe(false);
   });
 });
 

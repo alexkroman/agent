@@ -73,19 +73,45 @@ export function sessionStateClientConformance(arm: SessionStateArm): void {
       expect(one?.map((s) => s.sessionId)).toEqual([second]);
     });
 
-    test("a re-bind keeps `startedAt` and moves the session to the new client", async () => {
+    test("a re-bind by the same client keeps `startedAt`", async () => {
       const backend = arm.backend();
-      const before = clientOf(arm);
-      const after = clientOf(arm);
+      const client = clientOf(arm);
       const sessionId = arm.uid();
-      await backend.bindClient?.(sessionId, before);
-      const [original] = (await backend.clientSessions?.(before, { limit: 1 })) ?? [];
+      await backend.bindClient?.(sessionId, client);
+      const [original] = (await backend.clientSessions?.(client, { limit: 1 })) ?? [];
       await tick();
-      await backend.bindClient?.(sessionId, after);
+      await backend.bindClient?.(sessionId, client);
 
-      expect(await backend.clientSessions?.(before, { limit: 10 })).toEqual([]);
-      const [moved] = (await backend.clientSessions?.(after, { limit: 1 })) ?? [];
-      expect(moved?.startedAt).toBe(original?.startedAt);
+      const [again] = (await backend.clientSessions?.(client, { limit: 10 })) ?? [];
+      expect(again?.startedAt).toBe(original?.startedAt);
+    });
+
+    test("a bind by ANOTHER client changes nothing: the session stays with its first client", async () => {
+      // The first client to bind a session owns it. A bind that moved it is what
+      // let a resume of someone else's session id carry their transcript into
+      // the resumer's client history (`runtime/resume-ownership.ts`).
+      const backend = arm.backend();
+      const owner = clientOf(arm);
+      const other = clientOf(arm);
+      const sessionId = arm.uid();
+      await backend.bindClient?.(sessionId, owner);
+      const before = await backend.clientSessions?.(owner, { limit: 10 });
+      await tick();
+      await backend.bindClient?.(sessionId, other);
+
+      expect(await backend.sessionClient?.(sessionId)).toBe(owner);
+      expect(await backend.clientSessions?.(owner, { limit: 10 })).toEqual(before);
+      expect(await backend.clientSessions?.(other, { limit: 10 })).toEqual([]);
+    });
+
+    test("`sessionClient` answers the bound client, and nothing for an unbound session", async () => {
+      const backend = arm.backend();
+      const client = clientOf(arm);
+      const bound = arm.uid();
+      await backend.bindClient?.(bound, client);
+
+      expect(await backend.sessionClient?.(bound)).toBe(client);
+      expect(await backend.sessionClient?.(arm.uid())).toBeUndefined();
     });
 
     test("`since` filters on the last APPEND, not the bind", async () => {

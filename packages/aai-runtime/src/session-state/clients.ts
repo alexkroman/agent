@@ -62,11 +62,16 @@ export type ClientSessionRecord = {
  */
 export type ClientSessionLog = {
   /**
-   * Record that `sessionId` belongs to `clientId`. Idempotent: a second bind
-   * of the same session keeps its `startedAt` and moves it to the client named
-   * last (a device that re-flashed its id is the same speaker).
+   * Record that `sessionId` belongs to `clientId`, if it belongs to nobody yet.
+   * The FIRST client to bind a session owns it for good: a second bind by the
+   * same client is a no-op that keeps `startedAt`, and a bind by ANOTHER client
+   * changes nothing — reassigning it would move the session's transcript into
+   * that client's history, which is what a resume of someone else's session id
+   * used to do (`../runtime/resume-ownership.ts` turns that resume into a new session).
    */
   bindClient(sessionId: string, clientId: string): Promise<void>;
+  /** The client `sessionId` is bound to, or `undefined` when it is bound to none. */
+  sessionClient(sessionId: string): Promise<string | undefined>;
   /**
    * `clientId`'s sessions, most recently STARTED first, at most `limit`, and
    * only those whose `lastEventAt` is at or after `since` when it is given.

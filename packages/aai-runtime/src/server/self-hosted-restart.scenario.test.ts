@@ -59,6 +59,7 @@
  * read the last case as evidence about a crash.
  */
 
+import { randomUUID } from "node:crypto";
 import { tool } from "@alexkroman1/aai";
 import { sleep } from "@alexkroman1/aai/internal";
 import { assemblyAIS2s } from "@alexkroman1/aai/s2s";
@@ -71,6 +72,19 @@ import type { S2sCallbacks } from "../s2s/index.ts";
 import { ensureSessionStateSchema } from "../session-state/backends/postgres.ts";
 import { _internals as s2sTransportInternals } from "../transports/s2s-transport.ts";
 import { createAgentServer } from "./agent-server.ts";
+
+/**
+ * Forget the in-process `?client=` record for `sessionId`, as a restarted process
+ * would not have it. The map lives in a global slot the SDK does not export
+ * (`_boundary.ts`, `sessionClients`); throws if it is not where this expects,
+ * so a renamed slot fails loudly rather than leaving the record in place.
+ */
+function forgetInProcessClient(sessionId: string): void {
+  const map: unknown = Reflect.get(globalThis, Symbol.for("@alexkroman1/aai.sessionClients"));
+  if (!(map instanceof Map && map.delete(sessionId))) {
+    throw new Error(`no in-process client record for ${sessionId} to forget`);
+  }
+}
 
 type Frame = { type: string; sessionId?: string; result?: string };
 
@@ -178,6 +192,7 @@ describeWithPg("a self-hosted agent's conversation across a process restart", ()
 
   type Client = {
     ws: WebSocket;
+    frames: Frame[];
     waitFor: (type: string, opts?: { count?: number; ms?: number }) => Promise<Frame>;
   };
 
@@ -197,6 +212,7 @@ describeWithPg("a self-hosted agent's conversation across a process restart", ()
     });
     return {
       ws,
+      frames,
       // Cumulative recorder, so `count` is what makes a second wait assert about
       // the action that preceded it — see the same helper's doc in
       // `session-resume-state.scenario.test.ts`.
@@ -309,6 +325,45 @@ describeWithPg("a self-hosted agent's conversation across a process restart", ()
     const restored = await readHistory(second, stranger, "call-stranger");
     expect(restored.join(" ")).not.toContain("4471");
     stranger.ws.close();
+  });
+
+  test("across a restart, the OWNER's resume still works and another client's starts a new session", async () => {
+    // The ownership check reads the DURABLE binding (`runtime/resume-ownership.ts`),
+    // so a process that never saw the session still knows whose it is. Unique
+    // client ids: the database outlives every run of this file.
+    const alice = `alice-${randomUUID().slice(0, 8)}`;
+    const bob = `bob-${randomUUID().slice(0, 8)}`;
+    const first = await boot();
+    const before = await connect(first.port, `?client=${alice}`);
+    const { sessionId } = await before.waitFor("session.configured");
+    await turn(first, "my PIN is 4471", "Noted.");
+    before.ws.close();
+    await first.close();
+    // A new process also starts without THIS process's identity record of who
+    // opened the session (`mayResumeSession`'s first source), so drop it — or the
+    // check below would pass on that record and say nothing about the durable one.
+    forgetInProcessClient(sessionId ?? "");
+
+    const second = await boot();
+    // The stranger FIRST, so the only record of the owner is the durable binding.
+    const stranger = await connect(second.port, `?client=${bob}&sessionId=${sessionId}`);
+    const theirs = await stranger.waitFor("session.configured");
+    expect(theirs.sessionId).not.toBe(sessionId);
+    expect((await readHistory(second, stranger, "call-stranger")).join(" ")).not.toContain("4471");
+    expect(stranger.frames.some((f) => f.type === "history.restored")).toBe(false);
+    const strangers = await second.callbacks();
+    stranger.ws.close();
+
+    const back = await connect(second.port, `?client=${alice}&sessionId=${sessionId}`);
+    expect((await back.waitFor("session.configured")).sessionId).toBe(sessionId);
+    await back.waitFor("history.restored");
+    // `callbacks()` answers the newest session; wait for the owner's to start.
+    await vi.waitFor(async () => expect(await second.callbacks()).not.toBe(strangers), {
+      timeout: 5000,
+      interval: 20,
+    });
+    expect((await readHistory(second, back, "call-owner")).join(" ")).toContain("4471");
+    back.ws.close();
   });
 
   test("a GRACEFUL shutdown flushes even an unfinished turn", async () => {

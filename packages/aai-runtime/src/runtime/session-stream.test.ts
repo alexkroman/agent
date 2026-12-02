@@ -237,11 +237,30 @@ describe("attachSessionStream — a client's prior sessions (`memory`)", () => {
     const memory: SessionMemory = {
       open: async () => (await readAllEvents(other, backendSid)).slice(),
       refused: undefined,
+      unbound: false,
       greeting: undefined,
       ended,
     };
     return { memory, ended };
   }
+
+  test("a client session that could not be BOUND fails its start: nothing restored, nothing started", async () => {
+    // Unbound, it would look anonymous to another process, and an anonymous
+    // session is resumable by anyone naming its id (`mayResumeSession`).
+    const { memory } = priorMemory("earlier", ["remind me at six"]);
+    const core = makeMockCore();
+    const startCore = core.start;
+    attachSessionStream(core, {
+      stream: createSessionEventStream({ backend: createMemoryStateBackend() }),
+      sessionId: SID,
+      resumed: false,
+      memory: { ...memory, unbound: true },
+    });
+
+    await expect(core.start()).rejects.toThrow("could not be bound to its client");
+    expect(core.restoreHistory).not.toHaveBeenCalled();
+    expect(startCore).not.toHaveBeenCalled();
+  });
 
   test("a FRESH connect naming a client is seeded with its prior sessions", async () => {
     const { memory } = priorMemory("earlier", ["remind me at six"]);

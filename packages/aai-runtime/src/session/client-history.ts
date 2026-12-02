@@ -38,7 +38,7 @@
  * said, whatever the caller asked the agent to forget in the moment.
  */
 
-import type { SessionEvent } from "@alexkroman1/aai";
+import { type SessionEvent, sessionClientId } from "@alexkroman1/aai";
 import type { ClientTranscriptReader } from "@alexkroman1/aai/host-internal";
 import {
   publishClientTranscriptReader,
@@ -157,11 +157,14 @@ function tailWithin(
 }
 
 /**
- * Record, best-effort, that `sessionId` belongs to `clientId`.
+ * Record that `sessionId` belongs to `clientId`; answers whether it is bound.
  *
- * A failure is a warning, not a failed start: the session works without it,
- * and what it costs is that THIS session's events are reclaimed on the usual
- * grace sweep rather than kept for the client.
+ * A failure is logged here and answered `false`, and the caller FAILS THE START
+ * (`runtime/session-memory.ts`): a client-naming session left unbound would be
+ * indistinguishable, from another process, from an anonymous one, and so
+ * resumable by a connection naming no client (`mayResumeSession`). A failed
+ * start is retryable; a conversation leaked through a resume is not. `true`
+ * for a backend with no client log (the platform's): nothing to bind.
  *
  * @internal
  */
@@ -169,15 +172,65 @@ export async function bindClientSession(
   deps: ClientHistoryDeps,
   sessionId: string,
   clientId: string,
-): Promise<void> {
-  if (!deps.backend.bindClient) return;
+): Promise<boolean> {
+  if (!deps.backend.bindClient) return true;
   try {
     await deps.backend.bindClient(sessionId, clientId);
+    return true;
   } catch (err: unknown) {
     deps.logger?.warn?.("Session not bound to its client", {
       sid: sessionId.slice(0, 8),
       error: errorMessage(err),
     });
+    return false;
+  }
+}
+
+/**
+ * Whether a connection naming `clientId` (or no client) may RESUME `sessionId`.
+ *
+ * The first client to bind a session owns it (`session-state/clients.ts`). In
+ * order, the owner is read from:
+ *
+ * 1. **This process's identity record** (`sessionClientId`), written
+ *    synchronously when the socket that opened the session named a client —
+ *    before the session is built, so before its (async) durable bind lands. A
+ *    resume racing that bind, or of a session whose bind FAILED, is still
+ *    checked while this process remembers it.
+ * 2. **The durable binding** (`backend.sessionClient`), which is what survives
+ *    a restart.
+ * 3. **Neither.** The session was opened ANONYMOUSLY (no client), or is an id
+ *    nothing ever opened: it resumes as it always did, by whoever names it.
+ *    A client-naming session cannot be in this state — a failed bind fails its
+ *    start ({@link bindClientSession}), so it never holds a conversation — and
+ *    every id on a backend with no client log (the platform's) is here too.
+ *
+ * Fails CLOSED: a read that throws answers false. The caller's answer to false
+ * is a fresh session, which costs a legitimate client its conversation for one
+ * connect, where answering true would hand a stranger someone else's.
+ *
+ * @internal
+ */
+export async function mayResumeSession(
+  deps: Pick<ClientHistoryDeps, "backend" | "logger">,
+  sessionId: string,
+  clientId: string | undefined,
+): Promise<boolean> {
+  const local = sessionClientId({ sessionId });
+  if (local !== undefined) return local === clientId;
+  const { backend } = deps;
+  if (!backend.bindClient) return true;
+  try {
+    // A backend that binds but cannot say to whom cannot vouch for a resume.
+    if (!backend.sessionClient) return false;
+    const owner = await backend.sessionClient(sessionId);
+    return owner === undefined || owner === clientId;
+  } catch (err: unknown) {
+    deps.logger?.warn?.("Session owner not read; not resuming", {
+      sid: sessionId.slice(0, 8),
+      error: errorMessage(err),
+    });
+    return false;
   }
 }
 

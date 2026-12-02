@@ -196,6 +196,27 @@ describe("openSessionMemory", () => {
     expect(onSessionEnd).not.toHaveBeenCalled();
   });
 
+  test("a failed bind is reported as UNBOUND, loads no history, and silences onSessionEnd", async () => {
+    const onSessionEnd = vi.fn<(ctx: SessionEndContext) => unknown>();
+    const { memory, sessionId, history, stream } = wire({ onSessionEnd });
+    await bindClientSession(history, "earlier", "porch");
+    stream.append("earlier", { type: "userTranscript.committed", text: "remind me at six" });
+    await stream.flush("earlier");
+    history.backend.bindClient = () => Promise.reject(new Error("db down"));
+    setSessionClient(sessionId, "porch");
+
+    expect(await memory.open()).toEqual([]);
+    expect(memory.unbound).toBe(true);
+    await memory.ended(0, []);
+    expect(onSessionEnd).not.toHaveBeenCalled();
+  });
+
+  test("a session that named no client is never unbound", async () => {
+    const { memory } = wire();
+    await memory.open();
+    expect(memory.unbound).toBe(false);
+  });
+
   test("both hooks are handed the session's call", async () => {
     const call = { carrier: "twilio", callId: "CA1", parameters: { call: "c_1" } };
     const sessionContext = vi.fn(() => undefined);

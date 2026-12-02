@@ -31,6 +31,11 @@ report a failed start, and run end-of-session cleanup exactly once. It takes a
 - **`connectSession` detaches itself when the RUNTIME closes the sink** (resume
   takeover, failed start) — a caller-owned sink has no close event, so without
   it the session would sit `ready` forever.
+- **`attach.ts` trusts `resumeFrom`; ownership is decided BEFORE it.** The id is
+  claimed (and a live holder evicted) synchronously, so a resume of a session
+  bound to another client is turned into a new session ahead of the handshake
+  (`../runtime/resume-ownership.ts`, called by `createServerForRuntime`). A new
+  door that takes a client-supplied resume id must call `resolveResume` too.
 - Telephony is the one remaining fake-socket path; see
   [`../telephony/CLAUDE.md`](../telephony/CLAUDE.md).
 
