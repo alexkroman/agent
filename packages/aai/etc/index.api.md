@@ -1521,6 +1521,9 @@ export interface SlotUpdateToolDef<P extends ToolInputSchema | undefined, T, R, 
 export type SlotValueOf<S extends SessionSlot<string, unknown, unknown>> = S extends SessionSlot<string, infer T, unknown> ? DeepReadonly<T> : never;
 
 // @public
+export function speakable(text: string): string;
+
+// @public
 export function speaker<const N extends string, S extends StandardSchemaV1>(def: SpeakerDef<N> & {
     schema: S;
 }): TypedSpeakerDef<InferSchemaOutput<S>, N>;

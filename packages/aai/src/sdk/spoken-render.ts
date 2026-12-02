@@ -257,3 +257,43 @@ export function mintCode(prefix: string, options: MintCodeOptions = {}): string 
     `mintCode: no free ${prefix}-${"X".repeat(length)} code after ${MAX_ATTEMPTS} attempts`,
   );
 }
+
+/** `[label](https://…)`: the label is what a person would say. */
+const MARKDOWN_LINK = /\[([^\]]+)\]\((?:https?:\/\/|www\.)[^)\s]*\)/gi;
+/** A bare address, without the sentence's own punctuation after it. */
+const BARE_URL = /<?(?:https?:\/\/|www\.)\S*[^\s.,;:!?)\]>'"]>?/gi;
+
+/**
+ * `text` with its web addresses taken out, ready for a TTS voice.
+ *
+ * A model writing a summary, an alert or an app's answer slips a link in now
+ * and then, and a TTS engine reads it character by character — "h t t p s
+ * colon slash slash…". A system prompt can ask the model not to; this is the
+ * guarantee. A markdown link keeps its label; a bare address is dropped along
+ * with the `()` or the trailing `:` it leaves empty. Text with no address comes
+ * back unchanged (bar surrounding whitespace). `stepSayOnClient` (and so
+ * `ctx.sayOnClient`) already applies it to what it says.
+ *
+ * @example
+ * ```ts
+ * import { speakable } from "@alexkroman1/aai";
+ *
+ * speakable("Tickets go on sale Friday at https://example.com/tickets.");
+ * // "Tickets go on sale Friday at."
+ * speakable("The [city's site](https://nyc.gov/parking) says no.");
+ * // "The city's site says no."
+ * speakable("Details here: https://a.co/x."); // "Details here."
+ * ```
+ *
+ * @public
+ */
+export function speakable(text: string): string {
+  return text
+    .replace(MARKDOWN_LINK, "$1")
+    .replace(BARE_URL, "")
+    .replace(/\(\s*\)/g, "") // "(…)" that held only the address
+    .replace(/[ \t]{2,}/g, " ")
+    .replace(/[ \t]+([.,;:!?])/g, "$1")
+    .replace(/:([.!?])/g, "$1") // "Details at: ." once the address is gone
+    .trim();
+}

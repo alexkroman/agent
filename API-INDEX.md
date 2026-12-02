@@ -18,7 +18,7 @@ of it — and want the import.
 
 ## Contents
 
-- [Agent authoring](#agent-authoring) — 641 names
+- [Agent authoring](#agent-authoring) — 648 names
 - [Browser client](#browser-client) — 213 names
 - [Testing and evals](#testing-and-evals) — 282 names
 - [Hosting and tooling](#hosting-and-tooling) — 249 names
@@ -244,6 +244,7 @@ What an `agent.ts`, its tools, its steps and its workflows import.
 | `RIME_DEFAULT_VOICE` | const | `@alexkroman1/aai/tts` | `aai:tts` | Default Rime speaker used when callers invoke `rimeTts()` with no `voice`. |
 | `RandomSource` | type | `@alexkroman1/aai` | `aai:random` | A source of uniform floats in `[0, 1)` — `Math.random`'s contract, and the one a caller substitutes. |
 | `ReadUploadOptions` | type | `@alexkroman1/aai/step` | `aai:uploads` | Options for `stepReadUpload`. |
+| `Repeat` | type | `@alexkroman1/aai/experimental` |  | How a recurring reminder or check repeats, always at the same wall-clock time in the caller's zone: every day, Monday to Friday, or once a week. |
 | `RetryableError`, `RetryableErrorOptions` | class | `@alexkroman1/aai/step-errors` |  | A failure another attempt might survive, with an optional "not before". |
 | `Roster` | interface | `@alexkroman1/aai` | `aai:persona` | The roster the agent declares and every tool reaches for — what `roster` returns. |
 | `RouteContext` | interface | `@alexkroman1/aai` |  | What an `agent({ routes })` handler is called with beside its request. |
@@ -388,6 +389,7 @@ What an `agent.ts`, its tools, its steps and its workflows import.
 | `WakeUpOptions` | type | `@alexkroman1/aai/workflow-api` |  | Options for `WorkflowClient.wakeUp`. |
 | `WavEncodeOptions` | type | `@alexkroman1/aai/ffmpeg` | `aai:ffmpeg` |  |
 | `WavFormat` | type | `@alexkroman1/aai/step` | `aai:step` | A WAV's `fmt ` chunk plus where its samples actually live. |
+| `Weekday` | type | `@alexkroman1/aai/experimental` |  | A day of the week, lowercase, as a tool argument carries it. |
 | `WithInstruction` | type | `@alexkroman1/aai/utils` (also `@alexkroman1/aai`) | `aai:utils` | A tool result carrying a per-outcome instruction to the model — what `withInstruction` returns. |
 | `WorkflowApiCallOptions` | type | `@alexkroman1/aai/workflow-api` |  | What every `WorkflowApi` call takes: an abort signal, and nothing else. |
 | `WorkflowApiClientOptions` | type | `@alexkroman1/aai/workflow-api` |  | What a client needs to know: which agent, on whose authority, and for how long. |
@@ -471,6 +473,7 @@ What an `agent.ts`, its tools, its steps and its workflows import.
 | `fatalOn` | function | `@alexkroman1/aai/step-errors` |  | Run `fn`, and make the failure `isMatch` recognises FATAL. |
 | `fetchJson`, `FetchJsonOptions` | function | `@alexkroman1/aai/tools` | `aai:builtins` | Request a URL (GET unless told otherwise) and return its parsed JSON. |
 | `ffmpegBaseArgs` | function | `@alexkroman1/aai/ffmpeg` | `aai:ffmpeg` | The standing flags every ffmpeg invocation in a guest wants, before anything the caller is actually asking for. |
+| `firstOccurrence` | function | `@alexkroman1/aai/experimental` |  | The first time a repeating schedule fires, given `due` — the first instant asked for (typically `nextClockTime`'s answer). |
 | `fitToolResult`, `FitToolResultOptions` | function | `@alexkroman1/aai/utils` | `aai:utils` | `value` made to fit a tool result of `maxChars` characters of JSON without cutting through its structure — nulls and empties dropped, long strings clipped, the … |
 | `formatBytes` | function | `@alexkroman1/aai/utils` | `aai:utils` | A byte count at the scale a person reads it: `"17.7 MB"`, `"110 KB"`, `"512 B"`. |
 | `formatDuration` | function | `@alexkroman1/aai/utils` | `aai:utils` | A duration as a clock reading: `"4:09"` under an hour, `"1:04:09"` over one. |
@@ -499,6 +502,8 @@ What an `agent.ts`, its tools, its steps and its workflows import.
 | `mintCode`, `MintCodeOptions` | function | `@alexkroman1/aai` | `aai:spoken` | A `PREFIX-XXXX` reference, on an alphabet a caller can read back. |
 | `mintDigitCode` | function | `@alexkroman1/aai` | `aai:spoken` | A `digits`-long code of decimal digits, drawn from the platform's cryptographic randomness with no modulo bias — `"048190"`, leading zeros kept, because the … |
 | `multipartBody` | function | `@alexkroman1/aai/step` | `aai:step` | Encode `multipart/form-data` as BYTES. |
+| `nextClockTime` | function | `@alexkroman1/aai/experimental` |  | The next instant, after `now`, at which the clocks in `timeZone` read `time` (`"HH:MM"`, 24-hour) — "remind me at five": today at five, or tomorrow at five … |
+| `nextOccurrence` | function | `@alexkroman1/aai/experimental` |  | The occurrence after `after` (an instant the schedule fired at), at the same wall-clock time in `timeZone` — so "every day at 8 AM" stays 8 AM across a DST … |
 | `normalizePhone`, `NormalizePhoneOptions` | function | `@alexkroman1/aai/utils` | `aai:utils` | `raw` as an E.164 number (`"+15125550123"`), or `undefined` when it is not one. |
 | `offsetToMs` | function | `@alexkroman1/aai/step` | `aai:step` | Where a byte offset in the FILE falls in the recording, in milliseconds. |
 | `omitUndefined` | function | `@alexkroman1/aai/utils` (also `@alexkroman1/aai`) | `aai:utils` | Drop the `undefined`-valued entries of `obj`, typing every surviving key as optional-and-defined — exactly what `exactOptionalPropertyTypes` wants on the … |
@@ -554,6 +559,7 @@ What an `agent.ts`, its tools, its steps and its workflows import.
 | `slackChannel` | function | `@alexkroman1/aai/channels` | `aai:channels` | Declare a Slack destination. |
 | `slugifyName` | function | `@alexkroman1/aai/slugify` |  | Normalize a human-given name into the slug grammar, capped at `maxLength`. |
 | `sonioxStt`, `SonioxSttOptions` | function | `@alexkroman1/aai/stt` | `aai:stt` | Build a Soniox STT descriptor. |
+| `speakable` | function | `@alexkroman1/aai` | `aai:spoken` | `text` with its web addresses taken out, ready for a TTS voice. |
 | `speaker` | function | `@alexkroman1/aai` | `aai:subagent` | Define a speaker. |
 | `spokenAlphanumeric` | function | `@alexkroman1/aai` | `aai:spoken` | The letters and digits of a spoken code, upper-cased, with everything else dropped — `spokenDigits` for an id that carries letters too. |
 | `spokenDate` | function | `@alexkroman1/aai` | `aai:spoken` | A `YYYY-MM-DD` as a receptionist says it — `"Monday, June 8"`. |
@@ -562,6 +568,7 @@ What an `agent.ts`, its tools, its steps and its workflows import.
 | `spokenMoney` | function | `@alexkroman1/aai` | `aai:spoken` | An amount as a voice reads it — `"240 dollars and 50 cents"`. |
 | `spokenOrdinal` | function | `@alexkroman1/aai` | `aai:spoken` | The position an utterance names, as an index, or `undefined` if it names none. |
 | `spokenTime` | function | `@alexkroman1/aai` | `aai:spoken` | A 24-hour `HH:MM` as a voice reads it — `"7 PM"`, `"6:30 PM"`. |
+| `spokenWhen` | function | `@alexkroman1/aai/experimental` |  | When `at` is, as a voice agent says it back to someone in `timeZone`: `"in 5 minutes"`, `"5:30 PM"`, `"tomorrow at 7 AM"`, `"Wednesday at 7 AM"`, or … |
 | `stepCallStatus` | function | `@alexkroman1/aai/step` | `aai:step` | Where a placed call is now, as the carrier reports it, normalized to `PlacedCallStatus`. |
 | `stepClientTranscript`, `StepClientTranscriptOptions` | function | `@alexkroman1/aai/step` |  | Read what `clientId`'s sessions said — the durable log behind `?client=`. |
 | `stepDelegate` | function | `@alexkroman1/aai/step` | `aai:step` | Hand a bounded task to a SUBAGENT from inside a step. |
@@ -579,7 +586,7 @@ What an `agent.ts`, its tools, its steps and its workflows import.
 | `stepReadUpload` | function | `@alexkroman1/aai/step` | `aai:uploads` | Read a window of an uploaded file. |
 | `stepReport` | function | `@alexkroman1/aai/step` | `aai:step` | Write one progress line for the run this step belongs to. |
 | `stepRequireCompleteUpload` | function | `@alexkroman1/aai/step` | `aai:uploads` | One upload's metadata, refused unless every byte is in. |
-| `stepSayOnClient`, `StepSayOnClientOptions` | function | `@alexkroman1/aai/step` |  | Say `text` on the device connected to `WS /inbox` as `clientId`: synthesize it, push the audio with `data.said = text`, and resolve with the text once the … |
+| `stepSayOnClient`, `StepSayOnClientOptions` | function | `@alexkroman1/aai/step` |  | Say `text` on the device connected to `WS /inbox` as `clientId`: synthesize it, push the audio with `data.said` set to what was spoken, and resolve with that … |
 | `stepSpeak` | function | `@alexkroman1/aai/step` | `aai:step` | Speak `text`, and answer with the whole utterance as a WAV. |
 | `stepSpeakToUpload` | function | `@alexkroman1/aai/step-files` | `aai:step-files` | Speak `text`, master it, and store it — answering with the record and the duration. |
 | `stepTextOwner`, `StepTextOwnerOptions` | function | `@alexkroman1/aai/step` | `aai:channels` | Text the owner `text`, choosing the number exactly as the `text_me` builtin does, from the step env (`TEXTBELT_KEY`, `SMS_TO_PHONE`, `SMS_ALLOWED_PHONES`, … |

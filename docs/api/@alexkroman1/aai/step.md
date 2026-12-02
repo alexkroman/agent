@@ -1645,8 +1645,13 @@ function stepSayOnClient(clientId: string, options: StepSayOnClientOptions): Pro
 ```
 
 Say `text` on the device connected to `WS /inbox` as `clientId`: synthesize
-it, push the audio with `data.said = text`, and resolve with the text once
-the device acks.
+it, push the audio with `data.said` set to what was spoken, and resolve with
+that once the device acks.
+
+What is spoken is `speakable(text)`: web addresses a model slipped into the
+text are taken out (a markdown link keeps its label), since a TTS voice reads
+a URL character by character. Text that is nothing BUT an address is said
+as given.
 
 Throws `ClientUnreachableError` (retryable) when the device is offline, busy
 or slow to ack — call it from ONE step and let the step's retries redeliver;
@@ -4599,7 +4604,7 @@ data?: Record<string, unknown>;
 ```
 
 Anything JSON-serializable the device reads alongside `event`. `said` is
-set to `text` on top of it.
+set to the text as spoken (`speakable(text)`) on top of it.
 
 ##### event
 
@@ -4658,7 +4663,7 @@ Abort the synthesis and the delivery.
 text: string;
 ```
 
-What to say. Also sent as `data.said`.
+What to say, with any web address taken out (`speakable`). Also sent as `data.said`.
 
 ##### voice?
 

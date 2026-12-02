@@ -27,6 +27,7 @@
 import { globalSlot } from "./_boundary.ts";
 import { writeSessionEntry } from "./_session-identity-store.ts";
 import { omitUndefined } from "./omit-undefined.ts";
+import { speakable } from "./spoken-render.ts";
 import {
   ClientUnreachableError,
   DEFAULT_CLIENT_RETRY_MS,
@@ -59,11 +60,11 @@ export type StepSayOnClientOptions = {
   id: string;
   /** What the device should do with it, e.g. `"reminder"`. */
   event: string;
-  /** What to say. Also sent as `data.said`. */
+  /** What to say, with any web address taken out (`speakable`). Also sent as `data.said`. */
   text: string;
   /**
    * Anything JSON-serializable the device reads alongside `event`. `said` is
-   * set to `text` on top of it.
+   * set to the text as spoken (`speakable(text)`) on top of it.
    */
   data?: Record<string, unknown> | undefined;
   /**
@@ -123,8 +124,13 @@ function hold(key: string, pcm: Uint8Array): void {
 
 /**
  * Say `text` on the device connected to `WS /inbox` as `clientId`: synthesize
- * it, push the audio with `data.said = text`, and resolve with the text once
- * the device acks.
+ * it, push the audio with `data.said` set to what was spoken, and resolve with
+ * that once the device acks.
+ *
+ * What is spoken is `speakable(text)`: web addresses a model slipped into the
+ * text are taken out (a markdown link keeps its label), since a TTS voice reads
+ * a URL character by character. Text that is nothing BUT an address is said
+ * as given.
  *
  * Throws `ClientUnreachableError` (retryable) when the device is offline, busy
  * or slow to ack — call it from ONE step and let the step's retries redeliver;
@@ -165,7 +171,8 @@ export async function stepSayOnClient(
   clientId: string,
   options: StepSayOnClientOptions,
 ): Promise<string> {
-  const { text, voice, language, signal } = options;
+  const { voice, language, signal } = options;
+  const text = speakable(options.text) || options.text;
   const sampleRate =
     options.sampleRate ?? CLIENT_INBOX_SLOT.get()?.sampleRate ?? STEP_SPEAK_SAMPLE_RATE;
   const key = utteranceKey(text, sampleRate, voice, language);

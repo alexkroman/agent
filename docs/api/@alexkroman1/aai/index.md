@@ -2955,6 +2955,46 @@ When the prompt is over [MAX\_CALL\_BRIEF\_PROMPT\_CHARS](#max_call_brief_prompt
 
 ***
 
+### speakable()
+
+```ts
+function speakable(text: string): string;
+```
+
+`text` with its web addresses taken out, ready for a TTS voice.
+
+A model writing a summary, an alert or an app's answer slips a link in now
+and then, and a TTS engine reads it character by character — "h t t p s
+colon slash slash…". A system prompt can ask the model not to; this is the
+guarantee. A markdown link keeps its label; a bare address is dropped along
+with the `()` or the trailing `:` it leaves empty. Text with no address comes
+back unchanged (bar surrounding whitespace). `stepSayOnClient` (and so
+`ctx.sayOnClient`) already applies it to what it says.
+
+#### Parameters
+
+##### text
+
+`string`
+
+#### Returns
+
+`string`
+
+#### Example
+
+```ts
+import { speakable } from "@alexkroman1/aai";
+
+speakable("Tickets go on sale Friday at https://example.com/tickets.");
+// "Tickets go on sale Friday at."
+speakable("The [city's site](https://nyc.gov/parking) says no.");
+// "The city's site says no."
+speakable("Details here: https://a.co/x."); // "Details here."
+```
+
+***
+
 ### speaker()
 
 #### Call Signature
@@ -17818,7 +17858,7 @@ Abort the synthesis and the delivery.
 text: string;
 ```
 
-What to say. Also sent as `data.said`.
+What to say, with any web address taken out (`speakable`). Also sent as `data.said`.
 
 ##### voice?
 

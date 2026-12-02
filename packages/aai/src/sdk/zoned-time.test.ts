@@ -1,6 +1,15 @@
 // Copyright 2026 the AAI authors. MIT license.
 import { describe, expect, test } from "vitest";
-import { civilDateIn, clockTimeIn, isTimeZone, zonedInstant } from "./zoned-time.ts";
+import {
+  civilDateIn,
+  clockTimeIn,
+  firstOccurrence,
+  isTimeZone,
+  nextClockTime,
+  nextOccurrence,
+  spokenWhen,
+  zonedInstant,
+} from "./zoned-time.ts";
 
 const LA = "America/Los_Angeles";
 
@@ -70,5 +79,94 @@ describe("zonedInstant", () => {
   test("refuses a date or time calendar.ts would refuse", () => {
     expect(() => zonedInstant("2026-02-30", "10:00", LA)).toThrow(RangeError);
     expect(() => zonedInstant("2026-02-03", "9:30", LA)).toThrow(RangeError);
+  });
+});
+
+describe("nextClockTime", () => {
+  // Monday 2026-09-28, 14:00 in Los Angeles.
+  const now = zonedInstant("2026-09-28", "14:00", LA);
+
+  test("today when the time is still ahead there, tomorrow when it has passed", () => {
+    expect(nextClockTime(now, "17:00", LA)).toBe(zonedInstant("2026-09-28", "17:00", LA));
+    expect(nextClockTime(new Date(now), "09:30", LA)).toBe(zonedInstant("2026-09-29", "09:30", LA));
+    expect(nextClockTime(now, "14:00", LA)).toBe(zonedInstant("2026-09-29", "14:00", LA));
+  });
+
+  test("reads the CALLER's day: 6 PM in LA is already tomorrow in UTC", () => {
+    const evening = zonedInstant("2026-06-08", "18:00", LA);
+    expect(nextClockTime(evening, "17:00", LA)).toBe(zonedInstant("2026-06-09", "17:00", LA));
+  });
+
+  test("refuses a time isClockTime refuses", () => {
+    for (const at of ["", "5pm", "9:30", "24:00", "12:60"]) {
+      expect(() => nextClockTime(now, at, LA), at).toThrow(RangeError);
+    }
+  });
+});
+
+describe("firstOccurrence / nextOccurrence", () => {
+  // Friday 2026-12-04, 8:00 AM in LA.
+  const fri8am = zonedInstant("2026-12-04", "08:00", LA);
+
+  test("daily: the same time tomorrow", () => {
+    const next = nextOccurrence(fri8am, "daily", LA);
+    expect(civilDateIn(next, LA)).toBe("2026-12-05");
+    expect(clockTimeIn(next, LA)).toBe("08:00");
+  });
+
+  test("weekdays: Friday's next is Monday, and a Saturday start begins Monday", () => {
+    expect(civilDateIn(nextOccurrence(fri8am, "weekdays", LA), LA)).toBe("2026-12-07");
+    const sat = zonedInstant("2026-12-05", "08:00", LA);
+    expect(civilDateIn(firstOccurrence(sat, "weekdays", LA), LA)).toBe("2026-12-07");
+    expect(firstOccurrence(fri8am, "weekdays", LA)).toBe(fri8am);
+  });
+
+  test("weekly: a week later; the first lands on the named day, or stays on it", () => {
+    expect(civilDateIn(nextOccurrence(fri8am, "weekly", LA), LA)).toBe("2026-12-11");
+    expect(civilDateIn(firstOccurrence(fri8am, "weekly", LA, "tuesday"), LA)).toBe("2026-12-08");
+    expect(firstOccurrence(fri8am, "weekly", LA, "friday")).toBe(fri8am);
+    expect(firstOccurrence(fri8am, "daily", LA)).toBe(fri8am);
+  });
+
+  test("8 AM stays 8 AM across the spring DST change", () => {
+    const before = zonedInstant("2027-03-13", "08:00", LA);
+    const after = nextOccurrence(before, "daily", LA);
+    expect(civilDateIn(after, LA)).toBe("2027-03-14");
+    expect(clockTimeIn(after, LA)).toBe("08:00");
+    expect(after - before).toBe(23 * 60 * 60 * 1000);
+  });
+});
+
+describe("spokenWhen", () => {
+  // Monday 2026-09-28, 14:00 in Los Angeles.
+  const now = zonedInstant("2026-09-28", "14:00", LA);
+  const at = (date: string, time: string) => zonedInstant(date, time, LA);
+
+  test("under an hour it says how long, not a clock time", () => {
+    expect(spokenWhen(now, now + 60_000, LA)).toBe("in a minute");
+    expect(spokenWhen(new Date(now), now + 20 * 60_000, LA)).toBe("in 20 minutes");
+  });
+
+  test("says today's time bare, and names tomorrow or the weekday", () => {
+    expect(spokenWhen(now, at("2026-09-28", "17:00"), LA)).toBe("5 PM");
+    expect(spokenWhen(now, at("2026-09-28", "17:30"), LA)).toBe("5:30 PM");
+    expect(spokenWhen(now, at("2026-09-29", "07:00"), LA)).toBe("tomorrow at 7 AM");
+    expect(spokenWhen(now, at("2026-09-30", "07:05"), LA)).toBe("Wednesday at 7:05 AM");
+    expect(spokenWhen(now, at("2026-10-04", "09:00"), LA)).toBe("Sunday at 9 AM");
+  });
+
+  test("a week out is today's weekday again, so it says the date too", () => {
+    expect(spokenWhen(now, at("2026-10-05", "09:00"), LA)).toBe("Monday, October 5 at 9 AM");
+  });
+
+  test("midnight and noon", () => {
+    expect(spokenWhen(now, at("2026-09-29", "00:00"), LA)).toBe("tomorrow at 12 AM");
+    expect(spokenWhen(now, at("2026-09-29", "12:00"), LA)).toBe("tomorrow at 12 PM");
+  });
+
+  test("counts days on the caller's calendar, not the host's", () => {
+    // 11 PM in LA and 1 AM there the next night: one calendar day, though UTC agrees.
+    const late = zonedInstant("2026-09-28", "23:00", LA);
+    expect(spokenWhen(late, at("2026-09-29", "08:00"), LA)).toBe("tomorrow at 8 AM");
   });
 });
