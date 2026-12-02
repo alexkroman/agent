@@ -35,7 +35,7 @@
 const MAX_EXACT_PHASES = 1024;
 
 /** The converter class, as AudioWorkletGlobalScope source. Declares `Resampler`. */
-export const resamplerSource = `
+export const resamplerSource: string = `
 class Resampler {
   constructor(inRate, outRate) {
     this.inRate = inRate;

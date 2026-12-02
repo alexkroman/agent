@@ -321,7 +321,7 @@ export function renderSchedule(
      * output of the render (`rendered`, the stats, the ear) is at THIS rate,
      * and `RenderResult.sampleRate` reports it.
      */
-    outputRate?: number;
+    outputRate?: number | undefined;
   },
 ): RenderResult {
   const { settings } = opts;
@@ -387,14 +387,14 @@ export function runBench(opts: {
   net: NetworkProfile;
   settings: PlaybackSettings;
   /** The device rate to render at; see `renderSchedule`. */
-  outputRate?: number;
+  outputRate?: number | undefined;
 }): RenderResult {
   const sends = pacedSends(opts.trace, opts.pacer);
   const deliveries = overNetwork(sends, opts.net);
   return renderSchedule(deliveries, {
     sampleRate: opts.trace.sampleRate,
     settings: opts.settings,
-    ...(opts.outputRate === undefined ? {} : { outputRate: opts.outputRate }),
+    outputRate: opts.outputRate,
   });
 }
 

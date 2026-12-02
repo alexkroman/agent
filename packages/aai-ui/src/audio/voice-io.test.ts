@@ -75,8 +75,11 @@ describe("createVoiceIO", () => {
   test.each([16_000, 24_000, 44_100, 48_000])(
     "accepts whatever rate the device plays at (%d Hz)",
     async (deviceSampleRate) => {
-      installAudioMocks({ deviceSampleRate });
+      const device = installAudioMocks({ deviceSampleRate });
       const io = await createVoiceIO(voiceOpts({ sttSampleRate: 16_000, ttsSampleRate: 24_000 }));
+      // Init succeeded, and playback runs at the device's rate, unconverted
+      // by the browser.
+      expect(device.contexts()[0]?.sampleRate).toBe(deviceSampleRate);
       await io.close();
     },
   );
