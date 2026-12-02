@@ -173,6 +173,37 @@ describe("google_places", () => {
     );
   });
 
+  test("a browser's lat,lng fix is the bias and origin as it is, with no address lookup", async () => {
+    const routed = {
+      ...placesBody,
+      routingSummaries: [{ legs: [{ duration: "597s", distanceMeters: 2607 }] }, {}],
+    };
+    const mockFetch = vi.fn((_url: string, _init: RequestInit) =>
+      Promise.resolve(Response.json(routed)),
+    );
+    const tool = createGooglePlaces(fakeFetch(mockFetch));
+    const ctx = createToolContext({
+      sessionId: "places-browser-fix",
+      env: { GOOGLE_PLACES_API_KEY: "places-test-key" },
+    });
+    setSessionLocation("places-browser-fix", "41.8781,-87.6298");
+
+    const result = await tool.execute({ query: "restaurants" }, ctx);
+
+    expect((result as Record<string, unknown>[])[0]).toMatchObject({
+      name: "Tony's Pizza",
+      driveMinutes: 10,
+      distanceMiles: 1.6,
+    });
+    // The search alone: a coordinate pair as a textQuery is a 400 from Google.
+    expect(mockFetch).toHaveBeenCalledTimes(1);
+    const body = JSON.parse(String(mockFetch.mock.calls[0]?.[1].body));
+    const center = { latitude: 41.8781, longitude: -87.6298 };
+    expect(body.textQuery).toBe("restaurants");
+    expect(body.locationBias).toEqual({ circle: { center, radius: 15_000 } });
+    expect(body.routingParameters).toEqual({ origin: center, travelMode: "DRIVE" });
+  });
+
   test("a failed address lookup still runs the search, unbiased", async () => {
     const mockFetch = vi.fn((_url: string, init: RequestInit) => {
       const body = JSON.parse(String(init.body));

@@ -1,6 +1,7 @@
 // Copyright 2026 the AAI authors. MIT license.
 import { describe, expect, test, vi } from "vitest";
 import {
+  coordsOf,
   getSessionLocation,
   sessionCoords,
   setSessionLocation,
@@ -40,6 +41,21 @@ describe("session location", () => {
     setSessionLocation("loc-d", "second");
     await sessionCoords({ sessionId: "loc-d" }, resolve);
     expect(resolve).toHaveBeenCalledTimes(2);
+  });
+
+  test("a browser's lat,lng fix is its own coordinates, never looked up", async () => {
+    setSessionLocation("loc-fix", "45.56, -122.55");
+    const resolve = vi.fn(() => Promise.resolve(undefined));
+    expect(await sessionCoords({ sessionId: "loc-fix" }, resolve)).toEqual(here);
+    expect(resolve).not.toHaveBeenCalled();
+  });
+
+  test("coordsOf reads a coordinate pair and nothing else", () => {
+    expect(coordsOf("41.8781,-87.6298")).toEqual({ latitude: 41.8781, longitude: -87.6298 });
+    expect(coordsOf(" -33.86 , 151.2 ")).toEqual({ latitude: -33.86, longitude: 151.2 });
+    expect(coordsOf("123 Example St, Portland, OR 97201")).toBeUndefined();
+    expect(coordsOf("97201, 12")).toBeUndefined();
+    expect(coordsOf("Portland, OR")).toBeUndefined();
   });
 
   test("no location means no lookup", async () => {
