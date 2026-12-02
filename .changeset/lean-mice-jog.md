@@ -1,5 +1,5 @@
 ---
-"@alexkroman1/aai": patch
+"@alexkroman1/aai": minor
 ---
 
 Default listening (STT) audio to 24 kHz, the same rate as speaking (TTS). 24 kHz
