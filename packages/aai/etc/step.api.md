@@ -613,6 +613,9 @@ export type StepClientTranscriptOptions = {
 };
 
 // @public
+export function stepDelegate<T>(subagent: TypedSpeakerDef<T>, options: DelegateOptions): Promise<TypedDelegateResult<T>>;
+
+// @public (undocumented)
 export function stepDelegate(subagent: SpeakerDef, options: DelegateOptions): Promise<DelegateResult>;
 
 // @public

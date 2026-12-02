@@ -74,7 +74,13 @@
  */
 
 import { globalSlot } from "./_boundary.ts";
-import type { DelegateOptions, DelegateResult, SpeakerDef } from "./speaker.ts";
+import type {
+  DelegateOptions,
+  DelegateResult,
+  SpeakerDef,
+  TypedDelegateResult,
+  TypedSpeakerDef,
+} from "./speaker.ts";
 
 /**
  * The registry-wide slot. Prefixed with the package name so a second copy of
@@ -118,12 +124,26 @@ export function publishStepDelegate(runner: StepDelegateFn | undefined): void {
  * window, and what comes back is {@link DelegateResult} — the final message plus
  * what the run cost, never the tool results that stayed inside it.
  *
+ * OVERLOADED exactly as `DelegateFn` is: a subagent declared through `speaker`
+ * with a {@link SpeakerDef.schema} answers with the parsed value typed on
+ * {@link TypedDelegateResult.object} — the runner is the same
+ * `createSubagentRunner`, so it already parses it — and a plain
+ * {@link SpeakerDef} is not handed the field.
+ *
  * Rejects when nothing has published a runner (see the module doc), and for
  * everything `ctx.delegate` rejects on: no LLM named, an unknown builtin, a
  * cancelled parent.
  *
  * @public
  */
+export function stepDelegate<T>(
+  subagent: TypedSpeakerDef<T>,
+  options: DelegateOptions,
+): Promise<TypedDelegateResult<T>>;
+export function stepDelegate(
+  subagent: SpeakerDef,
+  options: DelegateOptions,
+): Promise<DelegateResult>;
 export function stepDelegate(
   subagent: SpeakerDef,
   options: DelegateOptions,
