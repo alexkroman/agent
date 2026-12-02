@@ -26,6 +26,11 @@ export interface MockRegistry {
   registryUrl: string;
   /** The unique version string used for published workspace packages */
   testVersion: string;
+  /**
+   * The registry-minted token every `.npmrc` pointed at it must carry. A
+   * made-up token is refused, reads included (verdaccio 7).
+   */
+  authToken: string;
   /** Environment variables to set for child processes using this registry */
   env: Record<string, string>;
   /** Stop the registry and clean up */
@@ -46,8 +51,14 @@ function writeConfig(configPath: string, port: number): void {
   // avoids connection bursts against the upstream. (The 404s actually seen
   // under `pnpm check` had a different cause — turbo's strict env mode
   // stripping the proxy variables; see globalPassThroughEnv in turbo.json.)
+  //
+  // `auth` is spelled out because publishing needs a REAL user: see
+  // `registerPublisher`.
   const yaml = `
 storage: ./storage
+auth:
+  htpasswd:
+    file: ./htpasswd
 uplinks:
   npmjs:
     url: https://registry.npmjs.org/
@@ -179,12 +190,6 @@ export async function startMockRegistry(
     NPM_CONFIG_USERCONFIG: path.join(registryDir, ".npmrc"),
   };
 
-  // Write .npmrc with dummy auth token
-  fs.writeFileSync(
-    path.join(registryDir, ".npmrc"),
-    `registry=${registryUrl}\n//localhost:${port}/:_authToken=test-token\n`,
-  );
-
   // Use a unique version to avoid pnpm store cache collisions — the global
   // content-addressable store caches tarballs by name+version, so publishing
   // new content under the same version (e.g. 0.12.3) silently serves stale bytes.
@@ -201,7 +206,13 @@ export async function startMockRegistry(
     await child.catch(() => undefined);
   };
 
+  let authToken: string;
   try {
+    authToken = await registerPublisher(registryUrl);
+    fs.writeFileSync(
+      path.join(registryDir, ".npmrc"),
+      `registry=${registryUrl}\n//localhost:${port}/:_authToken=${authToken}\n`,
+    );
     publishPackages(packagesDir, packageNames, testVersion, registryUrl, registryEnv);
   } catch (err) {
     // A failed build/publish (or unparseable package.json) must not leave
@@ -213,12 +224,39 @@ export async function startMockRegistry(
   return {
     registryUrl,
     testVersion,
+    authToken,
     env: registryEnv,
     stop: async () => {
       await killServer();
       fs.rmSync(registryDir, { recursive: true, force: true });
     },
   };
+}
+
+/**
+ * Register a throwaway user on the fresh registry and return its token.
+ *
+ * Verdaccio 7 answers an unknown bearer token with E401 even for a
+ * `publish: $all` package. Verdaccio 6 treated that token as anonymous, which is
+ * why a literal `_authToken=test-token` used to be enough. npm will not publish
+ * with no token at all (ENEEDAUTH), so the registry has to mint a real one:
+ * `npm adduser`'s own request against the htpasswd plugin.
+ */
+async function registerPublisher(registryUrl: string): Promise<string> {
+  const user = "e2e";
+  const res = await fetch(`${registryUrl}/-/user/org.couchdb.user:${user}`, {
+    method: "PUT",
+    headers: { "content-type": "application/json" },
+    body: JSON.stringify({ name: user, password: "e2e-publisher" }),
+    signal: AbortSignal.timeout(10_000),
+  });
+  const body: unknown = await res.json().catch(() => undefined);
+  if (!(res.ok && isRecord(body)) || typeof body.token !== "string") {
+    throw new Error(
+      `mock registry: registering a publisher failed (HTTP ${res.status}): ${JSON.stringify(body)}`,
+    );
+  }
+  return body.token;
 }
 
 /** Parse a package.json, rewriting version + workspace: deps to `testVersion`. */
