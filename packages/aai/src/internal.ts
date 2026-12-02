@@ -178,6 +178,8 @@ export {
 // runtime's OWN stores; the cap is what the driver and the guest mirror
 // enforce.
 export { type Db, MAX_DB_RESULT_ROWS } from "./sdk/db.ts";
+// How one delegated attempt settles, shared by the runner and `stubDelegate`.
+export { type SettledReply, settleDelegateReply } from "./sdk/delegate-shape.ts";
 // The env names an agent's `mcpServers` and keyed `builtinTools` imply, the
 // non-provider half of what a deploy preflight checks (`aai-cli`'s
 // `_preflight.ts`, `aai dev`'s warnings). Not authoring API: an author lists
@@ -195,6 +197,7 @@ export {
   invariant,
   isInvariantViolation,
 } from "./sdk/invariant.ts";
+export { isThenable } from "./sdk/is-thenable.ts";
 // The repo's one always-on oracle. Here rather than on an authoring subpath
 // because an agent author never states one: an invariant is about a property the
 // FRAMEWORK maintains, and the packages that maintain them are the siblings.

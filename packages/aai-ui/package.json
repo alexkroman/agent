@@ -35,6 +35,11 @@
       "types": "./dist/internal.d.ts",
       "import": "./dist/internal.js"
     },
+    "./testing": {
+      "@dev/source": "./src/testing.ts",
+      "types": "./dist/testing.d.ts",
+      "import": "./dist/testing.js"
+    },
     "./styles.css": "./styles.css",
     "./package.json": "./package.json"
   },
@@ -73,7 +78,8 @@
     "react-dom": "catalog:",
     "tsdown": "catalog:",
     "vite": "catalog:",
-    "vitest": "catalog:"
+    "vitest": "catalog:",
+    "zod": "catalog:"
   },
   "peerDependencies": {
     "react": "^19.0.0",

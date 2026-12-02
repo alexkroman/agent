@@ -72,3 +72,12 @@ for a server that did not (`?resume=1`) is gone, so a handshake without an id is
 no longer a valid frame. v5 is v4's messages minus the id-less handshake;
 nothing published depends on v4, so it was deleted rather than kept as a red
 suite — v1's reasoning above, applied again.
+
+## v6 moved `DEFAULT_STT_SAMPLE_RATE` from 16000 to 24000
+
+Listening and speaking now default to one rate, 24 kHz: the only rate
+AssemblyAI's Voice Agent API accepts in either direction. The messages are v5's.
+No client depends on the default (every client captures at the `sampleRate`
+`session.configured` names), so v5 stays to keep its messages parsing, and the
+sample-rate constants are checked against the newest fixture only, as v3 did for
+`MAX_TOOL_RESULT_CHARS`.

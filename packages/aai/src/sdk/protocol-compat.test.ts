@@ -146,18 +146,19 @@ describe.each(fixtureFiles)("compat fixture: %s", (filename) => {
   });
 
   describe("constants stability", () => {
-    test("DEFAULT_STT_SAMPLE_RATE unchanged", () => {
-      expect(DEFAULT_STT_SAMPLE_RATE).toBe(fixture.constants.DEFAULT_STT_SAMPLE_RATE);
-    });
-
-    test("DEFAULT_TTS_SAMPLE_RATE unchanged", () => {
-      expect(DEFAULT_TTS_SAMPLE_RATE).toBe(fixture.constants.DEFAULT_TTS_SAMPLE_RATE);
-    });
-
-    // Pinned to the newest fixture only. v3 raised the cap from 4000 to 16000;
-    // an older fixture's value is the cap its clients validated against, not
-    // one the current schemas must still equal.
+    // Pinned to the newest fixture only. v3 raised the cap from 4000 to 16000,
+    // and v6 moved the STT default from 16 kHz to 24 kHz; an older fixture's
+    // value is what its clients saw, not one the current code must still equal.
+    // (Clients read both rates from `session.configured`, never a default.)
     if (filename === fixtureFiles.at(-1)) {
+      test("DEFAULT_STT_SAMPLE_RATE unchanged", () => {
+        expect(DEFAULT_STT_SAMPLE_RATE).toBe(fixture.constants.DEFAULT_STT_SAMPLE_RATE);
+      });
+
+      test("DEFAULT_TTS_SAMPLE_RATE unchanged", () => {
+        expect(DEFAULT_TTS_SAMPLE_RATE).toBe(fixture.constants.DEFAULT_TTS_SAMPLE_RATE);
+      });
+
       test("MAX_TOOL_RESULT_CHARS unchanged", () => {
         expect(MAX_TOOL_RESULT_CHARS).toBe(fixture.constants.MAX_TOOL_RESULT_CHARS);
       });

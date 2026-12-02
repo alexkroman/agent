@@ -148,6 +148,56 @@ console.log(inbox.calls[0]?.clientId); // "kitchen"
 
 ***
 
+### installStubFetchRoutes()
+
+```ts
+function installStubFetchRoutes(routes: 
+  | Readonly<Record<string, 
+  | FetchRouteHandler
+  | StubStepAnswer>>
+  | readonly FetchRouteHandler[], options?: FetchRoutesOptions): StubFetchRoutes;
+```
+
+Route the global `fetch` (and the published step fetch) through a table,
+restored when this test finishes.
+
+`stubFetchRoutes` with the bookkeeping done — see it for the route-key
+grammar, the call log and `options`. A trailing `net.restore()` leaks the
+stub into every later test of the file when an assertion fails first;
+`onTestFinished` runs either way.
+
+#### Parameters
+
+##### routes
+
+  \| `Readonly`\<`Record`\<`string`, 
+  \| [`FetchRouteHandler`](../testing.md#fetchroutehandler)
+  \| [`StubStepAnswer`](../testing.md#stubstepanswer)\>\>
+  \| readonly [`FetchRouteHandler`](../testing.md#fetchroutehandler)[]
+
+##### options?
+
+[`FetchRoutesOptions`](../testing.md#fetchroutesoptions)
+
+#### Returns
+
+[`StubFetchRoutes`](../testing.md#stubfetchroutes)
+
+#### Example
+
+```ts
+import { installStubFetchRoutes } from "@alexkroman1/aai/testing/vitest";
+import { expect, test } from "vitest";
+
+test("reads the profile", async () => {
+  const net = installStubFetchRoutes({ "GET supabase.test": { body: [] } });
+  await fetch("https://supabase.test/rest/v1/profile");
+  expect(net.to("GET supabase.test")).toHaveLength(1);
+});
+```
+
+***
+
 ### installStubGateway()
 
 ```ts

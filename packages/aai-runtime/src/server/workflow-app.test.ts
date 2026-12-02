@@ -59,10 +59,28 @@ function makeRuntime(workflows?: () => WorkflowClient | undefined): SessionRunti
   };
 }
 
-async function get(url: string): Promise<{ status: number; body: string }> {
-  const res = await fetch(url);
-  return { status: res.status, body: await res.text() };
+/**
+ * One request to the server under test, answered in full — or a failure naming
+ * the request, on a deadline shorter than the tier's. EVERY request in this file
+ * goes through it, so a stall anywhere names itself. A request here once stalled
+ * under a loaded `pnpm check:local` (13 ms alone, unreproduced in 40 parallel
+ * coverage runs), and the tier timeout reported only the test's first line,
+ * not which request never answered.
+ */
+async function request(
+  url: string,
+  init?: RequestInit,
+): Promise<{ status: number; body: string; headers: Headers }> {
+  return await withDeadline(
+    (async () => {
+      const res = await fetch(url, init);
+      return { status: res.status, body: await res.text(), headers: res.headers };
+    })(),
+    `${init?.method ?? "GET"} ${new URL(url).pathname}${init?.headers ? " (with headers)" : ""} answered`,
+  );
 }
+
+const get = (url: string) => request(url);
 
 describe("a workflow app's server", () => {
   let server: ReturnType<typeof createServerForRuntime> | null = null;
@@ -191,11 +209,10 @@ describe("the workflow API mount", () => {
     });
     await server.listen(0);
     expect((await get(`http://127.0.0.1:${server.port}/workflows`)).status).toBe(401);
-    const ok = await fetch(`http://127.0.0.1:${server.port}/workflows`, {
+    const ok = await request(`http://127.0.0.1:${server.port}/workflows`, {
       headers: { Authorization: "Bearer s3cret" },
     });
     expect(ok.status).toBe(200);
-    await ok.text();
   });
 
   test("a client asset named `workflows` cannot shadow the API", async () => {
@@ -244,7 +261,7 @@ describe("the workflow API mount", () => {
 
     test("delivers to an open hook and answers 200", async () => {
       const { workflows, port } = await serveWorkflows();
-      const res = await fetch(hookUrl(port, "live"), {
+      const res = await request(hookUrl(port, "live"), {
         method: "POST",
         body: JSON.stringify({ approved: true }),
       });
@@ -262,7 +279,7 @@ describe("the workflow API mount", () => {
       // that does not carry one cannot be a delivery.
       const { workflows, port } = await serveWorkflows();
       for (const method of ["GET", "HEAD", "PUT", "DELETE", "PATCH", "OPTIONS"]) {
-        const res = await fetch(hookUrl(port, "live"), { method });
+        const res = await request(hookUrl(port, "live"), { method });
         expect(res.status, method).toBe(405);
         // Named, so a sender that guessed wrong can correct itself rather than
         // reading the refusal as "this hook is gone".
@@ -278,7 +295,7 @@ describe("the workflow API mount", () => {
       // unauthenticated door in the product, so an absent cap is an attacker
       // choosing how much of this process's memory to spend.
       const { workflows, port } = await serveWorkflows();
-      const res = await fetch(hookUrl(port, "live"), {
+      const res = await request(hookUrl(port, "live"), {
         method: "POST",
         body: "a".repeat(MAX_WEBHOOK_BODY_BYTES + 1),
       });
@@ -292,15 +309,15 @@ describe("the workflow API mount", () => {
       // forever. 404 is what stops it, and it is stable: a closed hook does not
       // reopen.
       const { port } = await serveWorkflows();
-      const res = await fetch(hookUrl(port, "gone"), { method: "POST" });
+      const res = await request(hookUrl(port, "gone"), { method: "POST" });
       expect(res.status).toBe(404);
-      expect(await res.json()).toEqual({ error: "No workflow hook for this token" });
+      expect(JSON.parse(res.body)).toEqual({ error: "No workflow hook for this token" });
     });
 
     test("an agent that declares no workflows answers 404 rather than 500", async () => {
       server = createServerForRuntime({ runtime: makeRuntime(), logger: silentLogger });
       await server.listen(0);
-      expect((await fetch(hookUrl(server.port, "live"), { method: "POST" })).status).toBe(404);
+      expect((await request(hookUrl(server.port, "live"), { method: "POST" })).status).toBe(404);
     });
 
     test("answers a malformed token instead of killing the process", async () => {
@@ -312,7 +329,7 @@ describe("the workflow API mount", () => {
       // destroys the socket rather than answering.
       const { workflows, port } = await serveWorkflows();
       for (const token of ["%", "%A", "%zz", "%C0%80"]) {
-        const res = await fetch(hookUrl(port, token));
+        const res = await request(hookUrl(port, token));
         expect(res.status, token).toBe(404);
       }
       // Declined rather than delivered: a token nobody can decode names no run.

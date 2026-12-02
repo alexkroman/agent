@@ -75,6 +75,7 @@
 
 import { globalSlot } from "./_boundary.ts";
 import type {
+  DelegateFn,
   DelegateOptions,
   DelegateResult,
   SpeakerDef,
@@ -93,16 +94,16 @@ const STEP_DELEGATE_SLOT = globalSlot<StepDelegateFn>("stepDelegate");
 /**
  * What a published runner does: run one subagent to completion.
  *
- * Identical in shape to `DelegateFn`, deliberately — the host fills this slot
- * with `createSubagentRunner` bound to a sessionless parent bag, so the same
- * `SpeakerDef` behaves the same way whether a tool or a step reached it.
+ * `DelegateFn` itself, overloads and all, deliberately — the host fills this
+ * slot with `createSubagentRunner` bound to a sessionless parent bag, so the
+ * same `SpeakerDef` behaves the same way whether a tool or a step reached it.
+ * A single-signature slot would let a runner (or a spec's double) that never
+ * parses type-check while {@link stepDelegate}'s typed overload promised
+ * callers an `object`.
  *
  * @internal
  */
-export type StepDelegateFn = (
-  subagent: SpeakerDef,
-  options: DelegateOptions,
-) => Promise<DelegateResult>;
+export type StepDelegateFn = DelegateFn;
 
 /**
  * Publish the runner this process's steps delegate through.
@@ -125,10 +126,11 @@ export function publishStepDelegate(runner: StepDelegateFn | undefined): void {
  * what the run cost, never the tool results that stayed inside it.
  *
  * OVERLOADED exactly as `DelegateFn` is: a subagent declared through `speaker`
- * with a {@link SpeakerDef.schema} answers with the parsed value typed on
- * {@link TypedDelegateResult.object} — the runner is the same
- * `createSubagentRunner`, so it already parses it — and a plain
- * {@link SpeakerDef} is not handed the field.
+ * with a {@link SpeakerDef.schema} answers a {@link TypedDelegateResult} — the
+ * runner is the same `createSubagentRunner`, so it already parses it — and a
+ * plain {@link SpeakerDef} is not handed the field. Read its `object` behind
+ * `accepted`: a run whose every reply missed the schema comes back
+ * `accepted: false` with no `object`.
  *
  * Rejects when nothing has published a runner (see the module doc), and for
  * everything `ctx.delegate` rejects on: no LLM named, an unknown builtin, a
@@ -140,6 +142,13 @@ export function stepDelegate<T>(
   subagent: TypedSpeakerDef<T>,
   options: DelegateOptions,
 ): Promise<TypedDelegateResult<T>>;
+/**
+ * Hand a bounded task to an UNTYPED subagent from inside a step — one with no
+ * {@link SpeakerDef.schema}, or a roster entry nothing at the call site can
+ * name. Answers the plain {@link DelegateResult}: `text`, with no `object`.
+ *
+ * @public
+ */
 export function stepDelegate(
   subagent: SpeakerDef,
   options: DelegateOptions,

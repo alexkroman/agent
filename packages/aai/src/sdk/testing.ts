@@ -68,7 +68,11 @@ export {
   schemaInputIssues,
   toolInputIssues,
 } from "./_testing-schema.ts";
-export type { SaidLine } from "./_testing-session-speech.ts";
+export {
+  createRecordingSpeech,
+  type RecordingSpeech,
+  type SaidLine,
+} from "./_testing-session-speech.ts";
 export {
   type StubStepAnswer,
   type StubStepFetch,
@@ -101,10 +105,12 @@ export {
 } from "./testing-client-inbox.ts";
 // A client's durable conversation answering `stepClientTranscript`, in memory.
 export {
+  createTranscriptSession,
   type StubClientTranscript,
   type StubClientTranscriptAnswer,
   type StubClientTranscriptCall,
   stubClientTranscript,
+  type TranscriptSessionInput,
 } from "./testing-client-transcript.ts";
 export {
   type StubDelegate,
@@ -185,6 +191,12 @@ export {
   type SessionEventRest,
   sessionEvent,
 } from "./testing-session-events.ts";
+export {
+  runSessionContext,
+  runSessionEnd,
+  type SessionContextOverrides,
+  type SessionEndOverrides,
+} from "./testing-session-hooks.ts";
 // The three invariants of a slot's DECLARATION, asserted in one call.
 export { expectSlotContract, type SlotContractOptions } from "./testing-slot-contract.ts";
 export {

@@ -51,11 +51,10 @@ import type {
 import { DEFAULT_GUARDRAIL_MAX_REVISIONS } from "@alexkroman1/aai";
 import type { ProviderEnv } from "@alexkroman1/aai/host-internal";
 import { normalizeLlm, resolveAllBuiltins } from "@alexkroman1/aai/host-internal";
-import { DEFAULT_MAX_STEPS, formatSchemaIssues } from "@alexkroman1/aai/internal";
+import { DEFAULT_MAX_STEPS, settleDelegateReply } from "@alexkroman1/aai/internal";
 import type { LlmProvider } from "@alexkroman1/aai/llm";
 import { agentToolsToSchemas, toolset } from "@alexkroman1/aai/manifest";
-import { stripJsonFence } from "@alexkroman1/aai/step";
-import { omitUndefined, safeJsonParse } from "@alexkroman1/aai/utils";
+import { omitUndefined } from "@alexkroman1/aai/utils";
 import { type LanguageModel, type ModelMessage, stepCountIs, ToolLoopAgent } from "ai";
 import { createLlmModelCache, isLlmDescriptor } from "./_llm-model-cache.ts";
 import { composePreparers, forceFinalAnswer } from "./_prepare-step.ts";
@@ -253,34 +252,6 @@ type GuardedRun = {
 };
 
 /**
- * Check one attempt against {@link SpeakerDef.schema}, if it declares one.
- *
- * Answers the parsed value, or the complaint to send back. A subagent with no
- * schema passes with nothing parsed — the shape check is opt-in, and a plain
- * prose subagent must not be asked for JSON it was never told to write.
- */
-async function checkShape(
-  sub: SpeakerDef,
-  text: string,
-): Promise<{ value?: unknown; issue?: string }> {
-  if (!sub.schema) return {};
-  const parsed = safeJsonParse(stripJsonFence(text));
-  if (parsed === undefined) {
-    return {
-      issue:
-        "Answer with JSON only — no prose, no code fence. What you sent could not be parsed as JSON.",
-    };
-  }
-  const result = await sub.schema["~standard"].validate(parsed);
-  if (result.issues) {
-    return {
-      issue: `Your JSON did not match the required shape: ${formatSchemaIssues(result.issues)}`,
-    };
-  }
-  return { value: result.value };
-}
-
-/**
  * Run the subagent, and keep running it while its guardrail sends the answer
  * back.
  *
@@ -314,26 +285,17 @@ async function runUntilAccepted(run: GuardedRun): Promise<DelegateResult> {
       toolCalls: collectToolCalls(result.steps),
     };
 
-    // The SHAPE first, then the judgement — a guardrail asked to judge a
-    // malformed answer is being asked the wrong question. Both produce the same
-    // thing, a complaint or nothing, so ONE retry path serves them: the
-    // machinery a guardrail rejection already needed is exactly what a
-    // mis-shaped reply needs, and a single accounting means the two cannot
-    // disagree about how many revisions a run has left.
-    const shape = await checkShape(sub, answer.text);
-    const parsed = shape.issue === undefined && sub.schema ? { object: shape.value } : {};
-    const complaint = shape.issue ?? (await judgeAnswer(sub, answer));
-    if (complaint === undefined) return { ...answer, ...parsed, revisions, accepted: true };
-
+    // The SHAPE first, then the judgement (`settleDelegateReply`, shared with
+    // `stubDelegate`). Both produce the same thing, a complaint or nothing, so
+    // ONE retry path serves them: the machinery a guardrail rejection already
+    // needed is exactly what a mis-shaped reply needs, and a single accounting
+    // means the two cannot disagree about how many revisions a run has left.
+    const settled = await settleDelegateReply(sub, answer.text, () => judgeAnswer(sub, answer));
+    const { complaint } = settled;
+    if (complaint === undefined) return { ...answer, ...settled, revisions };
     if (revisions >= maxRevisions) {
-      // Naming WHICH check rejected: "guardrail" and "schema" are different
-      // problems for whoever reads the log — one is a judgement the answer
-      // failed, the other is a reply that never had the right shape.
-      const rejectedBy = shape.issue === undefined ? "guardrail" : "schema";
-      logger.info?.(
-        `subagent "${sub.name}": ${rejectedBy} still rejecting after ${revisions} ${revisions === 1 ? "revision" : "revisions"} — returning the last answer unaccepted (${complaint})`,
-      );
-      return { ...answer, ...parsed, revisions, accepted: false, complaint };
+      logGaveUp(run, settled, revisions, complaint);
+      return { ...answer, ...settled, revisions };
     }
 
     // PAIRED, because the revision SENDS this: an attempt whose last step ended
@@ -345,8 +307,26 @@ async function runUntilAccepted(run: GuardedRun): Promise<DelegateResult> {
 }
 
 /**
- * The guardrail's verdict as a complaint or nothing — the same shape
- * {@link checkShape} answers in, so one retry path serves both.
+ * Log a run returning unaccepted, naming WHICH check rejected: "guardrail" and
+ * "schema" are different problems for whoever reads the log — one is a
+ * judgement the answer failed, the other is a reply that never had the right
+ * shape. A schema'd reply carries `object` exactly when it parsed.
+ */
+function logGaveUp(
+  { sub, logger }: GuardedRun,
+  settled: { readonly object?: unknown },
+  revisions: number,
+  complaint: string,
+): void {
+  const rejectedBy = sub.schema && !("object" in settled) ? "schema" : "guardrail";
+  logger.info?.(
+    `subagent "${sub.name}": ${rejectedBy} still rejecting after ${revisions} ${revisions === 1 ? "revision" : "revisions"} — returning the last answer unaccepted (${complaint})`,
+  );
+}
+
+/**
+ * The guardrail's verdict as a complaint or nothing — what
+ * `settleDelegateReply` takes as its `judge`.
  */
 async function judgeAnswer(sub: SpeakerDef, answer: DelegateAnswer): Promise<string | undefined> {
   if (!sub.guardrail) return undefined;

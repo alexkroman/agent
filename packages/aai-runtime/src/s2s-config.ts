@@ -43,13 +43,14 @@ export const DEFAULT_S2S_CONFIG: S2sConfig = {
  * session will run on that transport.
  *
  * `S2sConfig.inputSampleRate` serves three consumers with three contracts: the
- * pipeline's STT stage (16 kHz is right there, and cheaper), OpenAI Realtime
- * (which honours whatever rate we declare), and this service (which honours
- * nothing and accepts only 24 kHz). One field, three contracts — so the rate
- * cannot be fixed by changing {@link DEFAULT_S2S_CONFIG}, which would move the
- * pipeline's STT to 24 kHz too. It is pinned per transport instead, and the
- * pinned rates are what `buildReadyConfig` advertises, so a client that
- * captures off that frame is correct by construction.
+ * pipeline's STT stage (any PCM16 rate), OpenAI Realtime (which honours
+ * whatever rate we declare), and this service (which honours nothing and
+ * accepts only 24 kHz). {@link DEFAULT_S2S_CONFIG} is already 24 kHz both ways
+ * — the SDK defaults listening and speaking to one rate, chosen to be this
+ * service's — so with the defaults this is a no-op. It still runs per transport
+ * because an operator may pass any rate, and the pinned rates are what
+ * `buildReadyConfig` advertises, so a client that captures off that frame is
+ * correct by construction.
  *
  * **Pinning is necessary and NOT sufficient**: it makes every number in the
  * stack say 24 kHz, but cannot make a client's bytes be 24 kHz, and the service

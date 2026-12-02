@@ -150,6 +150,11 @@ export type FiredEvent = {
  * `ctx.said`. Defaults to a fresh one, i.e. a DISTINCT session; pass one
  * explicitly wherever a second event is meant to see the first's writes.
  *
+ * A context MISSING any of the four is completed by `createToolContext(ctx)`,
+ * so `{ sessionId, env }` is enough for a handler that reads only those; one
+ * that has all four is used as passed. To read back what a completed context
+ * recorded, build it with `createToolContext` yourself and pass that.
+ *
  * @throws When the agent declares no `events` handler and no `dialogs` — an
  *   absent `events` or an empty `{}` alike — since there is nothing to drive,
  *   and a spec that fired into nothing would pass against nothing. A
@@ -187,8 +192,9 @@ export async function fireEvent(
     readonly dialogs?: readonly AnyDialog[] | undefined;
   },
   event: SessionEvent,
-  ctx: SessionEventContext = createToolContext(),
+  context: Partial<SessionEventContext> = {},
 ): Promise<FiredEvent> {
+  const ctx = isComplete(context) ? context : createToolContext(context);
   // Shape before dispatch: a `null` here used to surface as a raw TypeError on
   // `.type`, and `{}` reached the `"*"` handler as an event of type undefined.
   if (!isRecord(event) || typeof event.type !== "string") {
@@ -227,6 +233,16 @@ export async function fireEvent(
   if (typed) await typed(event, ctx);
   if (wildcard) await wildcard(event, ctx);
   return { typed: typed !== undefined, wildcard: wildcard !== undefined, dialogs };
+}
+
+/** Whether `ctx` already carries every field a handler may read. */
+function isComplete(ctx: Partial<SessionEventContext>): ctx is SessionEventContext {
+  return (
+    ctx.sessionId !== undefined &&
+    ctx.env !== undefined &&
+    ctx.slots !== undefined &&
+    ctx.speech !== undefined
+  );
 }
 
 /** What was passed as the event, for the refusal — its kind, never its contents. */

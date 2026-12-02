@@ -875,10 +875,11 @@ window, and what comes back is [DelegateResult](index.md#delegateresult) — the
 what the run cost, never the tool results that stayed inside it.
 
 OVERLOADED exactly as `DelegateFn` is: a subagent declared through `speaker`
-with a [SpeakerDef.schema](index.md#schema) answers with the parsed value typed on
-[TypedDelegateResult.object](index.md#object) — the runner is the same
-`createSubagentRunner`, so it already parses it — and a plain
-[SpeakerDef](index.md#speakerdef) is not handed the field.
+with a [SpeakerDef.schema](index.md#schema) answers a [TypedDelegateResult](index.md#typeddelegateresult) — the
+runner is the same `createSubagentRunner`, so it already parses it — and a
+plain [SpeakerDef](index.md#speakerdef) is not handed the field. Read its `object` behind
+`accepted`: a run whose every reply missed the schema comes back
+`accepted: false` with no `object`.
 
 Rejects when nothing has published a runner (see the module doc), and for
 everything `ctx.delegate` rejects on: no LLM named, an unknown builtin, a
@@ -910,21 +911,9 @@ cancelled parent.
 function stepDelegate(subagent: SpeakerDef, options: DelegateOptions): Promise<DelegateResult>;
 ```
 
-Hand a bounded task to a SUBAGENT from inside a step.
-
-The step-side `ctx.delegate`: its own instructions, model, tools and context
-window, and what comes back is [DelegateResult](index.md#delegateresult) — the final message plus
-what the run cost, never the tool results that stayed inside it.
-
-OVERLOADED exactly as `DelegateFn` is: a subagent declared through `speaker`
-with a [SpeakerDef.schema](index.md#schema) answers with the parsed value typed on
-[TypedDelegateResult.object](index.md#object) — the runner is the same
-`createSubagentRunner`, so it already parses it — and a plain
-[SpeakerDef](index.md#speakerdef) is not handed the field.
-
-Rejects when nothing has published a runner (see the module doc), and for
-everything `ctx.delegate` rejects on: no LLM named, an unknown builtin, a
-cancelled parent.
+Hand a bounded task to an UNTYPED subagent from inside a step — one with no
+[SpeakerDef.schema](index.md#schema), or a roster entry nothing at the call site can
+name. Answers the plain [DelegateResult](index.md#delegateresult): `text`, with no `object`.
 
 ##### Parameters
 

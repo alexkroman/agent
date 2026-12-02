@@ -59,6 +59,7 @@ export {
   describeAgent,
   type InstallStubGatewayOptions,
   installStubClientInbox,
+  installStubFetchRoutes,
   installStubGateway,
   installStubReporter,
   installStubSpeech,

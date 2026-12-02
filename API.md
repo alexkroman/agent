@@ -57,6 +57,7 @@ symbol exported from two subpaths appears under both.
 - `@alexkroman1/aai-ui/client-dir` — `packages/aai-ui/etc/client-dir.api.md`
 - `@alexkroman1/aai-ui` — `packages/aai-ui/etc/index.api.md`
 - `@alexkroman1/aai-ui/internal` — `packages/aai-ui/etc/internal.api.md`
+- `@alexkroman1/aai-ui/testing` — `packages/aai-ui/etc/testing.api.md`
 
 ## `@alexkroman1/aai/channels`
 
@@ -699,9 +700,14 @@ interface TurnTakingTuning {
 }
 
 // @public @sealed
-interface TypedDelegateResult<T> extends DelegateResult {
-    object: T;
-}
+type TypedDelegateResult<T> = (DelegateResult & {
+    readonly accepted: true;
+    readonly object: T;
+}) | (DelegateResult & {
+    readonly accepted: false;
+    readonly object?: T;
+    readonly complaint: string;
+});
 
 // @public @input
 interface TypedSpeakerDef<T, N extends string = string> extends SpeakerDef<N> {
@@ -1858,9 +1864,14 @@ interface TurnTakingTuning {
 }
 
 // @public @sealed
-interface TypedDelegateResult<T> extends DelegateResult {
-    object: T;
-}
+type TypedDelegateResult<T> = (DelegateResult & {
+    readonly accepted: true;
+    readonly object: T;
+}) | (DelegateResult & {
+    readonly accepted: false;
+    readonly object?: T;
+    readonly complaint: string;
+});
 
 // @public @input
 interface TypedSpeakerDef<T, N extends string = string> extends SpeakerDef<N> {
@@ -2873,13 +2884,13 @@ export const DEFAULT_SHUTDOWN_TIMEOUT_MS = 30000;
 // @internal
 export const DEFAULT_SPEECH_IDLE_TIMEOUT_MS = 4000;
 
-// @internal (undocumented)
-export const DEFAULT_STT_SAMPLE_RATE = 16000;
+// @internal
+export const DEFAULT_STT_SAMPLE_RATE = 24000;
 
 // @public
 export const DEFAULT_TOOL_START_PHRASES: readonly ["Hold on a sec.", "One moment.", "Just a sec.", "Give me a moment.", "This'll just take a sec."];
 
-// @internal (undocumented)
+// @internal
 export const DEFAULT_TTS_SAMPLE_RATE = 24000;
 
 // @internal
@@ -4037,7 +4048,7 @@ type StepClientTranscriptOptions = {
 };
 
 // @internal
-export type StepDelegateFn = (subagent: SpeakerDef, options: DelegateOptions) => Promise<DelegateResult>;
+export type StepDelegateFn = DelegateFn;
 
 // @internal
 export type StepFetch = (url: string, init?: StepFetchInit) => Promise<Response>;
@@ -4314,9 +4325,14 @@ interface TurnTakingTuning {
 }
 
 // @public @sealed
-interface TypedDelegateResult<T> extends DelegateResult {
-    object: T;
-}
+type TypedDelegateResult<T> = (DelegateResult & {
+    readonly accepted: true;
+    readonly object: T;
+}) | (DelegateResult & {
+    readonly accepted: false;
+    readonly object?: T;
+    readonly complaint: string;
+});
 
 // @public @input
 interface TypedSpeakerDef<T, N extends string = string> extends SpeakerDef<N> {
@@ -6421,9 +6437,14 @@ export interface TurnTakingTuning {
 }
 
 // @public @sealed
-export interface TypedDelegateResult<T> extends DelegateResult {
-    object: T;
-}
+export type TypedDelegateResult<T> = (DelegateResult & {
+    readonly accepted: true;
+    readonly object: T;
+}) | (DelegateResult & {
+    readonly accepted: false;
+    readonly object?: T;
+    readonly complaint: string;
+});
 
 // @public @input
 export interface TypedSpeakerDef<T, N extends string = string> extends SpeakerDef<N> {
@@ -7096,6 +7117,9 @@ export function isRegistryModuleFile(name: string): boolean;
 export function isTextAssetPath(assetPath: string): boolean;
 
 // @public
+export function isThenable(value: unknown): value is PromiseLike<unknown>;
+
+// @public
 export function jitteredBackoff(attempt: number, options: JitteredBackoffOptions): number;
 
 // @public
@@ -7346,6 +7370,14 @@ interface SessionSpeech {
     interrupt(): boolean;
     say(text: string, options?: SayOptions): SpeechHandle;
 }
+
+// @internal
+export function settleDelegateReply(sub: SpeakerDef, text: string, judge: () => string | undefined | Promise<string | undefined>): Promise<SettledReply>;
+
+// @internal
+export type SettledReply = Pick<DelegateResult, "accepted" | "complaint"> & {
+    readonly object?: unknown;
+};
 
 // @public @input
 type SignalOptions = {
@@ -7665,9 +7697,14 @@ interface TurnTakingTuning {
 }
 
 // @public @sealed
-interface TypedDelegateResult<T> extends DelegateResult {
-    object: T;
-}
+type TypedDelegateResult<T> = (DelegateResult & {
+    readonly accepted: true;
+    readonly object: T;
+}) | (DelegateResult & {
+    readonly accepted: false;
+    readonly object?: T;
+    readonly complaint: string;
+});
 
 // @public @input
 interface TypedSpeakerDef<T, N extends string = string> extends SpeakerDef<N> {
@@ -9315,9 +9352,14 @@ interface TurnTakingTuning {
 }
 
 // @public @sealed
-interface TypedDelegateResult<T> extends DelegateResult {
-    object: T;
-}
+type TypedDelegateResult<T> = (DelegateResult & {
+    readonly accepted: true;
+    readonly object: T;
+}) | (DelegateResult & {
+    readonly accepted: false;
+    readonly object?: T;
+    readonly complaint: string;
+});
 
 // @public @input
 interface TypedSpeakerDef<T, N extends string = string> extends SpeakerDef<N> {
@@ -10750,7 +10792,7 @@ export type StepClientTranscriptOptions = {
 // @public
 export function stepDelegate<T>(subagent: TypedSpeakerDef<T>, options: DelegateOptions): Promise<TypedDelegateResult<T>>;
 
-// @public (undocumented)
+// @public
 export function stepDelegate(subagent: SpeakerDef, options: DelegateOptions): Promise<DelegateResult>;
 
 // @public
@@ -11170,9 +11212,14 @@ export const TWILIO_ACCOUNT_SID_ENV = "TWILIO_ACCOUNT_SID";
 export const TWILIO_AUTH_TOKEN_ENV = "TWILIO_AUTH_TOKEN";
 
 // @public @sealed
-interface TypedDelegateResult<T> extends DelegateResult {
-    object: T;
-}
+type TypedDelegateResult<T> = (DelegateResult & {
+    readonly accepted: true;
+    readonly object: T;
+}) | (DelegateResult & {
+    readonly accepted: false;
+    readonly object?: T;
+    readonly complaint: string;
+});
 
 // @public @input
 interface TypedSpeakerDef<T, N extends string = string> extends SpeakerDef<N> {
@@ -11725,6 +11772,12 @@ interface AgentSessionContext {
     turn: number;
 }
 
+// @public @input
+interface AgentSessionLifecycle {
+    onSessionEnd?: (ctx: SessionEndContext) => unknown;
+    sessionContext?: (ctx: SessionContextArgs) => Promise<SessionContext | undefined> | SessionContext | undefined;
+}
+
 // @public
 type AgentSystemPrompt = string | ((ctx: AgentSessionContext) => string);
 
@@ -11807,6 +11860,9 @@ type ClientTranscriptTool = {
 type ClientUnreachableReason = "offline" | "busy" | "no-ack" | "disconnected" | (string & {});
 
 // @public
+export function createRecordingSpeech(): RecordingSpeech;
+
+// @public
 export function createRecordingWorkflows(options?: RecordingWorkflowsOptions): RecordingWorkflows;
 
 // @public
@@ -11826,6 +11882,9 @@ export function createStubWorkflows(overrides?: Partial<WorkflowClient>): Workfl
 
 // @public
 export function createToolContext(overrides?: ToolContextOverrides): TestToolContext;
+
+// @public
+export function createTranscriptSession(input: TranscriptSessionInput): ClientTranscriptSession;
 
 // @public
 export function createWorkflowContext(options?: WorkflowContextOptions): WorkflowContextRecorder;
@@ -12095,7 +12154,7 @@ export function fireEvent(agent: {
     readonly name?: string | undefined;
     readonly events?: SessionEventHandlers | undefined;
     readonly dialogs?: readonly AnyDialog[] | undefined;
-}, event: SessionEvent, ctx?: SessionEventContext): Promise<FiredEvent>;
+}, event: SessionEvent, context?: Partial<SessionEventContext>): Promise<FiredEvent>;
 
 // @public @sealed
 type GatedOutput<R> = Promise<DialogToolResult<Exclude<Awaited<R>, ToolFailure>> | ToolFailure>;
@@ -12287,6 +12346,12 @@ export type RecordedStep = {
 };
 
 // @public @sealed
+export interface RecordingSpeech extends SessionSpeech {
+    readonly interrupts: number;
+    readonly said: SaidLine[];
+}
+
+// @public @sealed
 export type RecordingWorkflows = WorkflowClient & {
     readonly starts: RecordedStart[];
     readonly signals: RecordedSignal[];
@@ -12347,6 +12412,18 @@ export function routeOf(routes: FetchRouteTable | readonly FetchRouteHandler[]):
 export function runGuardrail(def: SpeakerDef, text: string, answer?: Partial<DelegateAnswer>): GuardrailVerdict;
 
 // @public
+export function runSessionContext(agent: {
+    readonly name?: string | undefined;
+    readonly sessionContext?: AgentSessionLifecycle["sessionContext"] | undefined;
+}, overrides?: SessionContextOverrides): Promise<SessionContext | undefined>;
+
+// @public
+export function runSessionEnd(agent: {
+    readonly name?: string | undefined;
+    readonly onSessionEnd?: AgentSessionLifecycle["onSessionEnd"] | undefined;
+}, overrides?: SessionEndOverrides): Promise<SessionEndContext>;
+
+// @public
 export type RunSnapshotOverrides<R = unknown> = Partial<WorkflowRunBase> & ({
     status?: undefined;
 } | (WorkflowRunSnapshot<R> extends infer S ? S extends unknown ? Omit<S, keyof WorkflowRunBase> : never : never));
@@ -12402,6 +12479,46 @@ type SessionCall = {
     readonly carrier: string;
     readonly callId?: string;
     readonly parameters: Readonly<Record<string, string>>;
+};
+
+// @public @sealed
+type SessionContext = {
+    instructions?: string | undefined;
+    historySince?: number | undefined;
+    location?: string | undefined;
+    greeting?: string | undefined;
+    refuse?: string | undefined;
+};
+
+// @public @sealed
+interface SessionContextArgs {
+    call?: SessionCall;
+    clientId?: string;
+    env: Readonly<Partial<Record<string, string>>>;
+    sessionId: string;
+    signal: AbortSignal;
+}
+
+// @public @input
+export type SessionContextOverrides = {
+    [K in keyof SessionContextArgs]?: SessionContextArgs[K] | undefined;
+};
+
+// @public @sealed
+interface SessionEndContext {
+    call?: SessionCall;
+    clientId?: string;
+    env: Readonly<Partial<Record<string, string>>>;
+    lastEventIndex: number;
+    sessionId: string;
+    slots: SlotStore;
+    transcript: readonly ClientTranscriptMessage[];
+    workflows: WorkflowClient;
+}
+
+// @public @input
+export type SessionEndOverrides = {
+    [K in keyof SessionEndContext]?: SessionEndContext[K] | undefined;
 };
 
 // @public
@@ -13331,6 +13448,17 @@ type ToolUi = {
     label?: string | undefined;
 };
 
+// @public @input
+export type TranscriptSessionInput = {
+    sessionId: string;
+    messages?: readonly (Omit<ClientTranscriptMessage, "at"> & {
+        at?: number | undefined;
+    })[] | undefined;
+    tools?: readonly ClientTranscriptTool[] | undefined;
+    startedAt?: number | undefined;
+    lastEventIndex?: number | undefined;
+};
+
 // @public
 type TurnDetectionMode = "auto" | "manual" | (string & {});
 
@@ -13345,9 +13473,14 @@ interface TurnTakingTuning {
 }
 
 // @public @sealed
-interface TypedDelegateResult<T> extends DelegateResult {
-    object: T;
-}
+type TypedDelegateResult<T> = (DelegateResult & {
+    readonly accepted: true;
+    readonly object: T;
+}) | (DelegateResult & {
+    readonly accepted: false;
+    readonly object?: T;
+    readonly complaint: string;
+});
 
 // @public @input
 interface TypedSpeakerDef<T, N extends string = string> extends SpeakerDef<N> {
@@ -13756,11 +13889,27 @@ type EventNameOf<E> = (E & {
 type FetchRouteHandler = (request: FetchRouteRequest) => StubStepAnswer | undefined | Promise<StubStepAnswer | undefined>;
 
 // @public @sealed
+type FetchRouteHit = FetchRouteRequest & {
+    readonly outcome: "routed" | "passthrough" | "unmatched" | (string & {});
+    readonly route?: string | undefined;
+    readonly via: "fetch" | "stepFetch" | (string & {});
+    readonly status?: number | undefined;
+};
+
+// @public @sealed
 type FetchRouteRequest = StubStepRequest & {
     readonly host: string;
     readonly pathname: string;
     readonly searchParams: URLSearchParams;
     readonly json: unknown;
+};
+
+// @public @input
+type FetchRoutesOptions = {
+    unmatched?: "throw" | "notFound" | "passthrough" | undefined;
+    passThrough?: RegExp | undefined;
+    stepFetch?: boolean | undefined;
+    globalFetch?: boolean | undefined;
 };
 
 // @public
@@ -13817,6 +13966,9 @@ type InferSchemaOutput<S> = S extends StandardSchemaV1<unknown, infer O> ? O : S
 
 // @public
 export function installStubClientInbox(options?: StubClientInboxOptions): StubClientInbox;
+
+// @public
+export function installStubFetchRoutes(routes: FetchRouteTable | readonly FetchRouteHandler[], options?: FetchRoutesOptions): StubFetchRoutes;
 
 // @public
 export function installStubGateway(replies: string | readonly string[], options?: InstallStubGatewayOptions): StubGatewayCall[];
@@ -14337,6 +14489,14 @@ type StubEmitted = {
 };
 
 // @public @sealed
+type StubFetchRoutes = {
+    readonly hits: FetchRouteHit[];
+    to(filter: string | RegExp): FetchRouteHit[];
+    readonly fetch: typeof globalThis.fetch;
+    restore(): void;
+};
+
+// @public @sealed
 interface StubGatewayCall {
     body: Record<string, unknown>;
     headers: Record<string, string>;
@@ -14623,9 +14783,14 @@ interface TurnTakingTuning {
 }
 
 // @public @sealed
-interface TypedDelegateResult<T> extends DelegateResult {
-    object: T;
-}
+type TypedDelegateResult<T> = (DelegateResult & {
+    readonly accepted: true;
+    readonly object: T;
+}) | (DelegateResult & {
+    readonly accepted: false;
+    readonly object?: T;
+    readonly complaint: string;
+});
 
 // @public @input
 interface TypedSpeakerDef<T, N extends string = string> extends SpeakerDef<N> {
@@ -15270,9 +15435,14 @@ interface TurnTakingTuning {
 }
 
 // @public @sealed
-interface TypedDelegateResult<T> extends DelegateResult {
-    object: T;
-}
+type TypedDelegateResult<T> = (DelegateResult & {
+    readonly accepted: true;
+    readonly object: T;
+}) | (DelegateResult & {
+    readonly accepted: false;
+    readonly object?: T;
+    readonly complaint: string;
+});
 
 // @public @input
 interface TypedSpeakerDef<T, N extends string = string> extends SpeakerDef<N> {
@@ -20136,12 +20306,14 @@ export function registerMetricsSink(sink: MetricsSink): () => void;
 ```ts
 import type { AgentDef } from '@alexkroman1/aai';
 import type { AgentEnv } from '@alexkroman1/aai/host-internal';
+import { createRecordingSpeech } from '@alexkroman1/aai/testing';
 import { createRecordingWorkflows } from '@alexkroman1/aai/testing';
 import { createRouteContext } from '@alexkroman1/aai/testing';
 import { createRunSnapshot } from '@alexkroman1/aai/testing';
 import { createSlotStore } from '@alexkroman1/aai/testing';
 import { createStubWorkflows } from '@alexkroman1/aai/testing';
 import { createToolContext } from '@alexkroman1/aai/testing';
+import { createTranscriptSession } from '@alexkroman1/aai/testing';
 import { createWorkflowContext } from '@alexkroman1/aai/testing';
 import { deployedAgent } from '@alexkroman1/aai/testing';
 import { DeployedConfig } from '@alexkroman1/aai/testing';
@@ -20175,17 +20347,22 @@ import { RecordedSignal } from '@alexkroman1/aai/testing';
 import { RecordedSleep } from '@alexkroman1/aai/testing';
 import { RecordedStart } from '@alexkroman1/aai/testing';
 import { RecordedStep } from '@alexkroman1/aai/testing';
+import { RecordingSpeech } from '@alexkroman1/aai/testing';
 import { RecordingWorkflows } from '@alexkroman1/aai/testing';
 import { RecordingWorkflowsOptions } from '@alexkroman1/aai/testing';
 import { RouteContextOverrides } from '@alexkroman1/aai/testing';
 import { routeHandlerOf } from '@alexkroman1/aai/testing';
 import { routeOf } from '@alexkroman1/aai/testing';
 import { runGuardrail } from '@alexkroman1/aai/testing';
+import { runSessionContext } from '@alexkroman1/aai/testing';
+import { runSessionEnd } from '@alexkroman1/aai/testing';
 import { RunSnapshotOverrides } from '@alexkroman1/aai/testing';
 import { runTool } from '@alexkroman1/aai/testing';
 import { SaidLine } from '@alexkroman1/aai/testing';
 import { schemaInputIssues } from '@alexkroman1/aai/testing';
 import { SentEvent } from '@alexkroman1/aai/testing';
+import { SessionContextOverrides } from '@alexkroman1/aai/testing';
+import { SessionEndOverrides } from '@alexkroman1/aai/testing';
 import type { SessionEvent } from '@alexkroman1/aai';
 import { sessionEvent } from '@alexkroman1/aai/testing';
 import { SessionEventFields } from '@alexkroman1/aai/testing';
@@ -20262,6 +20439,7 @@ import { toolOf } from '@alexkroman1/aai/testing';
 import { ToolRunner } from '@alexkroman1/aai/testing';
 import { toolRunner } from '@alexkroman1/aai/testing';
 import type { ToolSet } from 'ai';
+import { TranscriptSessionInput } from '@alexkroman1/aai/testing';
 import { WORKFLOW_CONTEXT_NOW } from '@alexkroman1/aai/testing';
 import { WorkflowAppLike } from '@alexkroman1/aai/workflow-api';
 import type { WorkflowClient } from '@alexkroman1/aai/workflow-api';
@@ -20276,6 +20454,8 @@ import type { WorkflowRunStatus } from '@alexkroman1/aai/workflow-api';
 // @public
 export function createMemoryJournal(): WorkflowJournal;
 
+export { createRecordingSpeech }
+
 export { createRecordingWorkflows }
 
 export { createRouteContext }
@@ -20287,6 +20467,8 @@ export { createSlotStore }
 export { createStubWorkflows }
 
 export { createToolContext }
+
+export { createTranscriptSession }
 
 export { createWorkflowContext }
 
@@ -20383,6 +20565,8 @@ export { RecordedStart }
 
 export { RecordedStep }
 
+export { RecordingSpeech }
+
 export { RecordingWorkflows }
 
 export { RecordingWorkflowsOptions }
@@ -20399,6 +20583,10 @@ type RunCodeExecutor = (code: string) => Promise<string | {
 }>;
 
 export { runGuardrail }
+
+export { runSessionContext }
+
+export { runSessionEnd }
 
 export { RunSnapshotOverrides }
 
@@ -20448,6 +20636,10 @@ export type ScriptedToolCall = {
 };
 
 export { SentEvent }
+
+export { SessionContextOverrides }
+
+export { SessionEndOverrides }
 
 export { sessionEvent }
 
@@ -20632,6 +20824,8 @@ export { ToolRunner }
 
 export { toolRunner }
 
+export { TranscriptSessionInput }
+
 export { WORKFLOW_CONTEXT_NOW }
 
 export { WorkflowContextOptions }
@@ -20725,6 +20919,7 @@ import type { InferSchemaOutput } from '@alexkroman1/aai';
 import type { InferToolInput } from '@alexkroman1/aai';
 import type { InferToolOutput } from '@alexkroman1/aai';
 import { installStubClientInbox } from '@alexkroman1/aai/testing/vitest';
+import { installStubFetchRoutes } from '@alexkroman1/aai/testing/vitest';
 import { installStubGateway } from '@alexkroman1/aai/testing/vitest';
 import { InstallStubGatewayOptions } from '@alexkroman1/aai/testing/vitest';
 import { installStubReporter } from '@alexkroman1/aai/testing/vitest';
@@ -21189,6 +21384,8 @@ export interface HostAgentOptions {
 }
 
 export { installStubClientInbox }
+
+export { installStubFetchRoutes }
 
 // @public
 export function installStubFfmpeg(script?: StubFfmpegScript): StubFfmpeg;
@@ -21695,6 +21892,7 @@ import { AgentClient } from '@alexkroman1/aai/workflow-api';
 import type { AnyWorkflowDef } from '@alexkroman1/aai/workflow-api';
 import type { ButtonHTMLAttributes } from 'react';
 import { ClientConfigResponse } from '@alexkroman1/aai/protocol';
+import type { ClientEventMap } from '@alexkroman1/aai';
 import { ClientRun } from '@alexkroman1/aai';
 import { ClientRunsResponse } from '@alexkroman1/aai';
 import { ClientRunStatus } from '@alexkroman1/aai';
@@ -21711,6 +21909,7 @@ import { MemoExoticComponent } from 'react';
 import { ReactNode } from 'react';
 import type { SelectHTMLAttributes } from 'react';
 import { SessionErrorCode } from '@alexkroman1/aai/protocol';
+import type { StandardSchemaV1 } from '@alexkroman1/aai';
 import type { StateProjection } from '@alexkroman1/aai';
 import type { TextareaHTMLAttributes } from 'react';
 import type { UploadParallelOption } from '@alexkroman1/aai/workflow-api';
@@ -22468,6 +22667,9 @@ export interface ToolCallRowProps {
 export type ToolCallRowVariant = "default" | "compact";
 
 // @public
+export type UndeclaredEvent<E extends string> = E extends keyof ClientEventMap ? never : E;
+
+// @public
 export function UploadProgressBar(input: {
     upload?: UploadStatus | undefined;
     onPause?: (() => void) | undefined;
@@ -22603,7 +22805,13 @@ export type UseDownloadUrlResult = {
 };
 
 // @public
-export function useEvent<T = unknown>(event: string, callback: (data: T) => void): void;
+export function useEvent<K extends keyof ClientEventMap>(event: K, callback: (data: ClientEventMap[K]) => void): void;
+
+// @public
+export function useEvent<Output>(event: string, schema: StandardSchemaV1<unknown, Output>, callback: (data: Output) => void): void;
+
+// @public
+export function useEvent<T = unknown, E extends string = string>(event: UndeclaredEvent<E>, callback: (data: T) => void): void;
 
 // @public
 export function useFlash<T>(ms?: number): UseFlashResult<T>;
@@ -23267,4 +23475,149 @@ type UserTurnControls = {
 
 // @public
 export const VOICE_CAPTURE_CONSTRAINTS: MediaTrackConstraints;
+```
+
+## `@alexkroman1/aai-ui/testing`
+
+```ts
+import type { DefaultToolResult } from '@alexkroman1/aai';
+import { ReactElement } from 'react';
+import { ReactNode } from 'react';
+import type { SessionErrorCode } from '@alexkroman1/aai/protocol';
+
+// @public @sealed
+type AgentCustomEvent = {
+    readonly id: number;
+    readonly event: string;
+    readonly data: unknown;
+};
+
+// @public
+type AgentState = "disconnected" | "connecting" | "ready" | "listening" | "thinking" | "speaking" | "error" | (string & {});
+
+// @public
+type AgentStateFrame = Readonly<Record<string, unknown>>;
+
+// @public @sealed
+type BrowserSession = {
+    readonly [browserSessionBrand]: true;
+    getSnapshot(): SessionSnapshot;
+    subscribe(callback: () => void): () => void;
+    connect(options?: {
+        signal?: AbortSignal;
+    }): void;
+    cancel(): void;
+    readonly userTurn: UserTurnControls;
+    readonly identity: SessionIdentity;
+    sendText(text: string, options?: SendTextOptions): void;
+    sendToolResult(toolCallId: string, outcome: ToolCallOutcome): void;
+    setMicMuted(muted: boolean): void;
+    resetState(): void;
+    reset(): void;
+    disconnect(): void;
+    start(): void;
+    toggle(): void;
+    end(): void;
+    restart(): void;
+    resume(sessionId: string): void;
+    [Symbol.dispose](): void;
+};
+
+// @public
+const browserSessionBrand: unique symbol;
+
+// @public @sealed
+type ChatMessage = {
+    id: number;
+    role: "user" | "assistant" | (string & {});
+    content: string;
+};
+
+// @public
+export function createTestSession(options?: TestSessionOptions): TestSession;
+
+// @public @input
+type SendTextOptions = {
+    connect?: boolean | undefined;
+};
+
+// @public @sealed
+type SessionError = {
+    readonly code: SessionErrorCode;
+    readonly message: string;
+    readonly fatal: boolean;
+};
+
+// @public @sealed
+type SessionIdentity = {
+    readonly platformUrl: string;
+    clientId(): string | undefined;
+    holderId(): string;
+    sessionId(): string | undefined;
+    ticket(): string | undefined | Promise<string | undefined>;
+};
+
+// @public @sealed
+type SessionSnapshot = {
+    readonly state: AgentState;
+    readonly recording: boolean;
+    readonly micMuted: boolean;
+    readonly apiUrl: string;
+    readonly contentVersion: number;
+    readonly messages: ChatMessage[];
+    readonly toolCalls: ToolCallInfo[];
+    readonly customEvents: AgentCustomEvent[];
+    readonly agentState: AgentStateFrame | null;
+    readonly userTranscript: string | null;
+    readonly agentTranscript: string | null;
+    readonly error: SessionError | null;
+    readonly started: boolean;
+    readonly running: boolean;
+};
+
+// @public @sealed
+export type TestSession = BrowserSession & {
+    update(patch: Partial<SessionSnapshot>): void;
+    readonly calls: readonly TestSessionCall[];
+    readonly wrapper: (props: {
+        children?: ReactNode;
+    }) => ReactElement;
+};
+
+// @public @sealed
+export type TestSessionCall = {
+    readonly method: string;
+    readonly args: readonly unknown[];
+};
+
+// @public @input
+export type TestSessionOptions = {
+    snapshot?: Partial<SessionSnapshot> | undefined;
+    identity?: Partial<SessionIdentity> | undefined;
+};
+
+// @public @sealed
+type ToolCallInfo = {
+    callId: string;
+    name: string;
+    args: Record<string, DefaultToolResult>;
+    status: "pending" | "done" | (string & {});
+    result?: string | undefined;
+    seq: number;
+    afterMessageId: number;
+};
+
+// @public
+type ToolCallOutcome = {
+    result: unknown;
+} | {
+    error: string;
+};
+
+// @public @sealed
+type UserTurnControls = {
+    start(): void;
+    commit(): void;
+    clear(): void;
+};
 ```

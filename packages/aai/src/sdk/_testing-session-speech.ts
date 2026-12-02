@@ -28,21 +28,49 @@ export interface SaidLine {
 }
 
 /**
- * A `SessionSpeech` that records every `say` into `said`, and counts
- * `interrupt()` calls. Every line settles `"played"`: there is no call to cut
- * it, so a handler awaiting `done` runs on to the end, as it would when a
- * caller heard the whole line.
+ * A {@link SessionSpeech} that records what was said — what
+ * {@link createRecordingSpeech} returns.
  *
- * @internal
+ * @sealed
+ * @public
  */
-export function recordingSpeech(): {
-  speech: SessionSpeech;
-  said: SaidLine[];
-  interrupts: () => number;
-} {
+export interface RecordingSpeech extends SessionSpeech {
+  /** Every `say`, oldest first. */
+  readonly said: SaidLine[];
+  /** How many times `interrupt()` was called. */
+  readonly interrupts: number;
+}
+
+/**
+ * A live session's `speech` handle for a spec: records every `say` into
+ * `said` and counts `interrupt()`. Every line settles `"played"`.
+ *
+ * The same recorder behind `createToolContext()`'s `ctx.said`, for the
+ * contexts that take a `SessionSpeech` without being a tool's: a route's
+ * `ctx.speech(sessionId)` (`createRouteContext({ speech })`) and an `events`
+ * handler's `ctx.speech`. `SessionSpeech` has two methods and its `say`
+ * answers a two-member handle, so an object literal standing in for one is
+ * either incomplete (and cast) or a second copy of this.
+ *
+ * @example
+ * ```ts
+ * import { createRecordingSpeech, createRouteContext } from "@alexkroman1/aai/testing";
+ *
+ * const speech = createRecordingSpeech();
+ * const ctx = createRouteContext({ speech: (id) => (id === "s-1" ? speech : undefined) });
+ * ctx.speech("s-1")?.say("Your table is ready.");
+ * speech.said.map((line) => line.text); // ["Your table is ready."]
+ * ```
+ *
+ * @public
+ */
+export function createRecordingSpeech(): RecordingSpeech {
   const said: SaidLine[] = [];
   let interrupts = 0;
-  const speech: SessionSpeech = {
+  return {
+    // Every line settles `"played"`: there is no call to cut it, so a handler
+    // awaiting `done` runs on to the end, as it would when a caller heard the
+    // whole line.
     say(text: string, options?: SayOptions): SpeechHandle {
       said.push({
         text,
@@ -56,6 +84,9 @@ export function recordingSpeech(): {
       interrupts += 1;
       return true;
     },
+    said,
+    get interrupts() {
+      return interrupts;
+    },
   };
-  return { speech, said, interrupts: () => interrupts };
 }

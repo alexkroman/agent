@@ -474,9 +474,14 @@ interface TurnTakingTuning {
 }
 
 // @public @sealed
-interface TypedDelegateResult<T> extends DelegateResult {
-    object: T;
-}
+type TypedDelegateResult<T> = (DelegateResult & {
+    readonly accepted: true;
+    readonly object: T;
+}) | (DelegateResult & {
+    readonly accepted: false;
+    readonly object?: T;
+    readonly complaint: string;
+});
 
 // @public @input
 interface TypedSpeakerDef<T, N extends string = string> extends SpeakerDef<N> {

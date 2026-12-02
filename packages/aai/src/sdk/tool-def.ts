@@ -110,6 +110,29 @@ export type ToolEffect = "read" | "write" | "handoff";
  * });
  * ```
  *
+ * @example Wrapping every tool's `execute` (logging, recording results)
+ * Let `execute`'s parameters be inferred from the `ToolDef` it replaces and
+ * forward them untouched: annotating them `unknown` is what makes the inner
+ * call need a cast, and the result then a second one back to `ToolDef`.
+ * ```ts
+ * import type { ToolDef } from "@alexkroman1/aai";
+ *
+ * function recording(tools: Record<string, ToolDef>, seen: unknown[]): Record<string, ToolDef> {
+ *   const out: Record<string, ToolDef> = {};
+ *   for (const [name, def] of Object.entries(tools)) {
+ *     out[name] = {
+ *       ...def,
+ *       async execute(args, ctx) {
+ *         const result: unknown = await def.execute(args, ctx);
+ *         seen.push(result);
+ *         return result;
+ *       },
+ *     };
+ *   }
+ *   return out;
+ * }
+ * ```
+ *
  * @input
  * @public
  */

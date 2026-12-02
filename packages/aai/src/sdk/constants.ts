@@ -2,9 +2,18 @@
 
 import type { BuiltinTool } from "./types.ts";
 
-/** @internal */
-export const DEFAULT_STT_SAMPLE_RATE = 16_000;
-/** @internal */
+/**
+ * Default rate (PCM16, Hz) for audio the user speaks. Equal to
+ * {@link DEFAULT_TTS_SAMPLE_RATE} on purpose: 24 kHz is the only rate
+ * AssemblyAI's Voice Agent API accepts in either direction
+ * (`ASSEMBLYAI_S2S_SAMPLE_RATE`), it is a native output rate of every TTS
+ * provider, and every STT provider accepts it. One rate both ways means the
+ * default config is already right for S2S instead of being re-pinned.
+ *
+ * @internal
+ */
+export const DEFAULT_STT_SAMPLE_RATE = 24_000;
+/** Default rate (PCM16, Hz) for audio the agent speaks. @internal */
 export const DEFAULT_TTS_SAMPLE_RATE = 24_000;
 
 /** Wall-clock budget (ms) for one tool `execute` call before it is aborted. */

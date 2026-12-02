@@ -15,14 +15,23 @@ import { stepDelegate } from "./step-delegate.ts";
 
 const Verdict = z.object({ met: z.boolean(), say: z.string() });
 
-test("a schema'd speaker answers with `object` typed as the schema's output", () => {
+test("a schema'd speaker answers a TypedDelegateResult of the schema's output", () => {
   const checker = speaker({ name: "checker", systemPrompt: "Check it.", schema: Verdict });
   const result = stepDelegate(checker, { task: "x" });
   expectTypeOf(result).resolves.toEqualTypeOf<TypedDelegateResult<z.output<typeof Verdict>>>();
-  expectTypeOf(result).resolves.toHaveProperty("object").toEqualTypeOf<{
-    met: boolean;
-    say: string;
-  }>();
+});
+
+test("`object` is guaranteed only behind `accepted`", () => {
+  type V = z.output<typeof Verdict>;
+  type R = TypedDelegateResult<V>;
+  // An ACCEPTED run parsed and passed: the value is there.
+  expectTypeOf<Extract<R, { accepted: true }>["object"]>().toEqualTypeOf<V>();
+  // An unaccepted run may have given up on the SHAPE, so the read is optional —
+  // and it always carries the reason.
+  expectTypeOf<Extract<R, { accepted: false }>["object"]>().toEqualTypeOf<V | undefined>();
+  expectTypeOf<Extract<R, { accepted: false }>["complaint"]>().toEqualTypeOf<string>();
+  // An unguarded read is NOT a `V` — the hole a plain `object: T` left.
+  expectTypeOf<R["object"]>().toEqualTypeOf<V | undefined>();
 });
 
 test("a plain speaker answers with no `object`", () => {

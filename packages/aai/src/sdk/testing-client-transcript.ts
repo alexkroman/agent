@@ -13,6 +13,9 @@
 import { recordingSlot } from "./_testing-slot.ts";
 import {
   type ClientTranscript,
+  type ClientTranscriptMessage,
+  type ClientTranscriptSession,
+  type ClientTranscriptTool,
   publishClientTranscriptReader,
   type StepClientTranscriptOptions,
 } from "./step-client-transcript.ts";
@@ -56,4 +59,82 @@ export function stubClientTranscript(
     (clientId, options): StubClientTranscriptCall => ({ clientId, options }),
     (call) => Promise.resolve(typeof answer === "function" ? answer(call) : answer),
   );
+}
+
+/** The instant a session with no timed line starts at, so a fixture replays. */
+const DEFAULT_STARTED_AT = Date.UTC(2026, 0, 1);
+
+/**
+ * What {@link createTranscriptSession} takes: the session's id, and whatever
+ * else the spec cares about.
+ *
+ * @input
+ * @public
+ */
+export type TranscriptSessionInput = {
+  /** The session's id — what a reader finds it by. */
+  sessionId: string;
+  /**
+   * Its lines, oldest first. A line without `at` is placed one second after
+   * the one before it, the first at `startedAt`.
+   */
+  messages?:
+    | readonly (Omit<ClientTranscriptMessage, "at"> & { at?: number | undefined })[]
+    | undefined;
+  /** Its settled tool calls. Defaults to none. */
+  tools?: readonly ClientTranscriptTool[] | undefined;
+  /** Epoch ms. Defaults to the first line's `at`, else 2026-01-01T00:00:00Z. */
+  startedAt?: number | undefined;
+  /**
+   * The cursor a reader resumes from. Defaults to one event per line and per
+   * tool call, less one (`-1` for an empty session) — a LOWER bound of what a
+   * real log holds, so pass it explicitly where a spec reads it back as a
+   * cursor (`afterEventIndex`, a `${sessionId}:${lastEventIndex}` key).
+   */
+  lastEventIndex?: number | undefined;
+};
+
+/**
+ * One {@link ClientTranscriptSession}, for a `stubClientTranscript` answer or a
+ * route context's `clientTranscript`, with the bookkeeping fields filled in.
+ *
+ * A hand-built session restates `lastEventIndex` and `tools` on every fixture,
+ * and the index is the one each spec guesses differently.
+ *
+ * @example
+ * ```ts
+ * import { createTranscriptSession, stubClientTranscript } from "@alexkroman1/aai/testing";
+ *
+ * const transcript = stubClientTranscript({
+ *   sessions: [
+ *     createTranscriptSession({
+ *       sessionId: "s1",
+ *       messages: [
+ *         { role: "user", text: "Remind me to call Sam." },
+ *         { role: "assistant", text: "Done — at 5." },
+ *       ],
+ *     }),
+ *   ],
+ * });
+ * transcript.restore();
+ * ```
+ *
+ * @public
+ */
+export function createTranscriptSession(input: TranscriptSessionInput): ClientTranscriptSession {
+  const lines = input.messages ?? [];
+  const startedAt = input.startedAt ?? lines[0]?.at ?? DEFAULT_STARTED_AT;
+  let last = startedAt - 1000;
+  const messages = lines.map((line) => {
+    last = line.at ?? last + 1000;
+    return { role: line.role, text: line.text, at: last };
+  });
+  const tools = [...(input.tools ?? [])];
+  return {
+    sessionId: input.sessionId,
+    startedAt,
+    lastEventIndex: input.lastEventIndex ?? messages.length + tools.length - 1,
+    messages,
+    tools,
+  };
 }

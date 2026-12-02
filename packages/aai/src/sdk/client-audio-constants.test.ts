@@ -27,7 +27,7 @@ describe("client audio budgets", () => {
     expect(PLAYBACK_BUFFER_SECONDS * 1000).toBeLessThanOrEqual(MAX_PLAYBACK_BUFFERED_MS);
   });
 
-  test("the mic backpressure threshold is about two seconds of 16 kHz PCM16", () => {
+  test("the mic backpressure threshold is about two seconds of PCM16 at the default STT rate", () => {
     const seconds = MIC_SEND_MAX_BUFFERED_BYTES / (DEFAULT_STT_SAMPLE_RATE * 2);
     expect(seconds).toBeGreaterThan(1.5);
     expect(seconds).toBeLessThan(2.5);

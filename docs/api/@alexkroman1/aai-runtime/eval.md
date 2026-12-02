@@ -242,7 +242,7 @@ describeEval(agentDef, (test) => { … }, { runCode: createVmRunCode() });
 #### Call Signature
 
 ```ts
-function customEventsIn<K extends never>(events: readonly SessionEvent[], name: K): readonly {
+function customEventsIn<K extends "hooks-test-d.order">(events: readonly SessionEvent[], name: K): readonly {
   data: ClientEventMap[K];
   event: K;
 }[];
@@ -262,7 +262,7 @@ off it with no cast. A name nobody declared still answers `unknown`.
 
 ###### K
 
-`K` *extends* `never`
+`K` *extends* `"hooks-test-d.order"`
 
 ##### Parameters
 

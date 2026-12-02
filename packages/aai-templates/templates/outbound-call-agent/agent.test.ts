@@ -21,7 +21,6 @@ import {
   type RouteRequest,
   readCallBrief,
   type SessionCall,
-  type SessionEndContext,
   sessionCall,
   signCallBrief,
 } from "@alexkroman1/aai";
@@ -32,7 +31,11 @@ import {
   createToolContext,
   endSessionCalls,
   type RunWorkflowOptions,
+  runSessionContext,
+  runSessionEnd,
   runWorkflow,
+  type SessionContextOverrides,
+  type SessionEndOverrides,
   stubGatewayRoute,
   stubPlaceCall,
   type TestToolContext,
@@ -102,24 +105,18 @@ async function placedCall(id: string, prompt = PROMPT, secret = SECRET): Promise
 }
 
 /**
- * What `onSessionEnd` is handed when the session `ctx` was on ends: the
- * session's own id and slots (so a fact a tool wrote during the call is
- * readable), the stubbed workflow client, and the lines said. Built over a
- * tool context rather than as a literal, so the next field the runtime adds to
- * `SessionEndContext` lands here once.
+ * Run `onSessionEnd` as the session `ctx` was on ends: the session's own id and
+ * slots (so a fact a tool wrote during the call is readable), the agent's
+ * secret, and whatever the case adds. `runSessionEnd` fills the rest and fails
+ * if the agent stops declaring the hook.
  */
-function sessionEnd(
-  ctx: TestToolContext,
-  over: Partial<SessionEndContext> & Pick<SessionEndContext, "workflows">,
-): SessionEndContext {
-  return {
+function endSession(ctx: TestToolContext, over: SessionEndOverrides) {
+  return runSessionEnd(agentDef, {
     sessionId: ctx.sessionId,
     env: { CALLS_API_KEY: SECRET },
     slots: ctx.slots,
-    transcript: [],
-    lastEventIndex: -1,
     ...over,
-  };
+  });
 }
 
 describeAgent(agentDef, (run) => {
@@ -263,23 +260,21 @@ describeAgent(agentDef, (run) => {
 
   describe("the call brief", () => {
     test("sessionContext refuses an unsigned stream and briefs a signed one", async () => {
-      const sessionContext = agentDef.sessionContext;
-      if (sessionContext === undefined) throw new Error("the agent declares a sessionContext");
-      const args = { env: { CALLS_API_KEY: SECRET }, signal: new AbortController().signal };
+      const sessionContext = (over: SessionContextOverrides) =>
+        runSessionContext(agentDef, { env: { CALLS_API_KEY: SECRET }, ...over });
 
-      expect(await sessionContext({ ...args, sessionId: "s_web" })).toMatchObject({
+      expect(await sessionContext({ sessionId: "s_web" })).toMatchObject({
         refuse: expect.any(String),
       });
       expect(
         await sessionContext({
-          ...args,
           sessionId: "s_stranger",
           call: await placedCall("call_1", PROMPT, "another-key"),
         }),
       ).toMatchObject({ refuse: expect.any(String) });
 
       expect(
-        await sessionContext({ ...args, sessionId: "s_signed", call: await placedCall("call_1") }),
+        await sessionContext({ sessionId: "s_signed", call: await placedCall("call_1") }),
       ).toMatchObject({ greeting: "", instructions: expect.stringContaining(PROMPT) });
     });
   });
@@ -337,17 +332,14 @@ describeAgent(agentDef, (run) => {
       const workflows = installStubWorkflows({ agent: agentDef });
       const ctx = createToolContext({ sessionId: "s_1" });
 
-      await agentDef.onSessionEnd?.(
-        sessionEnd(ctx, {
-          call: await placedCall("call_42"),
-          workflows,
-          transcript: [
-            { role: "user", text: "Hello?", at: 1000 },
-            { role: "assistant", text: "Hi, is this Maria?", at: 75_000 },
-          ],
-          lastEventIndex: 1,
-        }),
-      );
+      await endSession(ctx, {
+        call: await placedCall("call_42"),
+        workflows,
+        transcript: [
+          { role: "user", text: "Hello?", at: 1000 },
+          { role: "assistant", text: "Hi, is this Maria?", at: 75_000 },
+        ],
+      });
 
       // `signalRun` holds the payload for the run by default, so a call shorter
       // than one ring poll still reaches a run not yet parked on it.
@@ -366,14 +358,11 @@ describeAgent(agentDef, (run) => {
       const ctx = createToolContext({ sessionId: "s_vm" });
       await run(endCall, { voicemail: true }, ctx);
 
-      await agentDef.onSessionEnd?.(
-        sessionEnd(ctx, {
-          call: await placedCall("call_43"),
-          workflows,
-          transcript: [{ role: "assistant", text: "Hi Maria, please call us back.", at: 1000 }],
-          lastEventIndex: 0,
-        }),
-      );
+      await endSession(ctx, {
+        call: await placedCall("call_43"),
+        workflows,
+        transcript: [{ role: "assistant", text: "Hi Maria, please call us back.", at: 1000 }],
+      });
 
       expect(workflows.signalRun).toHaveBeenCalledWith(
         call,
@@ -385,9 +374,7 @@ describeAgent(agentDef, (run) => {
 
     test("a session that was never a placed call hands nothing over", async () => {
       const workflows = installStubWorkflows({ agent: agentDef });
-      await agentDef.onSessionEnd?.(
-        sessionEnd(createToolContext({ sessionId: "s_none" }), { workflows }),
-      );
+      await endSession(createToolContext({ sessionId: "s_none" }), { workflows });
       expect(workflows.signalRun).not.toHaveBeenCalled();
     });
   });

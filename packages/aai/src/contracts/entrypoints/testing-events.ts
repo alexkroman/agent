@@ -5,7 +5,9 @@
  * Session EVENTS as a spec builds and fires them: `sessionEvent(type, fields,
  * meta)` mints one envelope with the fixed instant and ids a fixture needs, and
  * `fireEvent(agentDef, event, ctx)` runs the handlers the agent declares for it,
- * answering what they did.
+ * answering what they did. The session's two bracketing hooks are run the same
+ * way: `runSessionContext(agentDef, overrides)` and
+ * `runSessionEnd(agentDef, overrides)`.
  *
  * Its own member of the `testing` family rather than part of `testing` for the
  * reason the others were split off: `testing` is at its export budget, and an
@@ -26,6 +28,10 @@ export {
   type FiredEvent,
   fireEvent,
   isEvent,
+  runSessionContext,
+  runSessionEnd,
+  type SessionContextOverrides,
+  type SessionEndOverrides,
   type SessionEventFields,
   type SessionEventRest,
   sessionEvent,

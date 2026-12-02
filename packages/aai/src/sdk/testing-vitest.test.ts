@@ -13,6 +13,7 @@ import { deployedAgent } from "./testing-discovery.ts";
 import {
   describeAgent,
   installStubClientInbox,
+  installStubFetchRoutes,
   installStubGateway,
   installStubReporter,
   installStubSpeech,
@@ -382,5 +383,21 @@ describeAgent(agent({ name: "Mute" }), (run) => {
     // naming it sends the author looking for a call they never wrote.
     await expect(run(addItem)).rejects.toThrow(/^describeAgent\(agent, …\) was handed/);
     await expect(run(addItem)).rejects.not.toThrow(/toolRunner\(/);
+  });
+});
+
+describe("installStubFetchRoutes", () => {
+  const before = globalThis.fetch;
+
+  test("routes the global fetch and logs each hit", async () => {
+    const net = installStubFetchRoutes({ "GET supabase.test": { body: [{ id: 1 }] } });
+    const res = await fetch("https://supabase.test/rest/v1/profile");
+    await expect(res.json()).resolves.toEqual([{ id: 1 }]);
+    expect(net.to("GET supabase.test")).toHaveLength(1);
+    expect(globalThis.fetch).not.toBe(before);
+  });
+
+  test("the previous test's stub was restored when it finished", () => {
+    expect(globalThis.fetch).toBe(before);
   });
 });

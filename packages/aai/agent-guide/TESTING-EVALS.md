@@ -43,7 +43,20 @@ pass.
 **A spec that needs the agent as DEPLOYED imports one module:**
 
 ```ts
-import agentDef from "virtual:aai/agent";
+import {
+  createRecordingSpeech,
+  createRouteContext,
+  createTranscriptSession,
+} from "@alexkroman1/aai-runtime/testing";
+
+const speech = createRecordingSpeech();
+export const ctx = createRouteContext({
+  clientTranscript: async (clientId) => ({
+    sessions: clientId === "u_me" ? [createTranscriptSession({ sessionId: "s1" })] : [],
+  }),
+  speech: (sessionId) => (sessionId === "s1" ? speech : undefined),
+});
+// Call a route handler with `ctx`; what it said is `speech.said`.
 ```
 
 That is `agent.ts` with its `tools/` directory discovered and its
@@ -148,7 +161,64 @@ transcribes installs them all at once:
 `installStubWorld({ model, pages, transcribe, speech, uploads })` (with
 `uploads: { files, writable }`) composes the seams in the one order that works
 and hands back every fake's call log (`world.model`, `world.provider`,
-`world.reported`, …).
+`world.reported`, …). Plain HTTP is `installStubFetchRoutes(table)`, restored
+when the test finishes — never `stubFetchRoutes` with a trailing `restore()`,
+which leaks into every later test once an assertion fails first.
+
+**Never cast a context.** Every context a spec needs has a builder that fills
+what the spec does not care about, so a partial object cast to the whole
+(`{ … } as never`) is always avoidable:
+
+- `fireEvent(agentDef, event, { sessionId, env })` completes a PARTIAL context;
+  pass a `createToolContext()` instead when you read back what the handler wrote
+  or said.
+- `runSessionContext(agentDef, { clientId, env })` and
+  `runSessionEnd(agentDef, { sessionId, workflows, transcript })` run the two
+  lifecycle hooks. Each FAILS if the agent stops declaring the hook, where
+  `agentDef.onSessionEnd?.(…)` would pass against nothing.
+- `createTranscriptSession({ sessionId, messages })` builds one session for a
+  `stubClientTranscript` answer or a route's `clientTranscript`;
+  `createRecordingSpeech()` is a route's `speech` handle and records `said`.
+
+```ts
+import agentDef from "virtual:aai/agent";
+import {
+  createRecordingSpeech,
+  createRouteContext,
+  createTranscriptSession,
+} from "@alexkroman1/aai-runtime/testing";
+
+const speech = createRecordingSpeech();
+const ctx = createRouteContext({
+  clientTranscript: async (clientId) => ({
+    sessions: clientId === "u_me" ? [createTranscriptSession({ sessionId: "s1" })] : [],
+  }),
+  speech: (sessionId) => (sessionId === "s1" ? speech : undefined),
+});
+// …call a route with ctx, then read speech.said
+void agentDef;
+void ctx;
+```
+
+### `client.tsx` specs
+
+A page under test reads its session through the hooks, and a real session needs
+a microphone and the agent's socket. `createTestSession()` from
+`@alexkroman1/aai-ui/testing` is one with neither, rendered under its own
+`wrapper` so the REAL hooks run over it — do not `vi.mock` the hooks. Move it
+with `session.update({ state: "listening" })` (a custom event is
+`update({ customEvents: [{ id, event, data }] })`), and read what the page
+called from `session.calls`.
+
+```ts
+import { createTestSession } from "@alexkroman1/aai-ui/testing";
+
+const session = createTestSession({ snapshot: { state: "listening" } });
+// In a spec: render(<Page />, { wrapper: session.wrapper }), then act on the page.
+session.start();
+session.update({ customEvents: [{ id: 1, event: "order", data: { total: "$14.99" } }] });
+console.log(session.getSnapshot().started, session.calls); // true [{ method: "start", args: [] }]
+```
 
 ## Evals: `agent.eval.test.ts`
 

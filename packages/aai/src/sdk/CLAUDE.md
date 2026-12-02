@@ -127,6 +127,9 @@ detail; the rules:
   `generate`/`delegate` take a SCRIPT or a function; a FUNCTION is always the
   seam itself. `ctx.model`/`ctx.desk` are always present (empty `calls` when
   unwired).
+- **Never cast a partial context:** `createRecordingSpeech`,
+  `createTranscriptSession`, a partial `fireEvent` ctx, and
+  `runSessionContext`/`runSessionEnd` (which refuse an agent without the hook).
 - **`createSlotStore()`** is the store `createToolContext` defaults to, named so
   one session's state can be shared by two contexts. A store's
   `write(key, value, { durable })` defaults to durable.

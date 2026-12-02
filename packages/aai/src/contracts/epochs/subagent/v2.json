@@ -1,0 +1,22 @@
+{
+  "kind": "aai-authoring-capability-contract",
+  "capability": "subagent",
+  "epoch": 2,
+  "rule": 3,
+  "sha256": "2a12251f7ea89b1528aa2e6abbd1831a992ddeb237ebc869ec8160cf6d567b32",
+  "exports": [
+    "DEFAULT_GUARDRAIL_MAX_REVISIONS",
+    "DelegateAnswer",
+    "DelegateFn",
+    "DelegateOptions",
+    "DelegateResult",
+    "DelegateToolCall",
+    "GuardrailVerdict",
+    "SpeakerDef",
+    "SpeakerGuardrail",
+    "TypedDelegateResult",
+    "TypedSpeakerDef",
+    "speaker"
+  ],
+  "rollup": "30f7b4a58cf33c9bdeff8d87887d5c23bd8e0cd01451b35dc24aceeb8ebc6db9"
+}

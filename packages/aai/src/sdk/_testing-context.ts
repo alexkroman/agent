@@ -13,7 +13,7 @@
  */
 
 import { recordSessionIdentity } from "./_session-identity-store.ts";
-import { recordingSpeech, type SaidLine } from "./_testing-session-speech.ts";
+import { createRecordingSpeech, type SaidLine } from "./_testing-session-speech.ts";
 import { clientEventDropMessage, decideClientEvent } from "./client-event.ts";
 import { TOOL_EXECUTION_TIMEOUT_MS } from "./constants.ts";
 import { omitUndefined } from "./omit-undefined.ts";
@@ -312,6 +312,18 @@ const TEST_RANDOM_SEED = 20_260_101;
 let sessionCounter = 0;
 
 /**
+ * The next of those ids — for a fake that needs a session id but not a whole
+ * tool context (`runSessionContext`, `runSessionEnd`), which would register
+ * the session with the end-session and DTMF recorders as a side effect.
+ *
+ * @internal
+ */
+export function nextTestSessionId(): string {
+  sessionCounter += 1;
+  return `test-session-${sessionCounter}`;
+}
+
+/**
  * `ctx.generate` for a spec that named neither a function, a script nor a fake.
  *
  * It says which override to pass, which is the one thing a route-less fake
@@ -466,7 +478,7 @@ const NO_ROUTES = { routes: {} } as const;
  */
 export function createToolContext(overrides: ToolContextOverrides = {}): TestToolContext {
   const sent: SentEvent[] = [];
-  sessionCounter += 1;
+  const defaultSessionId = nextTestSessionId();
   // The two model seams come OUT of the spread below, because each may arrive as
   // a SCRIPT rather than as a function and a script must never land on the
   // context — see their docs on `ToolContextOverrides`. Everything else still
@@ -489,9 +501,9 @@ export function createToolContext(overrides: ToolContextOverrides = {}): TestToo
   // spelling of that (guard-invariants rule 2), and taking a whole overrides
   // object through it is what lets every field accept `undefined` in the first
   // place.
-  const speech = recordingSpeech();
+  const speech = createRecordingSpeech();
   const ctx: TestToolContext = {
-    sessionId: `test-session-${sessionCounter}`,
+    sessionId: defaultSessionId,
     env: {},
     // A real slot store, empty, and NOT a stub: it applies the same
     // storability check and the same freeze the deployed one does, so a
@@ -554,10 +566,10 @@ export function createToolContext(overrides: ToolContextOverrides = {}): TestToo
       sent.push({ event, data });
     },
     sent,
-    speech: speech.speech,
+    speech,
     said: speech.said,
     get interrupts() {
-      return speech.interrupts();
+      return speech.interrupts;
     },
     model: modelFake,
     desk: deskFake,

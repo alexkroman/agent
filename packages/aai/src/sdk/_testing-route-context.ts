@@ -36,6 +36,11 @@ export type RouteContextOverrides = {
  * that finds no live session, and a `signal` that never aborts. Override any of
  * them — most specs pass `env` and a `workflows` fake of their own.
  *
+ * The two fields whose values are themselves shaped have builders: a
+ * `speech` answers `createRecordingSpeech()`, and a `clientTranscript`
+ * session is `createTranscriptSession({ sessionId, messages })` — so no
+ * override needs a partial object cast to the whole.
+ *
  * A hand-built literal has to restate every field, and it is the field the
  * runtime gained LAST that it leaves out: five shipped specs each carried one,
  * and `sessionTranscript` was missing from all five.
