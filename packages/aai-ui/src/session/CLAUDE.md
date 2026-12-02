@@ -102,6 +102,10 @@ AudioContext stops — possibly after the turn or session is over. Two guards:
   writes `"listening"` over `"disconnected"`/`"error"`.
 - **The worklet's `stop` echoes its turn id** and `audio/voice-io.ts` settles
   only the matching wait (details in `../worklets/CLAUDE.md`).
+- **Only the drain ends `speaking`.** The server sends `audio.completed` and
+  `reply.completed` together, ahead of playback, so `reply.completed` sends
+  `REPLY_DONE`, which `speaking` declines; a REJECTED drain still listens, or
+  the orb would stay stuck in `speaking` (`drain.test.ts`).
 
 The server side paces audio at a bounded lead
 (`aai-runtime/session/audio-pacer.ts`): `CLIENT_AUDIO_LEAD_MS` **must stay above

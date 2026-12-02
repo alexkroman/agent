@@ -181,6 +181,46 @@ describe("late playback drain vs teardown", () => {
     expect(core.getSnapshot().state).toBe("listening");
   });
 
+  it("reply.completed does not end `speaking` while the reply's audio is still playing", async () => {
+    // The server sends `audio.completed` and `reply.completed` back to back
+    // (`aai-runtime/session/reply-done.ts`), both well ahead of the browser's
+    // playback queue. The orb has to follow the VOICE, so only the drain moves it.
+    const core = createBrowserSession({ platformUrl: "https://host/agent/", WebSocket: WS });
+    core.start();
+    socket?.simulateOpen();
+    socket?.simulateMessage(makeConfig());
+    await advance();
+    socket?.simulateMessage(
+      JSON.stringify({ type: "agentTranscript.committed", text: "Hello there" }),
+    );
+    socket?.simulateMessage(new Uint8Array([1, 2, 3, 4]));
+    socket?.simulateMessage(JSON.stringify({ type: "audio.completed" }));
+    socket?.simulateMessage(JSON.stringify({ type: "reply.completed" }));
+    await advance();
+
+    expect(core.getSnapshot().state).toBe("speaking");
+    // The transcript still commits on the frame: only the STATE waits.
+    expect(core.getSnapshot().messages.at(-1)?.content).toBe("Hello there");
+
+    const play = findWorkletNode(audio.workletNodes(), "playback-processor");
+    play.port.simulateMessage({ event: "stop", reason: "done", turn: 1, stats: undefined });
+    await advance();
+    expect(core.getSnapshot().state).toBe("listening");
+  });
+
+  it("reply.completed with no audio returns to listening at once", async () => {
+    const core = createBrowserSession({ platformUrl: "https://host/agent/", WebSocket: WS });
+    core.start();
+    socket?.simulateOpen();
+    socket?.simulateMessage(makeConfig());
+    await advance();
+    socket?.simulateMessage(JSON.stringify({ type: "userTranscript.committed", text: "hi" }));
+    expect(core.getSnapshot().state).toBe("thinking");
+
+    socket?.simulateMessage(JSON.stringify({ type: "reply.completed" }));
+    expect(core.getSnapshot().state).toBe("listening");
+  });
+
   it("audio_done with no audio pipeline yet still returns to listening", async () => {
     // Greeting audio can arrive before the worklet is up; there is nothing to
     // wait on, so the transition happens optimistically.
