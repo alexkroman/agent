@@ -1,5 +1,22 @@
 # aai-guest
 
+## 0.6.31
+
+### Patch Changes
+
+- Updated dependencies [f731152]
+- Updated dependencies [295c305]
+- Updated dependencies [f731152]
+- Updated dependencies [f731152]
+- Updated dependencies [8a6701d]
+- Updated dependencies [f731152]
+  - @alexkroman1/aai-ui@0.22.0
+  - @alexkroman1/aai-runtime@0.22.0
+  - @alexkroman1/aai@0.22.0
+  - @alexkroman1/aai-cli@0.22.0
+  - aai-guest-studio@0.6.31
+  - aai-guest-core@0.6.30
+
 ## 0.6.30
 
 ### Patch Changes

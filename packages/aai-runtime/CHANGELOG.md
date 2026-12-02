@@ -1,5 +1,25 @@
 # @alexkroman1/aai-runtime
 
+## 0.22.0
+
+### Minor Changes
+
+- 8a6701d: Add `runSubagent` to `@alexkroman1/aai-runtime/testing`: delegate a task to a
+  `speaker()` exactly as `ctx.delegate` does — the real subagent runner, the
+  subagent's real tools through the real executor — with a scripted model, and
+  read back every tool call WITH its result. A subagent's own tools (a read-only
+  gate, a guard) can now be tested in the unit tier instead of through a
+  live-model text-agent eval.
+
+### Patch Changes
+
+- 295c305: `runTextAgent` and `runSubagent` now report a tool call the AI SDK refused
+  itself — a name no tool declares, as when a gate drops one — with the error text
+  the model was sent, instead of `undefined`.
+- Updated dependencies [f731152]
+- Updated dependencies [f731152]
+  - @alexkroman1/aai@0.22.0
+
 ## 0.21.0
 
 ### Minor Changes

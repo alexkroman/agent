@@ -1,5 +1,25 @@
 # @alexkroman1/aai-ui
 
+## 0.22.0
+
+### Minor Changes
+
+- f731152: Add `browserLocation()`: the browser's own position as the session's `location`,
+  so `open_meteo` and `google_places` answer for where the person is. `refresh()`
+  reads silently when permission is already granted, `request()` asks on the
+  gesture that starts a conversation (never on page load), and `current` is the
+  getter `mountClient({ location })` takes. `home-assistant-agent` uses it.
+
+### Patch Changes
+
+- f731152: Pin the page's audio session to `"play-and-record"` before the microphone opens
+  (the Audio Session API, Safari 17+). iOS Safari otherwise switches the session
+  as the mic opens and closes, which cuts and clicks the audio playing across the
+  switch. Elsewhere it does nothing.
+- Updated dependencies [f731152]
+- Updated dependencies [f731152]
+  - @alexkroman1/aai@0.22.0
+
 ## 0.21.0
 
 ### Minor Changes
