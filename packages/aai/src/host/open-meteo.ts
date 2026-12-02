@@ -27,7 +27,7 @@ import { omitUndefined } from "../sdk/omit-undefined.ts";
 import type { ToolDef } from "../sdk/types.ts";
 import { builtinCover } from "./_builtin-cover.ts";
 import { fetchCappedJson } from "./_fetch-capped.ts";
-import { getSessionLocation, townOf } from "./session-location.ts";
+import { coordsOf, getSessionLocation, type SessionCoords, townOf } from "./session-location.ts";
 import { builtinFetch } from "./ssrf.ts";
 
 const openMeteoParams = z.object({
@@ -57,6 +57,8 @@ const FORECAST_ENDPOINT = "https://api.open-meteo.com/v1/forecast";
 const GEOCODE_CANDIDATES = 10;
 const MAX_FORECAST_DAYS = 7;
 const DEFAULT_FORECAST_DAYS = 3;
+/** What a forecast at the session's own coordinates calls the place. */
+const HERE = "the caller's location";
 
 /** Countries (ISO 3166-1 alpha-2) whose everyday weather units are imperial. */
 const IMPERIAL_COUNTRIES = new Set([
@@ -74,6 +76,53 @@ const IMPERIAL_COUNTRIES = new Set([
   "FM",
   "MH",
 ]);
+
+/**
+ * The IANA zones of {@link IMPERIAL_COUNTRIES} (tzdata's zone1970.tab), for a forecast
+ * asked by coordinates: those carry no country, but `timezone=auto` names the zone. A
+ * zone tzdata folded into a neighbour's (Nassau into Toronto, Cayman into Panama) reads
+ * as the neighbour's units.
+ */
+const IMPERIAL_ZONES = new Set([
+  "America/New_York",
+  "America/Detroit",
+  "America/Chicago",
+  "America/Menominee",
+  "America/Denver",
+  "America/Boise",
+  "America/Phoenix",
+  "America/Los_Angeles",
+  "America/Anchorage",
+  "America/Juneau",
+  "America/Sitka",
+  "America/Metlakatla",
+  "America/Yakutat",
+  "America/Nome",
+  "America/Adak",
+  "Pacific/Honolulu",
+  "America/Puerto_Rico",
+  "America/St_Thomas",
+  "America/Nassau",
+  "America/Cayman",
+  "Pacific/Guam",
+  "Pacific/Saipan",
+  "Pacific/Pago_Pago",
+  "Pacific/Palau",
+  "Pacific/Chuuk",
+  "Pacific/Pohnpei",
+  "Pacific/Kosrae",
+  "Pacific/Majuro",
+  "Pacific/Kwajalein",
+  "Africa/Monrovia",
+  "Asia/Yangon",
+  "Asia/Rangoon",
+]);
+const IMPERIAL_ZONE_PREFIXES = ["America/Indiana/", "America/Kentucky/", "America/North_Dakota/"];
+
+function imperialZone(timezone: string | undefined): boolean {
+  if (timezone === undefined) return false;
+  return IMPERIAL_ZONES.has(timezone) || IMPERIAL_ZONE_PREFIXES.some((p) => timezone.startsWith(p));
+}
 
 /** WMO weather interpretation codes, as Open-Meteo documents them. */
 const WMO_CONDITIONS: Record<number, string> = {
@@ -329,6 +378,47 @@ function shapeForecast(forecast: Forecast, place: GeocodeResult, units: Units) {
 export function createOpenMeteo(
   fetchFn = builtinFetch(),
 ): ToolDef<typeof openMeteoParams> & { guidance: string } {
+  /** One forecast request, parsed, or the error the model reads. */
+  const fetchForecast = async (
+    place: GeocodeResult,
+    units: Units,
+    days: number,
+  ): Promise<Forecast | { error: string; location: string }> => {
+    const res = await fetchCappedJson(forecastUrl(place, units, days), {
+      fetch: fetchFn,
+      accept: "application/json",
+      maxBytes: MAX_JSON_BYTES,
+    });
+    if (!res.ok)
+      return { error: `Forecast request failed: ${res.error}`, location: placeName(place) };
+    const parsed = ForecastResponseSchema.safeParse(res.value);
+    if (!parsed.success) {
+      return { error: "Forecast response had an unexpected shape", location: placeName(place) };
+    }
+    return parsed.data;
+  };
+
+  /**
+   * The forecast at coordinates. Units the caller didn't choose come from the zone the
+   * forecast names: asked metric first, and asked again in imperial when that zone is
+   * one of an imperial country's.
+   */
+  const forecastAt = async (
+    coords: SessionCoords,
+    name: string | undefined,
+    days: number,
+    requested: Units | undefined,
+  ) => {
+    const place = { name: name ?? `${coords.latitude}, ${coords.longitude}`, ...coords };
+    const first = await fetchForecast(place, requested ?? "metric", days);
+    if ("error" in first) return first;
+    if (requested || !imperialZone(first.timezone)) {
+      return shapeForecast(first, place, requested ?? "metric");
+    }
+    const imperial = await fetchForecast(place, "imperial", days);
+    return "error" in imperial ? imperial : shapeForecast(imperial, place, "imperial");
+  };
+
   return {
     guidance:
       "Use open_meteo for current weather and forecasts. Pass the place the caller named, " +
@@ -346,6 +436,11 @@ export function createOpenMeteo(
       // The geocoder matches place names, not street addresses, so a client's
       // reported address is cut down to its town.
       const reported = getSessionLocation(ctx);
+      // Coordinates — the model's, or the browser's fix a page reported — skip the
+      // geocoder, which matches place names only (it read "41.88,-87.63" as "-87.").
+      const coords = coordsOf(args.location ?? reported ?? "");
+      if (coords)
+        return await forecastAt(coords, args.location ? undefined : HERE, days, args.units);
       const location = args.location ?? (reported && townOf(reported));
       if (!location) {
         return { error: "No location given and the caller's location is unknown: ask where." };
@@ -354,19 +449,8 @@ export function createOpenMeteo(
       if (!geo.ok) return { error: geo.error, location };
       const { place } = geo;
       const units = unitsFor(place, args.units);
-      const res = await fetchCappedJson(forecastUrl(place, units, days), {
-        fetch: fetchFn,
-        accept: "application/json",
-        maxBytes: MAX_JSON_BYTES,
-      });
-      if (!res.ok) {
-        return { error: `Forecast request failed: ${res.error}`, location: placeName(place) };
-      }
-      const parsed = ForecastResponseSchema.safeParse(res.value);
-      if (!parsed.success) {
-        return { error: "Forecast response had an unexpected shape", location: placeName(place) };
-      }
-      return shapeForecast(parsed.data, place, units);
+      const forecast = await fetchForecast(place, units, days);
+      return "error" in forecast ? forecast : shapeForecast(forecast, place, units);
     },
   };
 }
