@@ -1476,6 +1476,9 @@
     "discoverModuleFiles"
   ],
   "@alexkroman1/aai-runtime/auth": [
+    "CookieSignIn",
+    "CookieSignInOptions",
+    "LoginPageContext",
     "SESSION_AUTH_PROTOCOL_PREFIX",
     "SESSION_SECRET_ENV",
     "SESSION_UNAUTHORIZED_CLOSE_CODE",
@@ -1484,7 +1487,13 @@
     "SessionIdentity",
     "SessionTokenInput",
     "SessionVerifier",
+    "SignInFinishContext",
+    "SignInProvider",
+    "SignInResult",
+    "SignInStartContext",
+    "SignInStartResult",
     "VerifySessionTokenOptions",
+    "cookieSignIn",
     "createSessionAuth",
     "createSessionToken",
     "sessionAuthBrand",

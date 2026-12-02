@@ -12,6 +12,17 @@
 export { isPathInside } from "@alexkroman1/aai/workspace-files";
 export type { AgentServerOptions } from "./agent-server.ts";
 export { createAgentServer } from "./agent-server.ts";
+export type {
+  CookieSignIn,
+  CookieSignInOptions,
+  LoginPageContext,
+  SignInFinishContext,
+  SignInProvider,
+  SignInResult,
+  SignInStartContext,
+  SignInStartResult,
+} from "./cookie-sign-in.ts";
+export { cookieSignIn } from "./cookie-sign-in.ts";
 export { agentServerEnv } from "./env.ts";
 export type { HostServerOptions, HostSessionDefaults } from "./host-server.ts";
 export { createHostServer } from "./host-server.ts";

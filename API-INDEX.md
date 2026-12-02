@@ -21,7 +21,7 @@ of it — and want the import.
 - [Agent authoring](#agent-authoring) — 648 names
 - [Browser client](#browser-client) — 216 names
 - [Testing and evals](#testing-and-evals) — 285 names
-- [Hosting and tooling](#hosting-and-tooling) — 249 names
+- [Hosting and tooling](#hosting-and-tooling) — 258 names
 - [Framework internals](#framework-internals) — 536 names
 
 ## Agent authoring
@@ -1104,6 +1104,7 @@ What runs an agent rather than what one is written in: the host runtime, the CLI
 | `ClientConfigResponseSchema` | const | `@alexkroman1/aai/protocol` (also `@alexkroman1/aai/workflow-api`) |  | Body of `GET /client-config`. |
 | `ClientSink` | interface | `@alexkroman1/aai/protocol` | `aai:protocol` | Typed interface for pushing session events to a connected client. |
 | `CloseableDb` | type | `@alexkroman1/aai-runtime` | `aai-runtime:db` | A `Db` whose underlying connection pool the caller owns and must close. |
+| `CookieSignIn`, `CookieSignInOptions` | type | `@alexkroman1/aai-runtime/auth` | `aai-runtime:auth` | The sign-in kit for one server. |
 | `DEFAULT_LISTEN_HOST` | const | `@alexkroman1/aai-runtime` | `aai-runtime:server` | Default bind address. |
 | `DEFAULT_SERVICE_NAME` | const | `@alexkroman1/aai-runtime/tracing` | `aai-runtime:tracing` | What a span says it came from when the operator did not say. |
 | `DEFAULT_START_PORT` | const | `@alexkroman1/aai-cli/start` |  | The port `aai start` binds when neither an argument nor `PORT` says otherwise. |
@@ -1131,6 +1132,7 @@ What runs an agent rather than what one is written in: the host runtime, the CLI
 | `LogFn` | type | `@alexkroman1/aai-runtime` (also `@alexkroman1/aai-runtime/eval`, `@alexkroman1/aai-runtime/eval/vitest`, `@alexkroman1/aai-runtime/testing/vitest`) | `aai-runtime:logging` | A single log method: message plus optional structured context. |
 | `LogLevel` | type | `@alexkroman1/aai-runtime` (also `@alexkroman1/aai-runtime/eval`, `@alexkroman1/aai-runtime/eval/vitest`, `@alexkroman1/aai-runtime/testing/vitest`) | `aai-runtime:logging` | Log severity levels a `Logger` implements. |
 | `Logger` | interface | `@alexkroman1/aai-runtime` (also `@alexkroman1/aai-runtime/eval`, `@alexkroman1/aai-runtime/eval/vitest`, `@alexkroman1/aai-runtime/testing/vitest`) | `aai-runtime:logging` | Structured logger interface. |
+| `LoginPageContext` | type | `@alexkroman1/aai-runtime/auth` | `aai-runtime:auth` | What a custom login page is told besides the error. |
 | `MAX_WORKFLOW_FIND_LIMIT` | const | `@alexkroman1/aai-runtime` | `aai-runtime:workflow` | Ceiling on `FindOptions.limit`, so one lookup cannot scan a whole history. |
 | `MAX_WORKFLOW_INPUT_BYTES` | const | `@alexkroman1/aai-runtime` | `aai-runtime:workflow` | Largest `POST /workflows/runs` body. |
 | `MAX_WORKSPACE_FILES` | const | `@alexkroman1/aai/workspace-files` |  | Max files in one workspace. |
@@ -1200,6 +1202,11 @@ What runs an agent rather than what one is written in: the host runtime, the CLI
 | `SessionVerifier` | type | `@alexkroman1/aai-runtime/auth` | `aai-runtime:auth` | A caller's own ticket check — a JWT from your IdP, an API key lookup. |
 | `SessionWebSocket` | type | `@alexkroman1/aai-runtime` | `aai-runtime:session` | Minimal WebSocket interface accepted by `AgentRuntime.startSession`. |
 | `SharedServerOptions` | type | `@alexkroman1/aai-runtime` | `aai-runtime:server` | The options every front door over `createServerForRuntime` passes straight through — a logger and the two request hooks. |
+| `SignInFinishContext` | type | `@alexkroman1/aai-runtime/auth` | `aai-runtime:auth` | What a provider's `finish` is handed besides the code. |
+| `SignInProvider` | type | `@alexkroman1/aai-runtime/auth` | `aai-runtime:auth` | Your OAuth / OIDC provider, as two calls. |
+| `SignInResult` | type | `@alexkroman1/aai-runtime/auth` | `aai-runtime:auth` | Who `finish` signed in. |
+| `SignInStartContext` | type | `@alexkroman1/aai-runtime/auth` | `aai-runtime:auth` | What a provider's `start` is handed besides the redirect URI. |
+| `SignInStartResult` | type | `@alexkroman1/aai-runtime/auth` | `aai-runtime:auth` | What a provider's `start` returns: the consent URL, and optionally state of its own. |
 | `StartResult` | interface | `@alexkroman1/aai-cli/start` |  | What the start command answers, for `--json` and for tests. |
 | `SttError` | interface | `@alexkroman1/aai-runtime` (also `@alexkroman1/aai-runtime/eval`, `@alexkroman1/aai-runtime/eval/vitest`, `@alexkroman1/aai-runtime/testing/vitest`) | `aai-runtime:providers` | Error raised by an STT provider stream, with a typed `code` naming the failure phase: connecting, authenticating, or mid-stream. |
 | `SttEvents` | type | `@alexkroman1/aai-runtime` (also `@alexkroman1/aai-runtime/eval`, `@alexkroman1/aai-runtime/eval/vitest`, `@alexkroman1/aai-runtime/testing/vitest`) | `aai-runtime:providers` |  |
@@ -1262,6 +1269,7 @@ What runs an agent rather than what one is written in: the host runtime, the CLI
 | `carrierByName` | function | `@alexkroman1/aai-runtime` | `aai-runtime:telephony` | The codec for a `?carrier=` value. |
 | `composeToolsets` | function | `@alexkroman1/aai/manifest` |  | Compose toolsets, FIRST WINS: a later set's tool of an already-taken name is dropped, and `onShadowed` hears about it — the precedence is the order. |
 | `connectSession` | function | `@alexkroman1/aai-runtime` | `aai-runtime:runtime` | Run a session over your OWN audio I/O — anything that is not a WebSocket. |
+| `cookieSignIn` | function | `@alexkroman1/aai-runtime/auth` | `aai-runtime:auth` | Build the cookie sign-in kit: `/login`, `/auth/start`, `/auth/callback`, `/logout` under `basePath`, and `user(req)` for every other request. |
 | `createAgentServer` | function | `@alexkroman1/aai-runtime` | `aai-runtime:server` | Serve ONE AGENT DEFINITION over HTTP + WebSocket — the self-hosting front door. |
 | `createHostServer` | function | `@alexkroman1/aai-runtime` | `aai-runtime:server` | Create a multi-tenant host server: an HTTP + WebSocket server whose voice sessions run agents supplied by their callers. |
 | `createMemoryJournal` | function | `@alexkroman1/aai-runtime` (also `@alexkroman1/aai-runtime/testing`) | `aai-runtime:workflow` | A run journal in this process's memory, for a host that must hold one across a runtime rebuild. |
