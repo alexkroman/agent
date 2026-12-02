@@ -1,5 +1,22 @@
 # @alexkroman1/aai
 
+## 0.20.0
+
+### Minor Changes
+
+- b0f4c1e: Default listening (STT) audio to 24 kHz, the same rate as speaking (TTS). 24 kHz
+  is the only rate AssemblyAI's Voice Agent API accepts in either direction, so
+  the default S2S config no longer has to be re-pinned. The browser's pre-connect
+  capture now guesses 24 kHz too, and the mic backpressure threshold grows to keep
+  about two seconds of audio.
+
+### Patch Changes
+
+- 2d58270: Type `stepDelegate`'s structured result: it is now overloaded like
+  `ctx.delegate` (`DelegateFn`), so a subagent declared through
+  `speaker({ schema })` answers with `object` typed as the schema's output instead
+  of needing a cast.
+
 ## 0.19.2
 
 ### Patch Changes

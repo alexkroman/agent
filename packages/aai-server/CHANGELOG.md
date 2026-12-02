@@ -1,5 +1,15 @@
 # aai-server
 
+## 0.3.3
+
+### Patch Changes
+
+- Updated dependencies [b0f4c1e]
+- Updated dependencies [2d58270]
+  - @alexkroman1/aai@0.20.0
+  - aai-guest@0.6.29
+  - @alexkroman1/aai-runtime@0.20.0
+
 ## 0.3.2
 
 ### Patch Changes
