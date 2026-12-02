@@ -706,19 +706,31 @@ jobs:
   #
   # The content-addressed tag is still what makes a rollback dispatch to an older
   # `ref` safe here — it rebuilds the identical tag.
-  guest-image:
+  #
+  # Two jobs. `guest-image-arch` builds ONE platform per leg on a NATIVE runner
+  # and pushes it as `<ref>-<arch>`; `guest-image` stitches the two into the
+  # multi-arch `<ref>` the server pulls. The arm64 leg used to build under QEMU
+  # on an amd64 runner, where node intermittently died mid-`npm install` with
+  # SIGILL (exit 132) and the emulated apt step alone took ~160s.
+  #
+  # Each leg computes the ref from its OWN harness build. The stitch looks both
+  # per-arch tags up by the one ref it was handed, so legs that disagreed about
+  # the bundle leave a tag missing and fail there, rather than publishing two
+  # different harnesses under one tag.
+  guest-image-arch:
     needs: release
-    runs-on: ubuntu-latest
+    strategy:
+      matrix:
+        include:
+          - arch: amd64
+            runner: ubuntu-latest
+          - arch: arm64
+            runner: ubuntu-24.04-arm
+    runs-on: ${{ matrix.runner }}
     outputs:
-      # The exact pull reference this job published, read by the deploy job's
-      # preflight below. A job output rather than a second `--print-tag` there:
-      # recomputing it is what let two jobs name two different images.
+      # Both legs write it; they must agree, and `guest-image` proves they did.
       ref: ${{ steps.push.outputs.ref }}
-    # The arm64 leg builds under QEMU emulation (the runner is amd64), and its
-    # slow part is two npm installs of ~750 packages. Bounded so a pathological
-    # run cannot burn an hour; if this becomes the norm, split the build across a
-    # native amd64 + native arm64 matrix and merge the manifests.
-    timeout-minutes: 60
+    timeout-minutes: 30
     permissions:
       contents: read
       packages: write
@@ -754,8 +766,10 @@ jobs:
       # (`__aaiCreateRuntime.host`) and refuses one without it. The hand-written
       # stub this replaced could not carry that surface, and it failed every
       # spawn the moment the harness started requiring it. This job already
-      # holds the built CLI and SDK, so the deploy job stays `node`-only.
+      # holds the built CLI and SDK, so the deploy job stays `node`-only. One
+      # leg only: an artifact name can be uploaded once per run.
       - name: Build the smoke worker
+        if: matrix.arch == 'amd64'
         working-directory: packages/aai-templates/templates/quickstart-agent
         run: |
           set -euo pipefail
@@ -763,6 +777,7 @@ jobs:
           mkdir -p "$RUNNER_TEMP/smoke-worker"
           cp .aai/worker.mjs "$RUNNER_TEMP/smoke-worker/worker.mjs"
       - name: Upload the smoke worker
+        if: matrix.arch == 'amd64'
         uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
         with:
           name: smoke-worker
@@ -770,7 +785,6 @@ jobs:
           if-no-files-found: error
           retention-days: 7
 
-      - uses: docker/setup-qemu-action@96fe6ef7f33517b61c61be40b68a1882f3264fb8 # v4.2.0
       - uses: docker/setup-buildx-action@37fe631027851001ddb9b187196cc803df7f5f0e # v4.3.0
       - uses: docker/login-action@dbcb813823bdd20940b903addbd779551569679f # v4.6.0
         with:
@@ -782,16 +796,17 @@ jobs:
       # image name (`aai-guest-harness:<sha16>`), and `guestImageRef` joins the
       # two with one slash — the same join the server does when it resolves a
       # pinned tag.
-      - name: Build and push
+      - name: Build and push this platform
         id: push
         env:
           REGISTRY: ghcr.io/${{ github.repository_owner }}
           PACKED: ${{ needs.release.outputs.packed }}
+          ARCH: ${{ matrix.arch }}
         run: |
           set -euo pipefail
           # Printed first so a failed build still tells you which tag it wanted.
           ref="$(node scripts/build-guest-image.mjs --print-tag --registry "$REGISTRY")"
-          echo "Publishing $ref"
+          echo "Publishing $ref-$ARCH"
           echo "ref=$ref" >> "$GITHUB_OUTPUT"
           # The pack directory is passed only when a release produced one. It is
           # not defaulted: `--sdk-pack-dir` against an absent or stale directory
@@ -802,11 +817,54 @@ jobs:
             pack_args=(--sdk-pack-dir .changeset-pack)
           fi
           node scripts/build-guest-image.mjs \
-            --registry "$REGISTRY" \
-            --platform linux/amd64,linux/arm64 \
+            --tag "$ref-$ARCH" \
+            --platform "linux/$ARCH" \
             --cache-gha \
             "${pack_args[@]}" \
             --push
+
+  guest-image:
+    needs: [release, guest-image-arch]
+    runs-on: ubuntu-latest
+    outputs:
+      # The exact pull reference this job published, read by the deploy job's
+      # preflight below. A job output rather than a second `--print-tag` there:
+      # recomputing it is what let two jobs name two different images.
+      ref: ${{ steps.push.outputs.ref }}
+    timeout-minutes: 10
+    permissions:
+      packages: write
+    steps:
+      - uses: docker/setup-buildx-action@37fe631027851001ddb9b187196cc803df7f5f0e # v4.3.0
+      - uses: docker/login-action@dbcb813823bdd20940b903addbd779551569679f # v4.6.0
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+
+      # No copy of either image moves: `imagetools create` writes a manifest
+      # list that points at the two per-arch manifests already in the registry.
+      - name: Publish the multi-arch manifest
+        id: push
+        env:
+          REF: ${{ needs.guest-image-arch.outputs.ref }}
+        run: |
+          set -euo pipefail
+          if [ -z "${REF:-}" ]; then
+            echo "::error title=No guest image ref::guest-image-arch published no ref."
+            exit 1
+          fi
+          for arch in amd64 arm64; do
+            if ! docker buildx imagetools inspect "$REF-$arch" > /dev/null; then
+              echo "::error title=Guest image legs disagree::$REF-$arch does not exist." \
+                   "The per-arch legs computed different tags, so their harness bundles" \
+                   "differ; publishing either would put two harnesses under one tag."
+              exit 1
+            fi
+          done
+          docker buildx imagetools create --tag "$REF" "$REF-amd64" "$REF-arm64"
+          docker buildx imagetools inspect "$REF"
+          echo "ref=$REF" >> "$GITHUB_OUTPUT"
 
       - name: Summary
         env:
