@@ -1,5 +1,35 @@
 # aai-studio-server
 
+## 0.14.0
+
+### Minor Changes
+
+- 5ae3655: Update dependencies. Tracing now runs on OpenTelemetry 3: install
+  `@opentelemetry/sdk-trace` (it replaces `@opentelemetry/sdk-trace-base`) at ^3,
+  with the other OTel peers at their 3.x / 0.301 lines. Formatting moves to Biome
+  2.6 and Prettier 3.10. Also fixes `isPrivateIp`: a malformed address could leave
+  the bogon screen's shared state poisoned, so the next check failed open.
+  Unparseable addresses are now refused.
+
+### Patch Changes
+
+- Updated dependencies [6307108]
+- Updated dependencies [efaadfb]
+- Updated dependencies [ac622a2]
+- Updated dependencies [c849604]
+- Updated dependencies [5ae3655]
+- Updated dependencies [cad7bf8]
+- Updated dependencies [5ec6afc]
+- Updated dependencies [2dbf3c0]
+- Updated dependencies [fa16f3d]
+- Updated dependencies [de5f82a]
+- Updated dependencies [41a74f5]
+  - @alexkroman1/aai@0.19.0
+  - @alexkroman1/aai-runtime@0.19.0
+  - aai-server@0.3.0
+  - aai-studio-client@0.7.22
+  - @alexkroman1/aai-ui@0.19.0
+
 ## 0.13.2
 
 ### Patch Changes

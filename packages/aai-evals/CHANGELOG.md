@@ -1,5 +1,23 @@
 # aai-evals
 
+## 0.2.21
+
+### Patch Changes
+
+- Updated dependencies [6307108]
+- Updated dependencies [efaadfb]
+- Updated dependencies [ac622a2]
+- Updated dependencies [c849604]
+- Updated dependencies [5ae3655]
+- Updated dependencies [cad7bf8]
+- Updated dependencies [5ec6afc]
+- Updated dependencies [2dbf3c0]
+- Updated dependencies [fa16f3d]
+- Updated dependencies [de5f82a]
+- Updated dependencies [41a74f5]
+  - @alexkroman1/aai@0.19.0
+  - @alexkroman1/aai-runtime@0.19.0
+
 ## 0.2.20
 
 ### Patch Changes
