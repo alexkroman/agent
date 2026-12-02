@@ -191,6 +191,24 @@ export type RuntimeServerOptions = {
    */
   telephony?: boolean | readonly CarrierName[];
   /**
+   * Check carrier signatures on `/phone`. Off unless set; `createAgentServer`
+   * sets it, so `aai start` and a scaffold `server.mjs` check.
+   *
+   * When set and the agent `env` holds `TWILIO_AUTH_TOKEN` (or
+   * `TELNYX_PUBLIC_KEY`), the call-answering webhook (`GET|POST /phone`) must
+   * carry a valid carrier signature, and so must Twilio's Media Streams
+   * handshake on `WS /phone` — a bad or missing one is refused with 403. An env
+   * with neither secret checks nothing. `AAI_PHONE_SIGNATURE=log` in the env
+   * logs a failed check instead of refusing, for migrating a deployment.
+   *
+   * `publicUrl` is the origin (plus any path prefix) the carrier dials — the
+   * phone number's webhook URL minus `/phone`. Twilio signs the URL it
+   * requested, so behind a TLS-terminating proxy this is REQUIRED for the
+   * check to pass; absent, the request's `Host` and `X-Forwarded-Proto` stand
+   * in, which is right only when the proxy forwards both unchanged.
+   */
+  telephonySignatures?: { publicUrl?: string | undefined } | undefined;
+  /**
    * Who may open a session on `WS /websocket`: a session ticket check, an
    * `Origin` allowlist, and resume bound to the identity that opened the
    * session — a handle from `createSessionAuth()` on

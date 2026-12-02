@@ -22,7 +22,7 @@ of it — and want the import.
 - [Browser client](#browser-client) — 216 names
 - [Testing and evals](#testing-and-evals) — 285 names
 - [Hosting and tooling](#hosting-and-tooling) — 249 names
-- [Framework internals](#framework-internals) — 536 names
+- [Framework internals](#framework-internals) — 537 names
 
 ## Agent authoring
 
@@ -1859,6 +1859,7 @@ trace or a type error can be traced back to something.
 | `toArgsRecord` | function · `@internal` | `@alexkroman1/aai/internal` |  |  |
 | `toToolJsonSchema` | function | `@alexkroman1/aai/host-internal` |  | Convert a Standard Schema to the JSON Schema shape providers expect. |
 | `traceIdOf` | function · `@internal` | `@alexkroman1/aai-runtime/internal` |  |  |
+| `verifyPhoneWebhook` | function · `@internal` | `@alexkroman1/aai-runtime/internal` |  |  |
 | `waitForSignalWorkflow` | function · `@internal` | `@alexkroman1/aai/host-internal` |  |  |
 | `wireSessionSocket` | function · `@internal` | `@alexkroman1/aai-runtime/internal` |  |  |
 | `withHostCredentialFallback` | function | `@alexkroman1/aai-runtime/internal` |  | Return `env` with any missing provider credential filled in from `hostEnv` (defaults to `process.env`). |

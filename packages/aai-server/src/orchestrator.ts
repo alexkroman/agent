@@ -455,7 +455,8 @@ export function createOrchestrator(opts: OrchestratorOpts): Orchestrator {
   // Call-answering webhook: brokers the sandbox and answers with the TwiML
   // that points the carrier at the guest's own /phone endpoint. Same auth
   // posture as the routes above — none by default; an agent that stores its
-  // carrier's signing secret gets every request verified (phone-signature.ts).
+  // carrier's signing secret gets every request verified (`verifyPhoneWebhook`,
+  // aai-runtime's `telephony/phone-signature.ts`).
   // GET as well as POST because a carrier's webhook method is the operator's
   // to configure, and a GET-configured number should work rather than 405.
   const handlePhone = createPhoneHandler({ store: opts.store });

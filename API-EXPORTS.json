@@ -1985,6 +1985,7 @@
     "setSessionIdMinter",
     "stampSessionEvent",
     "traceIdOf",
+    "verifyPhoneWebhook",
     "wireSessionSocket",
     "withHostCredentialFallback",
     "workflowJournalDdl"
