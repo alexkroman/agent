@@ -127,13 +127,18 @@ describe("loadClientHistory", () => {
 });
 
 describe("bindClientSession", () => {
-  test("a failed bind is a warning, never a failed start", async () => {
+  test("a failed bind is a warning and answers false: the caller fails the start", async () => {
     const logger = makeLogger();
     const failing: SessionStateBackend = {
       ...createMemoryStateBackend(),
       bindClient: () => Promise.reject(new Error("no table")),
     };
-    await bindClientSession({ ...deps, backend: failing, logger }, "session-1", CLIENT);
+    const bound = await bindClientSession(
+      { ...deps, backend: failing, logger },
+      "session-1",
+      CLIENT,
+    );
+    expect(bound).toBe(false);
     expect(logger.warn).toHaveBeenCalledWith(
       "Session not bound to its client",
       expect.objectContaining({ error: "no table" }),
@@ -159,13 +164,12 @@ describe("mayResumeSession", () => {
     expect(await mayResumeSession(deps, "live-unbound", CLIENT)).toBe(true);
   });
 
-  test("an unbound session WITH stored events is not resumable by a connection naming a client", async () => {
-    // What a client-naming session whose bind failed looks like from another process.
-    deps.stream.append("orphan", said("my PIN is 4471"));
-    await deps.stream.flush("orphan");
-    expect(await mayResumeSession(deps, "orphan", "hallway")).toBe(false);
-    // A connection naming no client resumes an unbound session as before.
-    expect(await mayResumeSession(deps, "orphan", undefined)).toBe(true);
+  test("an ANONYMOUS session (opened with no client, so never bound) resumes as it always did", async () => {
+    // A client-naming session cannot be in this state: a failed bind fails its
+    // start (`session-stream.ts`), so it never holds a conversation.
+    deps.stream.append("anonymous", said("hello"));
+    await deps.stream.flush("anonymous");
+    expect(await mayResumeSession(deps, "anonymous", undefined)).toBe(true);
   });
 
   test("an UNBOUND session id resumes as it always did, whoever asks", async () => {

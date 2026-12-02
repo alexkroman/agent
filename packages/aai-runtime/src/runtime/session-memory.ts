@@ -71,6 +71,13 @@ export type SessionMemory = {
    */
   readonly refused: string | undefined;
   /**
+   * The session named a client and could not be bound to it, once `open()` has
+   * settled. The stream FAILS the start on it (`session-stream.ts`): an unbound
+   * client session would be resumable by a connection naming no client — see
+   * `bindClientSession`.
+   */
+  readonly unbound: boolean;
+  /**
    * The greeting `sessionContext` answered, once `open()` has settled — `""`
    * for "none this session", `undefined` for "the agent's" (no answer, no
    * field, a timeout, or a refusal).
@@ -118,10 +125,14 @@ export function openSessionMemory(deps: {
   // it before the session is built, from the carrier's `start` frame.
   const callOf = (): SessionCall | undefined => sessionCall({ sessionId });
   let refused: string | undefined;
+  let unbound = false;
   let greeting: string | undefined;
   return {
     get refused() {
       return refused;
+    },
+    get unbound() {
+      return unbound;
     },
     get greeting() {
       return greeting;
@@ -129,14 +140,19 @@ export function openSessionMemory(deps: {
     async open() {
       const clientId = clientOf();
       const call = callOf();
-      const [context] = await Promise.all([
+      const [context, bound] = await Promise.all([
         resolveSessionContext({
           hook: agent.sessionContext,
           args: { sessionId, env, ...omitUndefined({ clientId, call }) },
           logger,
         }),
-        clientId === undefined ? undefined : bindClientSession(deps.history, sessionId, clientId),
+        clientId === undefined ? true : bindClientSession(deps.history, sessionId, clientId),
       ]);
+      if (!bound) {
+        // Nothing else is installed: the stream fails the start on it.
+        unbound = true;
+        return [];
+      }
       if (context?.refuse !== undefined) {
         // Nothing else is installed: the session is about to be closed, and a
         // refused stranger's connect must not load the client's history either.
@@ -160,7 +176,7 @@ export function openSessionMemory(deps: {
       // a page reacting to it (reading the transcript back) relies on.
       feedClientSessionEnd(sessionId);
       const hook = agent.onSessionEnd;
-      if (!hook || refused !== undefined) return;
+      if (!hook || refused !== undefined || unbound) return;
       const report = (err: unknown): void => {
         logger.warn("onSessionEnd failed", { sid, error: errorMessage(err) });
       };

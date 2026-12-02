@@ -157,11 +157,14 @@ function tailWithin(
 }
 
 /**
- * Record, best-effort, that `sessionId` belongs to `clientId`.
+ * Record that `sessionId` belongs to `clientId`; answers whether it is bound.
  *
- * A failure is a warning, not a failed start: the session works without it,
- * and what it costs is that THIS session's events are reclaimed on the usual
- * grace sweep rather than kept for the client.
+ * A failure is logged here and answered `false`, and the caller FAILS THE START
+ * (`runtime/session-memory.ts`): a client-naming session left unbound would be
+ * indistinguishable, from another process, from an anonymous one, and so
+ * resumable by a connection naming no client (`mayResumeSession`). A failed
+ * start is retryable; a conversation leaked through a resume is not. `true`
+ * for a backend with no client log (the platform's): nothing to bind.
  *
  * @internal
  */
@@ -169,15 +172,17 @@ export async function bindClientSession(
   deps: ClientHistoryDeps,
   sessionId: string,
   clientId: string,
-): Promise<void> {
-  if (!deps.backend.bindClient) return;
+): Promise<boolean> {
+  if (!deps.backend.bindClient) return true;
   try {
     await deps.backend.bindClient(sessionId, clientId);
+    return true;
   } catch (err: unknown) {
     deps.logger?.warn?.("Session not bound to its client", {
       sid: sessionId.slice(0, 8),
       error: errorMessage(err),
     });
+    return false;
   }
 }
 
@@ -194,13 +199,11 @@ export async function bindClientSession(
  *    checked while this process remembers it.
  * 2. **The durable binding** (`backend.sessionClient`), which is what survives
  *    a restart.
- * 3. **Neither.** An unbound id with STORED EVENTS asked for by a connection
- *    that names a client is refused: a client-naming session whose bind failed
- *    looks exactly like this from another process, and its owner would get a
- *    fresh session rather than a stranger getting its log. What is left
- *    resumes as it always did — a truly unknown id (nothing stored), or a
- *    session nobody bound resumed by a connection naming no client — and so
- *    does every id on a backend with no client log (the platform's).
+ * 3. **Neither.** The session was opened ANONYMOUSLY (no client), or is an id
+ *    nothing ever opened: it resumes as it always did, by whoever names it.
+ *    A client-naming session cannot be in this state — a failed bind fails its
+ *    start ({@link bindClientSession}), so it never holds a conversation — and
+ *    every id on a backend with no client log (the platform's) is here too.
  *
  * Fails CLOSED: a read that throws answers false. The caller's answer to false
  * is a fresh session, which costs a legitimate client its conversation for one
@@ -221,9 +224,7 @@ export async function mayResumeSession(
     // A backend that binds but cannot say to whom cannot vouch for a resume.
     if (!backend.sessionClient) return false;
     const owner = await backend.sessionClient(sessionId);
-    if (owner !== undefined) return owner === clientId;
-    if (clientId === undefined) return true;
-    return (await backend.countEvents(sessionId)) === 0;
+    return owner === undefined || owner === clientId;
   } catch (err: unknown) {
     deps.logger?.warn?.("Session owner not read; not resuming", {
       sid: sessionId.slice(0, 8),

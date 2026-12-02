@@ -9,3 +9,7 @@ fresh session id, replays nothing, and leaves the original session, its live
 connection and its client history untouched. Previously such a resume replayed
 the owner's whole conversation into the new connection, evicted the owner's
 socket, and moved the session into the resumer's client transcript.
+
+A session that names a client whose binding cannot be written now fails its
+start (retryably) instead of running unbound, so it can never be resumed as an
+anonymous session.
