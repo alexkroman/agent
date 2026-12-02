@@ -1,5 +1,48 @@
 # @alexkroman1/aai-ui
 
+## 0.21.0
+
+### Minor Changes
+
+- 70e2bd4: Breaking: `useEvent<T>(name, callback)` is gone. A type argument let a wrong
+  payload compile even for a name `ClientEventMap` declares. To assert an
+  undeclared event's payload, annotate the callback instead:
+  `useEvent("name", (data: T) => …)`. A `useEvent` schema check is now hardened. A
+  validator that throws or rejects drops that one event with a warning, instead of
+  crashing the tree or leaving an unhandled rejection. Async checks deliver in
+  arrival order and never after unmount or an `event` change. The warning fires
+  once per event name. `stubDelegate` now reports an unaccepted run with the
+  subagent's whole revision budget, as the runner does. `createTestSession()`'s
+  `apiUrl` is the `ws://…/websocket` URL a real session derives from its
+  `platformUrl`.
+- 3df3ae0: Testing helpers that need no casts. `@alexkroman1/aai/testing` adds
+  `createRecordingSpeech()` (a whole `SessionSpeech` that records what was said),
+  `createTranscriptSession()` (a transcript session with `lastEventIndex` and
+  `tools` filled in), and `runSessionContext()` / `runSessionEnd()` (run an
+  agent's lifecycle hooks with inert defaults). `fireEvent` now completes a
+  partial context. `@alexkroman1/aai/testing/vitest` adds
+  `installStubFetchRoutes()`. The new `@alexkroman1/aai-ui/testing` subpath adds
+  `createTestSession()`, a sealed `BrowserSession` with no socket whose `Provider`
+  runs the real hooks over it. `useEvent` now reads `ClientEventMap`, the
+  declaration that already types `ctx.send`: a declared event's `data` is typed
+  with nothing restated, and a callback annotated with the wrong payload is a
+  compile error. `useEvent(event, schema, callback)` validates `data` at runtime
+  against any Standard Schema and types it as the schema's output.
+  
+  The studio coding agent's copy of the authoring guide
+  (`aai-guest-studio/studio-prompts`) picks up the new testing and `useEvent`
+  sections; `aai-server` carries it to the guest image.
+
+### Patch Changes
+
+- 1db54e0: The session state stays "speaking" until the reply's audio has finished playing
+  in the browser. Before this, "reply.completed" switched it to "listening" while
+  buffered audio was still audible, so the orb changed before the voice stopped.
+- Updated dependencies [70e2bd4]
+- Updated dependencies [3df3ae0]
+- Updated dependencies [3df3ae0]
+  - @alexkroman1/aai@0.21.0
+
 ## 0.20.0
 
 ### Patch Changes

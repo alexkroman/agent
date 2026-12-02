@@ -1,5 +1,54 @@
 # @alexkroman1/aai-runtime
 
+## 0.21.0
+
+### Minor Changes
+
+- 3df3ae0: Breaking: `TypedDelegateResult` (what `ctx.delegate` and `stepDelegate` return
+  for a `schema` speaker) is now a union on `accepted`. `object` is guaranteed
+  only when `accepted` is `true`; a run whose every reply missed the schema comes
+  back `accepted: false` with no `object` and a `complaint`. Code that read
+  `result.object` without checking `accepted` stops compiling, because that read
+  threw a `TypeError` on exactly that run. `stubDelegate`/`stubStepDelegate` now
+  resolve a mis-shaped scripted reply `accepted: false` (as the real runner does)
+  instead of rejecting, so a spec can exercise that branch; both use the same
+  shape check.
+- 3df3ae0: Testing helpers that need no casts. `@alexkroman1/aai/testing` adds
+  `createRecordingSpeech()` (a whole `SessionSpeech` that records what was said),
+  `createTranscriptSession()` (a transcript session with `lastEventIndex` and
+  `tools` filled in), and `runSessionContext()` / `runSessionEnd()` (run an
+  agent's lifecycle hooks with inert defaults). `fireEvent` now completes a
+  partial context. `@alexkroman1/aai/testing/vitest` adds
+  `installStubFetchRoutes()`. The new `@alexkroman1/aai-ui/testing` subpath adds
+  `createTestSession()`, a sealed `BrowserSession` with no socket whose `Provider`
+  runs the real hooks over it. `useEvent` now reads `ClientEventMap`, the
+  declaration that already types `ctx.send`: a declared event's `data` is typed
+  with nothing restated, and a callback annotated with the wrong payload is a
+  compile error. `useEvent(event, schema, callback)` validates `data` at runtime
+  against any Standard Schema and types it as the schema's output.
+  
+  The studio coding agent's copy of the authoring guide
+  (`aai-guest-studio/studio-prompts`) picks up the new testing and `useEvent`
+  sections; `aai-server` carries it to the guest image.
+
+### Patch Changes
+
+- f37609a: Security: a WebSocket resume (`?sessionId=`) of a session bound to ANOTHER
+  client (`?client=`) now starts a new session instead of taking it over. The
+  first client to bind a session owns it; a resume by any other client gets a
+  fresh session id, replays nothing, and leaves the original session, its live
+  connection and its client history untouched. Previously such a resume replayed
+  the owner's whole conversation into the new connection, evicted the owner's
+  socket, and moved the session into the resumer's client transcript.
+  
+  A session that names a client whose binding cannot be written now fails its
+  start (retryably) instead of running unbound, so it can never be resumed as an
+  anonymous session.
+- Updated dependencies [70e2bd4]
+- Updated dependencies [3df3ae0]
+- Updated dependencies [3df3ae0]
+  - @alexkroman1/aai@0.21.0
+
 ## 0.20.0
 
 ### Patch Changes
