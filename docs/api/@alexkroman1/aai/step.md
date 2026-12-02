@@ -862,6 +862,50 @@ export async function memorize(
 
 ### stepDelegate()
 
+#### Call Signature
+
+```ts
+function stepDelegate<T>(subagent: TypedSpeakerDef<T>, options: DelegateOptions): Promise<TypedDelegateResult<T>>;
+```
+
+Hand a bounded task to a SUBAGENT from inside a step.
+
+The step-side `ctx.delegate`: its own instructions, model, tools and context
+window, and what comes back is [DelegateResult](index.md#delegateresult) — the final message plus
+what the run cost, never the tool results that stayed inside it.
+
+OVERLOADED exactly as `DelegateFn` is: a subagent declared through `speaker`
+with a [SpeakerDef.schema](index.md#schema) answers with the parsed value typed on
+[TypedDelegateResult.object](index.md#object) — the runner is the same
+`createSubagentRunner`, so it already parses it — and a plain
+[SpeakerDef](index.md#speakerdef) is not handed the field.
+
+Rejects when nothing has published a runner (see the module doc), and for
+everything `ctx.delegate` rejects on: no LLM named, an unknown builtin, a
+cancelled parent.
+
+##### Type Parameters
+
+###### T
+
+`T`
+
+##### Parameters
+
+###### subagent
+
+[`TypedSpeakerDef`](index.md#typedspeakerdef)\<`T`\>
+
+###### options
+
+[`DelegateOptions`](index.md#delegateoptions)
+
+##### Returns
+
+`Promise`\<[`TypedDelegateResult`](index.md#typeddelegateresult)\<`T`\>\>
+
+#### Call Signature
+
 ```ts
 function stepDelegate(subagent: SpeakerDef, options: DelegateOptions): Promise<DelegateResult>;
 ```
@@ -872,21 +916,27 @@ The step-side `ctx.delegate`: its own instructions, model, tools and context
 window, and what comes back is [DelegateResult](index.md#delegateresult) — the final message plus
 what the run cost, never the tool results that stayed inside it.
 
+OVERLOADED exactly as `DelegateFn` is: a subagent declared through `speaker`
+with a [SpeakerDef.schema](index.md#schema) answers with the parsed value typed on
+[TypedDelegateResult.object](index.md#object) — the runner is the same
+`createSubagentRunner`, so it already parses it — and a plain
+[SpeakerDef](index.md#speakerdef) is not handed the field.
+
 Rejects when nothing has published a runner (see the module doc), and for
 everything `ctx.delegate` rejects on: no LLM named, an unknown builtin, a
 cancelled parent.
 
-#### Parameters
+##### Parameters
 
-##### subagent
+###### subagent
 
 [`SpeakerDef`](index.md#speakerdef)
 
-##### options
+###### options
 
 [`DelegateOptions`](index.md#delegateoptions)
 
-#### Returns
+##### Returns
 
 `Promise`\<[`DelegateResult`](index.md#delegateresult)\>
 
