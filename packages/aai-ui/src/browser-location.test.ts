@@ -30,7 +30,7 @@ function fakeNavigator(
     permissions: {
       query: () => (state instanceof Error ? Promise.reject(state) : Promise.resolve({ state })),
     },
-    ...(geolocation ? { geolocation: geo } : {}),
+    geolocation: geolocation ? geo : undefined,
   });
   return fake;
 }
