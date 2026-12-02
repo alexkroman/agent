@@ -3,7 +3,7 @@
 import type { StandardSchemaV1 } from "@alexkroman1/aai";
 import { act } from "@testing-library/react";
 import { describe, expect, it, onTestFinished, vi } from "vitest";
-import { createMockSessionCore, renderHookWithSession } from "./_react-test-utils.ts";
+import { createMockSessionCore, renderHookWithSession, tick } from "./_react-test-utils.ts";
 import { useEvent, useToolCallStart, useToolResult } from "./hooks.ts";
 import type { ToolCallInfo } from "./types.ts";
 
@@ -290,8 +290,120 @@ describe("useEvent with a schema", () => {
     renderHookWithSession(() => useEvent("score_update", scoreSchema(true), cb), core);
     await act(async () => {
       core.update({ customEvents: [{ id: 1, event: "score_update", data: { score: 1 } }] });
-      await Promise.resolve();
+      await tick();
     });
     expect(cb.mock.calls).toEqual([[{ score: 1 }]]);
   });
+
+  it("delivers async results in ARRIVAL order, however long each check takes", async () => {
+    // The first event's check settles LAST; the callback must still see it first.
+    const pending: ((r: { value: unknown }) => void)[] = [];
+    const schema = manualSchema(
+      (data) => new Promise((resolve) => pending.push(() => resolve({ value: data }))),
+    );
+    const core = createMockCore();
+    const cb = vi.fn();
+    renderHookWithSession(() => useEvent("score_update", schema, cb), core);
+    act(() =>
+      core.update({
+        customEvents: [
+          { id: 1, event: "score_update", data: "first" },
+          { id: 2, event: "score_update", data: "second" },
+        ],
+      }),
+    );
+    await act(async () => {
+      pending[1]?.({ value: undefined });
+      await tick();
+      pending[0]?.({ value: undefined });
+      await tick();
+    });
+    expect(cb.mock.calls).toEqual([["first"], ["second"]]);
+  });
+
+  it("delivers nothing after unmount, for a check still in flight", async () => {
+    let settle: (() => void) | undefined;
+    const schema = manualSchema(
+      (data) =>
+        new Promise((resolve) => {
+          settle = () => resolve({ value: data });
+        }),
+    );
+    const core = createMockCore();
+    const cb = vi.fn();
+    const { unmount } = renderHookWithSession(() => useEvent("score_update", schema, cb), core);
+    act(() => core.update({ customEvents: [{ id: 1, event: "score_update", data: 1 }] }));
+    unmount();
+    await act(async () => {
+      settle?.();
+      await tick();
+    });
+    expect(cb).not.toHaveBeenCalled();
+  });
+
+  it("treats a validator that THROWS or REJECTS as a failure: dropped, warned, batch goes on", async () => {
+    const warn = vi.spyOn(console, "warn").mockImplementation(() => undefined);
+    onTestFinished(() => warn.mockRestore());
+    const schema = manualSchema((data) => {
+      if (data === "throw") throw new Error("validator blew up");
+      if (data === "reject") return Promise.reject(new Error("async refine failed"));
+      return { value: data };
+    });
+    const core = createMockCore();
+    const cb = vi.fn();
+    renderHookWithSession(() => useEvent("score_update", schema, cb), core);
+    await act(async () => {
+      core.update({
+        customEvents: [
+          { id: 1, event: "score_update", data: "throw" },
+          { id: 2, event: "score_update", data: "ok" },
+        ],
+      });
+      await tick();
+    });
+    expect(cb.mock.calls).toEqual([["ok"]]);
+    expect(String(warn.mock.calls[0]?.[0])).toMatch(/could not be validated: validator blew up/);
+
+    // A rejection is reported the same way rather than escaping unhandled.
+    warn.mockClear();
+    const other = createMockCore();
+    renderHookWithSession(() => useEvent("score_update", schema, cb), other);
+    await act(async () => {
+      other.update({ customEvents: [{ id: 1, event: "score_update", data: "reject" }] });
+      await tick();
+    });
+    expect(String(warn.mock.calls[0]?.[0])).toMatch(/could not be validated: async refine failed/);
+  });
+
+  it("warns once per EVENT NAME, so a hook that switches names warns again", () => {
+    const warn = vi.spyOn(console, "warn").mockImplementation(() => undefined);
+    onTestFinished(() => warn.mockRestore());
+    const core = createMockCore();
+    const { rerender } = renderHookWithSession(
+      ({ name }: { name: string }) => useEvent(name, scoreSchema(), vi.fn()),
+      core,
+      { initialProps: { name: "a" } },
+    );
+    act(() => core.update({ customEvents: [{ id: 1, event: "a", data: null }] }));
+    rerender({ name: "b" });
+    act(() =>
+      core.update({
+        customEvents: [
+          { id: 1, event: "a", data: null },
+          { id: 2, event: "b", data: null },
+        ],
+      }),
+    );
+    expect(warn.mock.calls.map((call) => String(call[0]).slice(0, 13))).toEqual([
+      'useEvent("a")',
+      'useEvent("b")',
+    ]);
+  });
 });
+
+/** A Standard Schema whose `validate` is the spec's own. */
+function manualSchema(
+  validate: (data: unknown) => { value: unknown } | Promise<{ value: unknown }>,
+): StandardSchemaV1 {
+  return { "~standard": { version: 1, vendor: "manual", validate } };
+}

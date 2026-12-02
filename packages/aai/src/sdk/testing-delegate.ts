@@ -26,6 +26,7 @@ import type {
   DelegateToolCall,
   SpeakerDef,
 } from "./speaker.ts";
+import { DEFAULT_GUARDRAIL_MAX_REVISIONS } from "./speaker.ts";
 import { publishStepDelegate } from "./step-delegate.ts";
 
 /**
@@ -57,7 +58,11 @@ export type StubDelegateReply =
       text: string;
       steps?: number;
       toolCalls?: readonly DelegateToolCall[];
-      /** How many times a guardrail sent an answer back. Defaults to `0`. */
+      /**
+       * How many times a guardrail sent an answer back. Defaults to `0` for an
+       * accepted run, and to the subagent's whole budget (`maxRevisions`) for
+       * an unaccepted one — the runner gives up only once it is spent.
+       */
       revisions?: number;
       /**
        * Stage a run the subagent's GUARDRAIL never accepted: the complaint the
@@ -236,6 +241,12 @@ export function stubStepDelegate(script: StubDelegateScript): StubStepDelegate {
 async function envelope(sub: SpeakerDef, reply: StubDelegateReply): Promise<DelegateResult> {
   const staged = typeof reply === "string" ? { text: reply } : reply;
   const toolCalls = staged.toolCalls ?? [];
+  // Settled by the RUNNER's own function, the staged complaint standing in for
+  // its guardrail: a reply that misses the schema comes back the way a real one
+  // does — resolved `accepted: false`, the issue as the complaint, no `object` —
+  // not a rejection, which would make a spec's `try`/`catch` the branch it
+  // tests and production take the other one.
+  const settled = await settleDelegateReply(sub, staged.text, () => staged.complaint);
   return {
     text: staged.text,
     // `steps` defaults to one MORE than the tool calls, not to zero: a run that
@@ -243,12 +254,11 @@ async function envelope(sub: SpeakerDef, reply: StubDelegateReply): Promise<Dele
     // a fake that said `0` would assert a run that never happened.
     steps: staged.steps ?? toolCalls.length + 1,
     toolCalls,
-    revisions: staged.revisions ?? 0,
-    // Settled by the RUNNER's own function, the staged complaint standing in
-    // for its guardrail: a reply that misses the schema comes back the way a
-    // real one does — resolved `accepted: false`, the issue as the complaint,
-    // no `object` — not a rejection, which would make a spec's `try`/`catch`
-    // the branch it tests and production take the other one.
-    ...(await settleDelegateReply(sub, staged.text, () => staged.complaint)),
+    // The runner only gives up once the budget is SPENT, so an unaccepted run
+    // defaults to the subagent's whole revision budget rather than to `0`.
+    revisions:
+      staged.revisions ??
+      (settled.accepted ? 0 : (sub.maxRevisions ?? DEFAULT_GUARDRAIL_MAX_REVISIONS)),
+    ...settled,
   };
 }

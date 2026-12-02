@@ -26,6 +26,7 @@ import { SessionProvider } from "./context.ts";
 import {
   type BrowserSession,
   type browserSessionBrand,
+  buildWsUrl,
   CLEARED_SESSION_STATE,
   type SessionSnapshot,
 } from "./session/index.ts";
@@ -80,7 +81,8 @@ export type TestSession = BrowserSession & {
 export type TestSessionOptions = {
   /**
    * The starting snapshot, over an idle, never-started one: `"disconnected"`,
-   * `started` and `running` false, no messages, no error.
+   * `started` and `running` false, no messages, no error, and the `apiUrl` a
+   * real session would dial for `identity.platformUrl`.
    */
   snapshot?: Partial<SessionSnapshot> | undefined;
   /**
@@ -117,6 +119,14 @@ export type TestSessionOptions = {
  * @public
  */
 export function createTestSession(options: TestSessionOptions = {}): TestSession {
+  const identity: SessionIdentity = {
+    platformUrl: "http://localhost/",
+    clientId: () => undefined,
+    holderId: () => "holder-test",
+    sessionId: () => undefined,
+    ticket: () => undefined,
+    ...options.identity,
+  };
   let snapshot: SessionSnapshot = {
     state: "disconnected",
     contentVersion: 0,
@@ -127,7 +137,9 @@ export function createTestSession(options: TestSessionOptions = {}): TestSession
     running: false,
     recording: false,
     micMuted: false,
-    apiUrl: "http://localhost/",
+    // Derived the way a real session derives it, so a page reading the scheme
+    // or the path sees what production gives it: `ws://…/websocket`.
+    apiUrl: buildWsUrl(identity.platformUrl).toString(),
     ...options.snapshot,
   };
   const subscribers = new Set<() => void>();
@@ -161,14 +173,7 @@ export function createTestSession(options: TestSessionOptions = {}): TestSession
         subscribers.delete(callback);
       };
     },
-    identity: {
-      platformUrl: "http://localhost/",
-      clientId: () => undefined,
-      holderId: () => "holder-test",
-      sessionId: () => undefined,
-      ticket: () => undefined,
-      ...options.identity,
-    },
+    identity,
     userTurn: {
       start: record("userTurn.start"),
       commit: record("userTurn.commit"),

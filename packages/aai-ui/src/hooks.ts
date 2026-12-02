@@ -2,6 +2,7 @@
 
 import type { ClientEventMap, StandardSchemaResult, StandardSchemaV1 } from "@alexkroman1/aai";
 import { formatSchemaIssues, isThenable } from "@alexkroman1/aai/internal";
+import { errorMessage } from "@alexkroman1/aai/utils";
 import { useEffect, useRef } from "react";
 import { tryParseJSON } from "./_utils.ts";
 import { useSessionSelector } from "./context.ts";
@@ -247,13 +248,17 @@ export type UndeclaredEvent<E extends string> = E extends keyof ClientEventMap ?
  * with any other payload is a compile error, not a silent fallback.
  *
  * **Pass a schema to have `data` CHECKED at runtime.** With one, `data` is
- * typed as the schema's output and an event whose `data` fails it never
- * reaches the callback (it is warned about once per event name). The map is a
+ * typed as the schema's output and an event whose `data` fails it — or whose
+ * validator throws or rejects — never reaches the callback (it is warned about
+ * once per event name). An async validator's events still arrive in order, and
+ * none arrives after the component unmounts or switches `event`. The map is a
  * compile-time promise between two sides you build together; a schema is for
  * when that promise is not enough.
  *
- * Otherwise `data` is `unknown`, and a type argument (`useEvent<Item>(…)`) is
- * an unchecked ASSERTION: nothing ties it to the `ctx.send` on the server.
+ * Otherwise `data` is `unknown`, and annotating the callback's parameter
+ * (`(item: Item) => …`) is an unchecked ASSERTION: nothing ties it to the
+ * `ctx.send` on the server. There is no `useEvent<Item>(…)` form — a type
+ * argument would skip the check that refuses a DECLARED name here.
  *
  * @example A declared event, typed on both sides
  * ```tsx
@@ -312,13 +317,16 @@ export function useEvent<Output>(
 ): void;
 /**
  * Subscribe to an event no `ClientEventMap` entry declares, with `data`
- * unchecked: `T` is an assertion. A DECLARED name is refused here (inferred
- * `E` is `never` for one), so a wrong payload for it cannot land on this
- * overload. See the first overload.
+ * unchecked: annotate the callback's parameter to assert its type. A DECLARED
+ * name is refused here (`UndeclaredEvent` is `never` for one), so a wrong
+ * payload for it cannot land on this overload. The name is the FIRST type
+ * parameter so it is always inferred: were `T` first, `useEvent<Wrong>(…)`
+ * would default the name to `string` and skip the check. See the first
+ * overload.
  *
  * @public
  */
-export function useEvent<T = unknown, E extends string = string>(
+export function useEvent<E extends string, T = unknown>(
   event: UndeclaredEvent<E>,
   callback: (data: T) => void,
 ): void;
@@ -337,7 +345,14 @@ export function useEvent(
   callbackRef.current = callback;
   const schemaRef = useRef(schema);
   schemaRef.current = schema;
-  const warnedRef = useRef(false);
+  // Per hook, not per module: delivery order, liveness and the one warning.
+  const deliveryRef = useRef<EventDelivery | null>(null);
+  deliveryRef.current ??= createEventDelivery(callbackRef);
+  const delivery = deliveryRef.current;
+
+  // Mounted, and listening for `event`: a validation still in flight when
+  // either changes delivers nothing.
+  useEffect(() => delivery.listen(event), [delivery, event]);
 
   useEffect(() => {
     if (customEvents.length === 0) {
@@ -349,43 +364,89 @@ export function useEvent(
       const ce = customEvents[i];
       if (!ce) continue;
       watermarkRef.current = ce.id;
-      if (ce.event === event)
-        deliverEvent(event, ce.data, schemaRef.current, callbackRef, warnedRef);
+      if (ce.event === event) delivery.deliver(event, ce.data, schemaRef.current);
     }
-  }, [customEvents, event]);
+  }, [customEvents, event, delivery]);
 }
 
+/** One `useEvent`'s delivery: see {@link createEventDelivery}. */
+type EventDelivery = {
+  /** Start listening for `event`; the cleanup stops it. */
+  listen(event: string): () => void;
+  /** Hand one matching event's `data` on, through `schema` when given. */
+  deliver(event: string, data: unknown, schema: StandardSchemaV1 | undefined): void;
+};
+
 /**
- * Hand one matching event's `data` to `useEvent`'s callback: as sent with no
- * schema, the parsed value when it passes one, and nothing (warned about once)
- * when it fails.
+ * Hand matching events' `data` to a `useEvent` callback: as sent with no
+ * schema, the parsed value when it passes one, and nothing when it fails —
+ * an issue, a validator that THROWS and one that REJECTS all count as a
+ * failure, warned about once per event name, so one bad validator cannot take
+ * the component tree (or the rest of the batch) down with it.
+ *
+ * Async validations are CHAINED, so events reach the callback in the order
+ * they arrived however long each check takes; and a result that settles after
+ * the hook unmounted or moved to another `event` is dropped, the way an event
+ * for another name is.
  */
-function deliverEvent(
-  event: string,
-  data: unknown,
-  schema: StandardSchemaV1 | undefined,
-  callback: { readonly current: ((data: unknown) => void) | undefined },
-  warned: { current: boolean },
-): void {
-  if (schema === undefined) {
-    callback.current?.(data);
-    return;
-  }
-  const deliver = (result: StandardSchemaResult<unknown>) => {
-    if (result.issues === undefined) {
-      callback.current?.(result.value);
-      return;
-    }
-    if (warned.current) return;
-    warned.current = true;
-    console.warn(
-      `useEvent("${event}"): dropped an event whose data does not match its schema: ` +
-        formatSchemaIssues(result.issues),
-    );
+function createEventDelivery(callback: {
+  readonly current: ((data: unknown) => void) | undefined;
+}): EventDelivery {
+  let listening: string | undefined;
+  let warnedFor: string | undefined;
+  let tail: Promise<void> | undefined;
+
+  const warn = (event: string, why: string) => {
+    if (warnedFor === event) return;
+    warnedFor = event;
+    console.warn(`useEvent("${event}"): dropped an event whose data ${why}`);
   };
-  const result = schema["~standard"].validate(data);
-  if (isThenable(result)) void result.then(deliver);
-  else deliver(result);
+  const settle = (event: string, result: StandardSchemaResult<unknown>) => {
+    if (listening !== event) return;
+    if (result.issues === undefined) callback.current?.(result.value);
+    else warn(event, `does not match its schema: ${formatSchemaIssues(result.issues)}`);
+  };
+  const failed = (event: string, error: unknown) => {
+    if (listening === event) warn(event, `could not be validated: ${errorMessage(error)}`);
+  };
+
+  return {
+    listen(event) {
+      listening = event;
+      return () => {
+        if (listening === event) listening = undefined;
+      };
+    },
+    deliver(event, data, schema) {
+      if (schema === undefined) {
+        callback.current?.(data);
+        return;
+      }
+      let result: ReturnType<StandardSchemaV1["~standard"]["validate"]>;
+      try {
+        result = schema["~standard"].validate(data);
+      } catch (error) {
+        failed(event, error);
+        return;
+      }
+      if (!isThenable(result) && tail === undefined) {
+        settle(event, result);
+        return;
+      }
+      // Behind every earlier check still in flight, so order is arrival order.
+      const settled = result;
+      const next = (tail ?? Promise.resolve())
+        .then(() => settled)
+        .then(
+          (r) => settle(event, r),
+          (error: unknown) => failed(event, error),
+        );
+      tail = next;
+      void next.then(() => {
+        if (tail === next) tail = undefined;
+      });
+    },
+  };
 }
 
 /**

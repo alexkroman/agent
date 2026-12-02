@@ -3456,8 +3456,8 @@ declare module "@alexkroman1/aai" {
 To CHECK the payload at runtime too, pass a schema:
 `useEvent("order", z.object({ total: z.string() }), (order) => …)` — an event
 that fails it never reaches the callback. An undeclared event's `data` is
-`unknown`; `useEvent<T>(…)` is an unchecked assertion, so prefer either form
-above.
+`unknown`; annotating the callback (`(item: Item) => …`) is an unchecked
+assertion, so prefer either form above. There is no `useEvent<T>(…)` form.
 
 **`useTheme`** — returns the resolved `{ bg, primary, text, surface, border }`.
 

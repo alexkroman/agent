@@ -18,6 +18,12 @@ function wrapperFor(session: TestSession) {
 }
 
 describe("createTestSession", () => {
+  test("dials what a real session would: a ws:// apiUrl for its platformUrl", () => {
+    expect(createTestSession().getSnapshot().apiUrl).toBe("ws://localhost/websocket");
+    const hosted = createTestSession({ identity: { platformUrl: "https://agents.example/a1/" } });
+    expect(hosted.getSnapshot().apiUrl).toBe("wss://agents.example/a1/websocket");
+  });
+
   test("starts idle and never started", () => {
     const { result } = renderHook(useSession, { wrapper: wrapperFor(createTestSession()) });
     expect(result.current).toMatchObject({

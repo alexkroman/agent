@@ -188,4 +188,5 @@ snapshot?: Partial<SessionSnapshot>;
 ```
 
 The starting snapshot, over an idle, never-started one: `"disconnected"`,
-`started` and `running` false, no messages, no error.
+`started` and `running` false, no messages, no error, and the `apiUrl` a
+real session would dial for `identity.platformUrl`.

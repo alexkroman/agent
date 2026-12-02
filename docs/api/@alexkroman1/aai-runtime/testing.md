@@ -5329,7 +5329,9 @@ field that is never set.
 revisions?: number;
 ```
 
-How many times a guardrail sent an answer back. Defaults to `0`.
+How many times a guardrail sent an answer back. Defaults to `0` for an
+accepted run, and to the subagent's whole budget (`maxRevisions`) for
+an unaccepted one — the runner gives up only once it is spent.
 
 ###### steps?
 

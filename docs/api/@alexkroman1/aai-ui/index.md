@@ -3054,13 +3054,17 @@ tool read one payload type and neither restates it. A callback annotated
 with any other payload is a compile error, not a silent fallback.
 
 **Pass a schema to have `data` CHECKED at runtime.** With one, `data` is
-typed as the schema's output and an event whose `data` fails it never
-reaches the callback (it is warned about once per event name). The map is a
+typed as the schema's output and an event whose `data` fails it — or whose
+validator throws or rejects — never reaches the callback (it is warned about
+once per event name). An async validator's events still arrive in order, and
+none arrives after the component unmounts or switches `event`. The map is a
 compile-time promise between two sides you build together; a schema is for
 when that promise is not enough.
 
-Otherwise `data` is `unknown`, and a type argument (`useEvent<Item>(…)`) is
-an unchecked ASSERTION: nothing ties it to the `ctx.send` on the server.
+Otherwise `data` is `unknown`, and annotating the callback's parameter
+(`(item: Item) => …`) is an unchecked ASSERTION: nothing ties it to the
+`ctx.send` on the server. There is no `useEvent<Item>(…)` form — a type
+argument would skip the check that refuses a DECLARED name here.
 
 ##### Type Parameters
 
@@ -3164,23 +3168,26 @@ typed as its output. See the first overload.
 #### Call Signature
 
 ```ts
-function useEvent<T = unknown, E extends string = string>(event: UndeclaredEvent<E>, callback: (data: T) => void): void;
+function useEvent<E extends string, T = unknown>(event: UndeclaredEvent<E>, callback: (data: T) => void): void;
 ```
 
 Subscribe to an event no `ClientEventMap` entry declares, with `data`
-unchecked: `T` is an assertion. A DECLARED name is refused here (inferred
-`E` is `never` for one), so a wrong payload for it cannot land on this
-overload. See the first overload.
+unchecked: annotate the callback's parameter to assert its type. A DECLARED
+name is refused here (`UndeclaredEvent` is `never` for one), so a wrong
+payload for it cannot land on this overload. The name is the FIRST type
+parameter so it is always inferred: were `T` first, `useEvent<Wrong>(…)`
+would default the name to `string` and skip the check. See the first
+overload.
 
 ##### Type Parameters
+
+###### E
+
+`E` *extends* `string`
 
 ###### T
 
 `T` = `unknown`
-
-###### E
-
-`E` *extends* `string` = `string`
 
 ##### Parameters
 

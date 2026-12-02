@@ -27,7 +27,7 @@ export function createMockSessionCore(
   identity?: Partial<SessionIdentity>,
 ): TestSession {
   return createTestSession({
-    snapshot: { running: true, apiUrl: "ws://test.local/websocket", ...overrides },
+    snapshot: { running: true, ...overrides },
     identity: { platformUrl: "http://test.local/", ...identity },
   });
 }

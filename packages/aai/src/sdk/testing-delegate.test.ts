@@ -3,7 +3,7 @@
 import { describe, expect, it } from "vitest";
 import { z } from "zod";
 import { createToolContext } from "./_testing-context.ts";
-import { speaker } from "./speaker.ts";
+import { DEFAULT_GUARDRAIL_MAX_REVISIONS, speaker } from "./speaker.ts";
 import { stubDelegate } from "./testing-delegate.ts";
 
 const researcher = speaker({ name: "researcher", systemPrompt: "Research." });
@@ -108,6 +108,8 @@ describe("stubDelegate, for a subagent declaring a schema", () => {
     const desk = stubDelegate({ reply: '{"met":"yes"}' });
     const result = await desk.delegate(verdict, { task: "x" });
     expect(result.accepted).toBe(false);
+    // The runner gives up only once its revision budget is spent.
+    expect(result.revisions).toBe(DEFAULT_GUARDRAIL_MAX_REVISIONS);
     expect(result).not.toHaveProperty("object");
     expect(result.complaint).toMatch(/did not match the required shape/);
   });
@@ -118,6 +120,18 @@ describe("stubDelegate, for a subagent declaring a schema", () => {
       accepted: false,
       complaint: expect.stringMatching(/JSON only/),
     });
+  });
+
+  it("an unaccepted run spends the subagent's OWN budget, and a staged count wins", async () => {
+    const patient = speaker({ ...verdict, maxRevisions: 3 });
+    expect(
+      (await stubDelegate({ reply: "prose" }).delegate(patient, { task: "x" })).revisions,
+    ).toBe(3);
+    const staged = stubDelegate({ reply: { text: "prose", revisions: 0 } });
+    expect((await staged.delegate(patient, { task: "x" })).revisions).toBe(0);
+    expect(
+      (await stubDelegate({ reply: '{"met":true}' }).delegate(patient, { task: "x" })).revisions,
+    ).toBe(0);
   });
 
   it("keeps `object` on a guardrail rejection, whose reply DID parse", async () => {
