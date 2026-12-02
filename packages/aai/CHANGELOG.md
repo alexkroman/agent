@@ -1,5 +1,14 @@
 # @alexkroman1/aai
 
+## 0.19.2
+
+### Patch Changes
+
+- 3d11776: open_meteo: a "lat,lng" location — the session's browser geolocation fix, or one
+  the model passes — is forecast at those coordinates instead of sent to the
+  place-name geocoder, which read "41.88,-87.63" as "-87." and found nothing.
+  Units the caller did not choose come from the time zone the forecast names.
+
 ## 0.19.1
 
 ### Patch Changes
