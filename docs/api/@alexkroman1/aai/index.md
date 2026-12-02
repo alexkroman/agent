@@ -2276,7 +2276,7 @@ function resolveOne<T>(
    candidates: readonly T[], 
    spoken: string, 
    options: ResolveOneOptions<T>
-): T | ToolFailure;
+): ToolFailure | T;
 ```
 
 Pick the one candidate an utterance names, or fail saying why.
@@ -2327,7 +2327,7 @@ readonly `T`[]
 
 #### Returns
 
-`T` \| [`ToolFailure`](#toolfailure)
+[`ToolFailure`](#toolfailure) \| `T`
 
 #### Example
 
@@ -3387,7 +3387,7 @@ calls it to assert on a tool's data without restating the key.
 ### tool()
 
 ```ts
-function tool<P extends ToolInputSchema | undefined = ToolInputSchema, R = unknown>(def: ToolDef<P, R>): ToolDef<P, R>;
+function tool<P extends ToolInputSchema | undefined = ToolInputSchema, R = unknown, C extends string | true | undefined = undefined>(def: ToolDef<P, R, C>): ToolDef<P, [C] extends [undefined] ? R : R | ToolRefusal>;
 ```
 
 Define a tool with a typed input schema and execute function.
@@ -3407,15 +3407,19 @@ JSON Schema; Zod is the documented default.
 
 `R` = `unknown`
 
+##### C
+
+`C` *extends* `string` \| `true` \| `undefined` = `undefined`
+
 #### Parameters
 
 ##### def
 
-[`ToolDef`](#tooldef)\<`P`, `R`\>
+[`ToolDef`](#tooldef)\<`P`, `R`, `C`\>
 
 #### Returns
 
-[`ToolDef`](#tooldef)\<`P`, `R`\>
+[`ToolDef`](#tooldef)\<`P`, \[`C`\] *extends* \[`undefined`\] ? `R` : `R` \| [`ToolRefusal`](#toolrefusal)\>
 
 #### Examples
 
@@ -3449,12 +3453,30 @@ const add = tool({
 });
 ```
 
+**A tool that only works for a signed-in client**
+
+```ts
+import { tool } from "@alexkroman1/aai";
+import { z } from "zod";
+
+const remember = tool({
+  description: "Remember a fact about them",
+  inputSchema: z.object({ fact: z.string() }),
+  requiresClient: "This only works when you're signed in.",
+  execute: ({ fact }, _ctx, { clientId }) => ({ saved: fact, for: clientId }),
+});
+```
+
 #### Remarks
 
 It takes no state type parameter, and neither does [ToolContext](#toolcontext). A
 tool reaches session state through a [sessionSlot](#sessionslot-1), which types the
 value in the module that declares it — so a tool in its own file needs
 neither an annotated context nor a cast.
+
+Without `requiresClient` it is the identity. With it, the def it returns
+wraps `execute` in the client check ([ToolDef.requiresClient](#requiresclient-4)), and
+its result type gains the `ToolRefusal` a refused call answers.
 
 ***
 
@@ -8710,6 +8732,49 @@ export default tool({
 
 `Omit.onError`
 
+##### requiresClient?
+
+```ts
+requiresClient?: undefined;
+```
+
+Refuse the call unless the session has a client id — the device or
+signed-in page it was opened from (`sessionClientId(ctx)`).
+
+**Honoured by [tool](#tool-2), which wraps `execute`**: the def it returns
+checks for a client before the body runs and answers a
+`ToolRefusal` (`reason: "no_client"`) when there is none. Because the
+check travels with the def, it holds on every path a def is run by — the
+session's tool loop, a subagent, a studio trial, `runTool` in a spec. A def
+not built by `tool()` cannot carry the field.
+
+`true` refuses with the SDK's own sentence (the one `requireSessionClient`
+uses); a string is the sentence the model reads instead. The id arrives as
+`execute`'s THIRD argument ([ToolClient](#toolclient)), typed `string`, rather
+than on `ctx`: a session's identity is read through the session, never
+stored on the context.
+
+Nothing here reaches the model's tool declaration — the description is
+unchanged, and a refused call reads like any other [ToolFailure](#toolfailure).
+
+###### Example
+
+```ts
+import { tool } from "@alexkroman1/aai";
+import { z } from "zod";
+
+export default tool({
+  description: "Remember a fact about them.",
+  inputSchema: z.object({ fact: z.string() }),
+  requiresClient: "This only works when you're signed in.",
+  execute: ({ fact }, _ctx, { clientId }) => ({ saved: fact, for: clientId }),
+});
+```
+
+###### Inherited from
+
+`Omit.requiresClient`
+
 ##### reset?
 
 ```ts
@@ -13357,6 +13422,49 @@ change during the await is caught.
 
 `Omit.require`
 
+##### requiresClient?
+
+```ts
+requiresClient?: undefined;
+```
+
+Refuse the call unless the session has a client id — the device or
+signed-in page it was opened from (`sessionClientId(ctx)`).
+
+**Honoured by [tool](#tool-2), which wraps `execute`**: the def it returns
+checks for a client before the body runs and answers a
+`ToolRefusal` (`reason: "no_client"`) when there is none. Because the
+check travels with the def, it holds on every path a def is run by — the
+session's tool loop, a subagent, a studio trial, `runTool` in a spec. A def
+not built by `tool()` cannot carry the field.
+
+`true` refuses with the SDK's own sentence (the one `requireSessionClient`
+uses); a string is the sentence the model reads instead. The id arrives as
+`execute`'s THIRD argument ([ToolClient](#toolclient)), typed `string`, rather
+than on `ctx`: a session's identity is read through the session, never
+stored on the context.
+
+Nothing here reaches the model's tool declaration — the description is
+unchanged, and a refused call reads like any other [ToolFailure](#toolfailure).
+
+###### Example
+
+```ts
+import { tool } from "@alexkroman1/aai";
+import { z } from "zod";
+
+export default tool({
+  description: "Remember a fact about them.",
+  inputSchema: z.object({ fact: z.string() }),
+  requiresClient: "This only works when you're signed in.",
+  execute: ({ fact }, _ctx, { clientId }) => ({ saved: fact, for: clientId }),
+});
+```
+
+###### Inherited from
+
+`Omit.requiresClient`
+
 ##### ui?
 
 ```ts
@@ -13684,6 +13792,49 @@ change during the await is caught.
 ###### Returns
 
 [`ToolFailure`](#toolfailure) \| `undefined`
+
+##### requiresClient?
+
+```ts
+requiresClient?: undefined;
+```
+
+Refuse the call unless the session has a client id — the device or
+signed-in page it was opened from (`sessionClientId(ctx)`).
+
+**Honoured by [tool](#tool-2), which wraps `execute`**: the def it returns
+checks for a client before the body runs and answers a
+`ToolRefusal` (`reason: "no_client"`) when there is none. Because the
+check travels with the def, it holds on every path a def is run by — the
+session's tool loop, a subagent, a studio trial, `runTool` in a spec. A def
+not built by `tool()` cannot carry the field.
+
+`true` refuses with the SDK's own sentence (the one `requireSessionClient`
+uses); a string is the sentence the model reads instead. The id arrives as
+`execute`'s THIRD argument ([ToolClient](#toolclient)), typed `string`, rather
+than on `ctx`: a session's identity is read through the session, never
+stored on the context.
+
+Nothing here reaches the model's tool declaration — the description is
+unchanged, and a refused call reads like any other [ToolFailure](#toolfailure).
+
+###### Example
+
+```ts
+import { tool } from "@alexkroman1/aai";
+import { z } from "zod";
+
+export default tool({
+  description: "Remember a fact about them.",
+  inputSchema: z.object({ fact: z.string() }),
+  requiresClient: "This only works when you're signed in.",
+  execute: ({ fact }, _ctx, { clientId }) => ({ saved: fact, for: clientId }),
+});
+```
+
+###### Inherited from
+
+`Omit.requiresClient`
 
 ##### ui?
 
@@ -14148,6 +14299,49 @@ change during the await is caught.
 
 [`SlotToolDef`](#slottooldef).[`require`](#require-1)
 
+##### requiresClient?
+
+```ts
+requiresClient?: undefined;
+```
+
+Refuse the call unless the session has a client id — the device or
+signed-in page it was opened from (`sessionClientId(ctx)`).
+
+**Honoured by [tool](#tool-2), which wraps `execute`**: the def it returns
+checks for a client before the body runs and answers a
+`ToolRefusal` (`reason: "no_client"`) when there is none. Because the
+check travels with the def, it holds on every path a def is run by — the
+session's tool loop, a subagent, a studio trial, `runTool` in a spec. A def
+not built by `tool()` cannot carry the field.
+
+`true` refuses with the SDK's own sentence (the one `requireSessionClient`
+uses); a string is the sentence the model reads instead. The id arrives as
+`execute`'s THIRD argument ([ToolClient](#toolclient)), typed `string`, rather
+than on `ctx`: a session's identity is read through the session, never
+stored on the context.
+
+Nothing here reaches the model's tool declaration — the description is
+unchanged, and a refused call reads like any other [ToolFailure](#toolfailure).
+
+###### Example
+
+```ts
+import { tool } from "@alexkroman1/aai";
+import { z } from "zod";
+
+export default tool({
+  description: "Remember a fact about them.",
+  inputSchema: z.object({ fact: z.string() }),
+  requiresClient: "This only works when you're signed in.",
+  execute: ({ fact }, _ctx, { clientId }) => ({ saved: fact, for: clientId }),
+});
+```
+
+###### Inherited from
+
+[`SlotToolDef`](#slottooldef).[`requiresClient`](#requiresclient-2)
+
 ##### ui?
 
 ```ts
@@ -14501,7 +14695,7 @@ The model's tool-choice policy while this speaker is ON THE LINE.
 ##### tools?
 
 ```ts
-tools?: Readonly<Record<string, ToolDef<ToolInputSchema | undefined, unknown>>>;
+tools?: Readonly<Record<string, ToolDef<ToolInputSchema | undefined, unknown, undefined>>>;
 ```
 
 The tools this subagent may call, by the name the model calls them by.
@@ -15339,7 +15533,7 @@ The model's tool-choice policy while this speaker is ON THE LINE.
 ##### tools?
 
 ```ts
-tools?: Readonly<Record<string, ToolDef<ToolInputSchema | undefined, unknown>>>;
+tools?: Readonly<Record<string, ToolDef<ToolInputSchema | undefined, unknown, undefined>>>;
 ```
 
 The tools this subagent may call, by the name the model calls them by.
@@ -19017,6 +19211,32 @@ state" or "on this one step" depending on where it was written. The arms:
 
 ***
 
+### ToolClient
+
+```ts
+type ToolClient = {
+  clientId: string;
+};
+```
+
+**`Sealed`**
+
+The third argument a `requiresClient` tool's `execute` receives — see
+[ToolDef.requiresClient](#requiresclient-4). Handed over only once the runtime has found
+a client id for the session, so `clientId` is always a string.
+
+#### Properties
+
+##### clientId
+
+```ts
+readonly clientId: string;
+```
+
+This session's client id, as `sessionClientId(ctx)` reads it.
+
+***
+
 ### ToolCompletionMessage
 
 ```ts
@@ -19522,14 +19742,15 @@ backend configured, naming which.
 ### ToolDef
 
 ```ts
-type ToolDef<P extends ToolInputSchema | undefined = ToolInputSchema | undefined, R = unknown> = {
+type ToolDef<P extends ToolInputSchema | undefined = ToolInputSchema | undefined, R = unknown, C extends true | string | undefined = undefined> = {
   description: string;
   effect?: ToolEffect;
   inputSchema?: P;
   messages?: ToolMessagesInput;
   onError?: ToolErrorHandler;
+  requiresClient?: C;
   ui?: ToolUi;
-  execute(args: InferSchemaOutput<P>, ctx: ToolContext): R;
+  execute(args: InferSchemaOutput<P>, ctx: ToolContext, ...client: [C] extends [undefined] ? [client?: undefined] : [undefined] extends [C] ? [client?: ToolClient] : [client: ToolClient]): R;
 };
 ```
 
@@ -19607,12 +19828,26 @@ What `execute` returns, inferred at the [tool](#tool-2) call and
   read by [InferToolOutput](#infertooloutput). Defaults to `unknown`, so `ToolDef<typeof
   schema>` still means "any result".
 
+##### C
+
+`C` *extends* `true` \| `string` \| `undefined` = `undefined`
+
+The [ToolDef.requiresClient](#requiresclient-4) the author wrote, inferred
+  at the [tool](#tool-2) call so `execute`'s third argument is typed by it.
+  Defaults to `undefined`: the def `tool()` hands back carries no
+  requirement of its own, because `tool()` has already folded the check into
+  `execute`.
+
 #### Methods
 
 ##### execute()
 
 ```ts
-execute(args: InferSchemaOutput<P>, ctx: ToolContext): R;
+execute(
+   args: InferSchemaOutput<P>, 
+   ctx: ToolContext, 
+   ...client: [C] extends [undefined] ? [client?: undefined] : [undefined] extends [C] ? [client?: ToolClient] : [client: ToolClient]
+): R;
 ```
 
 Function that executes the tool and returns a result, JSON-serialized for
@@ -19638,6 +19873,10 @@ once per tool (see `warnOversizedResult` in `aai-runtime`'s
 ###### ctx
 
 [`ToolContext`](#toolcontext)
+
+###### client
+
+...\[`C`\] *extends* \[`undefined`\] ? \[`client?`: `undefined`\] : \[`undefined`\] *extends* \[`C`\] ? \[`client?`: [`ToolClient`](#toolclient)\] : \[`client`: [`ToolClient`](#toolclient)\]
 
 ###### Returns
 
@@ -19814,6 +20053,45 @@ export default tool({
     if (err instanceof MissingKeyError) throw err;
     return toolFailure("The orders service is unavailable right now.");
   },
+});
+```
+
+##### requiresClient?
+
+```ts
+requiresClient?: C;
+```
+
+Refuse the call unless the session has a client id — the device or
+signed-in page it was opened from (`sessionClientId(ctx)`).
+
+**Honoured by [tool](#tool-2), which wraps `execute`**: the def it returns
+checks for a client before the body runs and answers a
+`ToolRefusal` (`reason: "no_client"`) when there is none. Because the
+check travels with the def, it holds on every path a def is run by — the
+session's tool loop, a subagent, a studio trial, `runTool` in a spec. A def
+not built by `tool()` cannot carry the field.
+
+`true` refuses with the SDK's own sentence (the one `requireSessionClient`
+uses); a string is the sentence the model reads instead. The id arrives as
+`execute`'s THIRD argument ([ToolClient](#toolclient)), typed `string`, rather
+than on `ctx`: a session's identity is read through the session, never
+stored on the context.
+
+Nothing here reaches the model's tool declaration — the description is
+unchanged, and a refused call reads like any other [ToolFailure](#toolfailure).
+
+###### Example
+
+```ts
+import { tool } from "@alexkroman1/aai";
+import { z } from "zod";
+
+export default tool({
+  description: "Remember a fact about them.",
+  inputSchema: z.object({ fact: z.string() }),
+  requiresClient: "This only works when you're signed in.",
+  execute: ({ fact }, _ctx, { clientId }) => ({ saved: fact, for: clientId }),
 });
 ```
 
@@ -20222,6 +20500,7 @@ type ToolRefusalReason =
   | "persona"
   | "dialog"
   | "roster"
+  | "no_client"
   | string & {
 };
 ```
@@ -20237,6 +20516,8 @@ of matching four sentences.
   handoff a dialog pin forbids.
 - `"dialog"` — a `dialog.tool`, called outside its `when` states.
 - `"roster"` — a handoff or delegation naming nobody the roster can route to.
+- `"no_client"` — a `tool({ requiresClient })`, called in a session with no
+  client id.
 
 ***
 

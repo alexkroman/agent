@@ -2012,6 +2012,11 @@ type ToolChoice = "auto" | "required" | "none" | {
     toolName: string;
 };
 
+// @public @sealed
+type ToolClient = {
+    readonly clientId: string;
+};
+
 // @public @input
 type ToolCompletionMessage = {
     content: string;
@@ -2041,10 +2046,11 @@ type ToolContext = {
 };
 
 // @public @input
-type ToolDef<P extends ToolInputSchema | undefined = ToolInputSchema | undefined, R = unknown> = {
+type ToolDef<P extends ToolInputSchema | undefined = ToolInputSchema | undefined, R = unknown, C extends true | string | undefined = undefined> = {
     description: string;
     inputSchema?: P | undefined;
-    execute(args: InferSchemaOutput<P>, ctx: ToolContext): R;
+    execute(args: InferSchemaOutput<P>, ctx: ToolContext, ...client: [C] extends [undefined] ? [client?: undefined] : [undefined] extends [C] ? [client?: ToolClient] : [client: ToolClient]): R;
+    requiresClient?: C;
     onError?: ToolErrorHandler;
     messages?: ToolMessagesInput;
     ui?: ToolUi;
@@ -2108,7 +2114,7 @@ type ToolMessagesInput = {
 };
 
 // @public
-type ToolRefusalReason = "unknown_tool" | "invalid_arguments" | "cancelled" | "persona" | "dialog" | "roster" | (string & {});
+type ToolRefusalReason = "unknown_tool" | "invalid_arguments" | "cancelled" | "persona" | "dialog" | "roster" | "no_client" | (string & {});
 
 // @public
 type ToolSchema = {

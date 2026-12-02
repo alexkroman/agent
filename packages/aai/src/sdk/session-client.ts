@@ -40,8 +40,10 @@ import {
   recordSessionIdentity,
   sessionClientEntries,
 } from "./_session-identity-store.ts";
+import type { ToolInputSchema } from "./schema.ts";
 import type { ToolContext } from "./tool-context.ts";
-import { type ToolFailure, toolFailure } from "./utils.ts";
+import type { ToolDef } from "./tool-def.ts";
+import { type ToolFailure, toolFailure, toolRefusal } from "./utils.ts";
 
 /**
  * Record the client a session's socket named. A resume that names none keeps
@@ -117,4 +119,32 @@ export function requireSessionClient(
   message: string = NO_CLIENT_MESSAGE,
 ): string | ToolFailure {
   return sessionClientId(ctx) ?? toolFailure(message);
+}
+
+/**
+ * The def `tool()` hands back for a `requiresClient` declaration: the same
+ * fields, minus the requirement, around an `execute` that refuses a session
+ * with no client id and otherwise passes `{ clientId }` as the body's third
+ * argument. Folded INTO the def so the check travels with it — every path that
+ * runs a def (the session's toolset, a subagent, a studio trial, `runTool`)
+ * calls `execute(args, ctx)` and gets the refusal for free.
+ *
+ * @internal — `tool()`'s half; an author writes `tool({ requiresClient })`.
+ */
+export function withRequiredClient(
+  def: ToolDef<ToolInputSchema | undefined, unknown, true | string>,
+): ToolDef<ToolInputSchema | undefined, unknown> {
+  const { requiresClient, ...rest } = def;
+  const message =
+    typeof requiresClient === "string" && requiresClient.trim() !== ""
+      ? requiresClient
+      : NO_CLIENT_MESSAGE;
+  return {
+    ...rest,
+    execute(args, ctx) {
+      const clientId = sessionClientId(ctx);
+      if (clientId === undefined) return toolRefusal("no_client", message);
+      return def.execute(args, ctx, { clientId });
+    },
+  };
 }

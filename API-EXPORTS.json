@@ -620,6 +620,7 @@
     "TelephonyCarrier",
     "TextAgentParams",
     "ToolChoice",
+    "ToolClient",
     "ToolCompletionMessage",
     "ToolConditionOperator",
     "ToolContext",

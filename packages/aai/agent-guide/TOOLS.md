@@ -590,6 +590,41 @@ export function LocationTool() {
   into the conversation like any other tool result. Return the token, the last
   four digits, the decision — not the card number.
 
+### A tool that only works for a known device — `requiresClient`
+
+A tool keyed by WHO is calling (their profile, their reminders, their linked
+phone) needs the session's client id — the `?client=` a speaker or signed-in
+page connected with. Declare that instead of opening `execute` with a guard:
+
+```ts
+// tools/remember.ts
+import { tool } from "@alexkroman1/aai";
+import { z } from "zod";
+
+export default tool({
+  description: "Remember a fact about them",
+  inputSchema: z.object({ fact: z.string() }),
+  requiresClient: "This only works when you're signed in.",
+  async execute({ fact }, ctx, { clientId }) {
+    // clientId is a string here: a session without one never reaches this line.
+    return { saved: fact, for: clientId };
+  },
+});
+```
+
+- **A session with no client id is refused before `execute` runs**, with a
+  `ToolFailure` the model reads (`reason: "no_client"`). `true` uses the SDK's
+  own sentence; a string is yours.
+- **The id is `execute`'s THIRD argument**, not a `ctx` field. Without
+  `requiresClient` there is no third argument.
+- **It holds everywhere the tool runs** — a call, a subagent, `runTool` in a
+  spec. Test both arms with `createToolContext({ clientId: "kitchen" })` and a
+  bare `createToolContext()`.
+- A tool that merely BEHAVES differently without a client (texts instead of
+  speaking, cancels nothing) reads `sessionClientId(ctx)` itself;
+  `requireSessionClient(ctx, message)` is the same guard as a helper, for code
+  shared between tools.
+
 ### A tool built by a factory still gets its own file
 
 The `tools/` rules (file name = tool name, default export, flat directory) are

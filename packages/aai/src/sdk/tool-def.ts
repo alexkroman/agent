@@ -73,6 +73,19 @@ export type ToolErrorHandler = (err: unknown, ctx: ToolContext) => ToolFailure |
 export type ToolEffect = "read" | "write" | "handoff";
 
 /**
+ * The third argument a `requiresClient` tool's `execute` receives — see
+ * {@link ToolDef.requiresClient}. Handed over only once the runtime has found
+ * a client id for the session, so `clientId` is always a string.
+ *
+ * @sealed
+ * @public
+ */
+export type ToolClient = {
+  /** This session's client id, as `sessionClientId(ctx)` reads it. */
+  readonly clientId: string;
+};
+
+/**
  * Definition of a custom tool that the agent can invoke.
  *
  * Tools are the primary way to extend agent capabilities. Each tool has a
@@ -92,6 +105,12 @@ export type ToolEffect = "read" | "write" | "handoff";
  * @typeParam R - What `execute` returns, inferred at the {@link tool} call and
  *   read by {@link InferToolOutput}. Defaults to `unknown`, so `ToolDef<typeof
  *   schema>` still means "any result".
+ *
+ * @typeParam C - The {@link ToolDef.requiresClient} the author wrote, inferred
+ *   at the {@link tool} call so `execute`'s third argument is typed by it.
+ *   Defaults to `undefined`: the def `tool()` hands back carries no
+ *   requirement of its own, because `tool()` has already folded the check into
+ *   `execute`.
  *
  * @example
  * ```ts
@@ -139,6 +158,7 @@ export type ToolEffect = "read" | "write" | "handoff";
 export type ToolDef<
   P extends ToolInputSchema | undefined = ToolInputSchema | undefined,
   R = unknown,
+  C extends true | string | undefined = undefined,
 > = {
   /** Human-readable description shown to the LLM. */
   description: string;
@@ -168,7 +188,49 @@ export type ToolDef<
    * once per tool (see `warnOversizedResult` in `aai-runtime`'s
    * `aai-runtime/src/tools/executor.ts`).
    */
-  execute(args: InferSchemaOutput<P>, ctx: ToolContext): R;
+  execute(
+    args: InferSchemaOutput<P>,
+    ctx: ToolContext,
+    ...client: [C] extends [undefined]
+      ? [client?: undefined]
+      : [undefined] extends [C]
+        ? [client?: ToolClient]
+        : [client: ToolClient]
+  ): R;
+  /**
+   * Refuse the call unless the session has a client id — the device or
+   * signed-in page it was opened from (`sessionClientId(ctx)`).
+   *
+   * **Honoured by {@link tool}, which wraps `execute`**: the def it returns
+   * checks for a client before the body runs and answers a
+   * `ToolRefusal` (`reason: "no_client"`) when there is none. Because the
+   * check travels with the def, it holds on every path a def is run by — the
+   * session's tool loop, a subagent, a studio trial, `runTool` in a spec. A def
+   * not built by `tool()` cannot carry the field.
+   *
+   * `true` refuses with the SDK's own sentence (the one `requireSessionClient`
+   * uses); a string is the sentence the model reads instead. The id arrives as
+   * `execute`'s THIRD argument ({@link ToolClient}), typed `string`, rather
+   * than on `ctx`: a session's identity is read through the session, never
+   * stored on the context.
+   *
+   * Nothing here reaches the model's tool declaration — the description is
+   * unchanged, and a refused call reads like any other {@link ToolFailure}.
+   *
+   * @example
+   * ```ts
+   * import { tool } from "@alexkroman1/aai";
+   * import { z } from "zod";
+   *
+   * export default tool({
+   *   description: "Remember a fact about them.",
+   *   inputSchema: z.object({ fact: z.string() }),
+   *   requiresClient: "This only works when you're signed in.",
+   *   execute: ({ fact }, _ctx, { clientId }) => ({ saved: fact, for: clientId }),
+   * });
+   * ```
+   */
+  requiresClient?: C;
   /**
    * What to do when `execute` throws — and, by omission, the SDK's default.
    *
