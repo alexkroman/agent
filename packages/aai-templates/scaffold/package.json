@@ -15,10 +15,10 @@
     "publish:agent": "aai publish"
   },
   "dependencies": {
-    "@alexkroman1/aai": "^0.21.0",
-    "@alexkroman1/aai-cli": "^0.21.0",
-    "@alexkroman1/aai-runtime": "^0.21.0",
-    "@alexkroman1/aai-ui": "^0.21.0",
+    "@alexkroman1/aai": "^0.22.0",
+    "@alexkroman1/aai-cli": "^0.22.0",
+    "@alexkroman1/aai-runtime": "^0.22.0",
+    "@alexkroman1/aai-ui": "^0.22.0",
     "react": "^19.3.1",
     "react-dom": "^19.3.1",
     "tailwindcss": "^4.0.0",

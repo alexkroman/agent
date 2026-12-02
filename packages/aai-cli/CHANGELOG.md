@@ -1,5 +1,19 @@
 # @alexkroman1/aai-cli
 
+## 0.22.0
+
+### Patch Changes
+
+- Updated dependencies [f731152]
+- Updated dependencies [295c305]
+- Updated dependencies [f731152]
+- Updated dependencies [f731152]
+- Updated dependencies [8a6701d]
+- Updated dependencies [f731152]
+  - @alexkroman1/aai-ui@0.22.0
+  - @alexkroman1/aai-runtime@0.22.0
+  - @alexkroman1/aai@0.22.0
+
 ## 0.21.0
 
 ### Patch Changes

@@ -1,5 +1,21 @@
 # aai-studio-server
 
+## 0.14.5
+
+### Patch Changes
+
+- Updated dependencies [f731152]
+- Updated dependencies [295c305]
+- Updated dependencies [f731152]
+- Updated dependencies [f731152]
+- Updated dependencies [8a6701d]
+- Updated dependencies [f731152]
+  - @alexkroman1/aai-ui@0.22.0
+  - @alexkroman1/aai-runtime@0.22.0
+  - @alexkroman1/aai@0.22.0
+  - aai-server@0.3.5
+  - aai-studio-client@0.7.27
+
 ## 0.14.4
 
 ### Patch Changes
