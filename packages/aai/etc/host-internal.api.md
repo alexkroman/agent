@@ -730,13 +730,13 @@ export const DEFAULT_SHUTDOWN_TIMEOUT_MS = 30000;
 // @internal
 export const DEFAULT_SPEECH_IDLE_TIMEOUT_MS = 4000;
 
-// @internal (undocumented)
-export const DEFAULT_STT_SAMPLE_RATE = 16000;
+// @internal
+export const DEFAULT_STT_SAMPLE_RATE = 24000;
 
 // @public
 export const DEFAULT_TOOL_START_PHRASES: readonly ["Hold on a sec.", "One moment.", "Just a sec.", "Give me a moment.", "This'll just take a sec."];
 
-// @internal (undocumented)
+// @internal
 export const DEFAULT_TTS_SAMPLE_RATE = 24000;
 
 // @internal

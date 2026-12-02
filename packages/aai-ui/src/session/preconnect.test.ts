@@ -106,7 +106,7 @@ describe("BrowserSession pre-connect audio", () => {
 
     expect(sentAudio()).toEqual([1, 2, 3]);
     expect(getUserMedia).toHaveBeenCalledOnce();
-    // Adopted, not replaced: makeConfig's STT rate is the guessed 16 kHz.
+    // Adopted, not replaced: makeConfig's STT rate is the guessed 24 kHz.
     expect(captureNodes()).toHaveLength(1);
   });
 
