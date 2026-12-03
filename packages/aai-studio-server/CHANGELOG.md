@@ -1,5 +1,19 @@
 # aai-studio-server
 
+## 0.14.11
+
+### Patch Changes
+
+- 44a3a6f: Studio's SDK prompt names AssemblyAI-STT-3.7-Realtime-Agent as the default STT
+  model.
+- Updated dependencies [e5f1574]
+- Updated dependencies [44a3a6f]
+  - @alexkroman1/aai-ui@0.27.0
+  - @alexkroman1/aai@0.27.0
+  - aai-server@0.4.5
+  - aai-studio-client@0.7.33
+  - @alexkroman1/aai-runtime@0.27.0
+
 ## 0.14.10
 
 ### Patch Changes
