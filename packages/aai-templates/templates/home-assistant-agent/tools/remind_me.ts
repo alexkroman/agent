@@ -1,5 +1,4 @@
-import { clockTime, requireSessionClient, tool } from "@alexkroman1/aai";
-import { isToolFailure } from "@alexkroman1/aai/utils";
+import { clockTime, tool } from "@alexkroman1/aai";
 import { z } from "zod";
 import { homeTimeZone, MAX_REMINDER_MS, remind, reminderDueAt, spokenDue } from "../shared.ts";
 
@@ -30,10 +29,9 @@ export default tool({
     // ("4:45" for quarter to five), and refuses an unpadded time before execute runs.
     at: clockTime("the time of day they said (five pm is 17:00)").optional(),
   }),
-  async execute({ text, in_seconds, at }, ctx) {
-    // No ?client= id means no inbox to say it on later: refused, not silently dropped.
-    const clientId = requireSessionClient(ctx, "This device can't receive reminders.");
-    if (isToolFailure(clientId)) return clientId;
+  // No ?client= id means no inbox to say it on later: refused, not silently dropped.
+  requiresClient: "This device can't receive reminders.",
+  async execute({ text, in_seconds, at }, ctx, { clientId }) {
     const zone = homeTimeZone(ctx.env);
     // `ctx.now()` rather than `Date.now()`: the clock a spec can set.
     const now = new Date(ctx.now());

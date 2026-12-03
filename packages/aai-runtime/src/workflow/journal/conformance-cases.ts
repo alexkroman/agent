@@ -264,6 +264,27 @@ export function journalRunConformance(arm: JournalArm): void {
         expect((await journal.getRun(runId))?.label).toBeUndefined();
       });
 
+      test("a run's meta round-trips through getRun AND listRuns, every value kind intact", async () => {
+        // Every flat kind, because a backend storing text would read `1` back as
+        // `"1"` and `null` as absent; non-ASCII for the label case's reason.
+        const journal = arm.journal();
+        const { runId, workflow } = keysFor(arm);
+        const meta = {
+          text: "call the plumber — 5 PM",
+          dueAt: 1_767_283_200_000,
+          daily: false,
+          tz: null,
+        };
+        await journal.createRun(runOf({ runId, workflow, meta }));
+        expect((await journal.getRun(runId))?.meta).toEqual(meta);
+        expect((await journal.listRuns(workflow, 10))[0]?.meta).toEqual(meta);
+      });
+
+      test("a run started with NO meta reads back ABSENT", async () => {
+        const { journal, runId } = await startRun(arm, { meta: undefined });
+        expect((await journal.getRun(runId))?.meta).toBeUndefined();
+      });
+
       test("a VOID workflow completes: an undefined output is not a driver error", async () => {
         // postgres.js refuses an undefined parameter outright, so a body that
         // returns nothing — ordinary, for one that exists to do side effects —

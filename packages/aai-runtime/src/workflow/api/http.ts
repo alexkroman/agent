@@ -14,7 +14,7 @@
  * @internal
  */
 
-import type http from "node:http";
+import type { Readable } from "node:stream";
 import { constantTimeEquals, isBlankSecret, parseBearer } from "@alexkroman1/aai/host-internal";
 import { errorMessage, isRecord } from "@alexkroman1/aai/utils";
 
@@ -249,7 +249,7 @@ export class BodyTooLargeError extends Error {
  * are allowed to arrive and be thrown away. An endless upload is bounded by
  * Node's own `server.requestTimeout`.
  */
-export function readBody(req: http.IncomingMessage, limit: number): Promise<Buffer> {
+export function readBody(req: Readable, limit: number): Promise<Buffer> {
   return new Promise((resolve, reject) => {
     let chunks: Buffer[] | null = [];
     let size = 0;

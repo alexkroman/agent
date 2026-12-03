@@ -96,6 +96,9 @@ shape):
   the drain only. It never spills to another worker, which would split a
   client's call from its `/inbox` and `/api` traffic. `GET /workers` (loopback
   only) reports state.
+- **`gate` and `workers > 1` are refused together** (`executeStart`): the
+  primary routes by the caller's `?client=`, which the gate rewrites only inside
+  a worker, so one user's sockets would split across workers.
 - **Logging:** a worker's runtime logger (`_start-log.ts`) tags every line
   `[worker <slot>]` and drops slot ≠ 0's INFO until it is listening — the boot
   dump is identical per slot. JSON mode (any non-TTY) sends the runtime log to
@@ -231,3 +234,14 @@ scaffold declares `prestart` (`scaffold/package.json` is the single definition).
 - `e2e.test.ts` boots `npm start` on an installed `pizza-ordering-agent` (chosen
   for its `tools/`), probes `/health`, `/client-config`, `/`, and reads the six
   tool names out of the booted artifact.
+
+## A gated deployment is a `server.mjs` calling `executeStart`
+
+`ProjectServerOptions.gate` and `.expose` are forwarded untouched to
+`createAgentServer` (the logic and its invariants are the runtime's — "The
+access gate" in `packages/aai-runtime/src/server/CLAUDE.md`), on both
+`createProjectServer` and `executeStart`'s `build`. They are PROGRAMMATIC only:
+`aai start` on the command line takes no gate, because a gate is code (a cookie
+check) and loading a project module for it would be a second, unbundled entry.
+`--workers` still works, since `cluster.fork` re-runs the script that called
+`executeStart`. `start.test.ts` drives both options through `node.emit`.

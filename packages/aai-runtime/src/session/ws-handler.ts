@@ -61,6 +61,8 @@ type WsSessionOptions = Omit<AttachSessionOptions, "closeAfterFailure"> & {
   clientId?: string;
   /** The client's number (`?phone=`, E.164), for `sessionClientPhone`. PII, never logged. */
   clientPhone?: string;
+  /** The client's IANA time zone (`?tz=`, canonical), for `sessionClientTimeZone`. */
+  clientTimeZone?: string;
   /** The phone call (`WS /phone`'s `start` frame), for `sessionCall` and the lifecycle hooks. */
   call?: SessionCall;
 };
@@ -136,6 +138,7 @@ export function wireSessionSocket(ws: SessionWebSocket, options: WsSessionOption
     clientLocation,
     clientId,
     clientPhone,
+    clientTimeZone,
     call,
     createSession,
     ...attachOptions
@@ -189,12 +192,13 @@ export function wireSessionSocket(ws: SessionWebSocket, options: WsSessionOption
     attached = attachSession(client, {
       ...attachOptions,
       // Recorded before the session exists, so its first tool call sees them. A
-      // resume without `?location=`, `?client=` or `?phone=` keeps what it reported before.
+      // resume without `?location=`, `?client=`, `?phone=` or `?tz=` keeps what it reported before.
       createSession: (sid, sessionClient) => {
         recordSessionIdentity(sid, {
           location: clientLocation,
           clientId,
           phone: clientPhone,
+          timeZone: clientTimeZone,
           call,
         });
         return createSession(sid, sessionClient);

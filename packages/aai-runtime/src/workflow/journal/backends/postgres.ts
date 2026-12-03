@@ -107,7 +107,7 @@ import { isTerminalStatus, JournalConflictError } from "../types.ts";
 const SELECT_STEP = `select key, name, status, output::text as output, error, attempts, started_at, finished_at from ${WORKFLOW_STEP_TABLE}`;
 
 /** The same, for a {@link RunRecord} and the two reads that rebuild one. */
-const SELECT_RUN = `select run_id, workflow, status, created_at, input::text as input, output::text as output, error, code_version, label from ${WORKFLOW_RUN_TABLE}`;
+const SELECT_RUN = `select run_id, workflow, status, created_at, input::text as input, output::text as output, error, code_version, label, meta::text as meta from ${WORKFLOW_RUN_TABLE}`;
 
 type RunOps = Pick<JournalStore, "createRun" | "getRun" | "listRuns" | "setStatus">;
 type StepOps = Pick<
@@ -125,8 +125,8 @@ function runOps(db: Db): RunOps {
       // starts racing on one id cannot both win.
       await db.query(
         `insert into ${WORKFLOW_RUN_TABLE}
-           (run_id, workflow, status, created_at, input, code_version, label)
-         values ($1, $2, $3, $4, $5::text::jsonb, $6, $7)`,
+           (run_id, workflow, status, created_at, input, code_version, label, meta)
+         values ($1, $2, $3, $4, $5::text::jsonb, $6, $7, $8::text::jsonb)`,
         [
           record.runId,
           record.workflow,
@@ -138,6 +138,9 @@ function runOps(db: Db): RunOps {
           // stalled the first time.
           record.codeVersion ?? null,
           record.label ?? null,
+          // Flat JSON by construction (`checkRunMeta`), so plain JSON, not the
+          // storage codec: there is no envelope a flat record could need.
+          record.meta === undefined ? null : JSON.stringify(record.meta),
         ],
       );
     },

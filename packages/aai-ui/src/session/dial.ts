@@ -46,6 +46,11 @@ export type DialOptions = {
   location?: string | (() => string | undefined) | undefined;
   /** The owner's number — see `VoiceSessionOptions.phone`. Read per attempt. */
   phone?: string | (() => string | undefined) | undefined;
+  /**
+   * The client's IANA zone — see `VoiceSessionOptions.timeZone`. Read per
+   * attempt; omitted is the browser's own, `false` is none.
+   */
+  timeZone?: string | (() => string | undefined) | false | undefined;
   /** This client's device id — see `VoiceSessionOptions.client`. Read per attempt. */
   client?: string | (() => string | undefined) | undefined;
   /** The session ticket — see `VoiceSessionOptions.token`. Asked per attempt. */
@@ -59,6 +64,18 @@ type Attempt = { url: string; protocols: string[] | undefined };
 function withQueryToken(url: URL, carriage: TicketCarriage): string {
   if (carriage.queryToken !== undefined) url.searchParams.set("token", carriage.queryToken);
   return url.toString();
+}
+
+/** This browser's own IANA zone, or `undefined` where the runtime reports none. */
+function browserTimeZone(): string | undefined {
+  // `||`: an engine without a zone database reports `""` (or nothing at all).
+  return Intl.DateTimeFormat().resolvedOptions().timeZone || undefined;
+}
+
+/** The `timeZone` option resolved NOW: omitted is the browser's, `false` is none. */
+function resolveTimeZone(option: DialOptions["timeZone"]): string | undefined {
+  if (option === false) return;
+  return resolveReported(option === undefined ? browserTimeZone : option);
 }
 
 export type Dialer = {
@@ -139,15 +156,16 @@ export function createDialer(options: DialOptions, onSessionId?: () => void): Di
   }
 
   /**
-   * This attempt's `?location=`, `?phone=` and `?client=`, resolved NOW: a
-   * getter is asked on every attempt so a UI that changes one (a settings
-   * field) is heard on the next reconnect without a remount. Trimmed; an empty
-   * answer is none.
+   * This attempt's `?location=`, `?phone=`, `?tz=` and `?client=`, resolved
+   * NOW: a getter is asked on every attempt so a UI that changes one (a
+   * settings field) is heard on the next reconnect without a remount. Trimmed;
+   * an empty answer is none.
    */
   function report(): ClientReport {
     return {
       location: resolveReported(options.location),
       phone: resolveReported(options.phone),
+      timeZone: resolveTimeZone(options.timeZone),
       client: resolveReported(options.client),
     };
   }

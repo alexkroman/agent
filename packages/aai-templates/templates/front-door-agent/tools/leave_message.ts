@@ -1,5 +1,4 @@
-import { requireSessionClient, tool } from "@alexkroman1/aai";
-import { isToolFailure } from "@alexkroman1/aai/utils";
+import { tool } from "@alexkroman1/aai";
 import { z } from "zod";
 import announce from "../workflows/announce.ts";
 
@@ -26,9 +25,9 @@ export default tool({
       .max(280)
       .describe("The message, in their words, tidied only for punctuation"),
   }),
-  async execute({ name, message }, ctx) {
-    const doorId = requireSessionClient(ctx, "This door isn't set up to pass on messages.");
-    if (isToolFailure(doorId)) return doorId;
+  // The door's id is its ?client= id; a session without one is refused before execute.
+  requiresClient: "This door isn't set up to pass on messages.",
+  async execute({ name, message }, ctx, { clientId: doorId }) {
     await ctx.workflows.start(
       announce,
       { doorId, notice: { kind: "visitor", name, message } },

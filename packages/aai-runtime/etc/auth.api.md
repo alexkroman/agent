@@ -7,11 +7,45 @@
 import type http from 'node:http';
 import { SESSION_AUTH_PROTOCOL_PREFIX as SESSION_AUTH_PROTOCOL_PREFIX_2 } from '@alexkroman1/aai/protocol';
 
+// @public @sealed
+export type CookieSignIn = {
+    user(req: http.IncomingMessage): string | undefined;
+    handle(req: http.IncomingMessage, res: http.ServerResponse, url: URL): Promise<boolean>;
+    readonly loginPath: string;
+};
+
+// @public
+export function cookieSignIn(options: CookieSignInOptions): CookieSignIn;
+
+// @public @input
+export type CookieSignInOptions = {
+    secret: string;
+    provider?: SignInProvider | undefined;
+    ttlDays?: number | undefined;
+    cookieName?: string | undefined;
+    onSignIn?: ((user: string, profile: Readonly<Record<string, unknown>> | undefined) => void | Promise<void>) | undefined;
+    devLogin?: {
+        user: string;
+    } | false | undefined;
+    loginPage?: ((error: string | undefined, context: LoginPageContext) => string) | undefined;
+    basePath?: string | undefined;
+    publicUrl?: string | undefined;
+    trustProxy?: boolean | undefined;
+    afterSignIn?: string | undefined;
+    onError?: ((error: unknown) => void) | undefined;
+};
+
 // @public
 export function createSessionAuth(options: SessionAuthOptions): SessionAuth;
 
 // @public
 export function createSessionToken(input: SessionTokenInput): string;
+
+// @public @sealed
+export type LoginPageContext = {
+    startUrl: string;
+    devLoginUrl?: string | undefined;
+};
 
 // @public
 export const SESSION_AUTH_PROTOCOL_PREFIX: typeof SESSION_AUTH_PROTOCOL_PREFIX_2;
@@ -53,6 +87,39 @@ export type SessionTokenInput = SessionIdentity & {
 
 // @public
 export type SessionVerifier = (token: string, req: http.IncomingMessage) => SessionIdentity | null | undefined | Promise<SessionIdentity | null | undefined>;
+
+// @public @sealed
+export type SignInFinishContext = {
+    codeVerifier: string;
+    redirectTo: string;
+    carry: string | undefined;
+};
+
+// @public @input
+export type SignInProvider = {
+    start(redirectTo: string, context: SignInStartContext): SignInStartResult | Promise<SignInStartResult>;
+    finish(code: string, context: SignInFinishContext): Promise<SignInResult>;
+    echoesState?: boolean | undefined;
+};
+
+// @public @input
+export type SignInResult = {
+    user: string;
+    profile?: Record<string, unknown> | undefined;
+};
+
+// @public @sealed
+export type SignInStartContext = {
+    state: string;
+    codeChallenge: string;
+    codeChallengeMethod: "S256";
+};
+
+// @public
+export type SignInStartResult = string | {
+    url: string;
+    carry?: string | undefined;
+};
 
 // @public
 export function verifySessionToken(token: string, options: VerifySessionTokenOptions): SessionIdentity | undefined;

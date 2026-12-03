@@ -27,7 +27,11 @@ export {
   type HostSessionDefaults,
   type ProviderEnv,
   type RuntimeServerOptions,
+  type ServerExposure,
+  type ServerGate,
+  type ServerGateIdentity,
   type ServerRequestHook,
+  type ServerRouteFamily,
   type ServerUpgradeHook,
   type SharedServerOptions,
 } from "../../runtime-barrel.ts";

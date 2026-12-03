@@ -54,6 +54,8 @@ import {
   ensureSessionStateSchema,
   ensureWorkflowJournalSchema,
   type Logger,
+  type ServerExposure,
+  type ServerGate,
 } from "@alexkroman1/aai-runtime";
 import { consoleLogger, withHostCredentialFallback } from "@alexkroman1/aai-runtime/internal";
 import { startTracing } from "@alexkroman1/aai-runtime/tracing";
@@ -103,6 +105,31 @@ export interface ProjectServerOptions {
   drainTimeoutMs?: number | undefined;
   /** With `workers > 1`: calls a worker may hold before new ones get 503. Default unlimited. */
   maxCallsPerWorker?: number | undefined;
+  /**
+   * Per-user tenancy in front of every route — identify each request and
+   * WebSocket upgrade (from a cookie, say), force its `?client=` to that
+   * identity, let `public` paths through with `?client=` stripped, hand
+   * sign-in routes to `handle`, and redirect or 401 anonymous callers. Also
+   * refuses a non-canonical URL (an encoded `/`, `\` or `.`) with 400. See
+   * `ServerGate` on `@alexkroman1/aai-runtime`.
+   *
+   * PROGRAMMATIC only: `aai start` on the command line takes none, so a gated
+   * deployment is a `server.mjs` calling {@link executeStart} (or
+   * {@link createProjectServer}) with it. Refused with `workers > 1`: the
+   * primary routes a request to a worker by the `?client=` the CALLER wrote,
+   * before any worker's gate replaces it with the identity, so one user's
+   * `/websocket`, `/inbox` and `/api` would land on different workers and the
+   * client-notify relay would deliver to none of them.
+   */
+  gate?: ServerGate | undefined;
+  /**
+   * Which route families to serve: `"all"`, or a list such as `["phone"]` for a
+   * deployable that only answers a carrier. Everything else is a 404 before the
+   * agent sees it; `/health` is always served. Defaults to all — or, with a
+   * `gate`, to all but `workflows` and `sessionEvents` (which read records by
+   * id with no notion of a client). See `ServerRouteFamily`.
+   */
+  expose?: ServerExposure | undefined;
 }
 
 /** The built worker's path, or a throw saying what to run. */
@@ -181,7 +208,7 @@ function resolveClientDir(cwd: string): string {
  */
 export async function createProjectServer(options: ProjectServerOptions): Promise<AgentServer> {
   const { agent, env } = await loadProject(options.cwd);
-  return buildProjectServer(options.cwd, agent, env, consoleLogger);
+  return buildProjectServer(options.cwd, agent, env, consoleLogger, options);
 }
 
 /** The built agent and its env — what every way of serving a project starts from. */
@@ -199,6 +226,7 @@ async function buildProjectServer(
   agent: AgentDef,
   env: Record<string, string>,
   logger: Logger,
+  access: Pick<ProjectServerOptions, "gate" | "expose">,
 ): Promise<AgentServer> {
   if (env.DATABASE_URL) {
     // A project with a `DATABASE_URL` puts session state and durable runs in
@@ -250,6 +278,9 @@ async function buildProjectServer(
     // `AAI_RUN_CODE=deno` gives `run_code` a zero-permission Deno process to run
     // in (`_run-code-deno.ts`); unset, it refuses as it does under `aai dev`.
     ...omitUndefined({ runCode: resolveDenoRunCode(logger) }),
+    // `gate`/`expose`: the access boundary, applied by the runtime's server
+    // before any route — see `ProjectServerOptions.gate`.
+    ...omitUndefined({ gate: access.gate, expose: access.expose }),
   });
 }
 
@@ -272,6 +303,13 @@ export async function executeStart(options: ProjectServerOptions): Promise<Start
   const tagged = isWorker ? workerLogger(base, Number(process.env[SLOT_ENV])) : undefined;
   const logger = tagged?.logger ?? base;
   const workers = options.workers ?? 1;
+  if (options.gate !== undefined && workers > 1) {
+    throw new Error(
+      "`gate` cannot be combined with `workers > 1`: the primary routes by the caller's " +
+        "`?client=`, which the gate only replaces inside a worker, so one user's sockets " +
+        "would be split across workers. Run one worker per process behind your own balancer.",
+    );
+  }
   // Only a primary that will fork loads `node:cluster` (see `loadCluster`).
   const forking = !isWorker && workers > 1 ? await loadCluster() : undefined;
   return runStart(
@@ -286,7 +324,7 @@ export async function executeStart(options: ProjectServerOptions): Promise<Start
       isWorker,
       slot: () => ({ slot: Number(process.env[SLOT_ENV]), slots: Number(process.env[SLOTS_ENV]) }),
       load: () => loadProject(cwd),
-      build: ({ agent, env }) => buildProjectServer(cwd, agent, env, logger),
+      build: ({ agent, env }) => buildProjectServer(cwd, agent, env, logger, options),
       booted: () => tagged?.booted(),
       readEnv: () => resolveServerEnv(cwd, undefined, DEPLOY_ENV_FILES),
       assertBuilt: () => {

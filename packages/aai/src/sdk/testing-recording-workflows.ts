@@ -23,8 +23,15 @@ import { omitUndefined } from "./omit-undefined.ts";
 import { createRunSnapshot } from "./testing-workflows.ts";
 import type { AnyWorkflowDef } from "./workflow.ts";
 import type { WorkflowClient } from "./workflow-client.ts";
-import { SESSION_KEY, type SignalOptions, type StartOptions } from "./workflow-options.ts";
+import {
+  type FindOptions,
+  SESSION_KEY,
+  type SignalOptions,
+  type StartOptions,
+} from "./workflow-options.ts";
 import { isTerminal, type WorkflowRunSnapshot } from "./workflow-run.ts";
+import { normalizeRunLabel } from "./workflow-run-label.ts";
+import { checkRunMeta } from "./workflow-run-meta.ts";
 import { rejectingWorkflows } from "./workflow-unavailable.ts";
 
 /**
@@ -156,10 +163,16 @@ export function createRecordingWorkflows(
   // Newest first, as the real `find` and `recent` answer.
   const newestFirst = (filter: (run: WorkflowRunSnapshot) => boolean) =>
     runs.filter(filter).reverse();
+  // `FindOptions.statuses`, as the real client applies it.
+  const inStatuses = (run: WorkflowRunSnapshot, findOptions: FindOptions | undefined) =>
+    findOptions?.statuses === undefined || findOptions.statuses.includes(run.status);
 
   const recording: Partial<WorkflowClient> = {
     async start(workflow: string | AnyWorkflowDef, input?: unknown, startOptions?: StartOptions) {
       const name = nameOf(workflow);
+      // Refused as the real client refuses it, so a spec catches an oversized
+      // or nested `meta` before a deployment does.
+      const meta = checkRunMeta(startOptions?.meta);
       const runId = `${prefix}${starts.length + 1}`;
       starts.push({
         workflow: name,
@@ -173,7 +186,13 @@ export function createRecordingWorkflows(
           runId,
           workflow: name,
           createdAt: Date.now(),
-          ...omitUndefined({ key: startOptions?.key }),
+          // Normalized as the real client does, so a spec reads back the label a
+          // deployed agent would (trimmed, cut, blank meaning none).
+          ...omitUndefined({
+            key: startOptions?.key,
+            label: normalizeRunLabel(startOptions?.label),
+            meta,
+          }),
         }),
       );
       return runId;
@@ -182,13 +201,15 @@ export function createRecordingWorkflows(
     // the run's output that a recorder, which runs nothing, cannot keep either way.
     get: (async (runId: string) =>
       runs.find((run) => run.runId === runId)) as WorkflowClient["get"],
-    find: (async (workflow: string | AnyWorkflowDef, key: string) => {
+    find: (async (workflow: string | AnyWorkflowDef, key: string, findOptions?: FindOptions) => {
       const name = nameOf(workflow);
-      return newestFirst((run) => run.workflow === name && run.key === key);
+      return newestFirst(
+        (run) => run.workflow === name && run.key === key && inStatuses(run, findOptions),
+      );
     }) as WorkflowClient["find"],
-    recent: (async (workflow: string | AnyWorkflowDef) => {
+    recent: (async (workflow: string | AnyWorkflowDef, findOptions?: FindOptions) => {
       const name = nameOf(workflow);
-      return newestFirst((run) => run.workflow === name);
+      return newestFirst((run) => run.workflow === name && inStatuses(run, findOptions));
     }) as WorkflowClient["recent"],
     // Read as the client reads them: the newest run under the key, and the
     // newest one still going. `"session"` stays literal — a recorder has no

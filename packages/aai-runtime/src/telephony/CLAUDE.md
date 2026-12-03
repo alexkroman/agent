@@ -34,3 +34,15 @@ bridge buffers the `audio_ready` until the runtime attaches. The two
 app-initiated closes — `refuse` (1008, no `error.reported`) and
 `endSession(ctx)` (the paced sink's `endAfterReply`, which waits out the playout
 clock) — are `../session/attach-end.ts`.
+
+**Carrier signatures: one algorithm, two callers.** `phone-signature.ts` is the
+ONLY copy of the Twilio (HMAC-SHA1) and Telnyx (Ed25519) checks; the platform's
+`POST /:slug/phone` imports `verifyPhoneWebhook` over `/internal`.
+`phone-signature-gate.ts` is the self-hosted half, on only where
+`RuntimeServerOptions.telephonySignatures` is set (`createAgentServer` sets it;
+the guest must not — the platform already checked the webhook, and nothing in
+the guest knows the tunnel URL the carrier signed). Enabled by the presence of
+`TWILIO_AUTH_TOKEN`/`TELNYX_PUBLIC_KEY` in the agent env; it checks the webhook
+and Twilio's Media Streams handshake (signed over the `wss://` URL, no params;
+Telnyx signs no handshake). Signed against `publicUrl` first, then
+`Host`+`X-Forwarded-Proto`. `AAI_PHONE_SIGNATURE=log` logs instead of refusing.

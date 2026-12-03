@@ -22,8 +22,10 @@ import type http from 'node:http';
 import type { IncomingMessage } from 'node:http';
 import { isPathInside } from '@alexkroman1/aai/workspace-files';
 import type { LanguageModel } from 'ai';
+import { MAX_WORKFLOW_RUN_LABEL_CHARS } from '@alexkroman1/aai/host-internal';
 import type { Message } from '@alexkroman1/aai';
 import type { ModelMessage } from 'ai';
+import { normalizeRunLabel } from '@alexkroman1/aai/host-internal';
 import type { OpenUpload } from '@alexkroman1/aai/host-internal';
 import { parseBearer } from '@alexkroman1/aai/host-internal';
 import type { PrepareStepFunction } from 'ai';
@@ -58,6 +60,7 @@ import { UPLOAD_TOKEN_RE } from '@alexkroman1/aai/host-internal';
 import type { UploadReader } from '@alexkroman1/aai/host-internal';
 import type { UploadRecord } from '@alexkroman1/aai/step';
 import type { WorkflowClient } from '@alexkroman1/aai/workflow-api';
+import type { WorkflowRunMeta } from '@alexkroman1/aai/workflow-api';
 import type { WorkflowRunStatus } from '@alexkroman1/aai/workflow-api';
 import { z } from 'zod';
 
@@ -435,14 +438,12 @@ interface Logger {
 // @internal
 export const MAX_PLATFORM_SOCKET_FRAME_BYTES = 16777216;
 
-// @public
-export const MAX_WORKFLOW_RUN_LABEL_CHARS = 200;
+export { MAX_WORKFLOW_RUN_LABEL_CHARS }
 
 // @internal
 export function mintPlatformSessionTicket(input: PlatformTicketInput): string;
 
-// @public
-export function normalizeRunLabel(value: unknown): string | undefined;
+export { normalizeRunLabel }
 
 // @internal
 export const notifyClientHere: ClientNotifier;
@@ -598,6 +599,7 @@ export type RunRecord = {
     } | undefined;
     codeVersion?: string | undefined;
     label?: string | undefined;
+    meta?: WorkflowRunMeta | undefined;
     startedAt?: number | undefined;
     settledAt?: number | undefined;
 };
@@ -630,7 +632,12 @@ type RuntimeServerOptions = {
     request?: ServerRequestHook | undefined;
     page?: "voice" | "static";
     telephony?: boolean | readonly CarrierName[];
+    telephonySignatures?: {
+        publicUrl?: string | undefined;
+    } | undefined;
     auth?: SessionAuth | undefined;
+    gate?: ServerGate | undefined;
+    expose?: ServerExposure | undefined;
 };
 
 export { safeFetch }
@@ -696,6 +703,24 @@ export const SERVER_ROUTES: {
     };
 };
 
+// @public @input
+type ServerExposure = "all" | readonly ServerRouteFamily[];
+
+// @public @input
+type ServerGate = {
+    identify(req: http.IncomingMessage): ServerGateIdentity | undefined | Promise<ServerGateIdentity | undefined>;
+    public?: readonly string[] | undefined;
+    handle?(req: http.IncomingMessage, res: http.ServerResponse, url: URL): boolean | Promise<boolean>;
+    anonymous?: {
+        redirect: string;
+    } | 401 | undefined;
+};
+
+// @public @input
+type ServerGateIdentity = {
+    client: string;
+};
+
 // @public
 type ServerRequestHook = (req: http.IncomingMessage, res: http.ServerResponse, url: string, method: string) => boolean;
 
@@ -710,6 +735,9 @@ export type ServerRoute = {
     readonly path: string;
     readonly match: ServerRouteMatch;
 };
+
+// @public @input
+type ServerRouteFamily = "page" | "session" | "inbox" | "api" | "phone" | "workflows" | "sessionEvents" | "webhook" | "upgrades";
 
 // @internal
 export type ServerRouteMatch = "exact" | "prefix";
@@ -829,6 +857,7 @@ type SessionStartOptions = {
     clientLocation?: string;
     clientId?: string;
     clientPhone?: string;
+    clientTimeZone?: string;
     call?: SessionCall;
     logContext?: Record<string, string>;
     onOpen?: () => void;
@@ -1140,6 +1169,15 @@ export interface UsageSnapshot {
     totalTokens: number;
 }
 
+// @internal
+export function verifyPhoneWebhook(opts: {
+    carrier: string;
+    env: Record<string, string> | null;
+    url: string;
+    rawBody: string;
+    headers: Headers;
+}): WebhookVerdict;
+
 // @public
 function verifySessionToken(token: string, options: VerifySessionTokenOptions): SessionIdentity | undefined;
 
@@ -1147,6 +1185,18 @@ function verifySessionToken(token: string, options: VerifySessionTokenOptions): 
 type VerifySessionTokenOptions = {
     secret: string;
     now?: number;
+};
+
+// @internal
+export type WebhookVerdict =
+/** Signed and valid, or unverifiable because the agent set no secret. */
+    {
+    ok: true;
+}
+/** A secret is configured and the request did not satisfy it. */
+| {
+    ok: false;
+    reason: string;
 };
 
 // @internal
@@ -1198,6 +1248,7 @@ type WsSessionOptions = Omit<AttachSessionOptions, "closeAfterFailure"> & {
     clientLocation?: string;
     clientId?: string;
     clientPhone?: string;
+    clientTimeZone?: string;
     call?: SessionCall;
 };
 

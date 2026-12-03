@@ -81,8 +81,31 @@ const CREATE_RUNS = (t: string) => `create table if not exists ${t} (
   output jsonb,
   error text,
   code_version text,
-  label text
+  label text,
+  meta jsonb
 )`;
+
+/**
+ * `meta` (`StartOptions.meta`) on a runs table created before the column was.
+ *
+ * A `create table if not exists` is a NO-OP on an existing table, so a column
+ * added to it reaches only a fresh database; this reaches the rest. Nullable for
+ * the reason `label` is: most runs carry none.
+ *
+ * **Looked up before it is altered**: an `alter table … add column if not
+ * exists` takes the table's ACCESS EXCLUSIVE lock before it finds the column
+ * already there, and this runs on every boot of every worker inside the schema
+ * lock's transaction — so a bare one queued every live replica's run reads
+ * behind each boot. The catalog read takes no lock on the table.
+ */
+const ALTER_RUNS_META = (t: string) => `do $$ begin
+  if not exists (
+    select 1 from pg_attribute
+    where attrelid = to_regclass('${t}') and attname = 'meta' and not attisdropped
+  ) then
+    alter table ${t} add column if not exists meta jsonb;
+  end if;
+end $$`;
 
 /**
  * `(workflow, created_at desc)` because `listRuns` is the only query that scans,
@@ -195,6 +218,7 @@ export function workflowJournalDdl(schema?: string): string[] {
   const q = (table: string) => (schema ? `"${schema}".${table}` : table);
   return [
     CREATE_RUNS(q(WORKFLOW_RUN_TABLE)),
+    ALTER_RUNS_META(q(WORKFLOW_RUN_TABLE)),
     CREATE_RUNS_INDEX(q(WORKFLOW_RUN_TABLE)),
     CREATE_STEPS(q(WORKFLOW_STEP_TABLE)),
     CREATE_ATTEMPTS(q(WORKFLOW_ATTEMPT_TABLE)),

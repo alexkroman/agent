@@ -19,10 +19,13 @@
  * had no way to know it was serving one. The allow-list makes the surface a
  * sentence in `agent.ts` instead of a line in the boot log.
  *
- * What the carrier's own webhook is authenticated with is a separate question
- * and belongs where the webhook lands — on the platform, see
- * `aai-server/phone-handler.ts`. A carrier does not sign the WebSocket
- * upgrade, so there is nothing for this end to verify.
+ * Carrier signatures are checked when the server is asked to and the agent
+ * env holds the carrier's secret — the webhook (Twilio and Telnyx) and the
+ * Media Streams upgrade (Twilio signs the `wss://` handshake too; Telnyx does
+ * not). `phone-signature-gate.ts` has the rules; on the platform the webhook
+ * is checked where it lands (`aai-server/phone-handler.ts`) and the guest's
+ * upgrade is not, since nothing in the guest knows the tunnel URL the carrier
+ * signed.
  *
  * `GET|POST /phone` — the call-answering WEBHOOK — is here too
  * ({@link handleTelephonyWebhook}): it answers TwiML pointing the carrier at
@@ -32,7 +35,7 @@
  */
 
 import type http from "node:http";
-import type { Duplex } from "node:stream";
+import type { Duplex, Readable } from "node:stream";
 import type { SessionCall } from "@alexkroman1/aai";
 import {
   callParametersFromQuery,
@@ -44,10 +47,13 @@ import {
 import { omitUndefined } from "@alexkroman1/aai/utils";
 import pTimeout from "p-timeout";
 import type { WebSocketServer } from "ws";
+import { forwardedProto } from "../_forwarded-proto.ts";
 import { consoleLogger, type Logger } from "../logger.ts";
 import type { SessionRuntime } from "../server/index.ts";
 import { asSessionWebSocket, type SessionWebSocket } from "../session/index.ts";
+import { BodyTooLargeError, readBody } from "../workflow/api/http.ts";
 import { type CarrierCodec, type CarrierName, carrierByName } from "./carriers.ts";
+import { MAX_PHONE_WEBHOOK_BODY_BYTES, type PhoneSignatureGate } from "./phone-signature-gate.ts";
 import { type CarrierStart, createTelephonyBridge } from "./telephony-bridge.ts";
 
 /** Path `createServerForRuntime` serves carrier media streams on. */
@@ -216,6 +222,8 @@ export function handleTelephonyUpgrade(options: {
   logger: Logger;
   /** What the agent (or the embedder) declared — see {@link enabledCarriers}. */
   carriers: readonly CarrierName[];
+  /** Signature checks, when the server verifies carriers — see `phone-signature-gate.ts`. */
+  signatures?: PhoneSignatureGate | undefined;
 }): boolean {
   const rawUrl = options.req.url;
   if (requestPath(rawUrl) !== TELEPHONY_PATH) return false;
@@ -253,6 +261,10 @@ export function handleTelephonyUpgrade(options: {
     );
     return true;
   }
+  if (options.signatures && !options.signatures.admitUpgrade(options.req, carrier.name)) {
+    refuse(options.socket, "403 Forbidden", options.logger, "bad or missing carrier signature");
+    return true;
+  }
   options.wss.handleUpgrade(options.req, options.socket, options.head, (ws) => {
     startTelephonySession(asSessionWebSocket(ws), options.runtime, {
       carrier,
@@ -260,13 +272,6 @@ export function handleTelephonyUpgrade(options: {
     });
   });
   return true;
-}
-
-/** The first `X-Forwarded-Proto` entry — what the CARRIER dialled, behind a tunnel or proxy. */
-function forwardedProto(req: Pick<http.IncomingMessage, "headers">): string | undefined {
-  const raw = req.headers["x-forwarded-proto"];
-  const first = (Array.isArray(raw) ? raw[0] : raw)?.split(",")[0]?.trim().toLowerCase();
-  return first === "" ? undefined : first;
 }
 
 function sendTwiml(
@@ -294,7 +299,13 @@ function sendTwiml(
  *
  * @internal
  */
-export function handleTelephonyWebhook(options: {
+export function handleTelephonyWebhook(options: TelephonyWebhookOptions): void {
+  const answer = resolveTelephonyWebhook(options);
+  if (answer !== undefined) sendTwiml(options.res, 200, answer);
+}
+
+/** What {@link handleTelephonyWebhook} and {@link answerTelephonyWebhook} take. */
+type TelephonyWebhookOptions = {
   req: Pick<http.IncomingMessage, "url" | "headers">;
   res: {
     writeHead(status: number, headers: Record<string, string>): unknown;
@@ -302,40 +313,93 @@ export function handleTelephonyWebhook(options: {
   };
   logger: Logger;
   carriers: readonly CarrierName[];
-}): void {
-  const { req, res, logger } = options;
-  const refuseWith = (status: number, reason: string): void => {
-    logger.warn(`telephony: refusing /phone webhook — ${reason}`);
-    res.writeHead(status, { "Content-Type": "text/plain; charset=utf-8" });
-    res.end(reason);
+};
+
+function refuseWebhook(
+  { res, logger }: Pick<TelephonyWebhookOptions, "res" | "logger">,
+  status: number,
+  reason: string,
+): void {
+  logger.warn(`telephony: refusing /phone webhook — ${reason}`);
+  res.writeHead(status, { "Content-Type": "text/plain; charset=utf-8" });
+  res.end(reason);
+}
+
+/**
+ * The TwiML body a webhook is answered with, or `undefined` once it has been
+ * refused. Every check here reads only the request line and headers, so it runs
+ * before any body is read or signature verified.
+ */
+function resolveTelephonyWebhook(options: TelephonyWebhookOptions): string | undefined {
+  const { req } = options;
+  const refuseWith = (status: number, reason: string): undefined => {
+    refuseWebhook(options, status, reason);
   };
   if (options.carriers.length === 0) {
-    refuseWith(404, "this agent declares no telephony carriers");
-    return;
+    return refuseWith(404, "this agent declares no telephony carriers");
   }
   const query = requestQuery(req.url);
   const carrier = carrierByName(query.get(CARRIER_PARAM));
-  if (carrier === null) {
-    refuseWith(400, `unknown carrier "${query.get(CARRIER_PARAM)}"`);
-    return;
-  }
+  if (carrier === null) return refuseWith(400, `unknown carrier "${query.get(CARRIER_PARAM)}"`);
   if (!options.carriers.some((name) => name === carrier.name)) {
-    refuseWith(404, `carrier "${carrier.name}" is not in this agent's \`telephony\` declaration`);
-    return;
+    return refuseWith(
+      404,
+      `carrier "${carrier.name}" is not in this agent's \`telephony\` declaration`,
+    );
   }
   let parameters: Record<string, string>;
   try {
     parameters = callParametersFromQuery(query);
   } catch (err: unknown) {
-    refuseWith(400, err instanceof Error ? err.message : String(err));
-    return;
+    return refuseWith(400, err instanceof Error ? err.message : String(err));
   }
   const host = req.headers.host;
-  if (!host) {
-    refuseWith(400, "no Host header to stream the call back to");
-    return;
-  }
+  if (!host) return refuseWith(400, "no Host header to stream the call back to");
   const scheme = forwardedProto(req) === "https" ? "wss" : "ws";
   const streamUrl = `${scheme}://${host}${TELEPHONY_PATH}?${CARRIER_PARAM}=${carrier.name}`;
-  sendTwiml(res, 200, connectStreamTwiml(streamUrl, parameters));
+  return connectStreamTwiml(streamUrl, parameters);
+}
+
+/**
+ * {@link handleTelephonyWebhook} behind the carrier signature check, when the
+ * server verifies carriers.
+ *
+ * The request-line refusals (no carriers, an unknown or undeclared carrier, no
+ * `Host`) come FIRST, so they name the real reason and cost no body read or
+ * crypto. Then the body is read (capped at `MAX_PHONE_WEBHOOK_BODY_BYTES`, a
+ * 413 past it) only when there is a check to run: Twilio signs the form
+ * parameters, Telnyx the raw bytes. A failed check is a 403 — unless
+ * `AAI_PHONE_SIGNATURE=log`, which logs it and answers as usual.
+ *
+ * @internal
+ */
+export async function answerTelephonyWebhook(
+  options: TelephonyWebhookOptions & {
+    req: Pick<http.IncomingMessage, "url" | "headers" | "method"> & Readable;
+    signatures?: PhoneSignatureGate | undefined;
+  },
+): Promise<void> {
+  const { req, res, signatures } = options;
+  const answer = resolveTelephonyWebhook(options);
+  if (answer === undefined) return;
+  if (signatures) {
+    let rawBody = "";
+    if (req.method === "POST") {
+      try {
+        rawBody = (await readBody(req, MAX_PHONE_WEBHOOK_BODY_BYTES)).toString("utf-8");
+      } catch (err: unknown) {
+        if (!(err instanceof BodyTooLargeError)) throw err;
+        refuseWebhook(options, 413, "body too large");
+        return;
+      }
+    }
+    // The carrier resolved above, so this names the one the agent declared.
+    const carrier = carrierByName(requestQuery(req.url).get(CARRIER_PARAM))?.name ?? "unknown";
+    if (!signatures.admitWebhook(req, carrier, rawBody)) {
+      res.writeHead(403, { "Content-Type": "text/plain; charset=utf-8" });
+      res.end("bad or missing carrier signature");
+      return;
+    }
+  }
+  sendTwiml(res, 200, answer);
 }

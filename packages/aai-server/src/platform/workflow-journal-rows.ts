@@ -44,6 +44,8 @@ export type JournalRunRow = {
   codeVersion: string | undefined;
   /** What the run is (`RunRecord.label`), absent when it was given none. */
   label: string | undefined;
+  /** The run's readable metadata (`RunRecord.meta`) as JSON text, absent when it has none. */
+  meta: string | undefined;
 };
 
 /** One settled step. */
@@ -81,6 +83,7 @@ export function toRun(row: Record<string, unknown>): JournalRunRow {
     // real bundle hash and would report a redeploy on a run that never had one.
     codeVersion: text(row.code_version),
     label: text(row.label),
+    meta: text(row.meta),
   };
 }
 

@@ -1,6 +1,7 @@
 // Copyright 2025 the AAI authors. MIT license.
 
-import type { ToolDef } from "@alexkroman1/aai";
+import { type ToolDef, tool } from "@alexkroman1/aai";
+import { setSessionClient } from "@alexkroman1/aai/host-internal";
 import { toolset } from "@alexkroman1/aai/manifest";
 import { toolFailure } from "@alexkroman1/aai/utils";
 import { TimeoutError } from "p-timeout";
@@ -699,5 +700,25 @@ describe("ctx.generate spends on the session's meter", () => {
   test("no meter means uncounted, never refused — a sessionless caller still generates", async () => {
     const { generate } = generating();
     expect(await run("ask", {}, asking, { generate })).toBe("first");
+  });
+});
+
+describe("executeToolCall — tool({ requiresClient })", () => {
+  const remember = tool({
+    description: "Remember a fact",
+    inputSchema: z.object({ fact: z.string() }),
+    requiresClient: "Sign in first.",
+    execute: ({ fact }, _ctx, { clientId }) => ({ fact, clientId }),
+  });
+
+  test("refuses a session with no client id with a no_client refusal the model reads", async () => {
+    const out = await run("remember", { fact: "tea" }, remember, { sessionId: "exec-no-client" });
+    expect(JSON.parse(out)).toEqual({ error: "Sign in first.", reason: "no_client" });
+  });
+
+  test("hands the session's client id to the body as its third argument", async () => {
+    setSessionClient("exec-with-client", "kitchen");
+    const out = await run("remember", { fact: "tea" }, remember, { sessionId: "exec-with-client" });
+    expect(JSON.parse(out)).toEqual({ fact: "tea", clientId: "kitchen" });
   });
 });

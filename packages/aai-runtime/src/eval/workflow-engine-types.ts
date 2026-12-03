@@ -15,6 +15,7 @@ import type { SpeechSynthesizer, StepFetch } from "@alexkroman1/aai/host-interna
 import type {
   WorkflowContext,
   WorkflowDef,
+  WorkflowRunMeta,
   WorkflowRunStatus,
 } from "@alexkroman1/aai/workflow-api";
 import type { WdkAdapter } from "../workflow/wdk-types.ts";
@@ -68,6 +69,8 @@ export type EvalRunRecord = {
    * — so a case can assert the line a tool wrote for the run list.
    */
   readonly label?: string;
+  /** The run's `StartOptions.meta`, checked as every store keeps it. */
+  readonly meta?: WorkflowRunMeta;
   /** The run's `StartOptions.key`, so `ctx.key` and `ctx.signalToken` answer here as deployed. */
   readonly key?: string;
   output?: unknown;

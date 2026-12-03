@@ -126,6 +126,7 @@ export type {
   InferToolInput,
   InferToolOutput,
   ToolChoice,
+  ToolClient,
   ToolCompletionMessage,
   ToolConditionOperator,
   ToolDef,

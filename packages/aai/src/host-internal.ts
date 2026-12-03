@@ -357,6 +357,9 @@ export { normalizeClientLocation, setSessionLocation } from "./sdk/session-locat
 // `phone` option applies too so both paths record the same number.
 export { normalizeE164, setSessionPhone } from "./sdk/session-phone.ts";
 export { createDetachedSlotStore, freezeStorable } from "./sdk/session-state.ts";
+// The runtime's half of `sessionClientTimeZone`: the socket's `?tz=`, checked
+// against the zones this runtime knows and stored canonical.
+export { normalizeTimeZone, setSessionTimeZone } from "./sdk/session-time-zone.ts";
 // The formatter AND the two types beside it. The type was reachable from no
 // published subpath at all, so the runtime's eval readers — which validate a
 // caller's schema rather than casting the value — had no way to name their own
@@ -439,6 +442,7 @@ export {
   agentInstructionsSection,
   authorInstructions,
   buildSystemPrompt,
+  clientTimeSection,
   resolveAgentInstructions,
 } from "./sdk/system-prompt.ts";
 // The tool-message DECLARATION is authoring API (`ToolDef.messages`, on the
@@ -487,6 +491,20 @@ export { SESSION_KEY } from "./sdk/workflow-options.ts";
 export { type PollHost, pollWorkflow } from "./sdk/workflow-poll.ts";
 // `ctx.report`'s one implementation, delegated to the same way.
 export { type ReportHost, reportWorkflow } from "./sdk/workflow-report.ts";
+// `StartOptions.label`'s one normalization (the client, the platform's guest
+// handler, the recording client).
+export {
+  MAX_WORKFLOW_RUN_LABEL_CHARS,
+  normalizeRunLabel,
+} from "./sdk/workflow-run-label.ts";
+// `StartOptions.meta`'s one check (the client, the platform's guest handler)
+// and the lenient read every journal's decode shares.
+export {
+  checkRunMeta,
+  MAX_WORKFLOW_RUN_META_BYTES,
+  MAX_WORKFLOW_RUN_META_KEYS,
+  readStoredRunMeta,
+} from "./sdk/workflow-run-meta.ts";
 // `ctx.sayOnClient`'s one implementation, delegated to the same way.
 export { type SayOnClientHost, sayOnClientWorkflow } from "./sdk/workflow-say-on-client.ts";
 // `ctx.signalToken`/`ctx.waitForSignal` and the token grammar `signalRun`

@@ -126,11 +126,11 @@ export function missingCredentialMessage(missing: string[]): string {
 
 /**
  * The webhook-signing secret each carrier's requests are verified with —
- * `phone-signature.ts`'s `TWILIO_AUTH_TOKEN_SECRET` / `TELNYX_PUBLIC_KEY_SECRET`
- * from the reading end.
+ * aai-runtime's `telephony/phone-signature.ts` `TWILIO_AUTH_TOKEN_SECRET` /
+ * `TELNYX_PUBLIC_KEY_SECRET` from the reading end.
  *
- * Copied rather than imported: those constants live in `aai-server`, which the
- * CLI may never import (see "Dependency flow" in `AGENTS.md`). `satisfies` is
+ * Copied rather than imported: those constants are `@internal` to `aai-runtime`
+ * and reach no subpath the CLI imports. `satisfies` is
  * what keeps the copy total — a carrier added to `TELEPHONY_CARRIERS` with no
  * secret named here fails this package's build rather than deploying a phone
  * number nothing warns about.

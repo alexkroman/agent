@@ -6,6 +6,8 @@
 
 import type { AgentDef } from '@alexkroman1/aai';
 import { AgentServer } from '@alexkroman1/aai-runtime';
+import { ServerExposure } from '@alexkroman1/aai-runtime';
+import { ServerGate } from '@alexkroman1/aai-runtime';
 
 // @public
 export const CLIENT_ARTIFACT_REL: string;
@@ -26,6 +28,8 @@ export function loadBuiltAgent(cwd: string): Promise<AgentDef>;
 export interface ProjectServerOptions {
     cwd: string;
     drainTimeoutMs?: number | undefined;
+    expose?: ServerExposure | undefined;
+    gate?: ServerGate | undefined;
     host?: string | undefined;
     maxCallsPerWorker?: number | undefined;
     port?: number | undefined;

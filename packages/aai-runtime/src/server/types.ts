@@ -13,6 +13,7 @@ import type { AgentDef, ToolUi } from "@alexkroman1/aai";
 import type { Logger } from "../logger.ts";
 import type { AgentRuntime } from "../runtime/index.ts";
 import type { CarrierName } from "../telephony/carriers.ts";
+import type { ServerExposure, ServerGate } from "./access-gate.ts";
 import type { SessionAuth } from "./session-auth.ts";
 
 /**
@@ -99,6 +100,25 @@ export type SharedServerOptions = {
    * ticket check on without it.
    */
   auth?: SessionAuth | undefined;
+  /**
+   * Per-user tenancy: identify every request and WebSocket upgrade, force its
+   * `?client=` to the identity (whatever the caller wrote), let `public` paths
+   * through with `?client=` stripped, hand sign-in routes to `handle`, and
+   * answer anonymous ones per `anonymous`. Refuses a non-canonical URL (an
+   * encoded separator or dot, a dot segment, an empty segment) with 400 before
+   * anything else reads it. Off unless set. See `ServerGate`.
+   *
+   * Behind a gate, `expose` defaults to every family but `workflows` and
+   * `sessionEvents`: both read records by id with no notion of a client.
+   */
+  gate?: ServerGate | undefined;
+  /**
+   * Which route families this server answers — `"all"` (the default without a
+   * `gate`) or a list such as `["phone"]` for a phone-only deployable.
+   * Anything outside it answers 404 (an upgrade, a bare 404) before any
+   * handler sees it. `/health` is always exposed. See `ServerRouteFamily`.
+   */
+  expose?: ServerExposure | undefined;
 };
 
 /**
@@ -191,6 +211,24 @@ export type RuntimeServerOptions = {
    */
   telephony?: boolean | readonly CarrierName[];
   /**
+   * Check carrier signatures on `/phone`. Off unless set; `createAgentServer`
+   * sets it, so `aai start` and a scaffold `server.mjs` check.
+   *
+   * When set and the agent `env` holds `TWILIO_AUTH_TOKEN` (or
+   * `TELNYX_PUBLIC_KEY`), the call-answering webhook (`GET|POST /phone`) must
+   * carry a valid carrier signature, and so must Twilio's Media Streams
+   * handshake on `WS /phone` — a bad or missing one is refused with 403. An env
+   * with neither secret checks nothing. `AAI_PHONE_SIGNATURE=log` in the env
+   * logs a failed check instead of refusing, for migrating a deployment.
+   *
+   * `publicUrl` is the origin (plus any path prefix) the carrier dials — the
+   * phone number's webhook URL minus `/phone`. Twilio signs the URL it
+   * requested, so behind a TLS-terminating proxy this is REQUIRED for the
+   * check to pass; absent, the request's `Host` and `X-Forwarded-Proto` stand
+   * in, which is right only when the proxy forwards both unchanged.
+   */
+  telephonySignatures?: { publicUrl?: string | undefined } | undefined;
+  /**
    * Who may open a session on `WS /websocket`: a session ticket check, an
    * `Origin` allowlist, and resume bound to the identity that opened the
    * session — a handle from `createSessionAuth()` on
@@ -207,6 +245,25 @@ export type RuntimeServerOptions = {
    * type behind it is the `auth` capability's.
    */
   auth?: SessionAuth | undefined;
+  /**
+   * Per-user tenancy: identify every request and WebSocket upgrade, force its
+   * `?client=` to the identity (whatever the caller wrote), let `public` paths
+   * through with `?client=` stripped, hand sign-in routes to `handle`, and
+   * answer anonymous ones per `anonymous`. Refuses a non-canonical URL (an
+   * encoded separator or dot, a dot segment, an empty segment) with 400 before
+   * anything else reads it. Off unless set. See `ServerGate`.
+   *
+   * Behind a gate, `expose` defaults to every family but `workflows` and
+   * `sessionEvents`: both read records by id with no notion of a client.
+   */
+  gate?: ServerGate | undefined;
+  /**
+   * Which route families this server answers — `"all"` (the default without a
+   * `gate`) or a list such as `["phone"]` for a phone-only deployable.
+   * Anything outside it answers 404 (an upgrade, a bare 404) before any
+   * handler sees it. `/health` is always exposed. See `ServerRouteFamily`.
+   */
+  expose?: ServerExposure | undefined;
 };
 
 /**

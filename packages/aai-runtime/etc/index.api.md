@@ -417,14 +417,40 @@ export type RuntimeServerOptions = {
     request?: ServerRequestHook | undefined;
     page?: "voice" | "static";
     telephony?: boolean | readonly CarrierName[];
+    telephonySignatures?: {
+        publicUrl?: string | undefined;
+    } | undefined;
     auth?: SessionAuth | undefined;
+    gate?: ServerGate | undefined;
+    expose?: ServerExposure | undefined;
 };
 
 // @public
 export function salvageJson(input: string): Promise<string | null>;
 
+// @public @input
+export type ServerExposure = "all" | readonly ServerRouteFamily[];
+
+// @public @input
+export type ServerGate = {
+    identify(req: http.IncomingMessage): ServerGateIdentity | undefined | Promise<ServerGateIdentity | undefined>;
+    public?: readonly string[] | undefined;
+    handle?(req: http.IncomingMessage, res: http.ServerResponse, url: URL): boolean | Promise<boolean>;
+    anonymous?: {
+        redirect: string;
+    } | 401 | undefined;
+};
+
+// @public @input
+export type ServerGateIdentity = {
+    client: string;
+};
+
 // @public
 export type ServerRequestHook = (req: http.IncomingMessage, res: http.ServerResponse, url: string, method: string) => boolean;
+
+// @public @input
+export type ServerRouteFamily = "page" | "session" | "inbox" | "api" | "phone" | "workflows" | "sessionEvents" | "webhook" | "upgrades";
 
 // @public
 export type ServerUpgradeHook = (req: http.IncomingMessage, socket: Duplex, head: Buffer) => boolean;
@@ -480,6 +506,7 @@ export type SessionStartOptions = {
     clientLocation?: string;
     clientId?: string;
     clientPhone?: string;
+    clientTimeZone?: string;
     call?: SessionCall;
     logContext?: Record<string, string>;
     onOpen?: () => void;
@@ -515,6 +542,8 @@ export type SharedServerOptions = {
     upgrade?: ServerUpgradeHook | undefined;
     request?: ServerRequestHook | undefined;
     auth?: SessionAuth | undefined;
+    gate?: ServerGate | undefined;
+    expose?: ServerExposure | undefined;
 };
 
 // @public

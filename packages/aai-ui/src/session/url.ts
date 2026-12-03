@@ -5,12 +5,13 @@ import { buildAgentUrl } from "../client-config.ts";
 
 /**
  * What the client reports about itself on every attempt: `?location=`,
- * `?phone=` and `?client=`, each already resolved and trimmed (empty = not
- * reported).
+ * `?phone=`, `?tz=` and `?client=`, each already resolved and trimmed (empty =
+ * not reported).
  */
 export type ClientReport = {
   location?: string | undefined;
   phone?: string | undefined;
+  timeZone?: string | undefined;
   client?: string | undefined;
 };
 
@@ -46,6 +47,7 @@ function applyResumeParams(wsUrl: URL, sessionId: string | undefined, report: Cl
   // carried one is overridden by what this client says now, never sent twice.
   if (report.location) wsUrl.searchParams.set("location", report.location);
   if (report.phone) wsUrl.searchParams.set("phone", report.phone);
+  if (report.timeZone) wsUrl.searchParams.set("tz", report.timeZone);
   if (report.client) wsUrl.searchParams.set("client", report.client);
   return wsUrl;
 }

@@ -12,6 +12,7 @@
  */
 
 import { omitUndefined } from "@alexkroman1/aai/utils";
+import type { WorkflowRunMeta } from "@alexkroman1/aai/workflow-api";
 import type { WdkRunRecord } from "./wdk-types.ts";
 
 /** What either engine's record has, named the run API's way (`workflowName`). */
@@ -23,6 +24,7 @@ export type StoredRun = {
   output?: unknown;
   error?: { message: string } | undefined;
   label?: string | undefined;
+  meta?: WorkflowRunMeta | undefined;
   startedAt?: number | undefined;
   settledAt?: number | undefined;
 };
@@ -46,6 +48,7 @@ export function toWdkRunRecord(record: StoredRun): WdkRunRecord {
     ...(record.status === "failed" && record.error ? { error: record.error } : {}),
     ...omitUndefined({
       label: record.label,
+      meta: record.meta,
       startedAt: record.startedAt,
       settledAt: record.settledAt,
     }),

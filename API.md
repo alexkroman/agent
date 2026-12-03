@@ -314,6 +314,7 @@ type FindByKeyOptions = {
 // @public @input
 type FindOptions = {
     limit?: number;
+    statuses?: readonly WorkflowRunStatus[];
 };
 
 // @public @sealed
@@ -568,6 +569,7 @@ type StartOptions = {
     key?: string;
     dedupeKey?: string;
     label?: string;
+    meta?: WorkflowRunMeta;
     notify?: boolean | string;
 };
 
@@ -593,6 +595,11 @@ type StreamOptions = {
 type ToolChoice = "auto" | "required" | "none" | {
     type: "tool";
     toolName: string;
+};
+
+// @public @sealed
+type ToolClient = {
+    readonly clientId: string;
 };
 
 // @public @input
@@ -624,10 +631,11 @@ type ToolContext = {
 };
 
 // @public @input
-type ToolDef<P extends ToolInputSchema | undefined = ToolInputSchema | undefined, R = unknown> = {
+type ToolDef<P extends ToolInputSchema | undefined = ToolInputSchema | undefined, R = unknown, C extends true | string | undefined = undefined> = {
     description: string;
     inputSchema?: P | undefined;
-    execute(args: InferSchemaOutput<P>, ctx: ToolContext): R;
+    execute(args: InferSchemaOutput<P>, ctx: ToolContext, ...client: [C] extends [undefined] ? [client?: undefined] : [undefined] extends [C] ? [client?: ToolClient] : [client: ToolClient]): R;
+    requiresClient?: C;
     onError?: ToolErrorHandler;
     messages?: ToolMessagesInput;
     ui?: ToolUi;
@@ -830,9 +838,13 @@ type WorkflowRunBase = {
     createdAt: number;
     key?: string;
     label?: string;
+    meta?: WorkflowRunMeta;
     startedAt?: number;
     settledAt?: number;
 };
+
+// @public
+type WorkflowRunMeta = Readonly<Record<string, string | number | boolean | null>>;
 
 // @public
 type WorkflowRunSnapshot<R = unknown> = (WorkflowRunBase & {
@@ -1301,6 +1313,7 @@ type FindByKeyOptions = {
 // @public @input
 type FindOptions = {
     limit?: number;
+    statuses?: readonly WorkflowRunStatus[];
 };
 
 // @public
@@ -1674,6 +1687,7 @@ type StartOptions = {
     key?: string;
     dedupeKey?: string;
     label?: string;
+    meta?: WorkflowRunMeta;
     notify?: boolean | string;
 };
 
@@ -1757,6 +1771,11 @@ type ToolChoice = "auto" | "required" | "none" | {
     toolName: string;
 };
 
+// @public @sealed
+type ToolClient = {
+    readonly clientId: string;
+};
+
 // @public @input
 type ToolCompletionMessage = {
     content: string;
@@ -1786,10 +1805,11 @@ type ToolContext = {
 };
 
 // @public @input
-type ToolDef<P extends ToolInputSchema | undefined = ToolInputSchema | undefined, R = unknown> = {
+type ToolDef<P extends ToolInputSchema | undefined = ToolInputSchema | undefined, R = unknown, C extends true | string | undefined = undefined> = {
     description: string;
     inputSchema?: P | undefined;
-    execute(args: InferSchemaOutput<P>, ctx: ToolContext): R;
+    execute(args: InferSchemaOutput<P>, ctx: ToolContext, ...client: [C] extends [undefined] ? [client?: undefined] : [undefined] extends [C] ? [client?: ToolClient] : [client: ToolClient]): R;
+    requiresClient?: C;
     onError?: ToolErrorHandler;
     messages?: ToolMessagesInput;
     ui?: ToolUi;
@@ -2012,9 +2032,13 @@ type WorkflowRunBase = {
     createdAt: number;
     key?: string;
     label?: string;
+    meta?: WorkflowRunMeta;
     startedAt?: number;
     settledAt?: number;
 };
+
+// @public
+type WorkflowRunMeta = Readonly<Record<string, string | number | boolean | null>>;
 
 // @public
 type WorkflowRunSnapshot<R = unknown> = (WorkflowRunBase & {
@@ -2748,6 +2772,9 @@ export type ChannelOutboxEntry = {
 };
 
 // @internal
+export function checkRunMeta(value: unknown): WorkflowRunMeta | undefined;
+
+// @internal
 export function claimDtmfSender(sessionId: string, sender: DtmfSender): () => boolean;
 
 // @internal
@@ -2787,6 +2814,9 @@ export type ClientNotifier = (clientId: string, notice: ClientNotice, options: {
     ackTimeoutMs: number;
     signal?: AbortSignal | undefined;
 }) => Promise<"acked" | ClientUnreachableReason>;
+
+// @internal
+export function clientTimeSection(timeZone: string, at: number): string;
 
 // @public @sealed
 type ClientTranscript = {
@@ -3073,6 +3103,7 @@ type FindByKeyOptions = {
 // @public @input
 type FindOptions = {
     limit?: number;
+    statuses?: readonly WorkflowRunStatus[];
 };
 
 // @public
@@ -3312,6 +3343,15 @@ export const MAX_SESSION_STATE_BYTES = 1048576;
 export const MAX_UPLOAD_BYTES_ENV = "AAI_MAX_UPLOAD_BYTES";
 
 // @public
+export const MAX_WORKFLOW_RUN_LABEL_CHARS = 200;
+
+// @internal
+export const MAX_WORKFLOW_RUN_META_BYTES = 2048;
+
+// @internal
+export const MAX_WORKFLOW_RUN_META_KEYS = 16;
+
+// @public
 export const MAX_WORKFLOW_UPLOAD_BYTES: number;
 
 // @internal (undocumented)
@@ -3371,6 +3411,12 @@ export function normalizeE164(raw: string): string | undefined;
 
 // @public
 export function normalizeLlm(value: LlmProvider | string | undefined): LlmProvider | undefined;
+
+// @public
+export function normalizeRunLabel(value: unknown): string | undefined;
+
+// @internal
+export function normalizeTimeZone(raw: string | null | undefined): string | undefined;
 
 // @public
 export const OPENAI_S2S_API_KEY_ENV: string;
@@ -3567,6 +3613,9 @@ export function readRouteError(err: unknown): {
 
 // @internal
 export function readRouteResponse(value: unknown): RouteResponse | undefined;
+
+// @internal
+export function readStoredRunMeta(stored: unknown): WorkflowRunMeta | undefined;
 
 // @public
 export function recordFetchRequest(request: Request): Promise<RequestRecord>;
@@ -3856,6 +3905,7 @@ export type SessionIdentity = {
     location?: string | undefined;
     phone?: string | undefined;
     call?: SessionCall | undefined;
+    timeZone?: string | undefined;
 };
 
 // @public
@@ -3878,6 +3928,9 @@ export function setSessionLocation(sessionId: string, location: string): void;
 
 // @internal
 export function setSessionPhone(sessionId: string, phone: string): void;
+
+// @internal
+export function setSessionTimeZone(sessionId: string, timeZone: string): void;
 
 // @internal
 export type SignalHost = {
@@ -4032,6 +4085,7 @@ type StartOptions = {
     key?: string;
     dedupeKey?: string;
     label?: string;
+    meta?: WorkflowRunMeta;
     notify?: boolean | string;
 };
 
@@ -4184,6 +4238,11 @@ type ToolChoice = "auto" | "required" | "none" | {
     toolName: string;
 };
 
+// @public @sealed
+type ToolClient = {
+    readonly clientId: string;
+};
+
 // @public @input
 type ToolCompletionMessage = {
     content: string;
@@ -4213,10 +4272,11 @@ type ToolContext = {
 };
 
 // @public @input
-type ToolDef<P extends ToolInputSchema | undefined = ToolInputSchema | undefined, R = unknown> = {
+type ToolDef<P extends ToolInputSchema | undefined = ToolInputSchema | undefined, R = unknown, C extends true | string | undefined = undefined> = {
     description: string;
     inputSchema?: P | undefined;
-    execute(args: InferSchemaOutput<P>, ctx: ToolContext): R;
+    execute(args: InferSchemaOutput<P>, ctx: ToolContext, ...client: [C] extends [undefined] ? [client?: undefined] : [undefined] extends [C] ? [client?: ToolClient] : [client: ToolClient]): R;
+    requiresClient?: C;
     onError?: ToolErrorHandler;
     messages?: ToolMessagesInput;
     ui?: ToolUi;
@@ -4280,7 +4340,7 @@ type ToolMessagesInput = {
 };
 
 // @public
-type ToolRefusalReason = "unknown_tool" | "invalid_arguments" | "cancelled" | "persona" | "dialog" | "roster" | (string & {});
+type ToolRefusalReason = "unknown_tool" | "invalid_arguments" | "cancelled" | "persona" | "dialog" | "roster" | "no_client" | (string & {});
 
 // @public
 type ToolSchema = {
@@ -4536,9 +4596,13 @@ type WorkflowRunBase = {
     createdAt: number;
     key?: string;
     label?: string;
+    meta?: WorkflowRunMeta;
     startedAt?: number;
     settledAt?: number;
 };
+
+// @public
+type WorkflowRunMeta = Readonly<Record<string, string | number | boolean | null>>;
 
 // @public
 type WorkflowRunSnapshot<R = unknown> = (WorkflowRunBase & {
@@ -4858,6 +4922,7 @@ export type ClientInboxOptions = {
 export interface ClientRun {
     createdAt: number;
     detail?: string;
+    meta?: WorkflowRunMeta;
     runId: string;
     status: ClientRunStatus;
     title: string;
@@ -5195,6 +5260,7 @@ type FindByKeyOptions = {
 // @public @input
 type FindOptions = {
     limit?: number;
+    statuses?: readonly WorkflowRunStatus[];
 };
 
 // @public @sealed
@@ -5765,6 +5831,9 @@ export function sessionClientLocation(ctx: Pick<ToolContext, "sessionId">): stri
 // @public
 export function sessionClientPhone(ctx: Pick<ToolContext, "sessionId">): string | undefined;
 
+// @public
+export function sessionClientTimeZone(ctx: Pick<ToolContext, "sessionId">): string | undefined;
+
 // @public @sealed
 export type SessionContext = {
     instructions?: string | undefined;
@@ -6254,6 +6323,7 @@ type StartOptions = {
     key?: string;
     dedupeKey?: string;
     label?: string;
+    meta?: WorkflowRunMeta;
     notify?: boolean | string;
 };
 
@@ -6318,12 +6388,17 @@ export type TextAgentParams = Omit<SharedAgentParams, "sttPrompt" | "telephony">
 };
 
 // @public
-export function tool<P extends ToolInputSchema | undefined = ToolInputSchema, R = unknown>(def: ToolDef<P, R>): ToolDef<P, R>;
+export function tool<P extends ToolInputSchema | undefined = ToolInputSchema, R = unknown, C extends true | string | undefined = undefined>(def: ToolDef<P, R, C>): ToolDef<P, [C] extends [undefined] ? R : R | ToolRefusal>;
 
 // @public
 export type ToolChoice = "auto" | "required" | "none" | {
     type: "tool";
     toolName: string;
+};
+
+// @public @sealed
+export type ToolClient = {
+    readonly clientId: string;
 };
 
 // @public @input
@@ -6355,10 +6430,11 @@ export type ToolContext = {
 };
 
 // @public @input
-export type ToolDef<P extends ToolInputSchema | undefined = ToolInputSchema | undefined, R = unknown> = {
+export type ToolDef<P extends ToolInputSchema | undefined = ToolInputSchema | undefined, R = unknown, C extends true | string | undefined = undefined> = {
     description: string;
     inputSchema?: P | undefined;
-    execute(args: InferSchemaOutput<P>, ctx: ToolContext): R;
+    execute(args: InferSchemaOutput<P>, ctx: ToolContext, ...client: [C] extends [undefined] ? [client?: undefined] : [undefined] extends [C] ? [client?: ToolClient] : [client: ToolClient]): R;
+    requiresClient?: C;
     onError?: ToolErrorHandler;
     messages?: ToolMessagesInput;
     ui?: ToolUi;
@@ -6424,7 +6500,7 @@ export type ToolRefusal = ToolFailure & {
 export function toolRefusal(reason: ToolRefusalReason, message: string): ToolRefusal;
 
 // @public
-export type ToolRefusalReason = "unknown_tool" | "invalid_arguments" | "cancelled" | "persona" | "dialog" | "roster" | (string & {});
+export type ToolRefusalReason = "unknown_tool" | "invalid_arguments" | "cancelled" | "persona" | "dialog" | "roster" | "no_client" | (string & {});
 
 // @public @input
 export type ToolStartMessage = {
@@ -6690,9 +6766,13 @@ type WorkflowRunBase = {
     createdAt: number;
     key?: string;
     label?: string;
+    meta?: WorkflowRunMeta;
     startedAt?: number;
     settledAt?: number;
 };
+
+// @public
+type WorkflowRunMeta = Readonly<Record<string, string | number | boolean | null>>;
 
 // @public
 export type WorkflowRunOf<D> = WorkflowRunSnapshot<WorkflowOutputOf<D>>;
@@ -6800,6 +6880,7 @@ export const BOUNDARY_KEYS: {
         readonly sessionEnders: "@alexkroman1/aai.sessionEnders";
         readonly sessionLocations: "@alexkroman1/aai.sessionLocations";
         readonly sessionPhones: "@alexkroman1/aai.sessionPhones";
+        readonly sessionTimeZones: "@alexkroman1/aai.sessionTimeZones";
         readonly speechSynthesizer: "@alexkroman1/aai.speechSynthesizer";
         readonly stepDelegate: "@alexkroman1/aai.stepDelegate";
         readonly stepEnv: "@alexkroman1/aai.stepEnv";
@@ -7051,6 +7132,7 @@ type FindByKeyOptions = {
 // @public @input
 type FindOptions = {
     limit?: number;
+    statuses?: readonly WorkflowRunStatus[];
 };
 
 // @public
@@ -7266,6 +7348,7 @@ export function parseWsUpgradeParams(rawUrl: string, log?: {
     clientLocation?: string;
     clientId?: string;
     clientPhone?: string;
+    clientTimeZone?: string;
 };
 
 // @public
@@ -7511,6 +7594,7 @@ type StartOptions = {
     key?: string;
     dedupeKey?: string;
     label?: string;
+    meta?: WorkflowRunMeta;
     notify?: boolean | string;
 };
 
@@ -7556,6 +7640,11 @@ type ToolChoice = "auto" | "required" | "none" | {
     toolName: string;
 };
 
+// @public @sealed
+type ToolClient = {
+    readonly clientId: string;
+};
+
 // @public @input
 type ToolCompletionMessage = {
     content: string;
@@ -7585,10 +7674,11 @@ type ToolContext = {
 };
 
 // @public @input
-type ToolDef<P extends ToolInputSchema | undefined = ToolInputSchema | undefined, R = unknown> = {
+type ToolDef<P extends ToolInputSchema | undefined = ToolInputSchema | undefined, R = unknown, C extends true | string | undefined = undefined> = {
     description: string;
     inputSchema?: P | undefined;
-    execute(args: InferSchemaOutput<P>, ctx: ToolContext): R;
+    execute(args: InferSchemaOutput<P>, ctx: ToolContext, ...client: [C] extends [undefined] ? [client?: undefined] : [undefined] extends [C] ? [client?: ToolClient] : [client: ToolClient]): R;
+    requiresClient?: C;
     onError?: ToolErrorHandler;
     messages?: ToolMessagesInput;
     ui?: ToolUi;
@@ -7643,7 +7733,7 @@ type ToolRefusal = ToolFailure & {
 };
 
 // @public
-type ToolRefusalReason = "unknown_tool" | "invalid_arguments" | "cancelled" | "persona" | "dialog" | "roster" | (string & {});
+type ToolRefusalReason = "unknown_tool" | "invalid_arguments" | "cancelled" | "persona" | "dialog" | "roster" | "no_client" | (string & {});
 
 // @public
 interface Toolset {
@@ -7854,9 +7944,13 @@ type WorkflowRunBase = {
     createdAt: number;
     key?: string;
     label?: string;
+    meta?: WorkflowRunMeta;
     startedAt?: number;
     settledAt?: number;
 };
+
+// @public
+type WorkflowRunMeta = Readonly<Record<string, string | number | boolean | null>>;
 
 // @public
 type WorkflowRunSnapshot<R = unknown> = (WorkflowRunBase & {
@@ -8400,6 +8494,7 @@ type FindByKeyOptions = {
 // @public @input
 type FindOptions = {
     limit?: number;
+    statuses?: readonly WorkflowRunStatus[];
 };
 
 // @public
@@ -9026,6 +9121,7 @@ type StartOptions = {
     key?: string;
     dedupeKey?: string;
     label?: string;
+    meta?: WorkflowRunMeta;
     notify?: boolean | string;
 };
 
@@ -9091,6 +9187,11 @@ type ToolChoice = "auto" | "required" | "none" | {
     toolName: string;
 };
 
+// @public @sealed
+type ToolClient = {
+    readonly clientId: string;
+};
+
 // @public @input
 export type ToolCompletionMessage = {
     content: string;
@@ -9120,10 +9221,11 @@ type ToolContext = {
 };
 
 // @public @input
-type ToolDef<P extends ToolInputSchema | undefined = ToolInputSchema | undefined, R = unknown> = {
+type ToolDef<P extends ToolInputSchema | undefined = ToolInputSchema | undefined, R = unknown, C extends true | string | undefined = undefined> = {
     description: string;
     inputSchema?: P | undefined;
-    execute(args: InferSchemaOutput<P>, ctx: ToolContext): R;
+    execute(args: InferSchemaOutput<P>, ctx: ToolContext, ...client: [C] extends [undefined] ? [client?: undefined] : [undefined] extends [C] ? [client?: ToolClient] : [client: ToolClient]): R;
+    requiresClient?: C;
     onError?: ToolErrorHandler;
     messages?: ToolMessagesInput;
     ui?: ToolUi;
@@ -9195,7 +9297,7 @@ type ToolRefusal = ToolFailure & {
 };
 
 // @public
-type ToolRefusalReason = "unknown_tool" | "invalid_arguments" | "cancelled" | "persona" | "dialog" | "roster" | (string & {});
+type ToolRefusalReason = "unknown_tool" | "invalid_arguments" | "cancelled" | "persona" | "dialog" | "roster" | "no_client" | (string & {});
 
 // @public
 export type ToolRegistry = Readonly<Record<string, ToolDef>>;
@@ -9538,9 +9640,13 @@ type WorkflowRunBase = {
     createdAt: number;
     key?: string;
     label?: string;
+    meta?: WorkflowRunMeta;
     startedAt?: number;
     settledAt?: number;
 };
+
+// @public
+type WorkflowRunMeta = Readonly<Record<string, string | number | boolean | null>>;
 
 // @public
 type WorkflowRunSnapshot<R = unknown> = (WorkflowRunBase & {
@@ -10359,6 +10465,7 @@ type FindByKeyOptions = {
 // @public @input
 type FindOptions = {
     limit?: number;
+    statuses?: readonly WorkflowRunStatus[];
 };
 
 // @public @sealed
@@ -10789,6 +10896,7 @@ type StartOptions = {
     key?: string;
     dedupeKey?: string;
     label?: string;
+    meta?: WorkflowRunMeta;
     notify?: boolean | string;
 };
 
@@ -11030,6 +11138,11 @@ type ToolChoice = "auto" | "required" | "none" | {
     toolName: string;
 };
 
+// @public @sealed
+type ToolClient = {
+    readonly clientId: string;
+};
+
 // @public @input
 type ToolCompletionMessage = {
     content: string;
@@ -11059,10 +11172,11 @@ type ToolContext = {
 };
 
 // @public @input
-type ToolDef<P extends ToolInputSchema | undefined = ToolInputSchema | undefined, R = unknown> = {
+type ToolDef<P extends ToolInputSchema | undefined = ToolInputSchema | undefined, R = unknown, C extends true | string | undefined = undefined> = {
     description: string;
     inputSchema?: P | undefined;
-    execute(args: InferSchemaOutput<P>, ctx: ToolContext): R;
+    execute(args: InferSchemaOutput<P>, ctx: ToolContext, ...client: [C] extends [undefined] ? [client?: undefined] : [undefined] extends [C] ? [client?: ToolClient] : [client: ToolClient]): R;
+    requiresClient?: C;
     onError?: ToolErrorHandler;
     messages?: ToolMessagesInput;
     ui?: ToolUi;
@@ -11419,9 +11533,13 @@ type WorkflowRunBase = {
     createdAt: number;
     key?: string;
     label?: string;
+    meta?: WorkflowRunMeta;
     startedAt?: number;
     settledAt?: number;
 };
+
+// @public
+type WorkflowRunMeta = Readonly<Record<string, string | number | boolean | null>>;
 
 // @public
 type WorkflowRunSnapshot<R = unknown> = (WorkflowRunBase & {
@@ -12161,6 +12279,7 @@ type FindByKeyOptions = {
 // @public @input
 type FindOptions = {
     limit?: number;
+    statuses?: readonly WorkflowRunStatus[];
 };
 
 // @public @sealed
@@ -12932,6 +13051,7 @@ type StartOptions = {
     key?: string;
     dedupeKey?: string;
     label?: string;
+    meta?: WorkflowRunMeta;
     notify?: boolean | string;
 };
 
@@ -13337,6 +13457,11 @@ type ToolChoice = "auto" | "required" | "none" | {
     toolName: string;
 };
 
+// @public @sealed
+type ToolClient = {
+    readonly clientId: string;
+};
+
 // @public @input
 type ToolCompletionMessage = {
     content: string;
@@ -13386,14 +13511,16 @@ export type ToolContextOverrides = {
     clientId?: string | undefined;
     clientPhone?: string | undefined;
     clientLocation?: string | undefined;
+    clientTimeZone?: string | undefined;
     call?: SessionCall | undefined;
 };
 
 // @public @input
-type ToolDef<P extends ToolInputSchema | undefined = ToolInputSchema | undefined, R = unknown> = {
+type ToolDef<P extends ToolInputSchema | undefined = ToolInputSchema | undefined, R = unknown, C extends true | string | undefined = undefined> = {
     description: string;
     inputSchema?: P | undefined;
-    execute(args: InferSchemaOutput<P>, ctx: ToolContext): R;
+    execute(args: InferSchemaOutput<P>, ctx: ToolContext, ...client: [C] extends [undefined] ? [client?: undefined] : [undefined] extends [C] ? [client?: ToolClient] : [client: ToolClient]): R;
+    requiresClient?: C;
     onError?: ToolErrorHandler;
     messages?: ToolMessagesInput;
     ui?: ToolUi;
@@ -13652,9 +13779,13 @@ type WorkflowRunBase = {
     createdAt: number;
     key?: string;
     label?: string;
+    meta?: WorkflowRunMeta;
     startedAt?: number;
     settledAt?: number;
 };
+
+// @public
+type WorkflowRunMeta = Readonly<Record<string, string | number | boolean | null>>;
 
 // @public
 type WorkflowRunSnapshot<R = unknown> = (WorkflowRunBase & {
@@ -13947,6 +14078,7 @@ type FindByKeyOptions = {
 // @public @input
 type FindOptions = {
     limit?: number;
+    statuses?: readonly WorkflowRunStatus[];
 };
 
 // @public @sealed
@@ -14430,6 +14562,7 @@ type StartOptions = {
     key?: string;
     dedupeKey?: string;
     label?: string;
+    meta?: WorkflowRunMeta;
     notify?: boolean | string;
 };
 
@@ -14694,6 +14827,11 @@ type ToolChoice = "auto" | "required" | "none" | {
     toolName: string;
 };
 
+// @public @sealed
+type ToolClient = {
+    readonly clientId: string;
+};
+
 // @public @input
 type ToolCompletionMessage = {
     content: string;
@@ -14723,10 +14861,11 @@ type ToolContext = {
 };
 
 // @public @input
-type ToolDef<P extends ToolInputSchema | undefined = ToolInputSchema | undefined, R = unknown> = {
+type ToolDef<P extends ToolInputSchema | undefined = ToolInputSchema | undefined, R = unknown, C extends true | string | undefined = undefined> = {
     description: string;
     inputSchema?: P | undefined;
-    execute(args: InferSchemaOutput<P>, ctx: ToolContext): R;
+    execute(args: InferSchemaOutput<P>, ctx: ToolContext, ...client: [C] extends [undefined] ? [client?: undefined] : [undefined] extends [C] ? [client?: ToolClient] : [client: ToolClient]): R;
+    requiresClient?: C;
     onError?: ToolErrorHandler;
     messages?: ToolMessagesInput;
     ui?: ToolUi;
@@ -14939,9 +15078,13 @@ type WorkflowRunBase = {
     createdAt: number;
     key?: string;
     label?: string;
+    meta?: WorkflowRunMeta;
     startedAt?: number;
     settledAt?: number;
 };
+
+// @public
+type WorkflowRunMeta = Readonly<Record<string, string | number | boolean | null>>;
 
 // @public
 type WorkflowRunSnapshot<R = unknown> = (WorkflowRunBase & {
@@ -15070,6 +15213,7 @@ type FindByKeyOptions = {
 // @public @input
 type FindOptions = {
     limit?: number;
+    statuses?: readonly WorkflowRunStatus[];
 };
 
 // @public @sealed
@@ -15324,6 +15468,7 @@ type StartOptions = {
     key?: string;
     dedupeKey?: string;
     label?: string;
+    meta?: WorkflowRunMeta;
     notify?: boolean | string;
 };
 
@@ -15349,6 +15494,11 @@ type StreamOptions = {
 type ToolChoice = "auto" | "required" | "none" | {
     type: "tool";
     toolName: string;
+};
+
+// @public @sealed
+type ToolClient = {
+    readonly clientId: string;
 };
 
 // @public @input
@@ -15380,10 +15530,11 @@ type ToolContext = {
 };
 
 // @public @input
-type ToolDef<P extends ToolInputSchema | undefined = ToolInputSchema | undefined, R = unknown> = {
+type ToolDef<P extends ToolInputSchema | undefined = ToolInputSchema | undefined, R = unknown, C extends true | string | undefined = undefined> = {
     description: string;
     inputSchema?: P | undefined;
-    execute(args: InferSchemaOutput<P>, ctx: ToolContext): R;
+    execute(args: InferSchemaOutput<P>, ctx: ToolContext, ...client: [C] extends [undefined] ? [client?: undefined] : [undefined] extends [C] ? [client?: ToolClient] : [client: ToolClient]): R;
+    requiresClient?: C;
     onError?: ToolErrorHandler;
     messages?: ToolMessagesInput;
     ui?: ToolUi;
@@ -15600,9 +15751,13 @@ type WorkflowRunBase = {
     createdAt: number;
     key?: string;
     label?: string;
+    meta?: WorkflowRunMeta;
     startedAt?: number;
     settledAt?: number;
 };
+
+// @public
+type WorkflowRunMeta = Readonly<Record<string, string | number | boolean | null>>;
 
 // @public
 type WorkflowRunSnapshot<R = unknown> = (WorkflowRunBase & {
@@ -15914,7 +16069,7 @@ export type ToolRefusal = ToolFailure & {
 export function toolRefusal(reason: ToolRefusalReason, message: string): ToolRefusal;
 
 // @public
-export type ToolRefusalReason = "unknown_tool" | "invalid_arguments" | "cancelled" | "persona" | "dialog" | "roster" | (string & {});
+export type ToolRefusalReason = "unknown_tool" | "invalid_arguments" | "cancelled" | "persona" | "dialog" | "roster" | "no_client" | (string & {});
 
 // @public @sealed
 export type WithInstruction<T extends Record<string, unknown>> = T & {
@@ -15992,6 +16147,7 @@ export type FindByKeyOptions = {
 // @public @input
 export type FindOptions = {
     limit?: number;
+    statuses?: readonly WorkflowRunStatus[];
 };
 
 // @public
@@ -16096,6 +16252,7 @@ export type StartOptions = {
     key?: string;
     dedupeKey?: string;
     label?: string;
+    meta?: WorkflowRunMeta;
     notify?: boolean | string;
 };
 
@@ -16384,6 +16541,7 @@ export type WorkflowRunBase = {
     createdAt: number;
     key?: string;
     label?: string;
+    meta?: WorkflowRunMeta;
     startedAt?: number;
     settledAt?: number;
 };
@@ -16393,6 +16551,9 @@ export type WorkflowRunListOptions = {
     limit?: number;
     signal?: AbortSignal;
 };
+
+// @public
+export type WorkflowRunMeta = Readonly<Record<string, string | number | boolean | null>>;
 
 // @public
 export type WorkflowRunOf<D> = WorkflowRunSnapshot<WorkflowOutputOf<D>>;
@@ -16577,6 +16738,8 @@ export function writeConfigHome(configDir: string, data: GlobalConfig): Promise<
 ```ts
 import type { AgentDef } from '@alexkroman1/aai';
 import { AgentServer } from '@alexkroman1/aai-runtime';
+import { ServerExposure } from '@alexkroman1/aai-runtime';
+import { ServerGate } from '@alexkroman1/aai-runtime';
 
 // @public
 export const CLIENT_ARTIFACT_REL: string;
@@ -16597,6 +16760,8 @@ export function loadBuiltAgent(cwd: string): Promise<AgentDef>;
 export interface ProjectServerOptions {
     cwd: string;
     drainTimeoutMs?: number | undefined;
+    expose?: ServerExposure | undefined;
+    gate?: ServerGate | undefined;
     host?: string | undefined;
     maxCallsPerWorker?: number | undefined;
     port?: number | undefined;
@@ -16659,11 +16824,45 @@ export function discoverModuleFiles(cwd: string, dir: "tools" | "workflows"): Pr
 import type http from 'node:http';
 import { SESSION_AUTH_PROTOCOL_PREFIX as SESSION_AUTH_PROTOCOL_PREFIX_2 } from '@alexkroman1/aai/protocol';
 
+// @public @sealed
+export type CookieSignIn = {
+    user(req: http.IncomingMessage): string | undefined;
+    handle(req: http.IncomingMessage, res: http.ServerResponse, url: URL): Promise<boolean>;
+    readonly loginPath: string;
+};
+
+// @public
+export function cookieSignIn(options: CookieSignInOptions): CookieSignIn;
+
+// @public @input
+export type CookieSignInOptions = {
+    secret: string;
+    provider?: SignInProvider | undefined;
+    ttlDays?: number | undefined;
+    cookieName?: string | undefined;
+    onSignIn?: ((user: string, profile: Readonly<Record<string, unknown>> | undefined) => void | Promise<void>) | undefined;
+    devLogin?: {
+        user: string;
+    } | false | undefined;
+    loginPage?: ((error: string | undefined, context: LoginPageContext) => string) | undefined;
+    basePath?: string | undefined;
+    publicUrl?: string | undefined;
+    trustProxy?: boolean | undefined;
+    afterSignIn?: string | undefined;
+    onError?: ((error: unknown) => void) | undefined;
+};
+
 // @public
 export function createSessionAuth(options: SessionAuthOptions): SessionAuth;
 
 // @public
 export function createSessionToken(input: SessionTokenInput): string;
+
+// @public @sealed
+export type LoginPageContext = {
+    startUrl: string;
+    devLoginUrl?: string | undefined;
+};
 
 // @public
 export const SESSION_AUTH_PROTOCOL_PREFIX: typeof SESSION_AUTH_PROTOCOL_PREFIX_2;
@@ -16705,6 +16904,39 @@ export type SessionTokenInput = SessionIdentity & {
 
 // @public
 export type SessionVerifier = (token: string, req: http.IncomingMessage) => SessionIdentity | null | undefined | Promise<SessionIdentity | null | undefined>;
+
+// @public @sealed
+export type SignInFinishContext = {
+    codeVerifier: string;
+    redirectTo: string;
+    carry: string | undefined;
+};
+
+// @public @input
+export type SignInProvider = {
+    start(redirectTo: string, context: SignInStartContext): SignInStartResult | Promise<SignInStartResult>;
+    finish(code: string, context: SignInFinishContext): Promise<SignInResult>;
+    echoesState?: boolean | undefined;
+};
+
+// @public @input
+export type SignInResult = {
+    user: string;
+    profile?: Record<string, unknown> | undefined;
+};
+
+// @public @sealed
+export type SignInStartContext = {
+    state: string;
+    codeChallenge: string;
+    codeChallengeMethod: "S256";
+};
+
+// @public
+export type SignInStartResult = string | {
+    url: string;
+    carry?: string | undefined;
+};
 
 // @public
 export function verifySessionToken(token: string, options: VerifySessionTokenOptions): SessionIdentity | undefined;
@@ -18735,14 +18967,40 @@ export type RuntimeServerOptions = {
     request?: ServerRequestHook | undefined;
     page?: "voice" | "static";
     telephony?: boolean | readonly CarrierName[];
+    telephonySignatures?: {
+        publicUrl?: string | undefined;
+    } | undefined;
     auth?: SessionAuth | undefined;
+    gate?: ServerGate | undefined;
+    expose?: ServerExposure | undefined;
 };
 
 // @public
 export function salvageJson(input: string): Promise<string | null>;
 
+// @public @input
+export type ServerExposure = "all" | readonly ServerRouteFamily[];
+
+// @public @input
+export type ServerGate = {
+    identify(req: http.IncomingMessage): ServerGateIdentity | undefined | Promise<ServerGateIdentity | undefined>;
+    public?: readonly string[] | undefined;
+    handle?(req: http.IncomingMessage, res: http.ServerResponse, url: URL): boolean | Promise<boolean>;
+    anonymous?: {
+        redirect: string;
+    } | 401 | undefined;
+};
+
+// @public @input
+export type ServerGateIdentity = {
+    client: string;
+};
+
 // @public
 export type ServerRequestHook = (req: http.IncomingMessage, res: http.ServerResponse, url: string, method: string) => boolean;
+
+// @public @input
+export type ServerRouteFamily = "page" | "session" | "inbox" | "api" | "phone" | "workflows" | "sessionEvents" | "webhook" | "upgrades";
 
 // @public
 export type ServerUpgradeHook = (req: http.IncomingMessage, socket: Duplex, head: Buffer) => boolean;
@@ -18798,6 +19056,7 @@ export type SessionStartOptions = {
     clientLocation?: string;
     clientId?: string;
     clientPhone?: string;
+    clientTimeZone?: string;
     call?: SessionCall;
     logContext?: Record<string, string>;
     onOpen?: () => void;
@@ -18833,6 +19092,8 @@ export type SharedServerOptions = {
     upgrade?: ServerUpgradeHook | undefined;
     request?: ServerRequestHook | undefined;
     auth?: SessionAuth | undefined;
+    gate?: ServerGate | undefined;
+    expose?: ServerExposure | undefined;
 };
 
 // @public
@@ -19077,8 +19338,10 @@ import type http from 'node:http';
 import type { IncomingMessage } from 'node:http';
 import { isPathInside } from '@alexkroman1/aai/workspace-files';
 import type { LanguageModel } from 'ai';
+import { MAX_WORKFLOW_RUN_LABEL_CHARS } from '@alexkroman1/aai/host-internal';
 import type { Message } from '@alexkroman1/aai';
 import type { ModelMessage } from 'ai';
+import { normalizeRunLabel } from '@alexkroman1/aai/host-internal';
 import type { OpenUpload } from '@alexkroman1/aai/host-internal';
 import { parseBearer } from '@alexkroman1/aai/host-internal';
 import type { PrepareStepFunction } from 'ai';
@@ -19113,6 +19376,7 @@ import { UPLOAD_TOKEN_RE } from '@alexkroman1/aai/host-internal';
 import type { UploadReader } from '@alexkroman1/aai/host-internal';
 import type { UploadRecord } from '@alexkroman1/aai/step';
 import type { WorkflowClient } from '@alexkroman1/aai/workflow-api';
+import type { WorkflowRunMeta } from '@alexkroman1/aai/workflow-api';
 import type { WorkflowRunStatus } from '@alexkroman1/aai/workflow-api';
 import { z } from 'zod';
 
@@ -19490,14 +19754,12 @@ interface Logger {
 // @internal
 export const MAX_PLATFORM_SOCKET_FRAME_BYTES = 16777216;
 
-// @public
-export const MAX_WORKFLOW_RUN_LABEL_CHARS = 200;
+export { MAX_WORKFLOW_RUN_LABEL_CHARS }
 
 // @internal
 export function mintPlatformSessionTicket(input: PlatformTicketInput): string;
 
-// @public
-export function normalizeRunLabel(value: unknown): string | undefined;
+export { normalizeRunLabel }
 
 // @internal
 export const notifyClientHere: ClientNotifier;
@@ -19653,6 +19915,7 @@ export type RunRecord = {
     } | undefined;
     codeVersion?: string | undefined;
     label?: string | undefined;
+    meta?: WorkflowRunMeta | undefined;
     startedAt?: number | undefined;
     settledAt?: number | undefined;
 };
@@ -19685,7 +19948,12 @@ type RuntimeServerOptions = {
     request?: ServerRequestHook | undefined;
     page?: "voice" | "static";
     telephony?: boolean | readonly CarrierName[];
+    telephonySignatures?: {
+        publicUrl?: string | undefined;
+    } | undefined;
     auth?: SessionAuth | undefined;
+    gate?: ServerGate | undefined;
+    expose?: ServerExposure | undefined;
 };
 
 export { safeFetch }
@@ -19751,6 +20019,24 @@ export const SERVER_ROUTES: {
     };
 };
 
+// @public @input
+type ServerExposure = "all" | readonly ServerRouteFamily[];
+
+// @public @input
+type ServerGate = {
+    identify(req: http.IncomingMessage): ServerGateIdentity | undefined | Promise<ServerGateIdentity | undefined>;
+    public?: readonly string[] | undefined;
+    handle?(req: http.IncomingMessage, res: http.ServerResponse, url: URL): boolean | Promise<boolean>;
+    anonymous?: {
+        redirect: string;
+    } | 401 | undefined;
+};
+
+// @public @input
+type ServerGateIdentity = {
+    client: string;
+};
+
 // @public
 type ServerRequestHook = (req: http.IncomingMessage, res: http.ServerResponse, url: string, method: string) => boolean;
 
@@ -19765,6 +20051,9 @@ export type ServerRoute = {
     readonly path: string;
     readonly match: ServerRouteMatch;
 };
+
+// @public @input
+type ServerRouteFamily = "page" | "session" | "inbox" | "api" | "phone" | "workflows" | "sessionEvents" | "webhook" | "upgrades";
 
 // @internal
 export type ServerRouteMatch = "exact" | "prefix";
@@ -19884,6 +20173,7 @@ type SessionStartOptions = {
     clientLocation?: string;
     clientId?: string;
     clientPhone?: string;
+    clientTimeZone?: string;
     call?: SessionCall;
     logContext?: Record<string, string>;
     onOpen?: () => void;
@@ -20195,6 +20485,15 @@ export interface UsageSnapshot {
     totalTokens: number;
 }
 
+// @internal
+export function verifyPhoneWebhook(opts: {
+    carrier: string;
+    env: Record<string, string> | null;
+    url: string;
+    rawBody: string;
+    headers: Headers;
+}): WebhookVerdict;
+
 // @public
 function verifySessionToken(token: string, options: VerifySessionTokenOptions): SessionIdentity | undefined;
 
@@ -20202,6 +20501,18 @@ function verifySessionToken(token: string, options: VerifySessionTokenOptions): 
 type VerifySessionTokenOptions = {
     secret: string;
     now?: number;
+};
+
+// @internal
+export type WebhookVerdict =
+/** Signed and valid, or unverifiable because the agent set no secret. */
+    {
+    ok: true;
+}
+/** A secret is configured and the request did not satisfy it. */
+| {
+    ok: false;
+    reason: string;
 };
 
 // @internal
@@ -20253,6 +20564,7 @@ type WsSessionOptions = Omit<AttachSessionOptions, "closeAfterFailure"> & {
     clientLocation?: string;
     clientId?: string;
     clientPhone?: string;
+    clientTimeZone?: string;
     call?: SessionCall;
 };
 ```
@@ -22113,7 +22425,7 @@ export function ChatView(input: {
 export function CheckboxField(input: FieldShell & Omit<InputHTMLAttributes<HTMLInputElement>, "name" | "className" | "type">): JSX.Element;
 
 // @public @input
-export type ClientConfig = Pick<VoiceSessionOptions, "onSessionId" | "resumeSessionId" | "location" | "phone" | "client" | "token" | "WebSocket"> & {
+export type ClientConfig = Pick<VoiceSessionOptions, "onSessionId" | "resumeSessionId" | "location" | "phone" | "timeZone" | "client" | "token" | "WebSocket"> & {
     target?: string | HTMLElement;
     platformUrl?: string;
     theme?: ClientTheme;
@@ -23189,6 +23501,7 @@ export type VoiceSessionOptions = {
     resumeSessionId?: string | undefined;
     location?: string | (() => string | undefined) | undefined;
     phone?: string | (() => string | undefined) | undefined;
+    timeZone?: string | (() => string | undefined) | false | undefined;
     client?: string | (() => string | undefined) | undefined;
     preConnectAudio?: boolean | undefined;
     token?: string | ((attempt: {

@@ -334,6 +334,8 @@ export type ToolFailure = { error: string };
  *   handoff a dialog pin forbids.
  * - `"dialog"` — a `dialog.tool`, called outside its `when` states.
  * - `"roster"` — a handoff or delegation naming nobody the roster can route to.
+ * - `"no_client"` — a `tool({ requiresClient })`, called in a session with no
+ *   client id.
  *
  * @public
  */
@@ -344,6 +346,7 @@ export type ToolRefusalReason =
   | "persona"
   | "dialog"
   | "roster"
+  | "no_client"
   | (string & {});
 
 /**

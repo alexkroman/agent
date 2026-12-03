@@ -420,7 +420,7 @@ export function createEvalWorkflowEngine(opts: EvalWorkflowEngineOptions): EvalW
         workflowName,
         status: "running",
         createdAt: Date.now(),
-        ...omitUndefined({ label: options?.label, key: options?.key }),
+        ...omitUndefined({ label: options?.label, meta: options?.meta, key: options?.key }),
         reported: [],
         emitted: [],
         slept: [],

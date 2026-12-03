@@ -1,6 +1,30 @@
+import { readFileSync } from "node:fs";
 import { availableParallelism } from "node:os";
 import { fileURLToPath } from "node:url";
 import { configDefaults, defineConfig, type ViteUserConfig } from "vitest/config";
+
+/**
+ * Refuse a Node older than `.node-version` before any test runs.
+ *
+ * `scripts/check.mjs` already refuses one, but a direct `vitest run` did not, and
+ * under the image's Node 22 the suites fail far from the cause: missing globals
+ * (`AsyncDisposableStack`, `CloseEvent`) and property tests that run ~3x slower
+ * and cross the unit tier's 5s timeout (`workflow/resume-equivalence.test.ts`),
+ * which read as flakes. See `.claude/hooks/session-start.sh` for provisioning.
+ */
+const assertNodeMajor = () => {
+  const wanted = readFileSync(new URL("./.node-version", import.meta.url), "utf8").trim();
+  const floor = Number.parseInt(wanted, 10);
+  const have = Number.parseInt(process.versions.node, 10);
+  if (Number.isFinite(floor) && have < floor) {
+    throw new Error(
+      `Node v${process.versions.node} is on PATH, but this repo's tests run on Node ${wanted} (.node-version). ` +
+        "Failures under an older major are timeouts and missing globals, not flakes. " +
+        `Put Node ${wanted} first on PATH (see .claude/hooks/session-start.sh).`,
+    );
+  }
+};
+assertNodeMajor();
 
 /**
  * Setup files EVERY project loads, whatever tier it runs in.

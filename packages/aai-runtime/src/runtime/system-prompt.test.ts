@@ -3,6 +3,7 @@
 // calendar day, the agent's own instructions when `systemPrompt` is a RESOLVER,
 // and the per-turn suffix the `dialog()` integration will install.
 
+import { setSessionTimeZone } from "@alexkroman1/aai/host-internal";
 import { toAgentConfig } from "@alexkroman1/aai/manifest";
 import { afterEach, beforeEach, describe, expect, test, vi } from "vitest";
 import { makeSessionContext } from "../_agent-test-utils.ts";
@@ -311,5 +312,40 @@ describe("a session's CONTEXT block (`sessionContext`'s instructions)", () => {
     const two = prompts.forSession(TEST_SESSION_CONTEXT);
     one.setContext("Only for one.");
     expect(two.resolve()).not.toContain("Only for one.");
+  });
+});
+
+describe("the session's clock line", () => {
+  // 2026-12-02T22:04Z: 5:04 PM on a Wednesday in New York.
+  const START = Date.UTC(2026, 11, 2, 22, 4);
+  const LINE =
+    "It is now Wednesday, December 2, 2026 at 5:04 PM in the user's time zone (America/New_York).";
+
+  function clocked(now: () => number): ReturnType<typeof createSystemPromptResolver> {
+    return createSystemPromptResolver({
+      agentConfig: toAgentConfig({ name: "Desk", greeting: "", systemPrompt: "Be brief." }),
+      hasTools: false,
+      toolGuidance: undefined,
+      now,
+    });
+  }
+
+  test("a session whose client reported a zone gets the line, read from the clock at START", () => {
+    let t = START;
+    const prompts = clocked(() => t);
+    const ctx = makeSessionContext({ sessionId: "clock-tz" });
+    setSessionTimeZone(ctx.sessionId, "America/New_York");
+    const session = prompts.forSession(ctx);
+    t += 3_600_000;
+    // Rendered once: a later turn sends the same bytes, so the prompt cache holds.
+    expect(session.resolve()).toBe(`${prompts.base()}\n\n${LINE}`);
+    session.setContext("Open reminder: call mom.");
+    expect(session.resolve()).toBe(`${prompts.base()}\n\n${LINE}\n\nOpen reminder: call mom.`);
+  });
+
+  test("no zone (a phone call, an opted-out page) is no line — the prompt is the base", () => {
+    const prompts = clocked(() => START);
+    const session = prompts.forSession(makeSessionContext({ sessionId: "clock-no-tz" }));
+    expect(session.resolve()).toBe(prompts.base());
   });
 });
