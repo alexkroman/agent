@@ -43,6 +43,8 @@ const forecast = {
     temperature_2m_max: [21, 17],
     temperature_2m_min: [12, 11],
     precipitation_probability_max: [10, 80],
+    sunrise: ["2026-09-27T07:31", "2026-09-28T07:32"],
+    sunset: ["2026-09-27T19:28", "2026-09-28T19:26"],
   },
 };
 
@@ -102,6 +104,8 @@ describe("open_meteo", () => {
           high: 21,
           low: 12,
           precipitationChancePercent: 10,
+          sunrise: "07:31",
+          sunset: "19:28",
         },
         {
           date: "2026-09-28",
@@ -109,6 +113,8 @@ describe("open_meteo", () => {
           high: 17,
           low: 11,
           precipitationChancePercent: 80,
+          sunrise: "07:32",
+          sunset: "19:26",
         },
       ],
     });
@@ -117,6 +123,23 @@ describe("open_meteo", () => {
     expect(forecastUrl.searchParams.get("latitude")).toBe("48.85");
     expect(forecastUrl.searchParams.get("forecast_days")).toBe("2");
     expect(forecastUrl.searchParams.get("temperature_unit")).toBe("celsius");
+    expect(forecastUrl.searchParams.get("daily")?.split(",")).toEqual(
+      expect.arrayContaining(["sunrise", "sunset"]),
+    );
+  });
+
+  test("a polar day with no sunrise or sunset reads null, not a time", async () => {
+    const polar = {
+      ...forecast,
+      daily: { ...forecast.daily, sunrise: [null, "2026-09-28T07:32"], sunset: [null, null] },
+    };
+    const result = await run(openMeteoFetch([paris], polar), { location: "Paris", days: 2 });
+    expect(result).toMatchObject({
+      daily: [
+        { sunrise: null, sunset: null },
+        { sunrise: "07:32", sunset: null },
+      ],
+    });
   });
 
   test("each day lists the hours with precipitation", async () => {

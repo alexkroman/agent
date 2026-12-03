@@ -21,6 +21,8 @@
  * so "will it rain this afternoon?" is answerable without reading out all 24
  * hours of an hourly forecast. A dry day carries an empty list.
  *
+ * Each day also carries its local sunrise and sunset as `HH:MM`.
+ *
  * Units default from the matched COUNTRY (Fahrenheit/mph/inches for the US and
  * the handful of places that use them, metric everywhere else), because the
  * caller who asked about Chicago expects Fahrenheit without having said so.
@@ -205,6 +207,10 @@ const ForecastResponseSchema = z.object({
       temperature_2m_max: nullableNumbers,
       temperature_2m_min: nullableNumbers,
       precipitation_probability_max: nullableNumbers,
+      // Optional so a response without them still parses; nullable for a polar
+      // day or night, which has no sunrise or sunset.
+      sunrise: z.array(z.string().nullable()).optional(),
+      sunset: z.array(z.string().nullable()).optional(),
     })
     .optional(),
   hourly: z
@@ -344,7 +350,9 @@ function forecastUrl(place: GeocodeResult, units: Units, days: number): string {
     longitude: String(place.longitude),
     current:
       "temperature_2m,apparent_temperature,relative_humidity_2m,precipitation,weather_code,wind_speed_10m",
-    daily: "weather_code,temperature_2m_max,temperature_2m_min,precipitation_probability_max",
+    daily:
+      "weather_code,temperature_2m_max,temperature_2m_min,precipitation_probability_max," +
+      "sunrise,sunset",
     hourly: "weather_code,precipitation,precipitation_probability",
     timezone: "auto",
     forecast_days: String(days),
@@ -388,6 +396,12 @@ function wetHoursByDate(hourly: NonNullable<Forecast["hourly"]>): Map<string, We
   return byDate;
 }
 
+/** A local `YYYY-MM-DDTHH:MM` stamp as its clock time, `HH:MM`. */
+function clockTime(stamp: string | null | undefined): string | null | undefined {
+  if (stamp == null) return stamp;
+  return stamp.split("T")[1] ?? stamp;
+}
+
 /** Open-Meteo's parallel arrays, as the per-day records the model reads. */
 function dailyRows(daily: NonNullable<Forecast["daily"]>, hourly: Forecast["hourly"]) {
   // Absent, not empty, when the response carried no hourly block: an empty
@@ -400,6 +414,9 @@ function dailyRows(daily: NonNullable<Forecast["daily"]>, hourly: Forecast["hour
       high: daily.temperature_2m_max[i] ?? null,
       low: daily.temperature_2m_min[i] ?? null,
       precipitationChancePercent: daily.precipitation_probability_max[i] ?? null,
+      // Absent when the response carried no sunrise/sunset; null on a polar day or night.
+      sunrise: daily.sunrise && (clockTime(daily.sunrise[i]) ?? null),
+      sunset: daily.sunset && (clockTime(daily.sunset[i]) ?? null),
       precipitationHours: wet && (wet.get(date) ?? []),
     }),
   );
@@ -482,7 +499,8 @@ export function createOpenMeteo(
     description:
       "Get the current weather and a daily forecast for a place, from Open-Meteo. Returns " +
       "the resolved place name, current conditions (temperature, feels-like, humidity, wind, " +
-      "precipitation) and per-day conditions, high, low and chance of precipitation, plus " +
+      "precipitation) and per-day conditions, high, low, chance of precipitation, local " +
+      "sunrise and sunset (HH:MM), plus " +
       "precipitationHours: the local hours (HH:MM) of that day when precipitation is " +
       "expected, each with its conditions, chance and amount (empty on a dry day). Units " +
       "are given in the result. No API key required.",
