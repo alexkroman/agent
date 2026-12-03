@@ -16,6 +16,11 @@
  * with the candidates it found rather than the top hit — a voice agent reading
  * out the weather for the wrong Portland is worse than one that asks.
  *
+ * Each forecast day lists the HOURS when precipitation is expected (a forecast
+ * amount above zero, or a chance of at least {@link WET_HOUR_CHANCE_PERCENT}%),
+ * so "will it rain this afternoon?" is answerable without reading out all 24
+ * hours of an hourly forecast. A dry day carries an empty list.
+ *
  * Units default from the matched COUNTRY (Fahrenheit/mph/inches for the US and
  * the handful of places that use them, metric everywhere else), because the
  * caller who asked about Chicago expects Fahrenheit without having said so.
@@ -57,6 +62,8 @@ const FORECAST_ENDPOINT = "https://api.open-meteo.com/v1/forecast";
 const GEOCODE_CANDIDATES = 10;
 const MAX_FORECAST_DAYS = 7;
 const DEFAULT_FORECAST_DAYS = 3;
+/** An hour at or above this precipitation chance is listed even with no forecast amount. */
+const WET_HOUR_CHANCE_PERCENT = 50;
 /** What a forecast at the session's own coordinates calls the place. */
 const HERE = "the caller's location";
 
@@ -200,6 +207,14 @@ const ForecastResponseSchema = z.object({
       precipitation_probability_max: nullableNumbers,
     })
     .optional(),
+  hourly: z
+    .object({
+      time: z.array(z.string()),
+      weather_code: nullableNumbers,
+      precipitation: nullableNumbers,
+      precipitation_probability: nullableNumbers,
+    })
+    .optional(),
 });
 
 /** "Portland, Maine, United States" — what the model reads back as the place. */
@@ -330,6 +345,7 @@ function forecastUrl(place: GeocodeResult, units: Units, days: number): string {
     current:
       "temperature_2m,apparent_temperature,relative_humidity_2m,precipitation,weather_code,wind_speed_10m",
     daily: "weather_code,temperature_2m_max,temperature_2m_min,precipitation_probability_max",
+    hourly: "weather_code,precipitation,precipitation_probability",
     timezone: "auto",
     forecast_days: String(days),
     temperature_unit: imperial ? "fahrenheit" : "celsius",
@@ -339,20 +355,59 @@ function forecastUrl(place: GeocodeResult, units: Units, days: number): string {
   return `${FORECAST_ENDPOINT}?${params}`;
 }
 
+type WetHour = {
+  /** Local clock time, `HH:MM`. */
+  time: string;
+  conditions: string;
+  chancePercent: number | null;
+  amount: number | null;
+};
+
+/**
+ * The hours with precipitation, grouped by local date. Open-Meteo's hourly
+ * times are local (`timezone=auto`), `YYYY-MM-DDTHH:MM`, so the date is the
+ * part before the `T`.
+ */
+function wetHoursByDate(hourly: NonNullable<Forecast["hourly"]>): Map<string, WetHour[]> {
+  const byDate = new Map<string, WetHour[]>();
+  hourly.time.forEach((stamp, i) => {
+    const amount = hourly.precipitation[i] ?? null;
+    const chance = hourly.precipitation_probability[i] ?? null;
+    const wet = (amount ?? 0) > 0 || (chance ?? 0) >= WET_HOUR_CHANCE_PERCENT;
+    if (!wet) return;
+    const [date = stamp, time = ""] = stamp.split("T");
+    const hours = byDate.get(date) ?? [];
+    hours.push({
+      time,
+      conditions: conditions(hourly.weather_code[i]),
+      chancePercent: chance,
+      amount,
+    });
+    byDate.set(date, hours);
+  });
+  return byDate;
+}
+
 /** Open-Meteo's parallel arrays, as the per-day records the model reads. */
-function dailyRows(daily: NonNullable<Forecast["daily"]>) {
-  return daily.time.map((date, i) => ({
-    date,
-    conditions: conditions(daily.weather_code[i]),
-    high: daily.temperature_2m_max[i] ?? null,
-    low: daily.temperature_2m_min[i] ?? null,
-    precipitationChancePercent: daily.precipitation_probability_max[i] ?? null,
-  }));
+function dailyRows(daily: NonNullable<Forecast["daily"]>, hourly: Forecast["hourly"]) {
+  // Absent, not empty, when the response carried no hourly block: an empty
+  // list would claim a dry day nobody checked.
+  const wet = hourly && wetHoursByDate(hourly);
+  return daily.time.map((date, i) =>
+    omitUndefined({
+      date,
+      conditions: conditions(daily.weather_code[i]),
+      high: daily.temperature_2m_max[i] ?? null,
+      low: daily.temperature_2m_min[i] ?? null,
+      precipitationChancePercent: daily.precipitation_probability_max[i] ?? null,
+      precipitationHours: wet && (wet.get(date) ?? []),
+    }),
+  );
 }
 
 function shapeForecast(forecast: Forecast, place: GeocodeResult, units: Units) {
   const imperial = units === "imperial";
-  const { current, daily } = forecast;
+  const { current, daily, hourly } = forecast;
   return omitUndefined({
     location: placeName(place),
     timezone: forecast.timezone ?? place.timezone,
@@ -371,7 +426,7 @@ function shapeForecast(forecast: Forecast, place: GeocodeResult, units: Units) {
       windSpeed: current.wind_speed_10m,
       precipitation: current.precipitation,
     },
-    daily: daily && dailyRows(daily),
+    daily: daily && dailyRows(daily, hourly),
   });
 }
 
@@ -427,8 +482,10 @@ export function createOpenMeteo(
     description:
       "Get the current weather and a daily forecast for a place, from Open-Meteo. Returns " +
       "the resolved place name, current conditions (temperature, feels-like, humidity, wind, " +
-      "precipitation) and per-day conditions, high, low and chance of precipitation, with the " +
-      "units used. No API key required.",
+      "precipitation) and per-day conditions, high, low and chance of precipitation, plus " +
+      "precipitationHours: the local hours (HH:MM) of that day when precipitation is " +
+      "expected, each with its conditions, chance and amount (empty on a dry day). Units " +
+      "are given in the result. No API key required.",
     inputSchema: openMeteoParams,
     messages: builtinCover("I'm pulling up the forecast."),
     async execute(args, ctx) {
