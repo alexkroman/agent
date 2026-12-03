@@ -1,5 +1,36 @@
 # aai-server
 
+## 0.4.0
+
+### Minor Changes
+
+- 0dc9f04: Workflow runs can carry readable metadata:
+  `ctx.workflows.start(def, input, { meta })` keeps a small flat record
+  (string/number/boolean/null values, at most 16 keys and 2 KB as JSON — anything
+  else makes `start` reject) with the run and returns it as `meta` on every run
+  snapshot (`get`, `find`, `recent`, `findByKey`, the workflow HTTP run routes and
+  `clientRunsRoutes` rows), so a tool that lists or cancels runs reads structured
+  data back instead of parsing its label. `find` and `recent` also accept
+  `statuses` (as `findByKey` does) to keep only runs in the named statuses. The
+  platform stores it in a new nullable `workflow_runs.meta` column and re-checks
+  it from the guest.
+
+### Patch Changes
+
+- 0dc9f04: Webhook signature verification for `/:slug/phone` now uses the shared algorithm
+  in aai-runtime (`verifyPhoneWebhook` on `/internal`); behaviour unchanged.
+- Updated dependencies [0dc9f04]
+- Updated dependencies [0dc9f04]
+- Updated dependencies [d477713]
+- Updated dependencies [cedc74f]
+- Updated dependencies [0dc9f04]
+- Updated dependencies [0dc9f04]
+- Updated dependencies [0dc9f04]
+- Updated dependencies [0dc9f04]
+  - @alexkroman1/aai@0.23.0
+  - @alexkroman1/aai-runtime@0.23.0
+  - aai-guest@0.6.32
+
 ## 0.3.5
 
 ### Patch Changes

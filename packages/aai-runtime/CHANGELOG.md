@@ -1,5 +1,62 @@
 # @alexkroman1/aai-runtime
 
+## 0.23.0
+
+### Minor Changes
+
+- 0dc9f04: Self-hosted `/phone` now verifies carrier signatures: with `TWILIO_AUTH_TOKEN`
+  (or `TELNYX_PUBLIC_KEY`) in the agent env, `createAgentServer` (so `aai start`
+  and `server.mjs`) refuses an unsigned or mis-signed call-answering webhook and
+  Twilio Media Streams handshake with 403. Signatures are checked against
+  `publicUrl` (set `PUBLIC_URL` behind a proxy), then the request's Host.
+  `AAI_PHONE_SIGNATURE=log` logs failures instead of refusing. New
+  `RuntimeServerOptions.telephonySignatures` turns the check on for
+  `createServerForRuntime`.
+- 0dc9f04: Add an access gate to the self-hosted server. `createServerForRuntime`,
+  `createAgentServer`, `createHostServer`, `createProjectServer` and
+  `executeStart` take `gate: { identify, public?, handle?, anonymous? }` and
+  `expose: "all" | ServerRouteFamily[]`. Behind a gate every HTTP request and
+  WebSocket upgrade is parsed once and refused (400) when its path is not
+  canonical (an encoded `/`, `\` or `.`, a dot or empty segment), any
+  caller-supplied `?client=` is replaced by the identity `identify` returns (or
+  stripped on a `public` path), sign-in routes go to `handle`, anonymous callers
+  are redirected (with `next=` the page they asked for) or answered 401, and a
+  throw is that request's 500. Workflow webhook deliveries, and `/phone` when the
+  agent env holds a carrier secret, verify themselves and so are public behind a
+  gate; an unverified exposed `/phone` warns at boot. `expose` narrows a
+  deployable to the route families it lists — `["phone"]` for a carrier-only
+  server — and, behind a gate, defaults to every family but `workflows` and
+  `sessionEvents`. `executeStart` refuses `gate` together with `workers > 1`.
+- 0dc9f04: The user's time zone is part of the session. `createBrowserSession` and
+  `mountClient` now send the browser's IANA zone
+  (`Intl.DateTimeFormat().resolvedOptions().timeZone`) as `?tz=` on every
+  connection attempt; the new `timeZone` option overrides it (a string or a
+  per-attempt getter) or opts out (`false`). The server keeps it only if it is a
+  zone it knows, canonicalized, per session, and a tool reads it with the new
+  `sessionClientTimeZone(ctx)` (beside `sessionClientLocation`;
+  `createToolContext({ clientTimeZone })` seeds it in specs). When a session has a
+  zone, the system prompt gains one line rendered at session start from the
+  runtime's clock — "It is now Wednesday, December 2, 2026 at 5:04 PM in the
+  user's time zone (America/New_York)." — fixed for the session so the prompt
+  cache holds; with no zone (a phone call, an opted-out page) the prompt is
+  unchanged.
+- 0dc9f04: Add `cookieSignIn` to `@alexkroman1/aai-runtime/auth`: a cookie sign-in kit for
+  self-hosted apps — `/login`, `/auth/start`, `/auth/callback` and `/logout`
+  routes, a PKCE (S256) OAuth round trip against your own provider with state
+  bound to a short-lived signed cookie, a signed HttpOnly SameSite=Lax session
+  cookie read back by `user(req)`, open-redirect-safe `next`, same-origin checks
+  on sign-out and on the opt-in loopback-only dev login, and a flow cookie kept
+  under a browser's 4 KB limit.
+
+### Patch Changes
+
+- Updated dependencies [0dc9f04]
+- Updated dependencies [0dc9f04]
+- Updated dependencies [d477713]
+- Updated dependencies [cedc74f]
+- Updated dependencies [0dc9f04]
+  - @alexkroman1/aai@0.23.0
+
 ## 0.22.0
 
 ### Minor Changes
