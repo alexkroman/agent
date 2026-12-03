@@ -110,7 +110,13 @@ afterAll(async () => {
 // --- Pack + build: representative templates ---
 
 describe("pack + build + boot: template workflows", () => {
-  test.concurrent.for(templates)("template %s", async (template, ctx) => {
+  // SEQUENTIAL, not `test.concurrent`: `aai()` and `installDeps()` are
+  // `execaSync`, so concurrent legs never overlapped — they only shared one
+  // event loop. A leg parked on its server boot (the first `await`) could not
+  // resume until every other leg's synchronous init/install/test/build had
+  // run, so the first template's 300 s budget paid for all five (on macOS,
+  // ~65 s each) and `template quickstart-agent` timed out on work it never did.
+  test.for(templates)("template %s", async (template, ctx) => {
     const projectDir = path.join(tmpDir, template);
 
     // Init + install from mock registry + test + build
