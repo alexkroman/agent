@@ -279,6 +279,12 @@ export {
   type SessionStateStore,
   type StoredSessionEvent,
 } from "./session-state/store.ts";
+// The carrier webhook signature check — the one copy of the Twilio (HMAC-SHA1)
+// and Telnyx (Ed25519) algorithms. The platform's `POST /:slug/phone` checks
+// with it, and a self-hosted server's `/phone` with the same function
+// (`telephony/phone-signature-gate.ts`), so the two cannot disagree on what a
+// valid signature is.
+export { verifyPhoneWebhook } from "./telephony/phone-signature.ts";
 // The route `createServerForRuntime` serves carriers on and the query key naming
 // one, for the CLI's preflight, which prints the webhook a carrier is pointed at.
 // An embedder bridging a call itself chooses its own path, so neither is part of

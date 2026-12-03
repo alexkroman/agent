@@ -19,10 +19,11 @@ import { adoptRequestTrace } from "../_request-trace.ts";
 import { consoleLogger } from "../logger.ts";
 import { resolveResume } from "../runtime/index.ts";
 import { asSessionWebSocket } from "../session/index.ts";
+import { createPhoneSignatureGate } from "../telephony/phone-signature-gate.ts";
 import {
+  answerTelephonyWebhook,
   enabledCarriers,
   handleTelephonyUpgrade,
-  handleTelephonyWebhook,
 } from "../telephony/telephony-server.ts";
 import { answerHandlerFailure, sendJson } from "../workflow/api/http.ts";
 import { createWorkflowApi, WORKFLOW_API_TOKEN_ENV } from "../workflow/api.ts";
@@ -224,6 +225,12 @@ export function createServerForRuntimeWithSeams(
     logger,
   });
 
+  // Carrier signature checks on `/phone`, when this server was asked for them
+  // and the agent env holds a carrier secret — see `phone-signature-gate.ts`.
+  const phoneSignatures = options.telephonySignatures
+    ? createPhoneSignatureGate({ env, publicUrl: options.telephonySignatures.publicUrl, logger })
+    : undefined;
+
   // `/api/*`, the agent's own `routes` — same front doors, same lazy getter. See
   // `agent-routes-http.ts`, which also carries why no authentication is added.
   const agentRoutesApi = createAgentRoutesApi(() => runtime.serveRoute, logger);
@@ -261,7 +268,13 @@ export function createServerForRuntimeWithSeams(
     // `/api/*` BEFORE static serving too, so no asset can shadow a declared route.
     if (agentRoutesApi(req, res, url, method)) return;
     if (routeMatches(SERVER_ROUTES.phoneWebhook, url, method)) {
-      handleTelephonyWebhook({ req, res, logger, carriers: enabledCarriers(options.telephony) });
+      await answerTelephonyWebhook({
+        req,
+        res,
+        logger,
+        carriers: enabledCarriers(options.telephony),
+        signatures: phoneSignatures,
+      });
       return;
     }
     if (clientDir && (await serveStatic(clientDir, req, res, logger))) return;
@@ -395,6 +408,7 @@ export function createServerForRuntimeWithSeams(
         runtime,
         logger,
         carriers: enabledCarriers(options.telephony),
+        signatures: phoneSignatures,
       })
     ) {
       return;

@@ -19,10 +19,13 @@
  * had no way to know it was serving one. The allow-list makes the surface a
  * sentence in `agent.ts` instead of a line in the boot log.
  *
- * What the carrier's own webhook is authenticated with is a separate question
- * and belongs where the webhook lands — on the platform, see
- * `aai-server/phone-handler.ts`. A carrier does not sign the WebSocket
- * upgrade, so there is nothing for this end to verify.
+ * Carrier signatures are checked when the server is asked to and the agent
+ * env holds the carrier's secret — the webhook (Twilio and Telnyx) and the
+ * Media Streams upgrade (Twilio signs the `wss://` handshake too; Telnyx does
+ * not). `phone-signature-gate.ts` has the rules; on the platform the webhook
+ * is checked where it lands (`aai-server/phone-handler.ts`) and the guest's
+ * upgrade is not, since nothing in the guest knows the tunnel URL the carrier
+ * signed.
  *
  * `GET|POST /phone` — the call-answering WEBHOOK — is here too
  * ({@link handleTelephonyWebhook}): it answers TwiML pointing the carrier at
@@ -48,6 +51,7 @@ import { consoleLogger, type Logger } from "../logger.ts";
 import type { SessionRuntime } from "../server/index.ts";
 import { asSessionWebSocket, type SessionWebSocket } from "../session/index.ts";
 import { type CarrierCodec, type CarrierName, carrierByName } from "./carriers.ts";
+import { type PhoneSignatureGate, readPhoneWebhookBody } from "./phone-signature-gate.ts";
 import { type CarrierStart, createTelephonyBridge } from "./telephony-bridge.ts";
 
 /** Path `createServerForRuntime` serves carrier media streams on. */
@@ -216,6 +220,8 @@ export function handleTelephonyUpgrade(options: {
   logger: Logger;
   /** What the agent (or the embedder) declared — see {@link enabledCarriers}. */
   carriers: readonly CarrierName[];
+  /** Signature checks, when the server verifies carriers — see `phone-signature-gate.ts`. */
+  signatures?: PhoneSignatureGate | undefined;
 }): boolean {
   const rawUrl = options.req.url;
   if (requestPath(rawUrl) !== TELEPHONY_PATH) return false;
@@ -251,6 +257,10 @@ export function handleTelephonyUpgrade(options: {
       options.logger,
       `carrier "${carrier.name}" is not in this agent's \`telephony\` declaration`,
     );
+    return true;
+  }
+  if (options.signatures && !options.signatures.admitUpgrade(options.req, carrier.name)) {
+    refuse(options.socket, "403 Forbidden", options.logger, "bad or missing carrier signature");
     return true;
   }
   options.wss.handleUpgrade(options.req, options.socket, options.head, (ws) => {
@@ -338,4 +348,43 @@ export function handleTelephonyWebhook(options: {
   const scheme = forwardedProto(req) === "https" ? "wss" : "ws";
   const streamUrl = `${scheme}://${host}${TELEPHONY_PATH}?${CARRIER_PARAM}=${carrier.name}`;
   sendTwiml(res, 200, connectStreamTwiml(streamUrl, parameters));
+}
+
+/**
+ * {@link handleTelephonyWebhook} behind the carrier signature check, when the
+ * server verifies carriers.
+ *
+ * The body is read (capped at `MAX_PHONE_WEBHOOK_BODY_BYTES`) only when there
+ * is a check to run: Twilio signs the form parameters, Telnyx the raw bytes. A
+ * failed check is a 403 — unless `AAI_PHONE_SIGNATURE=log`, which logs it and
+ * answers as usual. An agent declaring no carriers is answered (404) before any
+ * check, so the refusal names the real reason.
+ *
+ * @internal
+ */
+export async function answerTelephonyWebhook(
+  options: Parameters<typeof handleTelephonyWebhook>[0] & {
+    req: Pick<http.IncomingMessage, "url" | "headers" | "method"> & AsyncIterable<unknown>;
+    signatures?: PhoneSignatureGate | undefined;
+  },
+): Promise<void> {
+  const { req, res, logger, signatures } = options;
+  if (signatures && options.carriers.length > 0) {
+    const rawBody = req.method === "POST" ? await readPhoneWebhookBody(req) : "";
+    if (rawBody === null) {
+      logger.warn("telephony: refusing /phone webhook — body too large");
+      res.writeHead(413, { "Content-Type": "text/plain; charset=utf-8" });
+      res.end("body too large");
+      return;
+    }
+    // The carrier as the request names it, defaulted as `carrierByName` does —
+    // `verifyPhoneWebhook` refuses a carrier whose secret is absent once any is set.
+    const carrier = carrierByName(requestQuery(req.url).get(CARRIER_PARAM))?.name ?? "unknown";
+    if (!signatures.admitWebhook(req, carrier, rawBody)) {
+      res.writeHead(403, { "Content-Type": "text/plain; charset=utf-8" });
+      res.end("bad or missing carrier signature");
+      return;
+    }
+  }
+  handleTelephonyWebhook(options);
 }

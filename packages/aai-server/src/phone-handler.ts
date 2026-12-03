@@ -39,11 +39,11 @@
  */
 
 import { callParametersFromQuery, connectStreamTwiml } from "@alexkroman1/aai/internal";
+import { verifyPhoneWebhook } from "@alexkroman1/aai-runtime/internal";
 import { HTTPException } from "hono/http-exception";
 import type { AppContext } from "./context.ts";
 import { GUEST_ROUTES, guestWsUrl } from "./guest/routes.ts";
 import { createLogger } from "./logger.ts";
-import { verifyPhoneWebhook } from "./phone-signature.ts";
 import { resolvePublicOrigin } from "./public-origin.ts";
 import { brokerSessionUrl } from "./sandbox/broker.ts";
 import type { ResolveSandboxOpts } from "./sandbox/resolve.ts";

@@ -1,10 +1,17 @@
 // Copyright 2026 the AAI authors. MIT license.
 /**
- * Webhook authenticity for `POST /:slug/phone`.
+ * Webhook authenticity for a carrier's `/phone` requests — the ONE copy of the
+ * signature algorithms, shared by the managed platform (`aai-server`'s
+ * `phone-handler.ts`, over `@alexkroman1/aai-runtime/internal`) and a
+ * self-hosted server (`phone-signature-gate.ts` beside this file).
  *
- * The TwiML route is the one place in the telephony path where a signature
- * exists to check. A carrier does not sign the WebSocket upgrade that follows,
- * so the guest's `/phone` endpoint has nothing to verify — this is it.
+ * Twilio signs both halves of a call's setup: the call-answering webhook
+ * (`POST /phone`, URL plus sorted form parameters) and the Media Streams
+ * WebSocket handshake that follows it (the `wss://` URL alone, no parameters).
+ * Telnyx signs its webhook (Ed25519 over `timestamp|body`) and not the media
+ * socket. The platform checks the webhook only — the guest's `WS /phone` sits
+ * behind a sandbox tunnel URL whose signed form nothing in the guest knows;
+ * a self-hosted server checks both (see the gate's module doc).
  *
  * **Verification is enabled by the presence of the agent's own secret**, not
  * by a flag. An agent whose stored env holds `TWILIO_AUTH_TOKEN` (or
@@ -41,10 +48,19 @@
  */
 
 import { createHmac, createPublicKey, verify } from "node:crypto";
-import { constantTimeEquals as equals } from "./_timing-safe.ts";
+import { constantTimeEquals as equals } from "@alexkroman1/aai/host-internal";
 
-/** Secret names read from the agent's stored env, by carrier. */
+/**
+ * The Twilio signing secret's name in the agent's env.
+ *
+ * @internal
+ */
 export const TWILIO_AUTH_TOKEN_SECRET = "TWILIO_AUTH_TOKEN";
+/**
+ * The Telnyx public key's name in the agent's env.
+ *
+ * @internal
+ */
 export const TELNYX_PUBLIC_KEY_SECRET = "TELNYX_PUBLIC_KEY";
 
 /**
@@ -54,6 +70,11 @@ export const TELNYX_PUBLIC_KEY_SECRET = "TELNYX_PUBLIC_KEY";
  */
 const TELNYX_MAX_SKEW_SECONDS = 5 * 60;
 
+/**
+ * One signature check's outcome.
+ *
+ * @internal
+ */
 export type WebhookVerdict =
   /** Signed and valid, or unverifiable because the agent set no secret. */
   | { ok: true }
@@ -66,8 +87,12 @@ export type WebhookVerdict =
  *
  * The URL must be the one TWILIO built the request from, which behind a
  * TLS-terminating proxy is never the one the container sees — hence the
- * caller passing a `resolvePublicOrigin`-derived URL rather than
- * `c.req.url`.
+ * caller passing a configured public origin (the platform's
+ * `resolvePublicOrigin`, a self-hosted server's `publicUrl`) rather than the
+ * request's own URL. For a WebSocket handshake, `url` is the `wss://` URL and
+ * `params` is empty: Twilio signs the URL alone.
+ *
+ * @internal
  */
 export function verifyTwilioSignature(opts: {
   authToken: string;
@@ -100,6 +125,8 @@ export function verifyTwilioSignature(opts: {
  *
  * Unlike Twilio's, this one signs the RAW body — so the caller must hand over
  * the bytes it read, not a re-serialization of the parsed form.
+ *
+ * @internal
  */
 export function verifyTelnyxSignature(opts: {
   publicKey: string;
@@ -145,6 +172,8 @@ export function verifyTelnyxSignature(opts: {
  * at all. Once one is set, an unverifiable request is refused — see the module
  * doc for why the caller must not be able to pick the branch, and what setting
  * a secret buys.
+ *
+ * @internal
  */
 export function verifyPhoneWebhook(opts: {
   carrier: string;

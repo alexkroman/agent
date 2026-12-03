@@ -417,6 +417,9 @@ export type RuntimeServerOptions = {
     request?: ServerRequestHook | undefined;
     page?: "voice" | "static";
     telephony?: boolean | readonly CarrierName[];
+    telephonySignatures?: {
+        publicUrl?: string | undefined;
+    } | undefined;
     auth?: SessionAuth | undefined;
     gate?: ServerGate | undefined;
     expose?: ServerExposure | undefined;

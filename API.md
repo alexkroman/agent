@@ -18894,6 +18894,9 @@ export type RuntimeServerOptions = {
     request?: ServerRequestHook | undefined;
     page?: "voice" | "static";
     telephony?: boolean | readonly CarrierName[];
+    telephonySignatures?: {
+        publicUrl?: string | undefined;
+    } | undefined;
     auth?: SessionAuth | undefined;
     gate?: ServerGate | undefined;
     expose?: ServerExposure | undefined;
@@ -19872,6 +19875,9 @@ type RuntimeServerOptions = {
     request?: ServerRequestHook | undefined;
     page?: "voice" | "static";
     telephony?: boolean | readonly CarrierName[];
+    telephonySignatures?: {
+        publicUrl?: string | undefined;
+    } | undefined;
     auth?: SessionAuth | undefined;
     gate?: ServerGate | undefined;
     expose?: ServerExposure | undefined;
@@ -20406,6 +20412,15 @@ export interface UsageSnapshot {
     totalTokens: number;
 }
 
+// @internal
+export function verifyPhoneWebhook(opts: {
+    carrier: string;
+    env: Record<string, string> | null;
+    url: string;
+    rawBody: string;
+    headers: Headers;
+}): WebhookVerdict;
+
 // @public
 function verifySessionToken(token: string, options: VerifySessionTokenOptions): SessionIdentity | undefined;
 
@@ -20413,6 +20428,18 @@ function verifySessionToken(token: string, options: VerifySessionTokenOptions): 
 type VerifySessionTokenOptions = {
     secret: string;
     now?: number;
+};
+
+// @internal
+type WebhookVerdict =
+/** Signed and valid, or unverifiable because the agent set no secret. */
+    {
+    ok: true;
+}
+/** A secret is configured and the request did not satisfy it. */
+| {
+    ok: false;
+    reason: string;
 };
 
 // @internal
