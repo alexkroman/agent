@@ -1,5 +1,44 @@
 # @alexkroman1/aai
 
+## 0.23.0
+
+### Minor Changes
+
+- 0dc9f04: tool({ requiresClient: true | "sentence" }) refuses a session with no client id
+  before execute runs (a ToolRefusal with reason "no_client") and passes {
+  clientId } as execute's typed third argument; adds the ToolClient type.
+- 0dc9f04: Workflow runs can carry readable metadata:
+  `ctx.workflows.start(def, input, { meta })` keeps a small flat record
+  (string/number/boolean/null values, at most 16 keys and 2 KB as JSON — anything
+  else makes `start` reject) with the run and returns it as `meta` on every run
+  snapshot (`get`, `find`, `recent`, `findByKey`, the workflow HTTP run routes and
+  `clientRunsRoutes` rows), so a tool that lists or cancels runs reads structured
+  data back instead of parsing its label. `find` and `recent` also accept
+  `statuses` (as `findByKey` does) to keep only runs in the named statuses. The
+  platform stores it in a new nullable `workflow_runs.meta` column and re-checks
+  it from the guest.
+- d477713: The `open_meteo` builtin now reports which hours of each forecast day have
+  precipitation: every `daily` row carries `precipitationHours`, the local hours
+  (`HH:MM`) with a forecast amount above zero or a chance of at least 50%, each
+  with its conditions, chance and amount. A dry day carries an empty list.
+- cedc74f: The `open_meteo` builtin now reports each forecast day's `sunrise` and `sunset`
+  as local `HH:MM` (null on a polar day or night), its peak UV index
+  (`uvIndexMax`) and strongest wind gust (`windGustsMax`), and the current
+  `uvIndex` and `windGusts`. Gusts are in the result's wind unit.
+- 0dc9f04: The user's time zone is part of the session. `createBrowserSession` and
+  `mountClient` now send the browser's IANA zone
+  (`Intl.DateTimeFormat().resolvedOptions().timeZone`) as `?tz=` on every
+  connection attempt; the new `timeZone` option overrides it (a string or a
+  per-attempt getter) or opts out (`false`). The server keeps it only if it is a
+  zone it knows, canonicalized, per session, and a tool reads it with the new
+  `sessionClientTimeZone(ctx)` (beside `sessionClientLocation`;
+  `createToolContext({ clientTimeZone })` seeds it in specs). When a session has a
+  zone, the system prompt gains one line rendered at session start from the
+  runtime's clock — "It is now Wednesday, December 2, 2026 at 5:04 PM in the
+  user's time zone (America/New_York)." — fixed for the session so the prompt
+  cache holds; with no zone (a phone call, an opted-out page) the prompt is
+  unchanged.
+
 ## 0.22.0
 
 ### Minor Changes
