@@ -5,6 +5,7 @@ import { makeConfig } from "../host/_test-utils.ts";
 import { createSlotStore } from "./_testing-context.ts";
 import {
   buildSystemPrompt,
+  clientTimeSection,
   DEFAULT_SYSTEM_PROMPT,
   PROMPT_LISTENING,
   PROMPT_PERSONALITY,
@@ -727,5 +728,22 @@ describe("buildSystemPrompt with voicePresets", () => {
       hasTools: true,
     });
     expect(result.endsWith(DATE_LINE)).toBe(true);
+  });
+});
+
+describe("clientTimeSection", () => {
+  // 2026-12-02T22:04Z — a Wednesday afternoon in New York, Thursday morning in Tokyo.
+  const at = Date.UTC(2026, 11, 2, 22, 4);
+
+  test("states the caller's local date and time, and names the zone", () => {
+    expect(clientTimeSection("America/New_York", at)).toBe(
+      "It is now Wednesday, December 2, 2026 at 5:04 PM in the user's time zone (America/New_York).",
+    );
+  });
+
+  test("the date follows the zone, not the host", () => {
+    expect(clientTimeSection("Asia/Tokyo", at)).toBe(
+      "It is now Thursday, December 3, 2026 at 7:04 AM in the user's time zone (Asia/Tokyo).",
+    );
   });
 });

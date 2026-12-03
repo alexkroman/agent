@@ -1610,6 +1610,7 @@ export type ToolContextOverrides = {
     clientId?: string | undefined;
     clientPhone?: string | undefined;
     clientLocation?: string | undefined;
+    clientTimeZone?: string | undefined;
     call?: SessionCall | undefined;
 };
 

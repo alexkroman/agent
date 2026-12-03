@@ -18,11 +18,11 @@ of it — and want the import.
 
 ## Contents
 
-- [Agent authoring](#agent-authoring) — 648 names
+- [Agent authoring](#agent-authoring) — 649 names
 - [Browser client](#browser-client) — 216 names
 - [Testing and evals](#testing-and-evals) — 285 names
 - [Hosting and tooling](#hosting-and-tooling) — 249 names
-- [Framework internals](#framework-internals) — 536 names
+- [Framework internals](#framework-internals) — 539 names
 
 ## Agent authoring
 
@@ -553,6 +553,7 @@ What an `agent.ts`, its tools, its steps and its workflows import.
 | `sessionClientId` | function | `@alexkroman1/aai` | `aai:inbox` | The client id this session's device connected with (`?client=` on `WS /websocket`), or `undefined` for a client that sent none — a browser tab, a phone call. |
 | `sessionClientLocation` | function | `@alexkroman1/aai` |  | Where this session's client is — the location `sessionContext` answered for it, else the one its socket reported (`?location=` on `WS /websocket`, the … |
 | `sessionClientPhone` | function | `@alexkroman1/aai` | `aai:channels` | The phone number this session's client reported (`?phone=` on `WS /websocket`, the `phone` option of `createBrowserSession` and `mountClient`), in E.164 form — … |
+| `sessionClientTimeZone` | function | `@alexkroman1/aai` |  | The IANA time zone this session's client reported (`?tz=` on `WS /websocket` — sent automatically by `createBrowserSession` and `mountClient` unless their … |
 | `sessionSlot` | function | `@alexkroman1/aai` | `aai:state` | Declare a named slot of per-session state. |
 | `shuffled` | function | `@alexkroman1/aai` | `aai:random` | A NEW array holding the same items in a random order. |
 | `signCallBrief` | function | `@alexkroman1/aai` |  | The `<Parameter>`s for one call: `call`, `sig`, and the prompt as `p0…pN`. |
@@ -1702,6 +1703,7 @@ trace or a type error can be traced back to something.
 | `claimSessionEnder` | function · `@internal` | `@alexkroman1/aai/host-internal` |  |  |
 | `clampWorkflowWait` | function | `@alexkroman1/aai/internal` |  | Clamp a requested wait to what the API will actually hold a socket open for. |
 | `clientEventDropMessage` | function · `@internal` | `@alexkroman1/aai/internal` |  |  |
+| `clientTimeSection` | function · `@internal` | `@alexkroman1/aai/host-internal` |  |  |
 | `clientToolBrand` | function · `@internal` | `@alexkroman1/aai/internal` |  |  |
 | `connectStreamTwiml` | function | `@alexkroman1/aai/internal` |  | The `<Connect><Stream>` element that connects an answered call's audio to `streamUrl`, one `<Parameter>` per entry. |
 | `consoleLogger` | const · `@internal` | `@alexkroman1/aai-runtime/internal` |  |  |
@@ -1772,6 +1774,7 @@ trace or a type error can be traced back to something.
 | `normalizeLlm` | function | `@alexkroman1/aai/host-internal` |  | Normalize an `llm` field that may be a model-id string shorthand. |
 | `normalizeRunLabel` | function | `@alexkroman1/aai-runtime/internal` |  | The label a run is stored with, or `undefined` for none — see the module doc for each rule. |
 | `normalizeSpeechText` | function | `@alexkroman1/aai/internal` |  | Normalize text on its way to a TTS engine: typographic quotes and apostrophes become their ASCII equivalents. |
+| `normalizeTimeZone` | function · `@internal` | `@alexkroman1/aai/host-internal` |  |  |
 | `notifyClientHere` | const · `@internal` | `@alexkroman1/aai-runtime/internal` |  |  |
 | `outputWithKillNote` | function | `@alexkroman1/aai/host-internal` |  | The child's stdout with a KILL annotated onto it — the shape every surface that returns one string to the model shares. |
 | `parseBearer` | function | `@alexkroman1/aai-runtime/internal` (also `@alexkroman1/aai/host-internal`) |  | Token from an `Authorization: Bearer <token>` header value. |
@@ -1847,6 +1850,7 @@ trace or a type error can be traced back to something.
 | `setSessionIdMinter` | function · `@internal` | `@alexkroman1/aai-runtime/internal` |  |  |
 | `setSessionLocation` | function · `@internal` | `@alexkroman1/aai/host-internal` |  |  |
 | `setSessionPhone` | function · `@internal` | `@alexkroman1/aai/host-internal` |  |  |
+| `setSessionTimeZone` | function · `@internal` | `@alexkroman1/aai/host-internal` |  |  |
 | `settleDelegateReply` | function · `@internal` | `@alexkroman1/aai/internal` |  |  |
 | `signalTokenFor` | function · `@internal` | `@alexkroman1/aai/host-internal` |  |  |
 | `sleep` | function · `@internal` | `@alexkroman1/aai/internal` |  |  |

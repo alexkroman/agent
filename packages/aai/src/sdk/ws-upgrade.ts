@@ -4,6 +4,7 @@ import { omitUndefined } from "./omit-undefined.ts";
 import { requestQuery } from "./request-url.ts";
 import { normalizeClientLocation } from "./session-location.ts";
 import { normalizeE164 } from "./session-phone.ts";
+import { normalizeTimeZone } from "./session-time-zone.ts";
 import { CLIENT_ID_RE } from "./step-notify-client.ts";
 
 /**
@@ -45,9 +46,24 @@ function parsePhone(raw: string | null, log?: { warn(message: string): void }): 
 }
 
 /**
+ * A client-reported IANA time zone (`?tz=`), canonical, or `undefined`. One
+ * this runtime does not know is dropped with a warning that names the
+ * parameter, not the value.
+ */
+function parseTimeZone(
+  raw: string | null,
+  log?: { warn(message: string): void },
+): string | undefined {
+  if (raw === null || raw.trim() === "") return;
+  const timeZone = normalizeTimeZone(raw);
+  if (timeZone === undefined) log?.warn("ws: ?tz= is not a known IANA time zone; ignored");
+  return timeZone;
+}
+
+/**
  * Parse WebSocket upgrade query params into session start options.
  *
- * `log`, when given, hears about a `?phone=` that was dropped as invalid.
+ * `log`, when given, hears about a `?phone=` or `?tz=` that was dropped as invalid.
  *
  * @internal
  */
@@ -60,6 +76,7 @@ export function parseWsUpgradeParams(
   clientLocation?: string;
   clientId?: string;
   clientPhone?: string;
+  clientTimeZone?: string;
 } {
   const params = requestQuery(rawUrl);
   // Treat an empty `?sessionId=` as absent: a defined-but-empty id is not a
@@ -86,9 +103,11 @@ export function parseWsUpgradeParams(
   const clientId = rawClient !== null && CLIENT_ID_RE.test(rawClient) ? rawClient : undefined;
   // `?phone=` is what `sessionClientPhone(ctx)` answers (see `session-phone.ts`).
   const clientPhone = parsePhone(params.get("phone"), log);
+  // `?tz=` is what `sessionClientTimeZone(ctx)` answers (see `session-time-zone.ts`).
+  const clientTimeZone = parseTimeZone(params.get("tz"), log);
   return {
     ...omitUndefined({ resumeFrom }),
     skipGreeting,
-    ...omitUndefined({ clientLocation, clientId, clientPhone }),
+    ...omitUndefined({ clientLocation, clientId, clientPhone, clientTimeZone }),
   };
 }

@@ -480,6 +480,7 @@ export type SessionStartOptions = {
     clientLocation?: string;
     clientId?: string;
     clientPhone?: string;
+    clientTimeZone?: string;
     call?: SessionCall;
     logContext?: Record<string, string>;
     onOpen?: () => void;

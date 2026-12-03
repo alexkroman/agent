@@ -290,6 +290,13 @@ export type ToolContextOverrides = {
    */
   clientLocation?: string | undefined;
   /**
+   * The IANA time zone this session's client reported, as
+   * `sessionClientTimeZone(ctx)` will read it — checked and canonicalized by
+   * the `?tz=` rule. Omitted, or not a zone this runtime knows, it answers
+   * `undefined`.
+   */
+  clientTimeZone?: string | undefined;
+  /**
    * The phone call this session is, as `sessionCall(ctx)` will read it —
    * recorded under the context's `sessionId` the way the runtime records a
    * `WS /phone` stream's `start` frame. Omitted, `sessionCall` answers
@@ -483,8 +490,18 @@ export function createToolContext(overrides: ToolContextOverrides = {}): TestToo
   // a SCRIPT rather than as a function and a script must never land on the
   // context — see their docs on `ToolContextOverrides`. Everything else still
   // spreads last, so an override still wins.
-  const { generate, delegate, model, desk, clientId, clientPhone, clientLocation, call, ...rest } =
-    overrides;
+  const {
+    generate,
+    delegate,
+    model,
+    desk,
+    clientId,
+    clientPhone,
+    clientLocation,
+    clientTimeZone,
+    call,
+    ...rest
+  } = overrides;
   // Built either way, so `ctx.model`/`ctx.desk` need no null check at an
   // assertion. An empty route table is what an unwired fake is: it records
   // nothing because nothing reaches it.
@@ -576,7 +593,13 @@ export function createToolContext(overrides: ToolContextOverrides = {}): TestToo
     ...omitUndefined(rest),
   };
   // The runtime's own recorder, so each field is normalized as a socket's is.
-  const identity = { clientId, phone: clientPhone, location: clientLocation, call };
+  const identity = {
+    clientId,
+    phone: clientPhone,
+    location: clientLocation,
+    timeZone: clientTimeZone,
+    call,
+  };
   recordSessionIdentity(ctx.sessionId, identity);
   // Registered for EVERY context, so `endSession(ctx)` (and `sendDtmf`) answers `true` here the
   // way it does on a live session and the spec reads what was asked with

@@ -1146,6 +1146,9 @@ export function sessionClientLocation(ctx: Pick<ToolContext, "sessionId">): stri
 // @public
 export function sessionClientPhone(ctx: Pick<ToolContext, "sessionId">): string | undefined;
 
+// @public
+export function sessionClientTimeZone(ctx: Pick<ToolContext, "sessionId">): string | undefined;
+
 // @public @sealed
 export type SessionContext = {
     instructions?: string | undefined;

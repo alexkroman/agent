@@ -829,6 +829,7 @@ type SessionStartOptions = {
     clientLocation?: string;
     clientId?: string;
     clientPhone?: string;
+    clientTimeZone?: string;
     call?: SessionCall;
     logContext?: Record<string, string>;
     onOpen?: () => void;
@@ -1198,6 +1199,7 @@ type WsSessionOptions = Omit<AttachSessionOptions, "closeAfterFailure"> & {
     clientLocation?: string;
     clientId?: string;
     clientPhone?: string;
+    clientTimeZone?: string;
     call?: SessionCall;
 };
 

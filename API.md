@@ -2788,6 +2788,9 @@ export type ClientNotifier = (clientId: string, notice: ClientNotice, options: {
     signal?: AbortSignal | undefined;
 }) => Promise<"acked" | ClientUnreachableReason>;
 
+// @internal
+export function clientTimeSection(timeZone: string, at: number): string;
+
 // @public @sealed
 type ClientTranscript = {
     sessions: ClientTranscriptSession[];
@@ -3372,6 +3375,9 @@ export function normalizeE164(raw: string): string | undefined;
 // @public
 export function normalizeLlm(value: LlmProvider | string | undefined): LlmProvider | undefined;
 
+// @internal
+export function normalizeTimeZone(raw: string | null | undefined): string | undefined;
+
 // @public
 export const OPENAI_S2S_API_KEY_ENV: string;
 
@@ -3856,6 +3862,7 @@ export type SessionIdentity = {
     location?: string | undefined;
     phone?: string | undefined;
     call?: SessionCall | undefined;
+    timeZone?: string | undefined;
 };
 
 // @public
@@ -3878,6 +3885,9 @@ export function setSessionLocation(sessionId: string, location: string): void;
 
 // @internal
 export function setSessionPhone(sessionId: string, phone: string): void;
+
+// @internal
+export function setSessionTimeZone(sessionId: string, timeZone: string): void;
 
 // @internal
 export type SignalHost = {
@@ -5765,6 +5775,9 @@ export function sessionClientLocation(ctx: Pick<ToolContext, "sessionId">): stri
 // @public
 export function sessionClientPhone(ctx: Pick<ToolContext, "sessionId">): string | undefined;
 
+// @public
+export function sessionClientTimeZone(ctx: Pick<ToolContext, "sessionId">): string | undefined;
+
 // @public @sealed
 export type SessionContext = {
     instructions?: string | undefined;
@@ -6800,6 +6813,7 @@ export const BOUNDARY_KEYS: {
         readonly sessionEnders: "@alexkroman1/aai.sessionEnders";
         readonly sessionLocations: "@alexkroman1/aai.sessionLocations";
         readonly sessionPhones: "@alexkroman1/aai.sessionPhones";
+        readonly sessionTimeZones: "@alexkroman1/aai.sessionTimeZones";
         readonly speechSynthesizer: "@alexkroman1/aai.speechSynthesizer";
         readonly stepDelegate: "@alexkroman1/aai.stepDelegate";
         readonly stepEnv: "@alexkroman1/aai.stepEnv";
@@ -7266,6 +7280,7 @@ export function parseWsUpgradeParams(rawUrl: string, log?: {
     clientLocation?: string;
     clientId?: string;
     clientPhone?: string;
+    clientTimeZone?: string;
 };
 
 // @public
@@ -13386,6 +13401,7 @@ export type ToolContextOverrides = {
     clientId?: string | undefined;
     clientPhone?: string | undefined;
     clientLocation?: string | undefined;
+    clientTimeZone?: string | undefined;
     call?: SessionCall | undefined;
 };
 
@@ -18798,6 +18814,7 @@ export type SessionStartOptions = {
     clientLocation?: string;
     clientId?: string;
     clientPhone?: string;
+    clientTimeZone?: string;
     call?: SessionCall;
     logContext?: Record<string, string>;
     onOpen?: () => void;
@@ -19884,6 +19901,7 @@ type SessionStartOptions = {
     clientLocation?: string;
     clientId?: string;
     clientPhone?: string;
+    clientTimeZone?: string;
     call?: SessionCall;
     logContext?: Record<string, string>;
     onOpen?: () => void;
@@ -20253,6 +20271,7 @@ type WsSessionOptions = Omit<AttachSessionOptions, "closeAfterFailure"> & {
     clientLocation?: string;
     clientId?: string;
     clientPhone?: string;
+    clientTimeZone?: string;
     call?: SessionCall;
 };
 ```
@@ -22113,7 +22132,7 @@ export function ChatView(input: {
 export function CheckboxField(input: FieldShell & Omit<InputHTMLAttributes<HTMLInputElement>, "name" | "className" | "type">): JSX.Element;
 
 // @public @input
-export type ClientConfig = Pick<VoiceSessionOptions, "onSessionId" | "resumeSessionId" | "location" | "phone" | "client" | "token" | "WebSocket"> & {
+export type ClientConfig = Pick<VoiceSessionOptions, "onSessionId" | "resumeSessionId" | "location" | "phone" | "timeZone" | "client" | "token" | "WebSocket"> & {
     target?: string | HTMLElement;
     platformUrl?: string;
     theme?: ClientTheme;
@@ -23189,6 +23208,7 @@ export type VoiceSessionOptions = {
     resumeSessionId?: string | undefined;
     location?: string | (() => string | undefined) | undefined;
     phone?: string | (() => string | undefined) | undefined;
+    timeZone?: string | (() => string | undefined) | false | undefined;
     client?: string | (() => string | undefined) | undefined;
     preConnectAudio?: boolean | undefined;
     token?: string | ((attempt: {

@@ -2769,6 +2769,51 @@ export default tool({
 
 ***
 
+### sessionClientTimeZone()
+
+```ts
+function sessionClientTimeZone(ctx: Pick<ToolContext, "sessionId">): string | undefined;
+```
+
+The IANA time zone this session's client reported (`?tz=` on
+`WS /websocket` — sent automatically by `createBrowserSession` and
+`mountClient` unless their `timeZone` option is `false`), canonical —
+`"America/New_York"` — or `undefined` when it reported none or one this
+runtime does not know. A phone call has none.
+
+Pass it to the `@alexkroman1/aai/experimental` zoned-time helpers so a time
+the caller SAID becomes the right instant:
+
+```ts
+import { sessionClientTimeZone, tool } from "@alexkroman1/aai";
+import { nextClockTime } from "@alexkroman1/aai/experimental";
+import { z } from "zod";
+
+export default tool({
+  description: "When is the next HH:MM on the caller's clock?",
+  inputSchema: z.object({ time: z.string() }),
+  execute({ time }, ctx) {
+    const zone = sessionClientTimeZone(ctx);
+    if (!zone) return { error: "I don't know the caller's time zone." };
+    return { at: new Date(nextClockTime(ctx.now(), time, zone)).toISOString() };
+  },
+});
+```
+
+**Trust model: it is whatever the connecting client CLAIMED.**
+
+#### Parameters
+
+##### ctx
+
+`Pick`\<[`ToolContext`](#toolcontext), `"sessionId"`\>
+
+#### Returns
+
+`string` \| `undefined`
+
+***
+
 ### sessionSlot()
 
 ```ts

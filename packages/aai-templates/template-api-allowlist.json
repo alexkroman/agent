@@ -151,6 +151,7 @@
     "errorDetail",
     "responseErrorMessage",
     "sessionClientLocation",
+    "sessionClientTimeZone",
     "speakable",
     "stripInstruction",
     "toolRefusal"

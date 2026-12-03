@@ -10,6 +10,12 @@
  *   model request (`resolveAgentInstructions`) and folded in under the same
  *   precedence header a static prompt gets. Nothing of it is on the wire — the
  *   config carries only the static halves — so it cannot live in the base.
+ * - The session's **clock** — "It is now … in the user's time zone (…)." — when
+ *   the client reported a zone (`sessionClientTimeZone`), rendered ONCE in
+ *   `forSession` from the runtime's `now` seam and fixed for the session: a
+ *   minute-precision line re-rendered per request would change the prompt on
+ *   every turn and defeat the provider's prompt cache. No zone (a phone call,
+ *   a client that opted out), no line.
  * - The session's **context** — `sessionContext`'s `instructions`, awaited
  *   ONCE at connect and fixed for the session. After the agent's own prompt
  *   and before the suffix, because it is the last STABLE part: a provider's
@@ -27,10 +33,11 @@
  * with no symptom on a machine running one session at a time.
  */
 
-import type { AgentDef, AgentSessionContext } from "@alexkroman1/aai";
+import { type AgentDef, type AgentSessionContext, sessionClientTimeZone } from "@alexkroman1/aai";
 import {
   agentInstructionsSection,
   buildSystemPrompt,
+  clientTimeSection,
   resolveAgentInstructions,
 } from "@alexkroman1/aai/host-internal";
 import type { AgentConfig } from "@alexkroman1/aai/manifest";
@@ -155,7 +162,10 @@ export function createSystemPromptResolver(deps: {
    * dialogs, last writer wins, and a session may legitimately have both.
    */
   agent?: Pick<AgentDef, "systemPrompt" | "promptContext"> | undefined;
+  /** The clock the session's current-time line is read from. Defaults to `Date.now`. */
+  now?: (() => number) | undefined;
 }): SystemPromptResolver {
+  const now = deps.now ?? Date.now;
   let promptCache: { day: string; text: string } | null = null;
   // Either half asked per request means the whole agent section is composed
   // per request — see `agent` above. The base then carries none of it: `""`
@@ -193,14 +203,19 @@ export function createSystemPromptResolver(deps: {
     forSession(context: AgentSessionContext): SessionSystemPrompt {
       const suffixes = new Map<string, SystemPromptSuffix>();
       let sessionContext = "";
+      // Read at session START (the zone is recorded before the session is
+      // built) and rendered once — see the module header.
+      const zone = sessionClientTimeZone(context);
+      const clock =
+        zone === undefined ? "" : `${SUFFIX_SEPARATOR}${clientTimeSection(zone, now())}`;
       return {
         resolve(): string {
           // Nothing composed: the base already holds the whole agent section.
           const own = composed && agent ? resolveAgentInstructions(agent, context) : undefined;
           const agentText =
-            own === undefined
+            (own === undefined
               ? base()
-              : `${base()}${SUFFIX_SEPARATOR}${agentInstructionsSection(own)}`;
+              : `${base()}${SUFFIX_SEPARATOR}${agentInstructionsSection(own)}`) + clock;
           // The same identity rule as the suffix below: no context, no bytes.
           const text =
             sessionContext === "" ? agentText : `${agentText}${SUFFIX_SEPARATOR}${sessionContext}`;

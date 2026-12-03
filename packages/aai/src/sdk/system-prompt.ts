@@ -107,6 +107,36 @@ const DATE_FORMAT_OPTIONS: Intl.DateTimeFormatOptions = {
   day: "numeric",
 };
 
+const CLIENT_TIME_FORMAT_OPTIONS: Intl.DateTimeFormatOptions = {
+  ...DATE_FORMAT_OPTIONS,
+  hour: "numeric",
+  minute: "2-digit",
+};
+
+/**
+ * The one line that tells the model the CALLER's local time — `"It is now
+ * Wednesday, December 2, 2026 at 5:04 PM in the user's time zone
+ * (America/New_York)."` — for a session whose client reported a zone
+ * (`sessionClientTimeZone`).
+ *
+ * Not part of {@link buildSystemPrompt}: that base is built once per runtime
+ * and day, and the zone is per SESSION. The runtime renders this line ONCE,
+ * at session start, from the session's clock, and keeps it byte-stable for the
+ * session (a minute-precision clock re-rendered per turn would defeat the
+ * provider's prompt cache on every request). So it is the time the session
+ * STARTED; a tool that needs the exact instant reads `ctx.now()`. With no zone
+ * known, no line: the base's "Today's date is …" (the host's date) is all the
+ * model gets, as before.
+ *
+ * @param timeZone - A zone `normalizeTimeZone` accepted.
+ * @param at - The instant, epoch milliseconds.
+ * @internal
+ */
+export function clientTimeSection(timeZone: string, at: number): string {
+  const when = new Date(at).toLocaleString("en-US", { ...CLIENT_TIME_FORMAT_OPTIONS, timeZone });
+  return `It is now ${when} in the user's time zone (${timeZone}).`;
+}
+
 /**
  * Build the system prompt sent to the LLM from the agent configuration.
  *

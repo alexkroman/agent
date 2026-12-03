@@ -52,7 +52,27 @@ describe("mountClient (unmocked session core)", () => {
     });
 
     expect(sockets).toHaveLength(1);
-    expect(sockets[0]?.url).toBe("ws://test.local/websocket");
+    // The browser's own zone rides along by default.
+    const zone = Intl.DateTimeFormat().resolvedOptions().timeZone;
+    expect(sockets[0]?.url).toBe(`ws://test.local/websocket?tz=${encodeURIComponent(zone)}`);
+  });
+
+  it("forwards `timeZone` to the session — a zone, or `false` for none", () => {
+    for (const timeZone of ["America/New_York", false] as const) {
+      using handle = mountClient({
+        target: "#app",
+        platformUrl: "http://test.local",
+        timeZone,
+        WebSocket: recordingWebSocketClass((socket) => {
+          sockets.push(socket);
+        }),
+      });
+      act(() => {
+        handle.session.start();
+      });
+      const tz = new URL(sockets.at(-1)?.url ?? "").searchParams.get("tz");
+      expect(tz).toBe(timeZone === false ? null : timeZone);
+    }
   });
 
   it("forwards `location` to the session, so the socket URL carries it", () => {

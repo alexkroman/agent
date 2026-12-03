@@ -276,6 +276,20 @@ export type VoiceSessionOptions = {
    */
   phone?: string | (() => string | undefined) | undefined;
   /**
+   * The IANA time zone this client is in — sent as `?tz=` on every connection
+   * attempt. **Sent by default**: omitted, it is this browser's own zone
+   * (`Intl.DateTimeFormat().resolvedOptions().timeZone`); `false` sends none.
+   * Otherwise the same rules as {@link location}: a string or a getter asked per
+   * attempt, trimmed, an empty answer sends none — so a page that stores a
+   * user's chosen zone passes `() => profile.timeZone`.
+   *
+   * The server keeps it only if it is a zone it knows (canonicalized, so
+   * `"america/new_york"` reads back `"America/New_York"`). A tool reads it with
+   * `sessionClientTimeZone(ctx)`, and the system prompt states the caller's
+   * local time at session start when one is known.
+   */
+  timeZone?: string | (() => string | undefined) | false | undefined;
+  /**
    * The name of THIS client — a device id — sent as `?client=` on every
    * connection attempt, with the same rules as {@link location}: a string or a
    * getter asked per attempt, trimmed, an empty answer sends none.
