@@ -73,7 +73,16 @@ watch counts it as skipped work. `signal(token, payload, { holdMs })` for a
 token nothing holds is kept in `held-signals.ts` — bounded, process-local, the
 courtesy for a tool that signals a run it just started — and taken by the wait
 through the journal's own `deliverHook` when the hook is claimed. A sleep's
-`correlationId` defaults to its label (`replay/waits.ts`).
+`correlationId` defaults to its label (`replay/waits.ts`). The run's CLIENT
+rides the same way, as `client!` (`replay/run-client.ts`):
+`StartOptions.client`, defaulted by `forClient` (a session's, a gated route's,
+`onSessionEnd`'s) and by the engine to the starting run's (a child inherits).
+The HTTP API never sets it. Each walk asks `RuntimeOptions.credentials` once
+(`runProviderKeys`) and puts the PATCH on `RunContext.credentials` — every
+provider key name, the client's key or absent — which the `stepEnvOverlay`
+reader hands `stepEnv` in place of the published env's, and `stepDelegate` runs
+on. With a lookup, a run with NO client reads no provider key: failing closed,
+so a start that forgot its client never spends the operator's keys.
 `startedAt`/`settledAt` ride `setStatus`'s patch (`RunStatusPatch`) and are
 stored by the memory journal; Postgres and the platform carry no column yet and
 ignore them.

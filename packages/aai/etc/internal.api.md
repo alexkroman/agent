@@ -74,6 +74,7 @@ export const BOUNDARY_KEYS: {
         readonly speechSynthesizer: "@alexkroman1/aai.speechSynthesizer";
         readonly stepDelegate: "@alexkroman1/aai.stepDelegate";
         readonly stepEnv: "@alexkroman1/aai.stepEnv";
+        readonly stepEnvOverlay: "@alexkroman1/aai.stepEnvOverlay";
         readonly stepFetch: "@alexkroman1/aai.stepFetch";
         readonly stepInfoReader: "@alexkroman1/aai.stepInfoReader";
         readonly stepMcp: "@alexkroman1/aai.stepMcp";
@@ -786,6 +787,7 @@ type StartOptions = {
     dedupeKey?: string;
     label?: string;
     meta?: WorkflowRunMeta;
+    client?: string;
     notify?: boolean | string;
 };
 

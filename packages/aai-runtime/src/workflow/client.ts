@@ -350,6 +350,8 @@ export function createWorkflowClient(opts: WorkflowClientOptions): WorkflowClien
         meta,
         dedupeKey: options?.dedupeKey,
         key,
+        // Whose keys the run's steps spend — the engine journals it.
+        client: options?.client,
         index,
       });
       return await (Object.keys(startOptions).length === 0

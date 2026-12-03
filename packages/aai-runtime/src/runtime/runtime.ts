@@ -13,6 +13,7 @@ import { buildReadyConfig, type ReadyConfig } from "@alexkroman1/aai/protocol";
 import { omitUndefined } from "@alexkroman1/aai/utils";
 import { openAppDb } from "../app-db.ts";
 import { consoleLogger } from "../logger.ts";
+import { type ServerCredentials, screenedCredentials } from "../providers/client-credentials.ts";
 import { DEFAULT_S2S_CONFIG, pinAssemblyS2sRates } from "../s2s-config.ts";
 import {
   createSessionDirectory,
@@ -83,6 +84,32 @@ export function createRuntime(options: RuntimeOptions): Runtime {
   return createRuntimeWithSeams(options);
 }
 
+/** Each runtime's per-client lookup (`RuntimeOptions.credentials`), screened. */
+const lookups = new WeakMap<object, ServerCredentials>();
+
+/**
+ * `runtime`'s per-client key lookup, screened, or `undefined` when it spends
+ * only its own keys. What {@link createServerForRuntime} asks before each
+ * session's handshake — and why it refuses to serve such a runtime without a
+ * gate: a run's client defaults from its session's `?client=`.
+ *
+ * @internal
+ */
+export function clientCredentialsOf(runtime: object): ServerCredentials | undefined {
+  return lookups.get(runtime);
+}
+
+/**
+ * Give `runtime` its per-client key lookup, screened — what `createRuntime`
+ * does with `RuntimeOptions.credentials`, and what a test of the server's
+ * session path does for a runtime of its own.
+ *
+ * @internal
+ */
+export function registerClientCredentials(runtime: object, lookup: ServerCredentials): void {
+  lookups.set(runtime, screenedCredentials(lookup));
+}
+
 /**
  * {@link createRuntime} plus the host-only seams of `HostRuntimeOptions`, and
  * the lower-level handles of `HostRuntime` on what it returns. Reached by
@@ -111,6 +138,10 @@ export function createRuntimeWithSeams(options: HostRuntimeOptions): HostRuntime
   // Credentials resolve from `providerEnv` (defaults to `env`); `env` alone is
   // what agent tool code sees as `ctx.env`. See RuntimeOptions.providerEnv.
   const providerEnv = options.providerEnv ?? env;
+  // ONE screened lookup, for the runs here and (registered below) the sessions
+  // the server starts.
+  const credentials =
+    options.credentials === undefined ? undefined : screenedCredentials(options.credentials);
   // Backs slot storage and the workflow journal, NOT anything tool code sees:
   // a caller-injected Db wins (the platform passes one when storage is enabled);
   // otherwise a DATABASE_URL in the provider env (self-hosted `aai dev` reads
@@ -194,6 +225,7 @@ export function createRuntimeWithSeams(options: HostRuntimeOptions): HostRuntime
         options.publicUrl,
         logger,
         journalStoreOf(options.journal),
+        credentials,
       );
   const workflows = options.workflows ?? builtWorkflows?.client;
 
@@ -268,6 +300,7 @@ export function createRuntimeWithSeams(options: HostRuntimeOptions): HostRuntime
   const createSession = createSessionFactory({
     agent,
     env,
+    providerEnv,
     agentConfig,
     logger,
     sessionState,
@@ -305,6 +338,7 @@ export function createRuntimeWithSeams(options: HostRuntimeOptions): HostRuntime
           // stored count would read a crashed-and-reconnected session the same as
           // a fresh one whose id happened to collide.
           resumed: resumeFrom !== undefined,
+          ...omitUndefined({ credentials: startOpts?.credentials }),
         }),
       readyConfig,
       logger,
@@ -395,5 +429,6 @@ export function createRuntimeWithSeams(options: HostRuntimeOptions): HostRuntime
   // Who may resume a session — checked by `createServerForRuntime` before a
   // `?sessionId=` upgrade is attached (`resume-ownership.ts`).
   registerResumeOwnership(runtime, { backend: sessionState.history.backend, logger });
+  if (credentials !== undefined) lookups.set(runtime, credentials);
   return runtime;
 }

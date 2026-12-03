@@ -27,7 +27,7 @@ import { HostConfigMessageSchema } from "@alexkroman1/aai/protocol";
 import { errorMessage, omitUndefined, safeJsonParse } from "@alexkroman1/aai/utils";
 import type { Logger } from "../logger.ts";
 import { consoleLogger } from "../logger.ts";
-import { ALL_PROVIDER_ENV_VARS } from "../providers/resolve.ts";
+import { unknownCredentialName } from "../providers/client-credentials.ts";
 import type { HostRuntimeOptions, Runtime } from "../runtime/index.ts";
 import {
   createRuntimeWithSeams,
@@ -90,31 +90,6 @@ function hostAudioLead(declared: number | null | undefined): { audioLeadMs?: num
 export function isHostAllowed(env: Record<string, string>): boolean {
   const normalized = env.AAI_ALLOW_HOST?.trim().toLowerCase();
   return normalized === "1" || normalized === "true" || normalized === "yes" || normalized === "on";
-}
-
-/**
- * The first credential name in `credentials` that is not a provider
- * credential, or `undefined` when every name is allowed.
- *
- * Bounded by {@link ALL_PROVIDER_ENV_VARS} — the same vocabulary that bounds
- * `withHostCredentialFallback`, and for the same reason: this record is merged
- * into the env of the per-connection runtime, which reads far more than
- * provider keys out of it. An unbounded merge would let a `?host=1` client set
- * `DATABASE_URL` and have the server open the runtime's own stores against a
- * Postgres it controls, or set `AAI_ALLOW_HOST` and self-approve.
- *
- * Unknown names are REJECTED rather than dropped. Silently ignoring them turns
- * a typo (`ASSEMBLYAI_KEY`) into a confusing provider-resolution failure two
- * layers down, and turns a genuine attempt to smuggle `DATABASE_URL` into
- * something the operator never hears about.
- *
- * @internal
- */
-export function unknownCredentialName(
-  credentials: Record<string, string> | undefined,
-): string | undefined {
-  if (!credentials) return;
-  return Object.keys(credentials).find((name) => !ALL_PROVIDER_ENV_VARS.includes(name));
 }
 
 /**

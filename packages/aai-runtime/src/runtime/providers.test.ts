@@ -4,11 +4,13 @@
  * question from which ones it needs (`providers/resolve.test.ts`) and from what
  * it does with them once resolved (`transport.test.ts`).
  *
- * The split runs between a voice agent, which must fail at construction so
- * `aai dev` reports a missing key at startup rather than at whatever moment
- * someone first speaks, and a WORKFLOW APP, which declines `/websocket`,
- * defaults telephony off, and so must never resolve the default pipeline
- * injected into it.
+ * The split runs between a voice agent, whose providers resolve at
+ * construction (an unknown kind fails there) but whose KEYS are read per
+ * session at open — so one runtime can serve sessions on different keys — and
+ * a WORKFLOW APP, which declines `/websocket`, defaults telephony off, and so
+ * must never resolve the default pipeline injected into it. A missing key is
+ * reported at `aai dev` startup by the CLI's `requiredProviderEnvVars`
+ * preflight, not by a throw here.
  */
 
 import type { AgentDef } from "@alexkroman1/aai";
@@ -41,13 +43,23 @@ describe("createRuntime provider resolution", () => {
     ).not.toThrow();
   });
 
-  test("a VOICE agent with no credential still fails at construction", () => {
-    // The other half, and the reason this is a deferral rather than a skip: a
-    // missing key must be reported when `aai dev` starts, not when someone
-    // first speaks.
-    expect(() => createRuntime({ agent: providerless({}), env: {}, logger: makeLogger() })).toThrow(
-      /missing API key/,
-    );
+  test("a VOICE agent with no credential in the runtime env still builds", () => {
+    // Every stage, the LLM included, is keyed at open, once per session — so
+    // the runtime env need hold no key at all (`pipeline-providers.test.ts`
+    // pins the refusal at open, naming the env var).
+    expect(() =>
+      createRuntime({ agent: providerless({}), env: {}, logger: makeLogger() }),
+    ).not.toThrow();
+  });
+
+  test("a VOICE agent with an unknown LLM kind still fails at construction", () => {
+    expect(() =>
+      createRuntime({
+        agent: providerless({ llm: { kind: "not-registered", options: { model: "m" } } }),
+        env: {},
+        logger: makeLogger(),
+      }),
+    ).toThrow(/not-registered/);
   });
 
   test("a workflow app resolves nothing until something asks for a transport", () => {

@@ -54,6 +54,7 @@ describe("clientTool over a session socket", () => {
         emitter: () => undefined,
         meter: () => undefined,
         turn: () => 0,
+        providerEnv: () => undefined,
         workflows: () => undefined,
         speech: { of: () => makeSpeech() },
       },

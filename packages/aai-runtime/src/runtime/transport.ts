@@ -13,15 +13,18 @@ import { DEFAULT_TOOL_CHOICE } from "@alexkroman1/aai/internal";
 import type { AgentConfig, ToolSchema } from "@alexkroman1/aai/manifest";
 import type { ClientSink } from "@alexkroman1/aai/protocol";
 import type { OpenAIS2sOptions } from "@alexkroman1/aai/s2s";
-import { omitUndefined } from "@alexkroman1/aai/utils";
+import { errorMessage, omitUndefined } from "@alexkroman1/aai/utils";
 import type { LanguageModel } from "ai";
 import type { Logger } from "../logger.ts";
 import { type ProviderFailover, withOpenerFailoverListener } from "../providers/_failover.ts";
 import { withFailoverListener } from "../providers/_fallback-llm.ts";
+import { lazyModel } from "../providers/_lazy-model.ts";
+import type { ClientCredentials } from "../providers/client-credentials.ts";
 import type { SttOpener, TtsOpener } from "../providers/openers.ts";
 import {
   descriptorKind,
   isS2sKind,
+  type LlmOpener,
   type ResolvedOpener,
   resolveApiKey,
   resolveS2sEnvVar,
@@ -46,6 +49,31 @@ import type { SystemPromptOption, Transport, TransportCallbacks } from "../trans
 import { resolveSystemPrompt } from "../transports/types.ts";
 import type { UsageMeter } from "../usage-meter.ts";
 import type { HostRuntimeOptions, RuntimeOptions } from "./types.ts";
+
+/**
+ * Open one session's LLM on the key `env` names — the LLM half of what
+ * `providerKeys` is for STT and TTS.
+ *
+ * A refused open (a missing key) does not throw: the session is still being
+ * BUILT, and a throw here surfaces as an anonymous "Failed to start session".
+ * It answers a stand-in that refuses with the same message, and the message,
+ * which the pipeline reports at start as a fatal `llm` error — the way a
+ * failed STT or TTS open is reported — before failing the start.
+ */
+function openSessionLlm(
+  resolved: ResolvedOpener<LlmOpener>,
+  env: Record<string, string>,
+): { model: LanguageModel; error?: string } {
+  try {
+    return { model: resolved.opener.open({ apiKey: resolveApiKey(resolved.envVar, env) }) };
+  } catch (err) {
+    const error = errorMessage(err);
+    return {
+      model: lazyModel("unavailable", resolved.opener.name, () => Promise.reject(new Error(error))),
+      error,
+    };
+  }
+}
 
 /**
  * Read the author-set `assemblyAIS2s({ voice, languages, keyterms })` options
@@ -123,6 +151,19 @@ export type TransportSessionOpts = {
   resumed?: boolean;
   /** This session's greeting — see {@link SessionGreeting}. */
   greeting: SessionGreeting;
+  /**
+   * The answer the runtime's `credentials` lookup gave for THIS session's
+   * client (`SessionStartOptions.credentials`). The session factory turns it
+   * into {@link TransportSessionOpts.providerEnv}; `{ refuse }` refuses the
+   * session before any provider is dialled.
+   */
+  credentials?: ClientCredentials | undefined;
+  /**
+   * THIS session's provider env — the runtime's, with the client's own keys in
+   * place of its keys (`withProviderKeys`): what every stage opens with. Built
+   * ONCE per session by the factory; absent, the runtime's.
+   */
+  providerEnv?: Record<string, string> | undefined;
 };
 
 /**
@@ -209,7 +250,7 @@ export type BuildTransportArgs = {
  */
 export type ResolvedPipelineProviders = {
   stt: ResolvedOpener<SttOpener>;
-  llm: LanguageModel;
+  llm: ResolvedOpener<LlmOpener>;
   /** The window the LLM descriptor declares (`declaredContextTokens`), if any. */
   llmContextWindow?: number | undefined;
   tts: ResolvedOpener<TtsOpener>;
@@ -231,7 +272,12 @@ export interface TransportFactoryDeps {
    * on one still gets the real credential error rather than this file's
    * "no transport for session".
    */
-  pipelineProviders: () => ResolvedPipelineProviders | null;
+  /**
+   * The pipeline's resolved providers, for a session's own provider env when it
+   * has one (`TransportSessionOpts.providerEnv`) — see
+   * `createPipelineProviderResolver`.
+   */
+  pipelineProviders: (sessionEnv?: Record<string, string>) => ResolvedPipelineProviders | null;
   createWebSocket: HostRuntimeOptions["createWebSocket"];
   createOpenaiRealtimeWebSocket: HostRuntimeOptions["createOpenaiRealtimeWebSocket"];
   logger: Logger;
@@ -265,14 +311,17 @@ export function createTransportFactory(
     providers: ResolvedPipelineProviders,
   ): Transport {
     const { sessionOpts, systemPrompt, callbacks } = args;
+    const keys = sessionOpts.providerEnv ?? env;
     // A `fallback([...])` stage reports each switch into THIS session; every
     // other provider is passed through by identity (`../providers/_failover.ts`).
     const onFailover = (failover: ProviderFailover): void =>
       callbacks.report({ type: "provider.failedOver", ...failover });
+    const llm = openSessionLlm(providers.llm, keys);
     return createPipelineTransport({
       sid: sessionOpts.id,
       stt: withOpenerFailoverListener(providers.stt.opener, onFailover),
-      llm: withFailoverListener(providers.llm, onFailover),
+      // Opened per session on this session's key, as STT and TTS are below.
+      llm: withFailoverListener(llm.model, onFailover),
       contextWindow: providers.llmContextWindow,
       tts: withOpenerFailoverListener(providers.tts.opener, onFailover),
       callbacks,
@@ -285,9 +334,10 @@ export function createTransportFactory(
       toolSchemas,
       executeTool,
       providerKeys: {
-        stt: resolveApiKey(providers.stt.envVar, env),
-        tts: resolveApiKey(providers.tts.envVar, env),
+        stt: resolveApiKey(providers.stt.envVar, keys),
+        tts: resolveApiKey(providers.tts.envVar, keys),
       },
+      ...omitUndefined({ llmOpenError: llm.error }),
       sttSampleRate: s2sConfig.inputSampleRate,
       ttsSampleRate: s2sConfig.outputSampleRate,
       maxSteps: agentConfig.maxSteps,
@@ -349,14 +399,16 @@ export function createTransportFactory(
    * disagreement there passes deploy and then fails at first session.
    * Only called from the s2s branch of `buildTransport`, where `agent.s2s` is set.
    */
-  function s2sApiKey(): string {
-    return agent.s2s === undefined ? "" : resolveApiKey(resolveS2sEnvVar(agent.s2s), env);
+  function s2sApiKey(sessionOpts: TransportSessionOpts): string {
+    if (agent.s2s === undefined) return "";
+    const keys = sessionOpts.providerEnv ?? env;
+    return resolveApiKey(resolveS2sEnvVar(agent.s2s), keys);
   }
 
   function buildOpenaiRealtimeTransport(args: BuildTransportArgs): Transport {
     const { sessionOpts, systemPrompt, callbacks } = args;
     return createOpenaiRealtimeTransport({
-      apiKey: s2sApiKey(),
+      apiKey: s2sApiKey(sessionOpts),
       options: (agent.s2s?.options ?? {}) as OpenAIS2sOptions,
       // Read once, when the socket opens: the connection's opening line, with the
       // resume skip already folded in.
@@ -388,7 +440,7 @@ export function createTransportFactory(
     // S2S session says.
     const greeting = sessionOpts.greeting.line;
     return createS2sTransport({
-      apiKey: s2sApiKey(),
+      apiKey: s2sApiKey(sessionOpts),
       s2sConfig,
       // A THUNK, built when `start()` sends it, only so the greeting is the one
       // `sessionContext` answered. The prompt is still resolved here, once.
@@ -414,7 +466,7 @@ export function createTransportFactory(
   }
 
   return function buildTransport(args: BuildTransportArgs): Transport {
-    const resolved = pipelineProviders();
+    const resolved = pipelineProviders(args.sessionOpts.providerEnv);
     if (resolved) {
       return reportCapabilities(buildPipelineTransport(args, resolved), "pipeline", args);
     }

@@ -19,12 +19,13 @@ import {
 import { toolset } from "@alexkroman1/aai/manifest";
 import type { ClientSink } from "@alexkroman1/aai/protocol";
 import { omitUndefined } from "@alexkroman1/aai/utils";
-import { describe, expect, test } from "vitest";
+import { describe, expect, onTestFinished, test } from "vitest";
 import { z } from "zod";
 import { makeAgent, makeSpeech, makeUsageMeter } from "../_agent-test-utils.ts";
 import { createScriptedOneShotModel, registerFakeProviders } from "../_pipeline-test-fakes.ts";
 import { tick } from "../_timing-test-utils.ts";
 import { consoleLogger, type Logger } from "../logger.ts";
+import { registerLlmKind } from "../providers/resolve.ts";
 import {
   createSessionEmitter,
   createSessionEventStream,
@@ -93,6 +94,7 @@ function parkedToolRuntime(agentOverrides: Partial<AgentDef>, logger: Logger = c
       meter: () => undefined,
       turn: () => 0,
       workflows: () => undefined,
+      providerEnv: () => undefined,
       speech: { of: () => makeSpeech() },
     },
     clientTools: createClientToolBroker(),
@@ -355,6 +357,7 @@ describe("self-hosted tool surface: a tool's model call finds its session's mete
         meter: (id) => meters.get(id),
         turn: () => 0,
         workflows: () => undefined,
+        providerEnv: () => undefined,
         speech: { of: () => makeSpeech() },
       },
       clientTools: createClientToolBroker(),
@@ -368,6 +371,56 @@ describe("self-hosted tool surface: a tool's model call finds its session's mete
     // is by id, not "whatever meter the runtime last saw".
     expect(await executeTool("summarize", {}, "session-2", [])).toBe("another summary");
     expect(usage.snapshot().totalTokens).toBe(2);
+  });
+
+  test("ctx.generate opens on the SESSION's provider env, once per session", async () => {
+    const keys: string[] = [];
+    const model = createScriptedOneShotModel([{ text: "1" }, { text: "2" }, { text: "3" }]);
+    onTestFinished(
+      registerLlmKind("keyed-fake", {
+        envVar: "KEYED_FAKE_API_KEY",
+        label: "Keyed fake",
+        create: (apiKey) => {
+          keys.push(apiKey);
+          return model;
+        },
+      }),
+    );
+    const agent = makeAgent({
+      tools: {
+        summarize: {
+          description: "summarize",
+          execute: async (_args: unknown, ctx: ToolContext) =>
+            (await ctx.generate({ prompt: "summarize" })).text,
+        },
+      },
+    });
+    const aliceEnv = { KEYED_FAKE_API_KEY: "alice" };
+    const { executeTool } = setupTools({
+      agent,
+      options: { agent, env: {} },
+      llm: { kind: "keyed-fake", options: { model: "m" } },
+      env: {},
+      providerEnv: { KEYED_FAKE_API_KEY: "house" },
+      workflows: undefined,
+      logger: consoleLogger,
+      sessions: {
+        emitter: () => undefined,
+        meter: () => undefined,
+        turn: () => 0,
+        workflows: () => undefined,
+        providerEnv: (id) => (id === SID ? aliceEnv : undefined),
+        speech: { of: () => makeSpeech() },
+      },
+      clientTools: createClientToolBroker(),
+      stateStore: createSessionStateStore({ backend: createMemoryStateBackend() }),
+    });
+
+    await executeTool("summarize", {}, SID, []);
+    await executeTool("summarize", {}, SID, []);
+    await executeTool("summarize", {}, "no-such-session", []);
+    // Alice's session opens on her key, once; a sessionless call on the house's.
+    expect(keys).toEqual(["alice", "house"]);
   });
 });
 
@@ -395,6 +448,7 @@ describe("self-hosted tool surface: a clientTool waits for the page", () => {
         meter: () => undefined,
         turn: () => 0,
         workflows: () => undefined,
+        providerEnv: () => undefined,
         speech: { of: () => makeSpeech() },
       },
       clientTools,

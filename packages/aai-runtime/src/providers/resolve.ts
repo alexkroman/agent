@@ -234,43 +234,94 @@ export function registerLlmKind(kind: string, entry: LlmRegistryEntry): () => vo
   return registerKind(LLM_REGISTRY, kind, entry);
 }
 
+/** Options the host passes when opening an LLM — the key, as STT/TTS get theirs. */
+export type LlmOpenOptions = {
+  /** Provider API key for this open. Empty throws, naming the env var. */
+  apiKey: string;
+};
+
 /**
- * Resolve an {@link LlmProvider} descriptor into a Vercel AI SDK
- * `LanguageModel`.
+ * An LLM resolved but not yet keyed: {@link resolveLlmOpener}'s answer.
  *
- * The API key is pulled from the agent's env (e.g. `OPENAI_API_KEY`).
- * Missing keys throw here — the pipeline session would fail on first
- * `streamText` call otherwise, and the error is clearer at construction.
+ * The LLM counterpart of `SttOpener`/`TtsOpener`. Resolution checks the kind
+ * and builds nothing; `open` takes the key, so a host can open one session's
+ * model on a different key than the next — the pipeline opens it once per
+ * session with `providerEnv[envVar]`, exactly as it opens STT and TTS.
  */
-export function resolveLlm(descriptor: LlmProvider, env: Record<string, string>): LanguageModel {
-  // A fallback resolves EVERY member here, so a missing key on any of them is
-  // reported at construction like a lone provider's — not at the moment the
-  // primary fails and the secondary is needed.
+export type LlmOpener = {
+  readonly name: string;
+  open(options: LlmOpenOptions): LanguageModel;
+};
+
+/**
+ * Resolve an {@link LlmProvider} descriptor into an {@link LlmOpener} plus the
+ * env var its key lives in. Mirror of {@link resolveStt}.
+ *
+ * An unknown kind throws here; a missing key throws at `open`, as it does for
+ * STT and TTS (the CLI's `requiredProviderEnvVars` preflight is what reports a
+ * missing key at boot). A `fallback([...])` resolves every member now and keys
+ * each from `env` at open — the per-open key is the PRIMARY's, the same rule
+ * `fallback.ts`'s `keyFor` applies to an STT or TTS fallback.
+ */
+export function resolveLlmOpener(
+  descriptor: LlmProvider,
+  env: ProviderEnv | undefined,
+): ResolvedOpener<LlmOpener> {
   if (isFallbackDescriptor(descriptor)) {
-    const members = resolveMembers(descriptor, "LLM", (member) => ({
-      model: resolveLlm({ kind: member.kind, options: llmOptionsOf(member) }, env),
-    }));
-    return fallbackLanguageModel(members);
+    const members = resolveMembers(descriptor, "LLM", (member) =>
+      resolveLlmOpener({ kind: member.kind, options: llmOptionsOf(member) }, env),
+    );
+    const primary = members[0]?.envVar ?? "";
+    return {
+      envVar: primary,
+      opener: {
+        name: `fallback(${members.map((m) => m.kind).join(",")})`,
+        open: ({ apiKey }) =>
+          fallbackLanguageModel(
+            members.map((m) => ({
+              kind: m.kind,
+              model: m.opener.open({ apiKey: env === undefined ? apiKey : (env[m.envVar] ?? "") }),
+            })),
+          ),
+      },
+    };
   }
   // A provider with no registered entry still resolves when its descriptor
   // names a `baseUrl` (OpenAI-compatible) — see `llmEntryFor`.
   const entry = llmEntryFor(descriptor) ?? lookupProvider(LLM_REGISTRY, descriptor.kind, "LLM");
-  const apiKey = requireKey(env, envVarOf(entry, descriptor), entry.label);
-  return entry.create(apiKey, descriptor);
+  const envVar = envVarOf(entry, descriptor);
+  return {
+    envVar,
+    opener: {
+      name: descriptor.kind,
+      open: ({ apiKey }) =>
+        entry.create(
+          requireApiKey(apiKey, envVar, `${entry.label} LLM`, (msg) => new Error(msg)),
+          descriptor,
+        ),
+    },
+  };
+}
+
+/**
+ * Resolve an {@link LlmProvider} descriptor into a Vercel AI SDK
+ * `LanguageModel`, keyed from the agent's env (e.g. `OPENAI_API_KEY`).
+ *
+ * {@link resolveLlmOpener} opened at once on `env`, for the callers that build
+ * one model for a whole runtime (`ctx.generate`, subagents, text mode). A
+ * missing key throws here — on a fallback, any member's.
+ */
+export function resolveLlm(descriptor: LlmProvider, env: Record<string, string>): LanguageModel {
+  // Reads the agent env only — never process.env (see the credential
+  // separation notes on resolveApiKey).
+  const { opener, envVar } = resolveLlmOpener(descriptor, env);
+  return opener.open({ apiKey: resolveApiKey(envVar, env) });
 }
 
 /** A fallback member's options as an LLM descriptor's: `model` read, the rest carried. */
 function llmOptionsOf(member: { options: Record<string, unknown> }): LlmProvider["options"] {
   const { model } = member.options;
   return { ...member.options, model: typeof model === "string" ? model : "" };
-}
-
-// ── Helpers ───────────────────────────────────────────────────────────
-
-function requireKey(env: Record<string, string>, name: string, label: string): string {
-  // Reads the agent env only — never process.env (see the credential
-  // separation notes on resolveApiKey).
-  return requireApiKey(env[name], name, `${label} LLM`, (msg) => new Error(msg));
 }
 
 // ─── Descriptor helpers (used by runtime.ts) ─────────────────────────────────

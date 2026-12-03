@@ -49,6 +49,12 @@ export type SessionWiring = {
    * per tool call; `undefined` for an agent that declares none.
    */
   workflows: WorkflowClient | undefined;
+  /**
+   * The provider env this session's `ctx.generate` / `ctx.delegate` open with:
+   * the runtime's, with the session's own credentials laid over it
+   * (`SessionStartOptions.credentials`). Never `ctx.env`.
+   */
+  providerEnv: Record<string, string>;
 };
 
 /** See this module's header. @internal */
@@ -76,6 +82,8 @@ export type SessionDirectory = {
   turn(sessionId: string): number;
   /** The session-scoped `ctx.workflows` of whichever session holds `sessionId` now. */
   workflows(sessionId: string): WorkflowClient | undefined;
+  /** The provider env of whichever session holds `sessionId` now. */
+  providerEnv(sessionId: string): Record<string, string> | undefined;
   /** `say` / `interrupt` / `announce` by id — see `speech.ts`. */
   readonly speech: SpeechDirectory;
   /** Every live session, for shutdown. */
@@ -100,6 +108,7 @@ export function createSessionDirectory(): SessionDirectory {
     meter: (sessionId) => wirings.get(sessionId)?.meter,
     turn: (sessionId) => wirings.get(sessionId)?.turns.count ?? 0,
     workflows: (sessionId) => wirings.get(sessionId)?.workflows,
+    providerEnv: (sessionId) => wirings.get(sessionId)?.providerEnv,
     speech: speechDirectory({ get: (sessionId) => sessions.get(sessionId) }),
     live: () => sessions.values(),
     ids: () => sessions.keys(),

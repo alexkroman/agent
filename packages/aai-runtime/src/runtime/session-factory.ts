@@ -10,6 +10,7 @@ import type { AgentConfig } from "@alexkroman1/aai/manifest";
 import { omitUndefined } from "@alexkroman1/aai/utils";
 import type { WorkflowClient } from "@alexkroman1/aai/workflow-api";
 import type { Logger } from "../logger.ts";
+import { providerKeysOf, refusalOf, withProviderKeys } from "../providers/client-credentials.ts";
 import {
   composeSessionGreeting,
   createResumeFindings,
@@ -52,6 +53,8 @@ export type SessionFactoryDeps = {
   workflows: WorkflowClient | undefined;
   /** Watches the runs a tool asked to be told about — `workflow/notify.ts`. */
   notifier: RunNotifier | undefined;
+  /** The runtime's provider env, whose keys a session's own credentials replace. */
+  providerEnv: Record<string, string>;
 };
 
 /** The runtime's `createSession`, over its runtime-scoped collaborators. */
@@ -85,6 +88,11 @@ export function createSessionFactory(
       turns,
       ...omitUndefined({ commitSessionState: tools.commitSessionState }),
     });
+    // The client's own keys in place of the runtime's — ONE object for the
+    // session's life, so `tools.ts` memoizes its models on it.
+    const keys = providerKeysOf(sessionOpts.credentials);
+    const providerEnv =
+      keys === undefined ? deps.providerEnv : withProviderKeys(deps.providerEnv, keys);
     const wiring = {
       sink: sessionOpts.client,
       emitter,
@@ -93,6 +101,7 @@ export function createSessionFactory(
       // Scoped to THIS session once, here, and read per tool call by id
       // (`tools.ts`), as the meter and the turn count are.
       workflows: withNotify(deps.workflows, deps.notifier, sessionOpts.id),
+      providerEnv,
     };
     const releaseWiring = sessions.claimWiring(sessionOpts.id, wiring);
 
@@ -130,6 +139,7 @@ export function createSessionFactory(
     const transport = deps.buildTransport({
       sessionOpts: {
         ...sessionOpts,
+        providerEnv,
         // THE one place the greeting is decided — see `SessionGreeting`.
         greeting: composeSessionGreeting({ skipGreeting, resumed, findings, memory, agentConfig }),
       },
@@ -185,6 +195,7 @@ export function createSessionFactory(
       resumed: sessionOpts.resumed === true,
       findings,
       memory,
+      refused: refusalOf(sessionOpts.credentials),
     });
 
     return core;

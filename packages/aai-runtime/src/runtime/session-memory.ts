@@ -55,6 +55,7 @@ import {
   loadClientHistory,
   resolveSessionContext,
 } from "../session/index.ts";
+import { forClient } from "../workflow/client-session.ts";
 import type { SessionSystemPrompt } from "./system-prompt.ts";
 
 /** What `attachSessionStream` calls on the way in and on the way out. */
@@ -187,7 +188,10 @@ export function openSessionMemory(deps: {
         transcript,
         // The surface a tool's `ctx.workflows` is, minus `notify`: there is no
         // session left to announce a result to.
-        workflows: deps.workflows ?? rejectingWorkflows(WORKFLOWS_UNAVAILABLE_MESSAGE),
+        // A run started here works for the session's client.
+        workflows: deps.workflows
+          ? forClient(deps.workflows, clientOf)
+          : rejectingWorkflows(WORKFLOWS_UNAVAILABLE_MESSAGE),
         // The session's own slot view, so a fact a tool or a hook wrote is
         // readable at the end — the same view they wrote through.
         slots: deps.slots,

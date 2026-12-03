@@ -17,6 +17,7 @@ import type { WorkflowClient } from "@alexkroman1/aai/workflow-api";
 import type { HostGenerateFn } from "../generate.ts";
 import type { HostAgentOptions } from "../host-agent-options.ts";
 import type { Db } from "../postgres-db.ts";
+import type { ClientCredentials, ServerCredentials } from "../providers/client-credentials.ts";
 import type { CreateS2sWebSocket } from "../s2s/index.ts";
 import type { S2sConfig } from "../s2s-config.ts";
 import type { ServerSession, SessionEventStream, SessionWebSocket } from "../session/index.ts";
@@ -41,6 +42,15 @@ export type SessionStartOptions = {
    * network the id is the only credential for that history.
    */
   clientId?: string;
+  /**
+   * THIS session's client's provider keys, as `RuntimeOptions.credentials`
+   * answered for the gate's identity (screened; the server looks it up before
+   * the handshake). `{ keys }` are what every provider the session dials —
+   * STT, LLM, TTS, S2S — and its tools' `ctx.generate`/`ctx.delegate` open
+   * with, IN PLACE of the runtime's; `{ refuse }` refuses the session with the
+   * reason. Absent: the runtime's own keys. Never `ctx.env`.
+   */
+  credentials?: ClientCredentials;
   /**
    * The number the client says is its owner's (`?phone=` on the upgrade, already
    * E.164), kept per session for `sessionClientPhone(ctx)`. PII, never logged.
@@ -302,6 +312,19 @@ export interface RuntimeOptions extends HostAgentOptions {
    * fails weeks later, at them.
    */
   publicUrl?: string | undefined;
+  /**
+   * Each signed-in client's OWN provider keys — one lookup for both surfaces
+   * that spend them. The server asks it before each session's handshake (for
+   * the gate's identity; it then requires a `gate`), and each walk of a durable
+   * run asks it for the run's client (`StartOptions.client`). `{ keys }`
+   * replace the runtime's provider keys for that session or run; `{ refuse }`
+   * refuses the session with its reason and leaves a run's steps with no
+   * provider key; `undefined` is the runtime's own keys. A run with NO client
+   * reads no provider key either: a runtime with this set never spends its own
+   * keys on a run nobody owns. A throw refuses the session, or rejects the
+   * walk (the delivery is retried). See {@link ClientCredentials}.
+   */
+  credentials?: ServerCredentials | undefined;
   /**
    * Maximum time in milliseconds to wait for sessions to stop during
    * {@link AgentRuntime.shutdown | shutdown()}. Defaults to `30_000` (30 s).

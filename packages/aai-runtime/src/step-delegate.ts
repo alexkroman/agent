@@ -50,7 +50,9 @@ import { normalizeLlm } from "@alexkroman1/aai/host-internal";
 import { ASSEMBLYAI_LLM_DEFAULT_MODEL } from "@alexkroman1/aai/llm";
 import { omitUndefined } from "@alexkroman1/aai/utils";
 import type { Logger } from "./logger.ts";
+import { type ProviderKeys, withProviderKeys } from "./providers/client-credentials.ts";
 import { createSubagentRunner } from "./subagent.ts";
+import { currentRun } from "./workflow/run-context.ts";
 
 /**
  * Build the runner `installWorkflowSupport` publishes.
@@ -72,14 +74,31 @@ export function createStepDelegate(options: {
   // descriptor OBJECT — so re-normalizing here would build a new provider client
   // for every step in a fan-out.
   const llm = normalizeLlm(ASSEMBLYAI_LLM_DEFAULT_MODEL);
-  const run = createSubagentRunner({ llm, env, logger: options.logger });
+  const shared = createSubagentRunner({ llm, env, logger: options.logger });
+  // A run under per-client keys (`RunContext.credentials`) delegates on THOSE,
+  // in place of the published ones, through a runner of its own — one per keys
+  // object, which is stable for as long as the client's answer is
+  // (`providerKeysOf`), so a fan-out's models, and the next walk's, are built
+  // once.
+  const byKeys = new WeakMap<object, { run: typeof shared; env: Record<string, string> }>();
+  const runnerFor = (keys: ProviderKeys | undefined) => {
+    if (keys === undefined) return { run: shared, env };
+    const known = byKeys.get(keys);
+    if (known) return known;
+    const own = withProviderKeys(env, keys);
+    const made = { run: createSubagentRunner({ llm, env: own, logger: options.logger }), env: own };
+    byKeys.set(keys, made);
+    return made;
+  };
   // Asserted rather than inferred, as `buildToolContext`'s `delegate` is: the
   // slot is the OVERLOADED `DelegateFn`, which TypeScript cannot check against
   // one implementation. `runUntilAccepted` backs the narrowing — it attaches
   // `object` exactly when the def declares a schema and the reply parsed.
-  return ((subagent: SpeakerDef, delegateOptions: DelegateOptions): Promise<DelegateResult> =>
-    run(subagent, delegateOptions, {
-      env,
+  return ((subagent: SpeakerDef, delegateOptions: DelegateOptions): Promise<DelegateResult> => {
+    const runner = runnerFor(currentRun()?.credentials);
+    return runner.run(subagent, delegateOptions, {
+      env: runner.env,
       ...omitUndefined({ logger: options.logger }),
-    })) as StepDelegateFn;
+    });
+  }) as StepDelegateFn;
 }

@@ -38,8 +38,10 @@
 
 import type { AgentDef } from "@alexkroman1/aai";
 import type { Db } from "@alexkroman1/aai/internal";
+import { omitUndefined } from "@alexkroman1/aai/utils";
 import type { WorkflowClient } from "@alexkroman1/aai/workflow-api";
 import type { Logger } from "../logger.ts";
+import type { ServerCredentials } from "../providers/client-credentials.ts";
 import { createWorkflowClient } from "./client.ts";
 import { createInProcessWorkflowEngine } from "./in-process.ts";
 import { createPlatformJournal } from "./journal/backends/platform.ts";
@@ -268,6 +270,8 @@ export function buildWorkflowClient(
    * one — see `RuntimeOptions.journal` and {@link selectJournal}.
    */
   journalOption?: JournalStore | undefined,
+  /** Each run's client's own provider keys — see `RuntimeOptions.credentials`. */
+  credentials?: ServerCredentials | undefined,
 ): BuiltWorkflowClient | undefined {
   const workflows = agent.workflows;
   if (!workflows || Object.keys(workflows).length === 0) return;
@@ -329,6 +333,7 @@ export function buildWorkflowClient(
     journal,
     streams,
     dispatch,
+    ...omitUndefined({ credentials }),
   });
   const client = createWorkflowClient({
     workflows,

@@ -118,7 +118,7 @@ type ToolSetupDeps = {
    * - `ctx.speech`, resolved at each `say` — a tool that arms a timer speaks
    *   after a resume swapped the session in.
    */
-  sessions: Pick<SessionDirectory, "emitter" | "meter" | "turn" | "workflows"> & {
+  sessions: Pick<SessionDirectory, "emitter" | "meter" | "turn" | "workflows" | "providerEnv"> & {
     speech: Pick<SpeechDirectory, "of">;
   };
   /** Where a `clientTool` call waits for the page's answer (self-hosted mode only). */
@@ -135,13 +135,13 @@ type ToolSetupDeps = {
  * Build the ctx.generate implementation for this runtime: the agent's
  * effective LLM descriptor with credentials from `providerEnv`.
  */
-function setupGenerate(deps: ToolSetupDeps): HostGenerateFn {
+function setupGenerate(deps: ToolSetupDeps, env: ProviderEnv): HostGenerateFn {
   // A caller-supplied one wins — see `HostRuntimeOptions.generate`.
   return (
     deps.options.generate ??
     createGenerateFn({
       llm: deps.llm,
-      env: deps.providerEnv,
+      env,
     })
   );
 }
@@ -154,14 +154,43 @@ function setupGenerate(deps: ToolSetupDeps): HostGenerateFn {
  * not the parent agent did, so the surface is resolved per delegation from the
  * same options the parent's builtins were.
  */
-function setupSubagents(deps: ToolSetupDeps): SubagentRunner {
+function setupSubagents(deps: ToolSetupDeps, env: ProviderEnv): SubagentRunner {
   return createSubagentRunner({
     llm: deps.llm,
-    env: deps.providerEnv,
+    env,
     ...omitUndefined({ fetch: deps.options.fetch }),
     ...omitUndefined({ runCode: deps.options.runCode }),
     ...omitUndefined({ logger: deps.logger }),
   });
+}
+
+/**
+ * `ctx.generate` and `ctx.delegate` for a tool call in `sessionId`, opened with
+ * THAT session's provider env — the runtime's, with the session's own
+ * credentials laid over it (`SessionStartOptions.credentials`). A call with no
+ * live session behind it gets the runtime's. Built once per env OBJECT (the
+ * wiring holds one for the session's life), so a session's models are memoized
+ * as the runtime's are.
+ */
+function sessionModels(
+  deps: ToolSetupDeps,
+): (sessionId: string | undefined) => { generate: HostGenerateFn; subagents: SubagentRunner } {
+  type Models = { generate: HostGenerateFn; subagents: SubagentRunner };
+  const build = (env: ProviderEnv): Models => ({
+    generate: setupGenerate(deps, env),
+    subagents: setupSubagents(deps, env),
+  });
+  const runtimeModels = build(deps.providerEnv);
+  const bySession = new WeakMap<object, Models>();
+  return (sessionId) => {
+    const env = sessionId === undefined ? undefined : deps.sessions.providerEnv(sessionId);
+    if (env === undefined || env === deps.providerEnv) return runtimeModels;
+    const known = bySession.get(env);
+    if (known) return known;
+    const made = build(env);
+    bySession.set(env, made);
+    return made;
+  };
 }
 
 /**
@@ -187,8 +216,7 @@ function setupSandboxTools(
   const { agent, options, env, logger } = deps;
   const sessionWorkflows = scopedWorkflows(deps);
   const builtinFetchOpt = options.fetch ? { fetch: options.fetch } : undefined;
-  const generate = setupGenerate(deps);
-  const subagents = setupSubagents(deps);
+  const modelsFor = sessionModels(deps);
   const resolved = mergeBuiltinSurface(
     agent,
     builtinFetchOpt,
@@ -227,8 +255,7 @@ function setupSandboxTools(
         sessionId: sessionId ?? "",
         workflows: sessionWorkflows(sessionId),
         messages,
-        generate,
-        subagents,
+        ...modelsFor(sessionId),
         usage: deps.sessions.meter(sessionId ?? ""),
         turn: deps.sessions.turn(sessionId ?? ""),
         ...omitUndefined({ speech: sessionId ? deps.sessions.speech.of(sessionId) : undefined }),
@@ -273,8 +300,7 @@ function setupSelfHostedTools(deps: ToolSetupDeps): ToolSurface {
 
   const frozenEnv = Object.freeze({ ...env });
 
-  const generate = setupGenerate(deps);
-  const subagents = setupSubagents(deps);
+  const modelsFor = sessionModels(deps);
 
   /**
    * `ctx.send` → client `custom_event`, with the wire caps enforced here —
@@ -369,8 +395,8 @@ function setupSelfHostedTools(deps: ToolSetupDeps): ToolSurface {
         // its scoped client once, and a resume holds a new one.
         workflows: sessionWorkflows(sid),
         messages,
-        generate,
-        subagents,
+        // Resolved when the call STARTS, like the meter: the session's own keys.
+        ...modelsFor(sid),
         // Resolved when the call STARTS rather than captured at setup: the
         // meter belongs to the session, and a resume mints a new one.
         usage: sessions.meter(sid),

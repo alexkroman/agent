@@ -25,7 +25,7 @@ import { z } from "zod";
 import { makeAgent } from "../_agent-test-utils.ts";
 import { makeLogger } from "../_logger-test-utils.ts";
 import { executeToolCall } from "../tools/index.ts";
-import { createRuntimeWithSeams } from "./runtime.ts";
+import { clientCredentialsOf, createRuntimeWithSeams } from "./runtime.ts";
 
 describe("toAgentConfig", () => {
   test("maps name, systemPrompt, greeting from AgentDef", () => {
@@ -289,6 +289,19 @@ describe("createRuntime", () => {
       s2sConfig: { wssUrl: "wss://fake", inputSampleRate: 16_000, outputSampleRate: 16_000 },
     });
     expect(exec.readyConfig).toMatchObject({ sampleRate: 16_000, ttsSampleRate: 16_000 });
+  });
+
+  test("a runtime built with `credentials` holds them screened, for its server to ask", async () => {
+    const keyed = createRuntimeWithSeams({
+      agent: makeAgent(),
+      env: {},
+      credentials: () => ({ keys: { DATABASE_URL: "postgres://elsewhere" } }),
+    });
+    await expect(clientCredentialsOf(keyed)?.("u_1")).rejects.toThrow(
+      /DATABASE_URL, not a provider credential/,
+    );
+    const plain = createRuntimeWithSeams({ agent: makeAgent(), env: {} });
+    expect(clientCredentialsOf(plain)).toBeUndefined();
   });
 
   test("shutdown resolves immediately when no sessions exist", async () => {

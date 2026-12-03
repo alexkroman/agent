@@ -5,6 +5,7 @@
  * a notifier.
  */
 
+import { setSessionClient } from "@alexkroman1/aai/host-internal";
 import { createStubWorkflows } from "@alexkroman1/aai/testing";
 import { describe, expect, test, vi } from "vitest";
 import { forSession } from "./client-session.ts";
@@ -33,6 +34,18 @@ describe("forSession", () => {
       { key: "sess-1" },
       { key: "sess-1", label: "x" },
       { key: "phone:+1" },
+    ]);
+  });
+
+  test("a start works for the session's client, read when it is made; an explicit one wins", async () => {
+    const { inner, start } = spied();
+    const scoped = forSession(inner, "sess-client");
+    setSessionClient("sess-client", "u_alice");
+    await scoped.start("digest", {});
+    await scoped.start("digest", {}, { client: "u_bob" });
+    expect(start.mock.calls.map((c) => (c as unknown[])[2])).toEqual([
+      { key: "sess-client", client: "u_alice" },
+      { key: "sess-client", client: "u_bob" },
     ]);
   });
 

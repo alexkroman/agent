@@ -45,6 +45,7 @@ import {
   readClientTranscript,
   readSessionTranscript,
 } from "../session/index.ts";
+import { forClient } from "../workflow/client-session.ts";
 import type { AgentRuntime } from "./types.ts";
 
 /**
@@ -223,7 +224,11 @@ export function compileAgentRoutes(deps: {
     };
     const context: RouteContext = {
       env,
-      workflows,
+      // A run a gated route starts works for the identified client
+      // (`StartOptions.client`); a public route names one if it knows it.
+      // An unidentified call keeps the client itself, unwrapped.
+      workflows:
+        call.clientId === undefined ? workflows : forClient(workflows, () => call.clientId),
       clientTranscript,
       // Keyed by session id — a placed call names no client — and read off the
       // flushed log, so a live call answers what has been said so far.

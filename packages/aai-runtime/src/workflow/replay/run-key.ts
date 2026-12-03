@@ -26,17 +26,51 @@ import type { DivergenceWatch } from "./divergence.ts";
 /** The journal key the run's correlation key is stored under. */
 export const RUN_KEY_STEP = "key!";
 
-/** The entry `start` appends for `key`. No attempt was charged — `attempts: 0`, as a determinism read records. */
-export function runKeyEntry(key: string, now: number = Date.now()): StepEntry {
+/**
+ * One start-time value `start` journals under `stepKey` in the `!` space (the
+ * run key here, its client in `run-client.ts`). No attempt was charged —
+ * `attempts: 0`, as a determinism read records.
+ *
+ * @internal
+ */
+export function startEntry(
+  stepKey: string,
+  name: string,
+  value: string,
+  now: number = Date.now(),
+): StepEntry {
   return {
-    key: RUN_KEY_STEP,
-    name: "key",
+    key: stepKey,
+    name,
     status: "ok",
-    output: key,
+    output: value,
     attempts: 0,
     startedAt: now,
     finishedAt: now,
   };
+}
+
+/**
+ * A {@link startEntry} out of the walk's opening snapshot, REACHED, or
+ * `undefined` when absent or not a string.
+ *
+ * @internal
+ */
+export function readStartEntry(
+  settled: ReadonlyMap<string, StepEntry>,
+  divergence: DivergenceWatch,
+  stepKey: string,
+  name: string,
+): string | undefined {
+  const entry = settled.get(stepKey);
+  if (entry === undefined) return undefined;
+  divergence.reach(stepKey, name, entry);
+  return typeof entry.output === "string" ? entry.output : undefined;
+}
+
+/** The entry `start` appends for `key`. */
+export function runKeyEntry(key: string, now: number = Date.now()): StepEntry {
+  return startEntry(RUN_KEY_STEP, "key", key, now);
 }
 
 /**
@@ -48,8 +82,5 @@ export function readRunKey(
   settled: ReadonlyMap<string, StepEntry>,
   divergence: DivergenceWatch,
 ): string | undefined {
-  const entry = settled.get(RUN_KEY_STEP);
-  if (entry === undefined) return undefined;
-  divergence.reach(RUN_KEY_STEP, "key", entry);
-  return typeof entry.output === "string" ? entry.output : undefined;
+  return readStartEntry(settled, divergence, RUN_KEY_STEP, "key");
 }

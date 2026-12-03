@@ -6,6 +6,7 @@ import {
   createResumeFindings,
   createSessionEventStream,
   SESSION_EVENT_READ_LIMIT,
+  SessionRefusedError,
 } from "../session/index.ts";
 import { createMemoryStateBackend } from "../session-state/store.ts";
 import type { SessionMemory } from "./session-memory.ts";
@@ -259,6 +260,25 @@ describe("attachSessionStream — a client's prior sessions (`memory`)", () => {
 
     await expect(core.start()).rejects.toThrow("could not be bound to its client");
     expect(core.restoreHistory).not.toHaveBeenCalled();
+    expect(startCore).not.toHaveBeenCalled();
+  });
+
+  test("a client whose keys refuse the session is refused with the reason, before any provider", async () => {
+    // `{ refuse }` from `RuntimeOptions.credentials` — the same refusal a
+    // `sessionContext` makes, so the caller is told why.
+    const { memory } = priorMemory("earlier", ["remind me at six"]);
+    const core = makeMockCore();
+    const startCore = core.start;
+    attachSessionStream(core, {
+      stream: createSessionEventStream({ backend: createMemoryStateBackend() }),
+      sessionId: SID,
+      resumed: false,
+      memory,
+      refused: "sign in again",
+    });
+
+    await expect(core.start()).rejects.toThrow(SessionRefusedError);
+    await expect(core.start()).rejects.toMatchObject({ reason: "sign in again" });
     expect(startCore).not.toHaveBeenCalled();
   });
 

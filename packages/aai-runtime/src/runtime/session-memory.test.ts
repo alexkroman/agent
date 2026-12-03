@@ -139,11 +139,13 @@ describe("openSessionMemory", () => {
     expect(onSessionEnd.mock.calls[0]?.[0]?.slots).toBeDefined();
   });
 
-  test("onSessionEnd gets the runtime's workflow client when there is one", async () => {
+  test("onSessionEnd gets the runtime's workflow client, starting runs for the session's client", async () => {
     const onSessionEnd = vi.fn<(ctx: SessionEndContext) => unknown>();
-    const workflows = createStubWorkflows();
+    const start = vi.fn(async () => "wrun_1");
+    const workflows = createStubWorkflows({ start });
     const backend = createMemoryStateBackend();
     const logger = makeLogger();
+    const sessionId = nextSid();
     const memory = openSessionMemory({
       agent: { onSessionEnd },
       env: {},
@@ -151,11 +153,19 @@ describe("openSessionMemory", () => {
       history: { backend, stream: createSessionEventStream({ backend }) },
       prompt: { setContext: () => undefined },
       slots: createSlotStore(),
-      sessionId: nextSid(),
+      sessionId,
       logger,
     });
+    setSessionClient(sessionId, "porch");
     await memory.ended(-1, []);
-    expect(onSessionEnd.mock.calls[0]?.[0].workflows).toBe(workflows);
+    const handed = onSessionEnd.mock.calls[0]?.[0].workflows;
+    // Reads are the runtime's own; a start works for the session's client.
+    expect(handed?.find).toBe(workflows.find);
+    await handed?.start("memorize", {}, { key: "k" });
+    expect(start).toHaveBeenCalledWith("memorize", {}, { key: "k", client: "porch" });
+    // An explicit client wins.
+    await handed?.start("memorize", {}, { client: "other" });
+    expect(start).toHaveBeenLastCalledWith("memorize", {}, { client: "other" });
   });
 
   test("a throwing or rejecting onSessionEnd is logged, never thrown", async () => {

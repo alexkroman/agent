@@ -132,6 +132,13 @@ export const CARRIER_PARAM = "carrier";
 // @public
 type CarrierName = string;
 
+// @public
+type ClientCredentials = {
+    readonly keys: Readonly<Record<string, string>>;
+} | {
+    readonly refuse: string;
+} | undefined;
+
 // @internal
 export interface ClientNotifyRelay {
     forward(clientId: string): ClientNotifier | undefined;
@@ -803,6 +810,7 @@ export type SessionDirectory = {
     meter(sessionId: string): UsageMeter | undefined;
     turn(sessionId: string): number;
     workflows(sessionId: string): WorkflowClient | undefined;
+    providerEnv(sessionId: string): Record<string, string> | undefined;
     readonly speech: SpeechDirectory;
     live(): IterableIterator<ServerSession>;
     ids(): IterableIterator<string>;
@@ -860,6 +868,7 @@ type SessionStartOptions = {
     resumeFrom?: string;
     clientLocation?: string;
     clientId?: string;
+    credentials?: ClientCredentials;
     clientPhone?: string;
     clientTimeZone?: string;
     call?: SessionCall;
@@ -947,6 +956,7 @@ export type SessionWiring = {
     meter: UsageMeter;
     turns: TurnCounter;
     workflows: WorkflowClient | undefined;
+    providerEnv: Record<string, string>;
 };
 
 // @internal

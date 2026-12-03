@@ -163,6 +163,7 @@ export {
 export {
   type AgentServer,
   type AgentServerOptions,
+  type ClientCredentials,
   createAgentServer,
   createHostServer,
   createServerForRuntime,
@@ -172,6 +173,7 @@ export {
   type RuntimeServerOptions,
   rejectingRuntime,
   SESSION_EVENTS_TOKEN_ENV,
+  type ServerCredentials,
   type ServerExposure,
   type ServerGate,
   type ServerGateIdentity,

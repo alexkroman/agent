@@ -117,6 +117,17 @@ both embedder hooks, for HTTP and upgrades alike; `createAgentServer` and
   `/phone` warns at boot, since no carrier sends an identity.
 - **An anonymous page load is redirected with `next=`** (a local target only),
   and a load OF the redirect path is a 401, never a loop.
+- **Per-client provider keys live on the RUNTIME**
+  (`RuntimeOptions.credentials`, screened once in
+  `providers/client-credentials.ts`); the server reads them with
+  `clientCredentialsOf(runtime)` and REQUIRES a `gate` when there are any —
+  without one `?client=` is caller-chosen, so construction throws. Asked before
+  the handshake, beside a resume's ownership read; a throw or a bad name
+  destroys the socket. `{ keys }` REPLACE the runtime's provider keys for the
+  session (`SessionStartOptions.credentials` → one `providerEnv` for the
+  transport, `ctx.generate`, `ctx.delegate`); `{ refuse }` refuses the session
+  with its reason (`SessionRefusedError`, as `sessionContext` does). Never
+  `ctx.env`.
 - **Every failure is one request's** (500, or a raw 500 on the socket), logged;
   a malformed config throws at construction. The decision table is
   `access-gate.test.ts` (no port, `node.emit`); the wire is

@@ -62,6 +62,8 @@ export type ServerRequestHook = (
   method: string,
 ) => boolean;
 
+export type { ClientCredentials, ServerCredentials } from "../providers/client-credentials.ts";
+
 /**
  * The options every front door over {@link createServerForRuntime} passes straight
  * through — a logger and the two request hooks.
