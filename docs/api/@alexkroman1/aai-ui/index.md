@@ -5344,6 +5344,17 @@ a failed run, its error as `spokenErrorReason` says it (short, no URL, no
 credential); else, for a running one, its newest progress line when that
 is a string.
 
+##### meta?
+
+```ts
+meta?: Readonly<Record<string, string | number | boolean | null>>;
+```
+
+The run's `meta` (`StartOptions.meta`), when it was started with one —
+passed through because the author opted in to it being readable, and a
+page rendering a row ("due 5 PM") wants the structured value rather than
+the title to parse.
+
 ##### runId
 
 ```ts

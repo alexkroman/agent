@@ -58,6 +58,7 @@ import { UPLOAD_TOKEN_RE } from '@alexkroman1/aai/host-internal';
 import type { UploadReader } from '@alexkroman1/aai/host-internal';
 import type { UploadRecord } from '@alexkroman1/aai/step';
 import type { WorkflowClient } from '@alexkroman1/aai/workflow-api';
+import type { WorkflowRunMeta } from '@alexkroman1/aai/workflow-api';
 import type { WorkflowRunStatus } from '@alexkroman1/aai/workflow-api';
 import { z } from 'zod';
 
@@ -598,6 +599,7 @@ export type RunRecord = {
     } | undefined;
     codeVersion?: string | undefined;
     label?: string | undefined;
+    meta?: WorkflowRunMeta | undefined;
     startedAt?: number | undefined;
     settledAt?: number | undefined;
 };

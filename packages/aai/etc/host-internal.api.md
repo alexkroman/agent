@@ -576,6 +576,9 @@ export type ChannelOutboxEntry = {
 };
 
 // @internal
+export function checkRunMeta(value: unknown): WorkflowRunMeta | undefined;
+
+// @internal
 export function claimDtmfSender(sessionId: string, sender: DtmfSender): () => boolean;
 
 // @internal
@@ -901,6 +904,7 @@ type FindByKeyOptions = {
 // @public @input
 type FindOptions = {
     limit?: number;
+    statuses?: readonly WorkflowRunStatus[];
 };
 
 // @public
@@ -1138,6 +1142,12 @@ export const MAX_SESSION_STATE_BYTES = 1048576;
 
 // @public
 export const MAX_UPLOAD_BYTES_ENV = "AAI_MAX_UPLOAD_BYTES";
+
+// @internal
+export const MAX_WORKFLOW_RUN_META_BYTES = 2048;
+
+// @internal
+export const MAX_WORKFLOW_RUN_META_KEYS = 16;
 
 // @public
 export const MAX_WORKFLOW_UPLOAD_BYTES: number;
@@ -1395,6 +1405,9 @@ export function readRouteError(err: unknown): {
 
 // @internal
 export function readRouteResponse(value: unknown): RouteResponse | undefined;
+
+// @internal
+export function readStoredRunMeta(stored: unknown): WorkflowRunMeta | undefined;
 
 // @public
 export function recordFetchRequest(request: Request): Promise<RequestRecord>;
@@ -1860,6 +1873,7 @@ type StartOptions = {
     key?: string;
     dedupeKey?: string;
     label?: string;
+    meta?: WorkflowRunMeta;
     notify?: boolean | string;
 };
 
@@ -2364,9 +2378,13 @@ type WorkflowRunBase = {
     createdAt: number;
     key?: string;
     label?: string;
+    meta?: WorkflowRunMeta;
     startedAt?: number;
     settledAt?: number;
 };
+
+// @public
+type WorkflowRunMeta = Readonly<Record<string, string | number | boolean | null>>;
 
 // @public
 type WorkflowRunSnapshot<R = unknown> = (WorkflowRunBase & {

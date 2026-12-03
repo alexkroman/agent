@@ -487,6 +487,14 @@ export { SESSION_KEY } from "./sdk/workflow-options.ts";
 export { type PollHost, pollWorkflow } from "./sdk/workflow-poll.ts";
 // `ctx.report`'s one implementation, delegated to the same way.
 export { type ReportHost, reportWorkflow } from "./sdk/workflow-report.ts";
+// `StartOptions.meta`'s one check (the client, the platform's guest handler)
+// and the lenient read every journal's decode shares.
+export {
+  checkRunMeta,
+  MAX_WORKFLOW_RUN_META_BYTES,
+  MAX_WORKFLOW_RUN_META_KEYS,
+  readStoredRunMeta,
+} from "./sdk/workflow-run-meta.ts";
 // `ctx.sayOnClient`'s one implementation, delegated to the same way.
 export { type SayOnClientHost, sayOnClientWorkflow } from "./sdk/workflow-say-on-client.ts";
 // `ctx.signalToken`/`ctx.waitForSignal` and the token grammar `signalRun`

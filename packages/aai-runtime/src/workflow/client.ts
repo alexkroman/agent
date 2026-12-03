@@ -33,6 +33,7 @@
  */
 
 import {
+  checkRunMeta,
   declaredWorkflowName,
   formatSchemaIssues,
   nearestNames,
@@ -53,13 +54,21 @@ import {
   type WakeUpOptions,
   type WorkflowClient,
   type WorkflowDef,
+  type WorkflowRunMeta,
   type WorkflowRunSnapshot,
+  type WorkflowRunStatus,
   type WorkflowSummary,
   workflowNameOf,
 } from "@alexkroman1/aai/workflow-api";
 import type { Logger } from "../logger.ts";
 import { WorkflowRequestError } from "./_request-error.ts";
-import { cancelAllByKey, findByKeyAcross, keyedFind, liveByKey } from "./client-keyed.ts";
+import {
+  cancelAllByKey,
+  findByKeyAcross,
+  type KeyedReadScope,
+  keyedFind,
+  liveByKey,
+} from "./client-keyed.ts";
 import { resolveFindLimit, type WorkflowKeyStore } from "./keys.ts";
 import { normalizeRunLabel } from "./run-label.ts";
 import { workflowWebhookUrl } from "./serve.ts";
@@ -84,6 +93,28 @@ export type { WdkAdapter, WdkRunRecord, WdkStreamOptions } from "./wdk-types.ts"
  * by the slowest batch either way.
  */
 const RUN_READ_CONCURRENCY = 8;
+
+/**
+ * `StartOptions.meta` as the engine is handed it: checked, frozen, `undefined`
+ * for none. A refusal is a {@link WorkflowRequestError}, as a refused input is.
+ */
+function metaOf(meta: unknown): WorkflowRunMeta | undefined {
+  try {
+    return checkRunMeta(meta);
+  } catch (err) {
+    throw new WorkflowRequestError(errorMessage(err), { cause: err });
+  }
+}
+
+/**
+ * `FindOptions.statuses` as a keyed read's scope — applied to the raw record,
+ * after the `limit` newest are read, exactly as `findByKey` applies its own.
+ */
+function statusScope(statuses: readonly WorkflowRunStatus[] | undefined): KeyedReadScope {
+  if (statuses === undefined) return {};
+  const wanted = new Set<string>(statuses);
+  return { keep: (record) => wanted.has(record.status) };
+}
 
 /** What a client needs to serve `ctx.workflows`. */
 export type WorkflowClientOptions = {
@@ -222,6 +253,7 @@ export function createWorkflowClient(opts: WorkflowClientOptions): WorkflowClien
       ...omitUndefined({
         key,
         label: record.label,
+        meta: record.meta,
         startedAt: record.startedAt,
         settledAt: record.settledAt,
       }),
@@ -286,6 +318,9 @@ export function createWorkflowClient(opts: WorkflowClientOptions): WorkflowClien
       // Normalized here, the one writer, so every store keeps the same string;
       // an unlabelled start calls the adapter exactly as it always did.
       const label = normalizeRunLabel(options?.label);
+      // Checked, never normalized (`sdk/workflow-run-meta.ts` says why), and
+      // before anything is created, so a refused `meta` starts nothing.
+      const meta = metaOf(options?.meta);
       const args = [validated];
       // `"session"` means the session id, and THIS client has none — it is the
       // per-runtime client a body, a route or a script holds. A session-scoped
@@ -313,7 +348,13 @@ export function createWorkflowClient(opts: WorkflowClientOptions): WorkflowClien
       // `dedupeKey` is the ENGINE's to honour — it derives the run id from it, so
       // two racing starts meet at one `createRun` (`workflow/engine.ts`) — and so
       // is `key`, which it journals for the body to read back as `ctx.key`.
-      const startOptions = omitUndefined({ label, dedupeKey: options?.dedupeKey, key, index });
+      const startOptions = omitUndefined({
+        label,
+        meta,
+        dedupeKey: options?.dedupeKey,
+        key,
+        index,
+      });
       return await (Object.keys(startOptions).length === 0
         ? wdk.start(name, args)
         : wdk.start(name, args, startOptions));
@@ -328,7 +369,12 @@ export function createWorkflowClient(opts: WorkflowClientOptions): WorkflowClien
       key: string,
       options?: FindOptions,
     ): Promise<WorkflowRunSnapshot[]> {
-      return findOne(resolve(workflow).name, key, resolveFindLimit(options?.limit));
+      return findOne(
+        resolve(workflow).name,
+        key,
+        resolveFindLimit(options?.limit),
+        statusScope(options?.statuses),
+      );
     },
 
     async latest(
@@ -362,7 +408,9 @@ export function createWorkflowClient(opts: WorkflowClientOptions): WorkflowClien
     ): Promise<WorkflowRunSnapshot[]> {
       const { name } = resolve(workflow);
       const records = await wdk.listRuns(name, resolveFindLimit(options?.limit));
-      return await mapConcurrent(records, RUN_READ_CONCURRENCY, (r) => toSnapshot(r, undefined));
+      const keep = statusScope(options?.statuses).keep;
+      const kept = keep === undefined ? records : records.filter(keep);
+      return await mapConcurrent(kept, RUN_READ_CONCURRENCY, (r) => toSnapshot(r, undefined));
     },
 
     cancel(runId: string): Promise<boolean> {

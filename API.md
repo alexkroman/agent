@@ -314,6 +314,7 @@ type FindByKeyOptions = {
 // @public @input
 type FindOptions = {
     limit?: number;
+    statuses?: readonly WorkflowRunStatus[];
 };
 
 // @public @sealed
@@ -568,6 +569,7 @@ type StartOptions = {
     key?: string;
     dedupeKey?: string;
     label?: string;
+    meta?: WorkflowRunMeta;
     notify?: boolean | string;
 };
 
@@ -830,9 +832,13 @@ type WorkflowRunBase = {
     createdAt: number;
     key?: string;
     label?: string;
+    meta?: WorkflowRunMeta;
     startedAt?: number;
     settledAt?: number;
 };
+
+// @public
+type WorkflowRunMeta = Readonly<Record<string, string | number | boolean | null>>;
 
 // @public
 type WorkflowRunSnapshot<R = unknown> = (WorkflowRunBase & {
@@ -1301,6 +1307,7 @@ type FindByKeyOptions = {
 // @public @input
 type FindOptions = {
     limit?: number;
+    statuses?: readonly WorkflowRunStatus[];
 };
 
 // @public
@@ -1674,6 +1681,7 @@ type StartOptions = {
     key?: string;
     dedupeKey?: string;
     label?: string;
+    meta?: WorkflowRunMeta;
     notify?: boolean | string;
 };
 
@@ -2012,9 +2020,13 @@ type WorkflowRunBase = {
     createdAt: number;
     key?: string;
     label?: string;
+    meta?: WorkflowRunMeta;
     startedAt?: number;
     settledAt?: number;
 };
+
+// @public
+type WorkflowRunMeta = Readonly<Record<string, string | number | boolean | null>>;
 
 // @public
 type WorkflowRunSnapshot<R = unknown> = (WorkflowRunBase & {
@@ -2748,6 +2760,9 @@ export type ChannelOutboxEntry = {
 };
 
 // @internal
+export function checkRunMeta(value: unknown): WorkflowRunMeta | undefined;
+
+// @internal
 export function claimDtmfSender(sessionId: string, sender: DtmfSender): () => boolean;
 
 // @internal
@@ -3073,6 +3088,7 @@ type FindByKeyOptions = {
 // @public @input
 type FindOptions = {
     limit?: number;
+    statuses?: readonly WorkflowRunStatus[];
 };
 
 // @public
@@ -3310,6 +3326,12 @@ export const MAX_SESSION_STATE_BYTES = 1048576;
 
 // @public
 export const MAX_UPLOAD_BYTES_ENV = "AAI_MAX_UPLOAD_BYTES";
+
+// @internal
+export const MAX_WORKFLOW_RUN_META_BYTES = 2048;
+
+// @internal
+export const MAX_WORKFLOW_RUN_META_KEYS = 16;
 
 // @public
 export const MAX_WORKFLOW_UPLOAD_BYTES: number;
@@ -3567,6 +3589,9 @@ export function readRouteError(err: unknown): {
 
 // @internal
 export function readRouteResponse(value: unknown): RouteResponse | undefined;
+
+// @internal
+export function readStoredRunMeta(stored: unknown): WorkflowRunMeta | undefined;
 
 // @public
 export function recordFetchRequest(request: Request): Promise<RequestRecord>;
@@ -4032,6 +4057,7 @@ type StartOptions = {
     key?: string;
     dedupeKey?: string;
     label?: string;
+    meta?: WorkflowRunMeta;
     notify?: boolean | string;
 };
 
@@ -4536,9 +4562,13 @@ type WorkflowRunBase = {
     createdAt: number;
     key?: string;
     label?: string;
+    meta?: WorkflowRunMeta;
     startedAt?: number;
     settledAt?: number;
 };
+
+// @public
+type WorkflowRunMeta = Readonly<Record<string, string | number | boolean | null>>;
 
 // @public
 type WorkflowRunSnapshot<R = unknown> = (WorkflowRunBase & {
@@ -4858,6 +4888,7 @@ export type ClientInboxOptions = {
 export interface ClientRun {
     createdAt: number;
     detail?: string;
+    meta?: WorkflowRunMeta;
     runId: string;
     status: ClientRunStatus;
     title: string;
@@ -5195,6 +5226,7 @@ type FindByKeyOptions = {
 // @public @input
 type FindOptions = {
     limit?: number;
+    statuses?: readonly WorkflowRunStatus[];
 };
 
 // @public @sealed
@@ -6254,6 +6286,7 @@ type StartOptions = {
     key?: string;
     dedupeKey?: string;
     label?: string;
+    meta?: WorkflowRunMeta;
     notify?: boolean | string;
 };
 
@@ -6690,9 +6723,13 @@ type WorkflowRunBase = {
     createdAt: number;
     key?: string;
     label?: string;
+    meta?: WorkflowRunMeta;
     startedAt?: number;
     settledAt?: number;
 };
+
+// @public
+type WorkflowRunMeta = Readonly<Record<string, string | number | boolean | null>>;
 
 // @public
 export type WorkflowRunOf<D> = WorkflowRunSnapshot<WorkflowOutputOf<D>>;
@@ -7051,6 +7088,7 @@ type FindByKeyOptions = {
 // @public @input
 type FindOptions = {
     limit?: number;
+    statuses?: readonly WorkflowRunStatus[];
 };
 
 // @public
@@ -7511,6 +7549,7 @@ type StartOptions = {
     key?: string;
     dedupeKey?: string;
     label?: string;
+    meta?: WorkflowRunMeta;
     notify?: boolean | string;
 };
 
@@ -7854,9 +7893,13 @@ type WorkflowRunBase = {
     createdAt: number;
     key?: string;
     label?: string;
+    meta?: WorkflowRunMeta;
     startedAt?: number;
     settledAt?: number;
 };
+
+// @public
+type WorkflowRunMeta = Readonly<Record<string, string | number | boolean | null>>;
 
 // @public
 type WorkflowRunSnapshot<R = unknown> = (WorkflowRunBase & {
@@ -8400,6 +8443,7 @@ type FindByKeyOptions = {
 // @public @input
 type FindOptions = {
     limit?: number;
+    statuses?: readonly WorkflowRunStatus[];
 };
 
 // @public
@@ -9026,6 +9070,7 @@ type StartOptions = {
     key?: string;
     dedupeKey?: string;
     label?: string;
+    meta?: WorkflowRunMeta;
     notify?: boolean | string;
 };
 
@@ -9538,9 +9583,13 @@ type WorkflowRunBase = {
     createdAt: number;
     key?: string;
     label?: string;
+    meta?: WorkflowRunMeta;
     startedAt?: number;
     settledAt?: number;
 };
+
+// @public
+type WorkflowRunMeta = Readonly<Record<string, string | number | boolean | null>>;
 
 // @public
 type WorkflowRunSnapshot<R = unknown> = (WorkflowRunBase & {
@@ -10359,6 +10408,7 @@ type FindByKeyOptions = {
 // @public @input
 type FindOptions = {
     limit?: number;
+    statuses?: readonly WorkflowRunStatus[];
 };
 
 // @public @sealed
@@ -10789,6 +10839,7 @@ type StartOptions = {
     key?: string;
     dedupeKey?: string;
     label?: string;
+    meta?: WorkflowRunMeta;
     notify?: boolean | string;
 };
 
@@ -11419,9 +11470,13 @@ type WorkflowRunBase = {
     createdAt: number;
     key?: string;
     label?: string;
+    meta?: WorkflowRunMeta;
     startedAt?: number;
     settledAt?: number;
 };
+
+// @public
+type WorkflowRunMeta = Readonly<Record<string, string | number | boolean | null>>;
 
 // @public
 type WorkflowRunSnapshot<R = unknown> = (WorkflowRunBase & {
@@ -12161,6 +12216,7 @@ type FindByKeyOptions = {
 // @public @input
 type FindOptions = {
     limit?: number;
+    statuses?: readonly WorkflowRunStatus[];
 };
 
 // @public @sealed
@@ -12932,6 +12988,7 @@ type StartOptions = {
     key?: string;
     dedupeKey?: string;
     label?: string;
+    meta?: WorkflowRunMeta;
     notify?: boolean | string;
 };
 
@@ -13652,9 +13709,13 @@ type WorkflowRunBase = {
     createdAt: number;
     key?: string;
     label?: string;
+    meta?: WorkflowRunMeta;
     startedAt?: number;
     settledAt?: number;
 };
+
+// @public
+type WorkflowRunMeta = Readonly<Record<string, string | number | boolean | null>>;
 
 // @public
 type WorkflowRunSnapshot<R = unknown> = (WorkflowRunBase & {
@@ -13947,6 +14008,7 @@ type FindByKeyOptions = {
 // @public @input
 type FindOptions = {
     limit?: number;
+    statuses?: readonly WorkflowRunStatus[];
 };
 
 // @public @sealed
@@ -14430,6 +14492,7 @@ type StartOptions = {
     key?: string;
     dedupeKey?: string;
     label?: string;
+    meta?: WorkflowRunMeta;
     notify?: boolean | string;
 };
 
@@ -14939,9 +15002,13 @@ type WorkflowRunBase = {
     createdAt: number;
     key?: string;
     label?: string;
+    meta?: WorkflowRunMeta;
     startedAt?: number;
     settledAt?: number;
 };
+
+// @public
+type WorkflowRunMeta = Readonly<Record<string, string | number | boolean | null>>;
 
 // @public
 type WorkflowRunSnapshot<R = unknown> = (WorkflowRunBase & {
@@ -15070,6 +15137,7 @@ type FindByKeyOptions = {
 // @public @input
 type FindOptions = {
     limit?: number;
+    statuses?: readonly WorkflowRunStatus[];
 };
 
 // @public @sealed
@@ -15324,6 +15392,7 @@ type StartOptions = {
     key?: string;
     dedupeKey?: string;
     label?: string;
+    meta?: WorkflowRunMeta;
     notify?: boolean | string;
 };
 
@@ -15600,9 +15669,13 @@ type WorkflowRunBase = {
     createdAt: number;
     key?: string;
     label?: string;
+    meta?: WorkflowRunMeta;
     startedAt?: number;
     settledAt?: number;
 };
+
+// @public
+type WorkflowRunMeta = Readonly<Record<string, string | number | boolean | null>>;
 
 // @public
 type WorkflowRunSnapshot<R = unknown> = (WorkflowRunBase & {
@@ -15992,6 +16065,7 @@ export type FindByKeyOptions = {
 // @public @input
 export type FindOptions = {
     limit?: number;
+    statuses?: readonly WorkflowRunStatus[];
 };
 
 // @public
@@ -16096,6 +16170,7 @@ export type StartOptions = {
     key?: string;
     dedupeKey?: string;
     label?: string;
+    meta?: WorkflowRunMeta;
     notify?: boolean | string;
 };
 
@@ -16384,6 +16459,7 @@ export type WorkflowRunBase = {
     createdAt: number;
     key?: string;
     label?: string;
+    meta?: WorkflowRunMeta;
     startedAt?: number;
     settledAt?: number;
 };
@@ -16393,6 +16469,9 @@ export type WorkflowRunListOptions = {
     limit?: number;
     signal?: AbortSignal;
 };
+
+// @public
+export type WorkflowRunMeta = Readonly<Record<string, string | number | boolean | null>>;
 
 // @public
 export type WorkflowRunOf<D> = WorkflowRunSnapshot<WorkflowOutputOf<D>>;
@@ -19113,6 +19192,7 @@ import { UPLOAD_TOKEN_RE } from '@alexkroman1/aai/host-internal';
 import type { UploadReader } from '@alexkroman1/aai/host-internal';
 import type { UploadRecord } from '@alexkroman1/aai/step';
 import type { WorkflowClient } from '@alexkroman1/aai/workflow-api';
+import type { WorkflowRunMeta } from '@alexkroman1/aai/workflow-api';
 import type { WorkflowRunStatus } from '@alexkroman1/aai/workflow-api';
 import { z } from 'zod';
 
@@ -19653,6 +19733,7 @@ export type RunRecord = {
     } | undefined;
     codeVersion?: string | undefined;
     label?: string | undefined;
+    meta?: WorkflowRunMeta | undefined;
     startedAt?: number | undefined;
     settledAt?: number | undefined;
 };

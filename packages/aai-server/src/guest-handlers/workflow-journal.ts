@@ -51,7 +51,8 @@
  * @internal
  */
 
-import { isRecord } from "@alexkroman1/aai/utils";
+import { checkRunMeta } from "@alexkroman1/aai/host-internal";
+import { errorMessage, isRecord } from "@alexkroman1/aai/utils";
 import { normalizeRunLabel, PLATFORM_ROUTES } from "@alexkroman1/aai-runtime/internal";
 import { HTTPException } from "hono/http-exception";
 import {
@@ -167,6 +168,20 @@ type Method = (typeof METHODS)[number];
 
 function isMethod(value: unknown): value is Method {
   return isOneOf(METHODS, value);
+}
+
+/**
+ * `createRun`'s `meta` — JSON text from the guest — checked with the client's
+ * own rule (`checkRunMeta`) and re-serialized, or undefined for none.
+ */
+function checkedMeta(sent: string | undefined): string | undefined {
+  if (sent === undefined) return undefined;
+  try {
+    const meta = checkRunMeta(JSON.parse(sent));
+    return meta === undefined ? undefined : JSON.stringify(meta);
+  } catch (err) {
+    throw new HTTPException(400, { message: `meta: ${errorMessage(err)}`, cause: err });
+  }
 }
 
 /** A list of strings, or undefined when the key is absent. */
@@ -319,6 +334,10 @@ function plan(method: Method, slug: string, body: Record<string, unknown>): Plat
         // again here rather than believed: the same normalization, from the
         // same module, so the two cannot disagree about what a label may be.
         label: normalizeRunLabel(optionalString(body, "label")),
+        // Checked again for the same reason, and REFUSED rather than cut: the
+        // client refuses an oversized or nested meta, so only a guest bypassing
+        // its own client sends one.
+        meta: checkedMeta(optionalString(body, "meta")),
       };
       return async (sql) => {
         await journal.createRun(sql, slug, run);

@@ -77,7 +77,8 @@
  * @internal
  */
 
-import { isRecord } from "@alexkroman1/aai/utils";
+import { readStoredRunMeta } from "@alexkroman1/aai/host-internal";
+import { isRecord, omitUndefined } from "@alexkroman1/aai/utils";
 import { PLATFORM_ROUTES, type PlatformEndpoint, platformResult } from "../../../platform/index.ts";
 import { decodeStorageJson, encodeStorageJson } from "../../typed-json.ts";
 import { shareByKey } from "../_shared-reads.ts";
@@ -216,6 +217,8 @@ function toRun(value: unknown): RunRecord | undefined {
     ...(typeof value.codeVersion === "string" ? { codeVersion: value.codeVersion } : {}),
     // Same rule: `String(undefined)` would label every unlabelled run "undefined".
     ...(typeof value.label === "string" ? { label: value.label } : {}),
+    // JSON text on the wire, read leniently: a malformed one is no meta.
+    ...omitUndefined({ meta: readStoredRunMeta(value.meta) }),
   };
 }
 
@@ -318,6 +321,7 @@ export function createPlatformJournal(options: PlatformEndpoint): JournalStore {
         input: encode(record.input),
         codeVersion: record.codeVersion,
         label: record.label,
+        meta: record.meta === undefined ? undefined : JSON.stringify(record.meta),
       });
     },
 
