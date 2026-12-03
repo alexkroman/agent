@@ -60,8 +60,8 @@ settings log read members one by one.
 
 ## STT
 
-`assemblyAIStt({ model: "universal-3-5-pro" })` (`ASSEMBLYAI_API_KEY`),
-`deepgramStt({ model: "nova-3" })` (`DEEPGRAM_API_KEY`),
+`assemblyAIStt({ model: "assemblyai-stt-3-7-realtime-agent" })`
+(`ASSEMBLYAI_API_KEY`), `deepgramStt({ model: "nova-3" })` (`DEEPGRAM_API_KEY`),
 `elevenLabsStt({ model: "scribe_v2_realtime" })` (`ELEVENLABS_API_KEY`;
 stage-suffixed so the bare name is free for TTS),
 `sonioxStt({ model: "stt-rt-v3" })` (`SONIOX_API_KEY`).
@@ -74,10 +74,11 @@ stage-suffixed so the bare name is free for TTS),
   `DEFAULT_SESSION_START_TIMEOUT_MS` (asserted in `assemblyai.test.ts`) —
   re-check it before raising any.
 - `AssemblyAISttOptions` (`stt/assemblyai.ts`): **`streamingUrl` WINS over
-  `region`**, and **unset `languages` means English on Universal-3.5 Pro**
-  (`["en"]`, `ASSEMBLYAI_STT_DEFAULT_LANGUAGES`; other models get no default,
-  like `formatTurns`' model gate); `languages: []` is the opt-in to
-  code-switching (no `language_codes` sent).
+  `region`**, and **unset `languages` means English on the U3 Pro family** (3.5
+  Pro, 3.6 Pro, 3.7 Realtime(-Agent)) (`["en"]`,
+  `ASSEMBLYAI_STT_DEFAULT_LANGUAGES`; other models get no default, like
+  `formatTurns`' model gate); `languages: []` is the opt-in to code-switching
+  (no `language_codes` sent).
 
 ## LLM
 

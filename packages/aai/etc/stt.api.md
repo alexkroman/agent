@@ -18,7 +18,7 @@ export interface AssemblyAISttOptions extends ProviderCredentialOptions {
     maxConnectRetries?: number;
     maxTurnSilenceMs?: number;
     minTurnSilenceMs?: number;
-    model?: "universal-3-5-pro" | (string & {});
+    model?: "assemblyai-stt-3-7-realtime-agent" | "universal-3-6-pro" | "universal-3-5-pro" | (string & {});
     region?: "us" | "eu";
     streamingUrl?: string;
     vadThreshold?: number;

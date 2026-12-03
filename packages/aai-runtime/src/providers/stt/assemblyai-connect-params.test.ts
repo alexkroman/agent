@@ -41,7 +41,7 @@ async function openSession(
 }
 
 describe("assemblyAIStt STT adapter — speech model", () => {
-  test("a descriptor naming no model still dials universal-3-5-pro", async () => {
+  test("a descriptor naming no model dials assemblyai-stt-3-7-realtime-agent", async () => {
     // The only DIRECT pin on what `speech_model` carries. The settings log
     // (`runtime.test.ts`, "logs each stage's effective settings") asserts the
     // same id, but it reads `resolveAssemblyAISttSettings` — so it stays green
@@ -49,8 +49,12 @@ describe("assemblyAIStt STT adapter — speech model", () => {
     // is not. Every other test in this file passes `model` explicitly, which
     // is exactly the case that cannot see a broken default.
     const session = await openSession({});
-    expect(fakeOf(session).params.speechModel).toBe("universal-3-5-pro");
-    expect(ASSEMBLYAI_STT_DEFAULT_MODEL).toBe("universal-3-5-pro");
+    expect(fakeOf(session).params.speechModel).toBe("assemblyai-stt-3-7-realtime-agent");
+    expect(ASSEMBLYAI_STT_DEFAULT_MODEL).toBe("assemblyai-stt-3-7-realtime-agent");
+    // The default is in the U3 Pro family, so it gets the English default and
+    // no `format_turns`.
+    expect(fakeOf(session).params.languageCodes).toEqual(["en"]);
+    expect("formatTurns" in fakeOf(session).params).toBe(false);
     await session.close();
   });
 
@@ -307,7 +311,7 @@ describe("assemblyAIStt STT adapter — region (EU data residency)", () => {
     await empty.close();
   });
 
-  test("the English default is Universal-3.5 Pro only: another model sends no language_codes unless asked", async () => {
+  test("the English default is the U3 Pro family only: another model sends no language_codes unless asked", async () => {
     // language_codes was never sent to these models; defaulting it would pin
     // a multilingual model to English or be refused as a connect param.
     const unset = await openSession({ model: "universal-streaming-multilingual" });

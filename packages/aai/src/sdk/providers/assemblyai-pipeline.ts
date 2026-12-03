@@ -17,7 +17,7 @@
  * import { assemblyAITts } from "@alexkroman1/aai/tts";
  * export default agent({
  *   name: "Jane",
- *   stt: assemblyAIStt({ model: "universal-3-5-pro" }),
+ *   stt: assemblyAIStt({ model: "assemblyai-stt-3-7-realtime-agent" }),
  *   llm: llm({ provider: "assemblyai", model: "qwen3-next-80b-a3b" }),
  *   tts: assemblyAITts({ voice: "aai-kyla" }),
  * });

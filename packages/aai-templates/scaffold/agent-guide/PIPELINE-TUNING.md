@@ -85,7 +85,7 @@ import { cartesiaTts } from "@alexkroman1/aai/tts";
 
 export default agent({
   name: "My Agent",
-  stt: assemblyAIStt({ model: "universal-3-5-pro" }),
+  stt: assemblyAIStt({ model: "assemblyai-stt-3-7-realtime-agent" }),
   llm: llm({ provider: "anthropic", model: "claude-haiku-4-5" }),
   tts: cartesiaTts(),
 });

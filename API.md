@@ -2675,7 +2675,7 @@ export const ASSEMBLYAI_STT_API_KEY_ENV: string;
 export const ASSEMBLYAI_STT_DEFAULT_LANGUAGES: readonly string[];
 
 // @public
-export const ASSEMBLYAI_STT_DEFAULT_MODEL = "universal-3-5-pro";
+export const ASSEMBLYAI_STT_DEFAULT_MODEL = "assemblyai-stt-3-7-realtime-agent";
 
 // @public
 export const ASSEMBLYAI_STT_KIND: "assemblyai";
@@ -2735,7 +2735,7 @@ interface AssemblyAISttOptions extends ProviderCredentialOptions {
     maxConnectRetries?: number;
     maxTurnSilenceMs?: number;
     minTurnSilenceMs?: number;
-    model?: "universal-3-5-pro" | (string & {});
+    model?: "assemblyai-stt-3-7-realtime-agent" | "universal-3-6-pro" | "universal-3-5-pro" | (string & {});
     region?: "us" | "eu";
     streamingUrl?: string;
     vadThreshold?: number;
@@ -11894,7 +11894,7 @@ export interface AssemblyAISttOptions extends ProviderCredentialOptions {
     maxConnectRetries?: number;
     maxTurnSilenceMs?: number;
     minTurnSilenceMs?: number;
-    model?: "universal-3-5-pro" | (string & {});
+    model?: "assemblyai-stt-3-7-realtime-agent" | "universal-3-6-pro" | "universal-3-5-pro" | (string & {});
     region?: "us" | "eu";
     streamingUrl?: string;
     vadThreshold?: number;
