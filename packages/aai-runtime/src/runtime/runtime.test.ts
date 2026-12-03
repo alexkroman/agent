@@ -652,7 +652,7 @@ describe("createRuntime — provider resolution seams", () => {
       | Record<string, Record<string, unknown>>
       | undefined;
     expect(settings?.stt).toMatchObject({
-      model: "universal-3-5-pro",
+      model: "assemblyai-stt-3-7-realtime-agent",
       minTurnSilenceMs: DEFAULT_MIN_TURN_SILENCE_MS,
       maxTurnSilenceMs: DEFAULT_MAX_TURN_SILENCE_MS,
       voiceFocus: DEFAULT_VOICE_FOCUS,

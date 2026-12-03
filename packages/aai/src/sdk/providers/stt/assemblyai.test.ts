@@ -54,14 +54,15 @@ describe("resolveAssemblyAISttSettings", () => {
     expect(resolveAssemblyAISttSettings({ voiceFocus: "off" }).voiceFocus).toBe("");
   });
 
-  test("defaults languages to English only on the Universal-3.5 Pro family", () => {
+  test("defaults languages to English only on the U3 Pro family", () => {
     expect(ASSEMBLYAI_STT_DEFAULT_LANGUAGES).toEqual(["en"]);
     expect(Object.isFrozen(ASSEMBLYAI_STT_DEFAULT_LANGUAGES)).toBe(true);
     expect(resolveAssemblyAISttSettings({}).languages).toEqual(["en"]);
     expect(resolveAssemblyAISttSettings({ model: "u3-rt-pro" }).languages).toEqual(["en"]);
+    expect(resolveAssemblyAISttSettings({ model: "universal-3-6-pro" }).languages).toEqual(["en"]);
   });
 
-  test("adds no language default on a model outside the Universal-3.5 Pro family", () => {
+  test("adds no language default on a model outside the U3 Pro family", () => {
     // `language_codes` was never sent to these models; a default here would
     // pin a multilingual model to English, or be refused as a connect param.
     for (const model of ["universal-streaming-multilingual", "universal-streaming-english"]) {
@@ -111,7 +112,14 @@ describe("resolveAssemblyAISttSettings", () => {
 });
 
 describe("isUniversal35Pro", () => {
-  test.each(["universal-3-5-pro", "u3-rt-pro", "u3-rt-agent"])("recognises %s", (model) => {
+  test.each([
+    "assemblyai-stt-3-7-realtime-agent",
+    "assemblyai-stt-3-7-realtime",
+    "universal-3-6-pro",
+    "universal-3-5-pro",
+    "u3-rt-pro",
+    "u3-rt-agent",
+  ])("recognises %s", (model) => {
     expect(isUniversal35Pro(model)).toBe(true);
   });
 

@@ -261,7 +261,7 @@ placeholders or guess missing parameters.
     import { agent } from "@alexkroman1/aai";
     export default agent({ name: "…" });
   An agent() with no stt/llm/tts runs the default AssemblyAI pipeline with
-  real defaults for all three stages (universal-3-5-pro,
+  real defaults for all three stages (assemblyai-stt-3-7-realtime-agent,
   gpt-6-luna, aai-kyla), so
   there is no gateway model id to invent — an invented one is a 400 at the
   first session, with no compile-time or deploy-time check to catch it.
@@ -3001,7 +3001,7 @@ import { cartesiaTts } from "@alexkroman1/aai/tts";
 
 export default agent({
   name: "My Agent",
-  stt: assemblyAIStt({ model: "universal-3-5-pro" }),
+  stt: assemblyAIStt({ model: "assemblyai-stt-3-7-realtime-agent" }),
   llm: llm({ provider: "anthropic", model: "claude-haiku-4-5" }),
   tts: cartesiaTts(),
 });
@@ -3174,22 +3174,22 @@ providers you actually use.
 
 ### STT — `@alexkroman1/aai/stt`
 
-| Factory         | Default model          | Env var              |
-| --------------- | ---------------------- | -------------------- |
-| `assemblyAIStt` | `"universal-3-5-pro"`  | `ASSEMBLYAI_API_KEY` |
-| `deepgramStt`   | `"nova-3"`             | `DEEPGRAM_API_KEY`   |
-| `elevenLabsStt` | `"scribe_v2_realtime"` | `ELEVENLABS_API_KEY` |
-| `sonioxStt`     | `"stt-rt-v3"`          | `SONIOX_API_KEY`     |
+| Factory         | Default model                         | Env var              |
+| --------------- | ------------------------------------- | -------------------- |
+| `assemblyAIStt` | `"assemblyai-stt-3-7-realtime-agent"` | `ASSEMBLYAI_API_KEY` |
+| `deepgramStt`   | `"nova-3"`                            | `DEEPGRAM_API_KEY`   |
+| `elevenLabsStt` | `"scribe_v2_realtime"`                | `ELEVENLABS_API_KEY` |
+| `sonioxStt`     | `"stt-rt-v3"`                         | `SONIOX_API_KEY`     |
 
 All STT factories accept `{ model?: string, ... }`. Bare calls (`deepgramStt()`,
 `sonioxStt()`, etc.) use the default model. Language is spelled `language` where
 the vendor takes one code (`deepgramStt`, `elevenLabsStt`) and `languages` where
 it takes a list (`assemblyAIStt`, `sonioxStt`). Unset means English for
-`deepgramStt` and for `assemblyAIStt` on its default Universal-3.5 Pro model
-(other AssemblyAI models get no language default), and auto-detect for the other
-two. For a multilingual line on `assemblyAIStt`, pass `languages: []` to
-code-switch across every supported language, or several codes (`["en", "es"]`)
-to code-switch within that set.
+`deepgramStt` and for `assemblyAIStt` on its default model and the other U3 Pro
+models (3.5 Pro, 3.6 Pro; other AssemblyAI models get no language default), and
+auto-detect for the other two. For a multilingual line on `assemblyAIStt`, pass
+`languages: []` to code-switch across every supported language, or several codes
+(`["en", "es"]`) to code-switch within that set.
 
 `elevenLabsStt` carries the stage in its name because ElevenLabs is better known
 for TTS: when that stage arrives, `elevenLabs` is the name it should get.
@@ -3197,7 +3197,7 @@ for TTS: when that stage arrives, `elevenLabs` is the name it should get.
 `assemblyAIStt` accepts an optional `region: "eu"` for EU data residency — it
 routes streaming transcription to AssemblyAI's EU endpoints. EU-region API keys
 require it; the US endpoints reject them. Example:
-`assemblyAIStt({ model: "universal-3-5-pro", region: "eu" })`.
+`assemblyAIStt({ region: "eu" })`.
 
 ### LLM — `@alexkroman1/aai/llm`
 

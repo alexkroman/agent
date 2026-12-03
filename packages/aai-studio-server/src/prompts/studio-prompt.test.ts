@@ -99,7 +99,9 @@ describe("studioSystemPrompt", () => {
     expect(prompt).toContain(
       `"${ASSEMBLYAI_LLM_DEFAULT_MODEL}" unless the user asks for a different model`,
     );
-    expect(prompt).toContain(`universal-3-5-pro,\n  ${ASSEMBLYAI_LLM_DEFAULT_MODEL}, aai-kyla`);
+    expect(prompt).toContain(
+      `assemblyai-stt-3-7-realtime-agent,\n  ${ASSEMBLYAI_LLM_DEFAULT_MODEL}, aai-kyla`,
+    );
     // Publishing is the user's call, so the agent must be told it cannot.
     expect(prompt).toContain("You cannot publish");
     // Working-style rules: implement with tools instead of pasting code

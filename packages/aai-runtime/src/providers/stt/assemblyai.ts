@@ -183,7 +183,7 @@ function buildTranscriberParams(
   const streamingUrl = resolveStreamingUrl(opts);
   if (streamingUrl) params.websocketBaseUrl = streamingUrl;
   // Language biasing. The resolver fills ["en"] when the agent named none on a
-  // Universal-3.5 Pro model (ASSEMBLYAI_STT_DEFAULT_LANGUAGES). It is absent
+  // U3 Pro family model (ASSEMBLYAI_STT_DEFAULT_LANGUAGES). It is absent
   // for an explicit `languages: []` (the code-switching opt-in) and for any
   // other model left unset, which was never sent `language_codes` (see the
   // option's doc).
@@ -196,8 +196,8 @@ function buildTranscriberParams(
   // the generic default that briefly lived there was reverted.
   const sttPrompt = openOpts.sttPrompt ?? DEFAULT_STT_PROMPT;
   if (sttPrompt) params.prompt = sttPrompt;
-  // Turn formatting. Sent only where it IS a parameter: on the Universal-3.5
-  // Pro family formatting is always on, so `formatTurns: false` there is a
+  // Turn formatting. Sent only where it IS a parameter: on the U3 Pro
+  // family formatting is always on, so `formatTurns: false` there is a
   // request this service cannot honour and the caller is told rather than left
   // believing they turned it off.
   const awaitingFormatted = settings.formatTurns === true && supportsFormatTurns(settings.model);

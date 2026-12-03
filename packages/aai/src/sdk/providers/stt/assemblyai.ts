@@ -46,11 +46,12 @@ export const ASSEMBLYAI_STT_PROVIDER = defineProvider({
 export const ASSEMBLYAI_STT_KIND = ASSEMBLYAI_STT_PROVIDER.kind;
 
 /** Streaming model used when the descriptor names none. */
-export const ASSEMBLYAI_STT_DEFAULT_MODEL = "universal-3-5-pro";
+export const ASSEMBLYAI_STT_DEFAULT_MODEL = "assemblyai-stt-3-7-realtime-agent";
 
 /**
  * Languages sent as `language_codes` when the descriptor names none on a
- * Universal-3.5 Pro model (the default): English only, which turns its
+ * U3 Pro family model (the default, AssemblyAI-STT-3.7-Realtime-Agent, among
+ * them): English only, which turns its
  * code-switching OFF. Any other streaming model gets no default — it was never
  * sent `language_codes`, and an `["en"]` there would pin a multilingual model
  * to English or be refused as a connect parameter.
@@ -78,10 +79,17 @@ export const ASSEMBLYAI_STT_EU_URL: string = "wss://streaming.eu.assemblyai.com/
  */
 export interface AssemblyAISttOptions extends ProviderCredentialOptions {
   /**
-   * Streaming speech model. Defaults to `"universal-3-5-pro"` (Universal-3.5
-   * Pro Real-Time). Arbitrary strings are forwarded to the SDK unchanged.
+   * Streaming speech model. Defaults to `"assemblyai-stt-3-7-realtime-agent"`
+   * (AssemblyAI-STT-3.7-Realtime-Agent, AssemblyAI's recommended model for
+   * voice agents). `"universal-3-5-pro"` and `"universal-3-6-pro"` are the
+   * earlier U3 Pro models. Arbitrary strings are forwarded to the SDK
+   * unchanged.
    */
-  model?: "universal-3-5-pro" | (string & {});
+  model?:
+    | "assemblyai-stt-3-7-realtime-agent"
+    | "universal-3-6-pro"
+    | "universal-3-5-pro"
+    | (string & {});
   /**
    * EU data-residency — routes both streaming and sync transcription to
    * AssemblyAI's EU endpoints (`streaming.eu.assemblyai.com` /
@@ -106,19 +114,21 @@ export interface AssemblyAISttOptions extends ProviderCredentialOptions {
    * Languages to bias the model toward, sent as the `language_codes` connection
    * parameter (e.g. `["en"]`, `["en", "es"]`).
    *
-   * **Unset means ENGLISH on Universal-3.5 Pro** (the default model;
+   * **Unset means ENGLISH on the U3 Pro family** (the default model among
+   * them;
    * `ASSEMBLYAI_STT_DEFAULT_LANGUAGES`, `["en"]`) — the same default
    * `deepgramStt` has, and the opposite of `elevenLabsStt` and `sonioxStt`,
    * which auto-detect when unset. On any other {@link model} unset sends no
    * `language_codes` and the model's own language behaviour applies.
    *
-   * - **unset** — Universal-3.5 Pro: `["en"]`, English only, code-switching
+   * - **unset** — U3 Pro family: `["en"]`, English only, code-switching
    *   off. Other models: nothing sent.
    * - **one code** (`["es"]`) — pins that language, code-switching off.
    * - **several codes** (`["en", "es"]`) — biases toward that subset and keeps
    *   code-switching between them. Sent exactly as given.
-   * - **`[]`** — sends no `language_codes` at all, so Universal-3.5 Pro
-   *   code-switches across all 18 languages it supports. This is the opt-in
+   * - **`[]`** — sends no `language_codes` at all, so the model
+   *   code-switches across every language it supports (32 on
+   *   AssemblyAI-STT-3.7-Realtime-Agent). This is the opt-in
    *   for a genuinely multilingual line.
    *
    * Code-switching is not the default because it costs accuracy on a
@@ -205,7 +215,8 @@ export interface AssemblyAISttOptions extends ProviderCredentialOptions {
    * normalization to a committed turn — "my number is nine seven two" becomes
    * "My number is 972…" — sent as the `format_turns` connection parameter.
    *
-   * **Not a parameter on `universal-3-5-pro`, where formatting is ALWAYS ON**;
+   * **Not a parameter on the U3 Pro family (the default model among them),
+   * where formatting is ALWAYS ON**;
    * setting it there is not sent, and the opener says so at warn level rather
    * than letting an author believe they turned formatting off.
    * On `universal-streaming-english` the service default is `false`, so that
@@ -266,7 +277,7 @@ export interface AssemblyAISttOptions extends ProviderCredentialOptions {
  * });
  * ```
  *
- * Unset `languages` means English only on Universal-3.5 Pro (code-switching
+ * Unset `languages` means English only on the U3 Pro family (code-switching
  * OFF; other models get no default); pass `[]` to
  * code-switch across every supported language, or several codes to bias
  * toward a subset — see {@link AssemblyAISttOptions.languages}.
@@ -313,7 +324,7 @@ export function resolveAssemblyAISttSettings(options: AssemblyAISttOptions): {
     connectTimeoutMs: options.connectTimeoutMs ?? STT_CONNECT_TIMEOUT_MS,
     maxConnectRetries: options.maxConnectRetries ?? STT_CONNECT_MAX_RETRIES,
     // Absent means English (ASSEMBLYAI_STT_DEFAULT_LANGUAGES) on the
-    // Universal-3.5 Pro family only — no other model was ever sent
+    // U3 Pro family only — no other model was ever sent
     // `language_codes`, and a default there would pin a multilingual model to
     // English or be refused. An explicit empty list is the opt-out: nothing is
     // sent, so the model code-switches across every language it supports.
@@ -339,13 +350,16 @@ function resolveLanguages(
 }
 
 /**
- * Is `model` one of the Universal-3.5 Pro streaming family?
+ * Is `model` one of the U3 Pro streaming family — Universal-3.5 Pro,
+ * Universal-3.6 Pro and AssemblyAI-STT-3.7-Realtime(-Agent)?
  *
  * The one home for that question, which `format_turns` turns on: it is
  * accepted by everything EXCEPT this family (formatting there is always on and
  * is not a parameter). (`agent_context`, accepted ONLY here, was the other such
  * setting until v17 stopped sending it.) Names cover both the dot- and
- * dash-spelled literals plus the SDK's rt-pro aliases.
+ * dash-spelled literals plus the SDK's rt-pro aliases. The name is historical:
+ * the 3.6 and 3.7 models share the family's parameters (AssemblyAI's docs list
+ * them together and document `language_codes` but no `format_turns` for them).
  *
  * @internal
  */
@@ -354,6 +368,9 @@ export function isUniversal35Pro(model: string): boolean {
 }
 
 const UNIVERSAL_3_5_PRO_MODELS: ReadonlySet<string> = new Set([
+  "assemblyai-stt-3-7-realtime-agent",
+  "assemblyai-stt-3-7-realtime",
+  "universal-3-6-pro",
   "universal-3-5-pro",
   "u3-rt-pro",
   "u3-rt-pro-beta-1",

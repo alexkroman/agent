@@ -51,7 +51,7 @@ export const STUDIO_SDK_GUIDANCE = `## Data Persistence and Storage
     import { agent } from "@alexkroman1/aai";
     export default agent({ name: "…" });
   An agent() with no stt/llm/tts runs the default AssemblyAI pipeline with
-  real defaults for all three stages (universal-3-5-pro,
+  real defaults for all three stages (assemblyai-stt-3-7-realtime-agent,
   ${ASSEMBLYAI_LLM_DEFAULT_MODEL}, aai-kyla), so
   there is no gateway model id to invent — an invented one is a 400 at the
   first session, with no compile-time or deploy-time check to catch it.
