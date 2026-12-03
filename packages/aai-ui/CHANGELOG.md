@@ -1,5 +1,13 @@
 # @alexkroman1/aai-ui
 
+## 0.25.0
+
+### Patch Changes
+
+- Updated dependencies [857dd64]
+- Updated dependencies [527baa3]
+  - @alexkroman1/aai@0.25.0
+
 ## 0.24.0
 
 ### Patch Changes
