@@ -1781,6 +1781,41 @@ export function LocationTool() {
   into the conversation like any other tool result. Return the token, the last
   four digits, the decision — not the card number.
 
+### A tool that only works for a known device — `requiresClient`
+
+A tool keyed by WHO is calling (their profile, their reminders, their linked
+phone) needs the session's client id — the `?client=` a speaker or signed-in
+page connected with. Declare that instead of opening `execute` with a guard:
+
+```ts
+// tools/remember.ts
+import { tool } from "@alexkroman1/aai";
+import { z } from "zod";
+
+export default tool({
+  description: "Remember a fact about them",
+  inputSchema: z.object({ fact: z.string() }),
+  requiresClient: "This only works when you're signed in.",
+  async execute({ fact }, ctx, { clientId }) {
+    // clientId is a string here: a session without one never reaches this line.
+    return { saved: fact, for: clientId };
+  },
+});
+```
+
+- **A session with no client id is refused before `execute` runs**, with a
+  `ToolFailure` the model reads (`reason: "no_client"`). `true` uses the SDK's
+  own sentence; a string is yours.
+- **The id is `execute`'s THIRD argument**, not a `ctx` field. Without
+  `requiresClient` there is no third argument.
+- **It holds everywhere the tool runs** — a call, a subagent, `runTool` in a
+  spec. Test both arms with `createToolContext({ clientId: "kitchen" })` and a
+  bare `createToolContext()`.
+- A tool that merely BEHAVES differently without a client (texts instead of
+  speaking, cancels nothing) reads `sessionClientId(ctx)` itself;
+  `requireSessionClient(ctx, message)` is the same guard as a helper, for code
+  shared between tools.
+
 ### A tool built by a factory still gets its own file
 
 The `tools/` rules (file name = tool name, default export, flat directory) are
@@ -3006,6 +3041,14 @@ export default agent({
 Point the carrier at `wss://<your-agent-url>/phone?carrier=twilio` (or
 `telnyx`). An unknown `carrier` gets a `400`, an undeclared one a `404`. 8 kHz
 mu-law is transcoded both ways, so a call is a transport, not a mode.
+
+**Set `TWILIO_AUTH_TOKEN` and only Twilio can call.** With it in the agent's
+env (or `TELNYX_PUBLIC_KEY` for Telnyx), the `/phone` webhook and Twilio's
+media-stream handshake must carry a valid carrier signature, else `403` — on the
+platform and on a self-hosted `aai start`/`server.mjs` alike. Self-hosted,
+Twilio signs the URL it dialled, so behind a proxy set `PUBLIC_URL` to the
+origin your phone number's webhook URL starts with. `AAI_PHONE_SIGNATURE=log`
+logs failures instead of refusing while you migrate. `aai dev` checks nothing.
 
 **Declaring nothing answers no carrier**, in dev and deployed.
 `createAgentServer({ telephony })` overrides one deployment; embedding:
