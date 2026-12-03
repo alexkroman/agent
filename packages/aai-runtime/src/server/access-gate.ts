@@ -226,6 +226,9 @@ export function canonicalRequestUrl(raw: string | undefined): URL | undefined {
   // Origin-form only: an absolute-form target (`http://h/x`) or `*` is a
   // proxy's or an OPTIONS's, and `//x` would parse as a HOST.
   if (raw === undefined || !raw.startsWith("/") || raw.startsWith("//")) return;
+  // A fragment never belongs in a request target, and the parser would drop it
+  // from the query the gate hands on while a raw reader would not.
+  if (raw.includes("#")) return;
   const rawPath = requestPath(raw);
   if (HIDDEN_SEPARATOR.test(rawPath) || rawPath.includes("//")) return;
   let url: URL;
@@ -244,6 +247,18 @@ export function canonicalRequestUrl(raw: string | undefined): URL | undefined {
 /** `pathname` + `search`, the form a router behind the gate is handed. */
 function targetOf(url: URL): string {
   return `${url.pathname}${url.search}`;
+}
+
+/**
+ * The request target as the caller SENT it: the canonical path (identical to
+ * the raw one, by {@link canonicalRequestUrl}) plus the raw query, untouched.
+ * A query the gate has no reason to change must reach the route byte for byte —
+ * a webhook that signs its full URL (Twilio does) fails verification once
+ * `URLSearchParams` re-serializes it (`%20` → `+`).
+ */
+function rawTargetOf(url: URL, raw: string): string {
+  const q = raw.indexOf("?");
+  return q === -1 ? url.pathname : `${url.pathname}${raw.slice(q)}`;
 }
 
 /**
@@ -418,13 +433,24 @@ export function createAccessGate(options: AccessGateOptions): AccessGate | undef
     return client;
   }
 
-  /** Hand `req` on with the gate's say over `?client=`. */
-  function forward(req: http.IncomingMessage, url: URL, client: string | undefined): void {
-    if (gate) {
+  /**
+   * Hand `req` on with the gate's say over `?client=`. The query is rewritten
+   * only when the gate must change it — a client to remove or to set —
+   * otherwise the caller's own query passes through unchanged ({@link rawTargetOf}).
+   */
+  function forward(
+    req: http.IncomingMessage,
+    url: URL,
+    raw: string,
+    client: string | undefined,
+  ): void {
+    if (gate && (client !== undefined || url.searchParams.has(CLIENT_PARAM))) {
       url.searchParams.delete(CLIENT_PARAM);
       if (client !== undefined) url.searchParams.set(CLIENT_PARAM, client);
+      req.url = targetOf(url);
+      return;
     }
-    req.url = targetOf(url);
+    req.url = rawTargetOf(url, raw);
   }
 
   /**
@@ -435,17 +461,18 @@ export function createAccessGate(options: AccessGateOptions): AccessGate | undef
   async function admit(
     req: http.IncomingMessage,
     url: URL,
+    raw: string,
     transport: "http" | "ws",
   ): Promise<"forward" | 401 | 404> {
     const family = routeFamily(url.pathname, transport);
     if (!exposed(family)) return 404;
     if (!gate || publicPath(url.pathname, family)) {
-      forward(req, url, undefined);
+      forward(req, url, raw, undefined);
       return "forward";
     }
     const client = await identify(gate, req);
     if (client === undefined) return 401;
-    forward(req, url, client);
+    forward(req, url, raw, client);
     return "forward";
   }
 
@@ -454,18 +481,19 @@ export function createAccessGate(options: AccessGateOptions): AccessGate | undef
     res: http.ServerResponse,
     next: () => void,
   ): Promise<void> {
-    const url = canonicalRequestUrl(req.url);
-    if (!url) {
+    const raw = req.url;
+    const url = canonicalRequestUrl(raw);
+    if (raw === undefined || !url) {
       answer(res, 400, "Bad request");
       return;
     }
-    req.url = targetOf(url);
+    req.url = rawTargetOf(url, raw);
     // App routes first, so a sign-in page answers whatever `expose` says —
     // and on a COPY, so nothing the handler does to it can steer the gate.
     if (gate?.handle && (await gate.handle(req, res, new URL(url.href)))) return;
     // Re-asserted: `handle` was handed the request and may have touched it.
-    req.url = targetOf(url);
-    const verdict = await admit(req, url, "http");
+    req.url = rawTargetOf(url, raw);
+    const verdict = await admit(req, url, raw, "http");
     if (verdict === "forward") {
       next();
     } else if (verdict === 404) {
@@ -483,13 +511,14 @@ export function createAccessGate(options: AccessGateOptions): AccessGate | undef
     socket: Duplex,
     next: () => void,
   ): Promise<void> {
-    const url = canonicalRequestUrl(req.url);
-    if (!url) {
+    const raw = req.url;
+    const url = canonicalRequestUrl(raw);
+    if (raw === undefined || !url) {
       refuseUpgrade(socket, 400);
       return;
     }
-    req.url = targetOf(url);
-    const verdict = await admit(req, url, "ws");
+    req.url = rawTargetOf(url, raw);
+    const verdict = await admit(req, url, raw, "ws");
     if (verdict !== "forward") {
       refuseUpgrade(socket, verdict);
       return;

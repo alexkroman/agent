@@ -168,6 +168,8 @@ describe("canonicalRequestUrl", () => {
     ["dot segment", "/api/../workflows/runs"],
     ["single-dot segment", "/./api/x"],
     ["empty segment", "/api//x"],
+    ["fragment in the query", "/api/x?client=a#client=b"],
+    ["fragment in the path", "/api/x#y"],
     ["protocol-relative", "//evil.example/x"],
     ["absolute-form", "http://evil.example/api/x"],
     ["asterisk-form", "*"],
@@ -341,6 +343,22 @@ describe("the gate over HTTP", () => {
     const out = await viaGate(gate, fakeReq("/api/webhooks/composio?client=alice&n=1"));
     expect(out.forwarded).toBe("/api/webhooks/composio?n=1");
     expect(identify).not.toHaveBeenCalled();
+  });
+
+  test("a query the gate does not change reaches the route byte for byte", async () => {
+    // A webhook that signs its full URL (Twilio) fails once URLSearchParams
+    // re-serializes the query (`%20` → `+`, `~` → `%7E`).
+    const query = "?To=%2B15551234567&Body=hi%20there&x=a~b&y=%27q%27";
+    const gate = compile({ gate: { identify: alice, public: ["/phone"] } });
+    expect((await viaGate(gate, fakeReq(`/phone${query}`))).forwarded).toBe(`/phone${query}`);
+    const open = compile({ expose: ["page", "phone"] });
+    expect((await viaGate(open, fakeReq(`/phone${query}`))).forwarded).toBe(`/phone${query}`);
+  });
+
+  test("an identified request still has its ?client= replaced", async () => {
+    const gate = compile({ gate: { identify: alice } });
+    const out = await viaGate(gate, fakeReq("/api/x?client=mallory&client=eve&n=1"));
+    expect(new URLSearchParams(out.forwarded?.split("?")[1]).getAll("client")).toEqual(["alice"]);
   });
 
   test("a public entry is exact unless written /x/*, which covers /x and below — not /xy", async () => {
