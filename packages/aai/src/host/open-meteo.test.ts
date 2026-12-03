@@ -36,6 +36,8 @@ const forecast = {
     precipitation: 0,
     weather_code: 2,
     wind_speed_10m: 12.4,
+    wind_gusts_10m: 25.9,
+    uv_index: 3.2,
   },
   daily: {
     time: ["2026-09-27", "2026-09-28"],
@@ -45,6 +47,8 @@ const forecast = {
     precipitation_probability_max: [10, 80],
     sunrise: ["2026-09-27T07:31", "2026-09-28T07:32"],
     sunset: ["2026-09-27T19:28", "2026-09-28T19:26"],
+    uv_index_max: [4.5, 1.8],
+    wind_gusts_10m_max: [30.2, 48.6],
   },
 };
 
@@ -95,6 +99,8 @@ describe("open_meteo", () => {
         feelsLike: 17.5,
         humidityPercent: 60,
         windSpeed: 12.4,
+        windGusts: 25.9,
+        uvIndex: 3.2,
         precipitation: 0,
       },
       daily: [
@@ -106,6 +112,8 @@ describe("open_meteo", () => {
           precipitationChancePercent: 10,
           sunrise: "07:31",
           sunset: "19:28",
+          uvIndexMax: 4.5,
+          windGustsMax: 30.2,
         },
         {
           date: "2026-09-28",
@@ -115,6 +123,8 @@ describe("open_meteo", () => {
           precipitationChancePercent: 80,
           sunrise: "07:32",
           sunset: "19:26",
+          uvIndexMax: 1.8,
+          windGustsMax: 48.6,
         },
       ],
     });
@@ -124,7 +134,10 @@ describe("open_meteo", () => {
     expect(forecastUrl.searchParams.get("forecast_days")).toBe("2");
     expect(forecastUrl.searchParams.get("temperature_unit")).toBe("celsius");
     expect(forecastUrl.searchParams.get("daily")?.split(",")).toEqual(
-      expect.arrayContaining(["sunrise", "sunset"]),
+      expect.arrayContaining(["sunrise", "sunset", "uv_index_max", "wind_gusts_10m_max"]),
+    );
+    expect(forecastUrl.searchParams.get("current")?.split(",")).toEqual(
+      expect.arrayContaining(["wind_gusts_10m", "uv_index"]),
     );
   });
 
