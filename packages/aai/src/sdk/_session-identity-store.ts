@@ -253,7 +253,7 @@ export function recordSessionIdentity(sessionId: string, identity: SessionIdenti
       MAX_SESSION_IDENTITIES,
     );
   }
-  const zone = timeZone === undefined ? undefined : normalizeTimeZone(timeZone);
+  const zone = normalizeTimeZone(timeZone);
   if (zone !== undefined) {
     writeSessionEntry(
       sessionTimeZoneEntries(),

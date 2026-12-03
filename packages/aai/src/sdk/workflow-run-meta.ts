@@ -44,9 +44,14 @@ function isMetaValue(value: unknown): value is string | number | boolean | null 
 
 /** A plain object — not an array, a `Date`, a `Map` or a class instance. */
 function isPlainRecord(value: unknown): value is Record<string, unknown> {
-  if (!isRecord(value) || Array.isArray(value)) return false;
+  if (!isRecord(value)) return false;
   const proto = Object.getPrototypeOf(value);
   return proto === Object.prototype || proto === null;
+}
+
+/** Entries already checked as flat values, as a fresh frozen record. */
+function freezeMeta(entries: [string, unknown][]): WorkflowRunMeta {
+  return Object.freeze(Object.fromEntries(entries) as WorkflowRunMeta);
 }
 
 /**
@@ -79,14 +84,14 @@ export function checkRunMeta(value: unknown): WorkflowRunMeta | undefined {
       );
     }
   }
-  const copy = Object.fromEntries(entries) as Record<string, string | number | boolean | null>;
+  const copy = freezeMeta(entries);
   const bytes = new TextEncoder().encode(JSON.stringify(copy)).byteLength;
   if (bytes > MAX_WORKFLOW_RUN_META_BYTES) {
     throw new TypeError(
       `Workflow run meta is ${bytes} bytes as JSON; at most ${MAX_WORKFLOW_RUN_META_BYTES} are allowed`,
     );
   }
-  return Object.freeze(copy);
+  return copy;
 }
 
 /**
@@ -112,7 +117,5 @@ export function readStoredRunMeta(stored: unknown): WorkflowRunMeta | undefined 
   if (!isPlainRecord(value)) return undefined;
   const entries = Object.entries(value);
   if (entries.length === 0 || !entries.every(([, item]) => isMetaValue(item))) return undefined;
-  return Object.freeze(
-    Object.fromEntries(entries) as Record<string, string | number | boolean | null>,
-  );
+  return freezeMeta(entries);
 }

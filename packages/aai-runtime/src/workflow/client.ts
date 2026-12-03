@@ -62,13 +62,7 @@ import {
 } from "@alexkroman1/aai/workflow-api";
 import type { Logger } from "../logger.ts";
 import { WorkflowRequestError } from "./_request-error.ts";
-import {
-  cancelAllByKey,
-  findByKeyAcross,
-  type KeyedReadScope,
-  keyedFind,
-  liveByKey,
-} from "./client-keyed.ts";
+import { cancelAllByKey, findByKeyAcross, keyedFind, liveByKey } from "./client-keyed.ts";
 import { resolveFindLimit, type WorkflowKeyStore } from "./keys.ts";
 import { normalizeRunLabel } from "./run-label.ts";
 import { workflowWebhookUrl } from "./serve.ts";
@@ -107,13 +101,16 @@ function metaOf(meta: unknown): WorkflowRunMeta | undefined {
 }
 
 /**
- * `FindOptions.statuses` as a keyed read's scope — applied to the raw record,
- * after the `limit` newest are read, exactly as `findByKey` applies its own.
+ * `FindOptions.statuses` as a predicate over the raw record — applied after the
+ * `limit` newest are read, exactly as `findByKey` applies its own — or
+ * `undefined` to keep every record.
  */
-function statusScope(statuses: readonly WorkflowRunStatus[] | undefined): KeyedReadScope {
-  if (statuses === undefined) return {};
+function statusFilter(
+  statuses: readonly WorkflowRunStatus[] | undefined,
+): ((record: WdkRunRecord) => boolean) | undefined {
+  if (statuses === undefined) return undefined;
   const wanted = new Set<string>(statuses);
-  return { keep: (record) => wanted.has(record.status) };
+  return (record) => wanted.has(record.status);
 }
 
 /** What a client needs to serve `ctx.workflows`. */
@@ -373,7 +370,7 @@ export function createWorkflowClient(opts: WorkflowClientOptions): WorkflowClien
         resolve(workflow).name,
         key,
         resolveFindLimit(options?.limit),
-        statusScope(options?.statuses),
+        omitUndefined({ keep: statusFilter(options?.statuses) }),
       );
     },
 
@@ -408,8 +405,8 @@ export function createWorkflowClient(opts: WorkflowClientOptions): WorkflowClien
     ): Promise<WorkflowRunSnapshot[]> {
       const { name } = resolve(workflow);
       const records = await wdk.listRuns(name, resolveFindLimit(options?.limit));
-      const keep = statusScope(options?.statuses).keep;
-      const kept = keep === undefined ? records : records.filter(keep);
+      const keep = statusFilter(options?.statuses);
+      const kept = keep ? records.filter(keep) : records;
       return await mapConcurrent(kept, RUN_READ_CONCURRENCY, (r) => toSnapshot(r, undefined));
     },
 

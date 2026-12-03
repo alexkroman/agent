@@ -6,7 +6,7 @@
 
 import { createHmac } from "node:crypto";
 import type http from "node:http";
-import { Duplex } from "node:stream";
+import { Duplex, Readable } from "node:stream";
 import { describe, expect, test, vi } from "vitest";
 import { WebSocketServer } from "ws";
 import { silentLogger } from "../logger.ts";
@@ -105,15 +105,14 @@ describe("createPhoneSignatureGate", () => {
 
   test(`${PHONE_SIGNATURE_MODE_ENV}=log admits a failed check and says so`, () => {
     const { g, warn } = gate({ TWILIO_AUTH_TOKEN: TOKEN, [PHONE_SIGNATURE_MODE_ENV]: "log" });
-    expect(g?.logOnly).toBe(true);
     expect(g?.admitWebhook(req(PATH), "twilio", BODY)).toBe(true);
     expect(String(warn.mock.calls[0]?.[0])).toContain("FAILED");
   });
 
   test("an unknown mode value enforces, with a warning", () => {
     const { g, warn } = gate({ TWILIO_AUTH_TOKEN: TOKEN, [PHONE_SIGNATURE_MODE_ENV]: "loud" });
-    expect(g?.logOnly).toBe(false);
     expect(warn).toHaveBeenCalledOnce();
+    expect(g?.admitWebhook(req(PATH), "twilio", BODY)).toBe(false);
   });
 
   describe("the Media Streams upgrade", () => {
@@ -165,13 +164,10 @@ function response() {
 }
 
 function postReq(url: string, body: string, headers: http.IncomingHttpHeaders = {}) {
-  return {
+  return Object.assign(Readable.from([Buffer.from(body)]), {
     ...req(url, headers),
     method: "POST",
-    async *[Symbol.asyncIterator]() {
-      yield Buffer.from(body);
-    },
-  };
+  });
 }
 
 describe("answerTelephonyWebhook", () => {
@@ -209,6 +205,19 @@ describe("answerTelephonyWebhook", () => {
       carriers: ["twilio"],
     });
     expect(open.out.status).toBe(200);
+  });
+
+  test("names an undeclared carrier (404) before reading the body or checking a signature", async () => {
+    const { out, res } = response();
+    await answerTelephonyWebhook({
+      req: postReq("/phone?carrier=telnyx", BODY),
+      res,
+      logger: silentLogger,
+      carriers: ["twilio"],
+      signatures,
+    });
+    expect(out.status).toBe(404);
+    expect(out.body).toContain("telnyx");
   });
 
   test("413s a body past the cap rather than buffering it", async () => {

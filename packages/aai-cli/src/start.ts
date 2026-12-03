@@ -205,7 +205,7 @@ function resolveClientDir(cwd: string): string {
  */
 export async function createProjectServer(options: ProjectServerOptions): Promise<AgentServer> {
   const { agent, env } = await loadProject(options.cwd);
-  return buildProjectServer(options.cwd, agent, env, consoleLogger, access(options));
+  return buildProjectServer(options.cwd, agent, env, consoleLogger, options);
 }
 
 /** The built agent and its env — what every way of serving a project starts from. */
@@ -218,19 +218,12 @@ async function loadProject(cwd: string): Promise<{ agent: AgentDef; env: Record<
   return { agent, env };
 }
 
-/** The access options a project server forwards, unset ones omitted. */
-type ProjectAccess = Pick<ProjectServerOptions, "gate" | "expose">;
-
-function access(options: ProjectServerOptions): ProjectAccess {
-  return omitUndefined({ gate: options.gate, expose: options.expose });
-}
-
 async function buildProjectServer(
   cwd: string,
   agent: AgentDef,
   env: Record<string, string>,
   logger: Logger,
-  projectAccess: ProjectAccess = {},
+  access: Pick<ProjectServerOptions, "gate" | "expose">,
 ): Promise<AgentServer> {
   if (env.DATABASE_URL) {
     // A project with a `DATABASE_URL` puts session state and durable runs in
@@ -284,7 +277,7 @@ async function buildProjectServer(
     ...omitUndefined({ runCode: resolveDenoRunCode(logger) }),
     // `gate`/`expose`: the access boundary, applied by the runtime's server
     // before any route — see `ProjectServerOptions.gate`.
-    ...projectAccess,
+    ...omitUndefined({ gate: access.gate, expose: access.expose }),
   });
 }
 
@@ -321,7 +314,7 @@ export async function executeStart(options: ProjectServerOptions): Promise<Start
       isWorker,
       slot: () => ({ slot: Number(process.env[SLOT_ENV]), slots: Number(process.env[SLOTS_ENV]) }),
       load: () => loadProject(cwd),
-      build: ({ agent, env }) => buildProjectServer(cwd, agent, env, logger, access(options)),
+      build: ({ agent, env }) => buildProjectServer(cwd, agent, env, logger, options),
       booted: () => tagged?.booted(),
       readEnv: () => resolveServerEnv(cwd, undefined, DEPLOY_ENV_FILES),
       assertBuilt: () => {

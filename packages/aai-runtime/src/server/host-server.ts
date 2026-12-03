@@ -97,17 +97,9 @@ const HOST_ONLY = "This server serves host-mode sessions only — connect with ?
  * @public
  */
 export function createHostServer(options: HostServerOptions = {}): AgentServer {
-  const {
-    defaults,
-    env,
-    name = "host",
-    logger = consoleLogger,
-    upgrade,
-    request,
-    auth,
-    gate,
-    expose,
-  } = options;
+  // Every `SharedServerOptions` field but `logger` is forwarded as given — by
+  // spread, so a shared option added later cannot be silently dropped here.
+  const { defaults, env, name = "host", logger = consoleLogger, ...shared } = options;
   return createServerForRuntime({
     runtime: rejectingRuntime(HOST_ONLY, logger),
     name,
@@ -122,11 +114,7 @@ export function createHostServer(options: HostServerOptions = {}): AgentServer {
     // real default, not a degraded one.
     ...omitUndefined({
       hostBaseAgent: defaults && ({ name, ...defaults } as AgentDef),
-      upgrade,
-      request,
-      auth,
-      gate,
-      expose,
+      ...shared,
     }),
   });
 }

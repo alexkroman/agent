@@ -22,7 +22,7 @@ of it — and want the import.
 - [Browser client](#browser-client) — 216 names
 - [Testing and evals](#testing-and-evals) — 285 names
 - [Hosting and tooling](#hosting-and-tooling) — 262 names
-- [Framework internals](#framework-internals) — 544 names
+- [Framework internals](#framework-internals) — 545 names
 
 ## Agent authoring
 
@@ -1697,6 +1697,7 @@ trace or a type error can be traced back to something.
 | `WORKFLOW_QUEUE_PATH` | const · `@internal` | `@alexkroman1/aai-runtime/internal` |  |  |
 | `WS_NORMAL_CLOSURE` | const · `@internal` | `@alexkroman1/aai/host-internal` |  |  |
 | `WS_OPEN` | const · `@internal` | `@alexkroman1/aai/internal` |  |  |
+| `WebhookVerdict` | type · `@internal` | `@alexkroman1/aai-runtime/internal` |  |  |
 | `WorkflowKeyStore` | type | `@alexkroman1/aai-runtime/internal` |  | The index, as the client uses it. |
 | `agentInstructionsSection` | function · `@internal` | `@alexkroman1/aai/host-internal` |  |  |
 | `agentRequiredEnv` | function · `@internal` | `@alexkroman1/aai/internal` |  |  |

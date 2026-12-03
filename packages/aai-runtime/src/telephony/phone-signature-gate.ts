@@ -46,6 +46,7 @@
  */
 
 import type http from "node:http";
+import { forwardedProto } from "../_forwarded-proto.ts";
 import type { Logger } from "../logger.ts";
 import {
   TELNYX_PUBLIC_KEY_SECRET,
@@ -70,8 +71,6 @@ type SignedRequest = Pick<http.IncomingMessage, "url" | "headers">;
 
 /** @internal */
 export type PhoneSignatureGate = {
-  /** Whether `log` mode is on — a failed check is logged and admitted. */
-  readonly logOnly: boolean;
   /** Check a webhook; true admits it. `rawBody` is `""` for a GET. */
   admitWebhook(req: SignedRequest, carrier: string, rawBody: string): boolean;
   /** Check a media-stream upgrade; true admits it. */
@@ -95,7 +94,7 @@ function signedUrlCandidates(
   if (base) out.push(`${socket ? base.replace(/^http/i, "ws") : base}${path}`);
   const host = header(req, "host");
   if (host) {
-    const proto = header(req, "x-forwarded-proto")?.split(",")[0]?.trim().toLowerCase();
+    const proto = forwardedProto(req);
     const secure = proto === "https" || proto === "wss";
     const scheme = (socket ? "ws" : "http") + (secure ? "s" : "");
     out.push(`${scheme}://${host}${path}`);
@@ -135,9 +134,15 @@ export function createPhoneSignatureGate(opts: {
   logger: Logger;
 }): PhoneSignatureGate | undefined {
   const env = opts.env ?? {};
-  const authToken = env[TWILIO_AUTH_TOKEN_SECRET]?.trim() ? env[TWILIO_AUTH_TOKEN_SECRET] : "";
-  const publicKey = env[TELNYX_PUBLIC_KEY_SECRET]?.trim() ? env[TELNYX_PUBLIC_KEY_SECRET] : "";
-  if (!(authToken || publicKey)) return undefined;
+  // Only the non-blank secrets, so a blank one cannot satisfy the platform
+  // helper's "configured" test and a check is never run against an empty key.
+  const secrets: Record<string, string> = {};
+  for (const name of [TWILIO_AUTH_TOKEN_SECRET, TELNYX_PUBLIC_KEY_SECRET]) {
+    const value = env[name];
+    if (value?.trim()) secrets[name] = value;
+  }
+  const authToken = secrets[TWILIO_AUTH_TOKEN_SECRET];
+  if (Object.keys(secrets).length === 0) return undefined;
   const mode = env[PHONE_SIGNATURE_MODE_ENV]?.trim().toLowerCase();
   if (mode !== undefined && mode !== "" && mode !== "log" && mode !== "enforce") {
     opts.logger.warn(
@@ -145,11 +150,6 @@ export function createPhoneSignatureGate(opts: {
     );
   }
   const logOnly = mode === "log";
-  // Only the secrets, so a blank one cannot satisfy the platform helper's
-  // "configured" test and a check is never run against an empty key.
-  const secrets: Record<string, string> = {};
-  if (authToken) secrets[TWILIO_AUTH_TOKEN_SECRET] = authToken;
-  if (publicKey) secrets[TELNYX_PUBLIC_KEY_SECRET] = publicKey;
   const { logger, publicUrl } = opts;
 
   function decide(verdict: WebhookVerdict, what: string, carrier: string): boolean {
@@ -167,10 +167,13 @@ export function createPhoneSignatureGate(opts: {
   }
 
   return {
-    logOnly,
     admitWebhook(req, carrier, rawBody) {
       const headers = headersOf(req);
-      const verdict = firstOk(signedUrlCandidates(req, publicUrl, false), (url) =>
+      const candidates = signedUrlCandidates(req, publicUrl, false);
+      // Only Twilio signs the URL; any other carrier's check is the same for
+      // every candidate, so it runs once.
+      const urls = carrier === "twilio" ? candidates : candidates.slice(0, 1);
+      const verdict = firstOk(urls, (url) =>
         verifyPhoneWebhook({ carrier, env: secrets, url, rawBody, headers }),
       );
       return decide(verdict, "/phone webhook", carrier);
@@ -185,22 +188,4 @@ export function createPhoneSignatureGate(opts: {
       return decide(verdict, "/phone upgrade", carrier);
     },
   };
-}
-
-/**
- * Read a webhook body up to {@link MAX_PHONE_WEBHOOK_BODY_BYTES}, or `null`
- * past it.
- *
- * @internal
- */
-export async function readPhoneWebhookBody(req: AsyncIterable<unknown>): Promise<string | null> {
-  const chunks: Buffer[] = [];
-  let size = 0;
-  for await (const chunk of req) {
-    const buf = Buffer.isBuffer(chunk) ? chunk : Buffer.from(String(chunk));
-    size += buf.length;
-    if (size > MAX_PHONE_WEBHOOK_BODY_BYTES) return null;
-    chunks.push(buf);
-  }
-  return Buffer.concat(chunks).toString("utf-8");
 }

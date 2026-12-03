@@ -1959,6 +1959,7 @@
     "WORKFLOW_CALLBACK_ROUTES",
     "WORKFLOW_DATA_DIR_ENV",
     "WORKFLOW_QUEUE_PATH",
+    "WebhookVerdict",
     "WorkflowKeyStore",
     "agentServerEnv",
     "applyWorkflowJournalDdl",

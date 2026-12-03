@@ -20498,7 +20498,7 @@ type VerifySessionTokenOptions = {
 };
 
 // @internal
-type WebhookVerdict =
+export type WebhookVerdict =
 /** Signed and valid, or unverifiable because the agent set no secret. */
     {
     ok: true;

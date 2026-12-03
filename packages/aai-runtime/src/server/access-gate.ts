@@ -44,10 +44,12 @@
  */
 
 import type http from "node:http";
+import { STATUS_CODES } from "node:http";
 import type { Duplex } from "node:stream";
 import { requestPath } from "@alexkroman1/aai/internal";
 import { errorMessage } from "@alexkroman1/aai/utils";
 import type { Logger } from "../logger.ts";
+import { safeReturnPath } from "./cookie-sign-in.ts";
 import { routeMatches, SERVER_ROUTES, WORKFLOW_CALLBACK_ROUTES } from "./routes.ts";
 
 /**
@@ -174,18 +176,23 @@ export type ServerRouteFamily =
  */
 export type ServerExposure = "all" | readonly ServerRouteFamily[];
 
+/** Exactly the members of {@link ServerRouteFamily} — the `Record` makes the compiler check both ways. */
+const FAMILY_KEYS: Record<ServerRouteFamily, true> = {
+  page: true,
+  session: true,
+  inbox: true,
+  api: true,
+  phone: true,
+  workflows: true,
+  sessionEvents: true,
+  webhook: true,
+  upgrades: true,
+};
+
 /** Every family, in the order {@link ServerRouteFamily} documents them. @internal */
-export const SERVER_ROUTE_FAMILIES: readonly ServerRouteFamily[] = [
-  "page",
-  "session",
-  "inbox",
-  "api",
-  "phone",
-  "workflows",
-  "sessionEvents",
-  "webhook",
-  "upgrades",
-];
+export const SERVER_ROUTE_FAMILIES: readonly ServerRouteFamily[] = Object.keys(
+  FAMILY_KEYS,
+) as ServerRouteFamily[];
 
 /**
  * The families a GATED server exposes when `expose` is not given: every one
@@ -313,7 +320,7 @@ function compilePublic(entries: readonly string[]): PublicMatcher[] {
 }
 
 function checkRedirect(location: string): string {
-  const local = location.startsWith("/") && !location.startsWith("//") && !location.includes("\\");
+  const local = safeReturnPath(location) !== undefined;
   let absolute = false;
   try {
     const parsed = new URL(location);
@@ -363,17 +370,10 @@ function answer(res: http.ServerResponse, status: number, error: string): void {
   res.end(JSON.stringify({ error }));
 }
 
-const STATUS_TEXT: Record<number, string> = {
-  400: "Bad Request",
-  401: "Unauthorized",
-  404: "Not Found",
-  500: "Internal Server Error",
-};
-
 function refuseUpgrade(socket: Duplex, status: number): void {
   if (socket.destroyed) return;
   socket.end(
-    `HTTP/1.1 ${status} ${STATUS_TEXT[status] ?? "Error"}\r\n` +
+    `HTTP/1.1 ${status} ${STATUS_CODES[status] ?? "Error"}\r\n` +
       "Connection: close\r\nContent-Length: 0\r\n\r\n",
   );
 }
@@ -436,12 +436,13 @@ export function createAccessGate(options: AccessGateOptions): AccessGate | undef
   /**
    * Hand `req` on with the gate's say over `?client=`. The query is rewritten
    * only when the gate must change it — a client to remove or to set —
-   * otherwise the caller's own query passes through unchanged ({@link rawTargetOf}).
+   * otherwise the caller's own query passes through unchanged as `target`
+   * ({@link rawTargetOf}).
    */
   function forward(
     req: http.IncomingMessage,
     url: URL,
-    raw: string,
+    target: string,
     client: string | undefined,
   ): void {
     if (gate && (client !== undefined || url.searchParams.has(CLIENT_PARAM))) {
@@ -450,7 +451,7 @@ export function createAccessGate(options: AccessGateOptions): AccessGate | undef
       req.url = targetOf(url);
       return;
     }
-    req.url = rawTargetOf(url, raw);
+    req.url = target;
   }
 
   /**
@@ -461,18 +462,18 @@ export function createAccessGate(options: AccessGateOptions): AccessGate | undef
   async function admit(
     req: http.IncomingMessage,
     url: URL,
-    raw: string,
+    target: string,
     transport: "http" | "ws",
   ): Promise<"forward" | 401 | 404> {
     const family = routeFamily(url.pathname, transport);
     if (!exposed(family)) return 404;
     if (!gate || publicPath(url.pathname, family)) {
-      forward(req, url, raw, undefined);
+      forward(req, url, target, undefined);
       return "forward";
     }
     const client = await identify(gate, req);
     if (client === undefined) return 401;
-    forward(req, url, raw, client);
+    forward(req, url, target, client);
     return "forward";
   }
 
@@ -487,13 +488,14 @@ export function createAccessGate(options: AccessGateOptions): AccessGate | undef
       answer(res, 400, "Bad request");
       return;
     }
-    req.url = rawTargetOf(url, raw);
+    const target = rawTargetOf(url, raw);
+    req.url = target;
     // App routes first, so a sign-in page answers whatever `expose` says —
     // and on a COPY, so nothing the handler does to it can steer the gate.
     if (gate?.handle && (await gate.handle(req, res, new URL(url.href)))) return;
     // Re-asserted: `handle` was handed the request and may have touched it.
-    req.url = rawTargetOf(url, raw);
-    const verdict = await admit(req, url, raw, "http");
+    req.url = target;
+    const verdict = await admit(req, url, target, "http");
     if (verdict === "forward") {
       next();
     } else if (verdict === 404) {
@@ -517,8 +519,9 @@ export function createAccessGate(options: AccessGateOptions): AccessGate | undef
       refuseUpgrade(socket, 400);
       return;
     }
-    req.url = rawTargetOf(url, raw);
-    const verdict = await admit(req, url, raw, "ws");
+    const target = rawTargetOf(url, raw);
+    req.url = target;
+    const verdict = await admit(req, url, target, "ws");
     if (verdict !== "forward") {
       refuseUpgrade(socket, verdict);
       return;

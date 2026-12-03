@@ -35,6 +35,8 @@ import { createHash, createHmac, randomBytes } from "node:crypto";
 import type http from "node:http";
 import { constantTimeEquals, isBlankSecret } from "@alexkroman1/aai/host-internal";
 import { isRecord, omitUndefined } from "@alexkroman1/aai/utils";
+import escapeHtml from "escape-html";
+import { forwardedProto } from "../_forwarded-proto.ts";
 import { createSessionToken, verifySessionToken } from "./session-ticket.ts";
 
 /** Shortest `secret` accepted — 32 characters, e.g. `openssl rand -hex 32`. */
@@ -297,8 +299,6 @@ function serializeCookie(name: string, value: string, attrs: CookieAttrs): strin
   ].join("; ");
 }
 
-const escapeHtml = (s: string) => s.replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
-
 function defaultLoginPage(error: string | undefined, page: LoginPageContext): string {
   const dev =
     page.devLoginUrl === undefined
@@ -431,12 +431,7 @@ export function cookieSignIn(options: CookieSignInOptions): CookieSignIn {
   function isSecure(req: http.IncomingMessage): boolean {
     if (publicUrl !== undefined) return publicUrl.startsWith("https:");
     if ((req.socket as { encrypted?: boolean } | undefined)?.encrypted === true) return true;
-    if (!options.trustProxy) return false;
-    const proto = String(req.headers["x-forwarded-proto"] ?? "")
-      .split(",")[0]
-      ?.trim()
-      .toLowerCase();
-    return proto === "https";
+    return options.trustProxy === true && forwardedProto(req) === "https";
   }
 
   function origin(req: http.IncomingMessage): string {
@@ -586,8 +581,7 @@ export function cookieSignIn(options: CookieSignInOptions): CookieSignIn {
     });
   }
 
-  function serveDev(req: http.IncomingMessage, res: http.ServerResponse): boolean {
-    if (devUser === undefined) return false;
+  function serveDev(req: http.IncomingMessage, res: http.ServerResponse, user: string): true {
     const peer = req.socket?.remoteAddress;
     const proxied =
       req.headers["x-forwarded-for"] !== undefined || req.headers.forwarded !== undefined;
@@ -596,7 +590,7 @@ export function cookieSignIn(options: CookieSignInOptions): CookieSignIn {
     }
     return send(res, 303, {
       location: home,
-      "set-cookie": [sessionCookie(devUser, isSecure(req))],
+      "set-cookie": [sessionCookie(user, isSecure(req))],
     });
   }
 
@@ -639,7 +633,8 @@ export function cookieSignIn(options: CookieSignInOptions): CookieSignIn {
   ]);
   // Not a route at all unless configured: `/auth/dev` falls through to the app.
   if (devUser !== undefined) {
-    routes.set(paths.dev, { methods: ["POST"], serve: (req, res) => serveDev(req, res) });
+    const user = devUser;
+    routes.set(paths.dev, { methods: ["POST"], serve: (req, res) => serveDev(req, res, user) });
   }
 
   const kit = {
