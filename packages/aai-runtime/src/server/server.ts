@@ -8,6 +8,7 @@ import type { AgentServer, RuntimeServerOptions } from "./types.ts";
  */
 
 import http from "node:http";
+import type { Duplex } from "node:stream";
 import { AGENT_CSP, MAX_WS_PAYLOAD_BYTES } from "@alexkroman1/aai/host-internal";
 import { parseWsUpgradeParams, requestPath, requestQuery } from "@alexkroman1/aai/internal";
 import { buildClientConfig } from "@alexkroman1/aai/protocol";
@@ -28,6 +29,7 @@ import { createWorkflowApi, WORKFLOW_API_TOKEN_ENV } from "../workflow/api.ts";
 import { serveFetch } from "../workflow/http-adapter.ts";
 import { installWorkflowSupport } from "../workflow/install.ts";
 import { createWebhookHandler, MAX_WEBHOOK_BODY_BYTES, webhookToken } from "../workflow/webhook.ts";
+import { createAccessGate } from "./access-gate.ts";
 import { createAgentRoutesApi } from "./agent-routes-http.ts";
 import { agentGateToken } from "./env.ts";
 import { isHostAllowed, startHostSession } from "./host-mode.ts";
@@ -37,6 +39,12 @@ import { declineSocket } from "./session-decline.ts";
 import { createSessionEventsApi, SESSION_EVENTS_TOKEN_ENV } from "./session-events-api.ts";
 import { serveStatic } from "./static.ts";
 
+export type {
+  ServerExposure,
+  ServerGate,
+  ServerGateIdentity,
+  ServerRouteFamily,
+} from "./access-gate.ts";
 export type {
   AgentServer,
   RuntimeServerOptions,
@@ -268,7 +276,19 @@ export function createServerForRuntimeWithSeams(
     sendJson(res, 404, { error: "Not found" });
   }
 
+  // `gate`/`expose`, compiled once — `undefined` when neither is set, and then
+  // the server is byte-for-byte what it was without them. Throws on a malformed
+  // configuration, so a bad gate fails here rather than on a request. Runs
+  // BEFORE everything below, `/health` and both embedder hooks included: it is
+  // the outermost boundary, and what it hands on is one canonical URL.
+  const accessGate = createAccessGate({ gate: options.gate, expose: options.expose, logger });
+
   const httpServer = http.createServer((req, res) => {
+    if (accessGate) accessGate.request(req, res, () => dispatchRequest(req, res));
+    else dispatchRequest(req, res);
+  });
+
+  function dispatchRequest(req: http.IncomingMessage, res: http.ServerResponse): void {
     // Adopt an inbound `traceparent` before anything else runs, so a model call
     // this request causes lands in the CALLER's trace rather than rooting its
     // own. One undefined check when tracing is off, which is every front door
@@ -329,7 +349,7 @@ export function createServerForRuntimeWithSeams(
       // take down the process; answer 500 when possible, else drop the socket.
       answerHandlerFailure(res, logger, "Request handler failed", errorMessage(err));
     });
-  });
+  }
 
   // Public-surface hardening (see the constants above): bound the headers phase
   // so a slowloris client is reaped, and state the idle keep-alive policy.
@@ -354,7 +374,11 @@ export function createServerForRuntimeWithSeams(
     socket.on("error", () => {
       /* surfaced via close; presence prevents an uncaught throw */
     });
+    if (accessGate) accessGate.upgrade(req, socket, () => dispatchUpgrade(req, socket, head));
+    else dispatchUpgrade(req, socket, head);
+  });
 
+  function dispatchUpgrade(req: http.IncomingMessage, socket: Duplex, head: Buffer): void {
     if (options.upgrade?.(req, socket, head)) return;
 
     const url = requestPath(req.url);
@@ -459,7 +483,7 @@ export function createServerForRuntimeWithSeams(
         logger.error(`WS upgrade ${url} failed resolving its resume`, { error: errorMessage(err) });
         socket.destroy();
       });
-  });
+  }
 
   // Post-listen server errors have no promise to reject into (listen()'s
   // one-shot reject is removed once bound) — log instead of crashing on an

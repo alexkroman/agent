@@ -13,6 +13,7 @@ import type { AgentDef, ToolUi } from "@alexkroman1/aai";
 import type { Logger } from "../logger.ts";
 import type { AgentRuntime } from "../runtime/index.ts";
 import type { CarrierName } from "../telephony/carriers.ts";
+import type { ServerExposure, ServerGate } from "./access-gate.ts";
 import type { SessionAuth } from "./session-auth.ts";
 
 /**
@@ -99,6 +100,25 @@ export type SharedServerOptions = {
    * ticket check on without it.
    */
   auth?: SessionAuth | undefined;
+  /**
+   * Per-user tenancy: identify every request and WebSocket upgrade, force its
+   * `?client=` to the identity (whatever the caller wrote), let `public` paths
+   * through with `?client=` stripped, hand sign-in routes to `handle`, and
+   * answer anonymous ones per `anonymous`. Refuses a non-canonical URL (an
+   * encoded separator or dot, a dot segment, an empty segment) with 400 before
+   * anything else reads it. Off unless set. See `ServerGate`.
+   *
+   * Behind a gate, `expose` defaults to every family but `workflows` and
+   * `sessionEvents`: both read records by id with no notion of a client.
+   */
+  gate?: ServerGate | undefined;
+  /**
+   * Which route families this server answers — `"all"` (the default without a
+   * `gate`) or a list such as `["phone"]` for a phone-only deployable.
+   * Anything outside it answers 404 (an upgrade, a bare 404) before any
+   * handler sees it. `/health` is always exposed. See `ServerRouteFamily`.
+   */
+  expose?: ServerExposure | undefined;
 };
 
 /**
@@ -207,6 +227,25 @@ export type RuntimeServerOptions = {
    * type behind it is the `auth` capability's.
    */
   auth?: SessionAuth | undefined;
+  /**
+   * Per-user tenancy: identify every request and WebSocket upgrade, force its
+   * `?client=` to the identity (whatever the caller wrote), let `public` paths
+   * through with `?client=` stripped, hand sign-in routes to `handle`, and
+   * answer anonymous ones per `anonymous`. Refuses a non-canonical URL (an
+   * encoded separator or dot, a dot segment, an empty segment) with 400 before
+   * anything else reads it. Off unless set. See `ServerGate`.
+   *
+   * Behind a gate, `expose` defaults to every family but `workflows` and
+   * `sessionEvents`: both read records by id with no notion of a client.
+   */
+  gate?: ServerGate | undefined;
+  /**
+   * Which route families this server answers — `"all"` (the default without a
+   * `gate`) or a list such as `["phone"]` for a phone-only deployable.
+   * Anything outside it answers 404 (an upgrade, a bare 404) before any
+   * handler sees it. `/health` is always exposed. See `ServerRouteFamily`.
+   */
+  expose?: ServerExposure | undefined;
 };
 
 /**

@@ -135,6 +135,64 @@ describe("createProjectServer", () => {
   });
 });
 
+/** Hand one request to `server.node` as a host would, and report the status. */
+async function statusOf(
+  server: { node: import("node:http").Server },
+  url: string,
+  headers: Record<string, string> = {},
+): Promise<number> {
+  let status = 0;
+  await new Promise<void>((resolve) => {
+    const res = {
+      headersSent: false,
+      setHeader: () => undefined,
+      writeHead(code: number) {
+        status = code;
+        res.headersSent = true;
+        return res;
+      },
+      end() {
+        resolve();
+        return res;
+      },
+      destroy: () => resolve(),
+    };
+    server.node.emit("request", { url, method: "GET", headers }, res);
+  });
+  return status;
+}
+
+describe("createProjectServer access options", () => {
+  test("a gate reaches the server: anonymous is refused, a signed-in caller is not", async ({
+    tmpDir: dir,
+  }) => {
+    await builtProject(dir, true);
+    vi.stubEnv("ASSEMBLYAI_API_KEY", "unit-test-key");
+    const server = await createProjectServer({
+      cwd: dir,
+      gate: { identify: (req) => (req.headers.cookie === "sid=1" ? { client: "u1" } : undefined) },
+    });
+    onTestFinished(async () => {
+      await server.close();
+    });
+    expect(await statusOf(server, "/client-config")).toBe(401);
+    expect(await statusOf(server, "/client-config", { cookie: "sid=1" })).toBe(200);
+    expect(await statusOf(server, "/api%2fx", { cookie: "sid=1" })).toBe(400);
+    expect(await statusOf(server, "/health")).toBe(200);
+  });
+
+  test("expose narrows what the project serves", async ({ tmpDir: dir }) => {
+    await builtProject(dir, true);
+    vi.stubEnv("ASSEMBLYAI_API_KEY", "unit-test-key");
+    const server = await createProjectServer({ cwd: dir, expose: ["phone"] });
+    onTestFinished(async () => {
+      await server.close();
+    });
+    expect(await statusOf(server, "/client-config")).toBe(404);
+    expect(await statusOf(server, "/health")).toBe(200);
+  });
+});
+
 describe("executeStart", () => {
   test("with --workers, a project with no build fails before a worker is forked", async ({
     tmpDir: dir,

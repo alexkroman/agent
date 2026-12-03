@@ -231,3 +231,14 @@ scaffold declares `prestart` (`scaffold/package.json` is the single definition).
 - `e2e.test.ts` boots `npm start` on an installed `pizza-ordering-agent` (chosen
   for its `tools/`), probes `/health`, `/client-config`, `/`, and reads the six
   tool names out of the booted artifact.
+
+## A gated deployment is a `server.mjs` calling `executeStart`
+
+`ProjectServerOptions.gate` and `.expose` are forwarded untouched to
+`createAgentServer` (the logic and its invariants are the runtime's — "The
+access gate" in `packages/aai-runtime/src/server/CLAUDE.md`), on both
+`createProjectServer` and `executeStart`'s `build`. They are PROGRAMMATIC only:
+`aai start` on the command line takes no gate, because a gate is code (a cookie
+check) and loading a project module for it would be a second, unbundled entry.
+`--workers` still works, since `cluster.fork` re-runs the script that called
+`executeStart`. `start.test.ts` drives both options through `node.emit`.

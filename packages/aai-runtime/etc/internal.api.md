@@ -633,6 +633,8 @@ type RuntimeServerOptions = {
     page?: "voice" | "static";
     telephony?: boolean | readonly CarrierName[];
     auth?: SessionAuth | undefined;
+    gate?: ServerGate | undefined;
+    expose?: ServerExposure | undefined;
 };
 
 export { safeFetch }
@@ -698,6 +700,24 @@ export const SERVER_ROUTES: {
     };
 };
 
+// @public @input
+type ServerExposure = "all" | readonly ServerRouteFamily[];
+
+// @public @input
+type ServerGate = {
+    identify(req: http.IncomingMessage): ServerGateIdentity | undefined | Promise<ServerGateIdentity | undefined>;
+    public?: readonly string[] | undefined;
+    handle?(req: http.IncomingMessage, res: http.ServerResponse, url: URL): boolean | Promise<boolean>;
+    anonymous?: {
+        redirect: string;
+    } | 401 | undefined;
+};
+
+// @public @input
+type ServerGateIdentity = {
+    client: string;
+};
+
 // @public
 type ServerRequestHook = (req: http.IncomingMessage, res: http.ServerResponse, url: string, method: string) => boolean;
 
@@ -712,6 +732,9 @@ export type ServerRoute = {
     readonly path: string;
     readonly match: ServerRouteMatch;
 };
+
+// @public @input
+type ServerRouteFamily = "page" | "session" | "inbox" | "api" | "phone" | "workflows" | "sessionEvents" | "webhook" | "upgrades";
 
 // @internal
 export type ServerRouteMatch = "exact" | "prefix";

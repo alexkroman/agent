@@ -97,7 +97,17 @@ const HOST_ONLY = "This server serves host-mode sessions only — connect with ?
  * @public
  */
 export function createHostServer(options: HostServerOptions = {}): AgentServer {
-  const { defaults, env, name = "host", logger = consoleLogger, upgrade, request, auth } = options;
+  const {
+    defaults,
+    env,
+    name = "host",
+    logger = consoleLogger,
+    upgrade,
+    request,
+    auth,
+    gate,
+    expose,
+  } = options;
   return createServerForRuntime({
     runtime: rejectingRuntime(HOST_ONLY, logger),
     name,
@@ -115,6 +125,8 @@ export function createHostServer(options: HostServerOptions = {}): AgentServer {
       upgrade,
       request,
       auth,
+      gate,
+      expose,
     }),
   });
 }
