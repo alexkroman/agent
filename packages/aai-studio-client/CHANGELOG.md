@@ -1,5 +1,14 @@
 # aai-studio-client
 
+## 0.7.32
+
+### Patch Changes
+
+- Updated dependencies [634ab80]
+- Updated dependencies [634ab80]
+  - @alexkroman1/aai@0.26.1
+  - @alexkroman1/aai-ui@0.26.1
+
 ## 0.7.31
 
 ### Patch Changes

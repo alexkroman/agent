@@ -1,5 +1,17 @@
 # @alexkroman1/aai
 
+## 0.26.1
+
+### Patch Changes
+
+- 634ab80: Speak the dead-air filler ("I'm checking on this.") later and less often: the
+  default `deadAirCoverMs` rises from 2400 to 3200 ms, the window a tool call arms
+  rises from 1200 to 2000 ms, and the opening filler now targets 6.0 s after the
+  caller's last word instead of 4.6 s.
+- 634ab80: Lower the default `minTurnSilenceMs` (`turnTaking.minSilenceMs`, AssemblyAI
+  `min_turn_silence`) from 250 to 50 ms, so a finished utterance commits ~200 ms
+  sooner. Agents that turn continuation off should still set 1600.
+
 ## 0.26.0
 
 ### Minor Changes
