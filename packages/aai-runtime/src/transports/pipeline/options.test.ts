@@ -103,8 +103,10 @@ describe("pipeline defaults", () => {
     // under 1000 only while continuation is on. It guards drift rather than
     // correctness — it cannot say a value is right.
     expect(DEFAULT_MIN_TURN_SILENCE_MS >= 1000 || DEFAULT_CONTINUATION_WINDOW_MS > 0).toBe(true);
-    // Measured down to 250, not below it.
-    expect(DEFAULT_MIN_TURN_SILENCE_MS).toBeGreaterThanOrEqual(250);
+    // Measured down to 250; 50 is an UNMEASURED product decision (see
+    // DEFAULT_MIN_TURN_SILENCE_MS for its revert condition). Do not go lower
+    // without a run behind it.
+    expect(DEFAULT_MIN_TURN_SILENCE_MS).toBeGreaterThanOrEqual(50);
   });
 
   test("the barge-in duration gate is on, and short enough to stay responsive", () => {

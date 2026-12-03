@@ -752,8 +752,8 @@ agent({ name: "My Agent", turnTaking: { minSilenceMs: 1600, maxSilenceMs: 3500 }
 
 The default pipeline lowers the pair onto its STT stage; beside an explicit
 `stt` the shorthand is refused — set
-`assemblyAIStt({ minTurnSilenceMs, maxTurnSilenceMs })` instead. Defaults 250 /
-1500 ms (250 needs continuation; 1600 without). **`maxSilenceMs` is the
+`assemblyAIStt({ minTurnSilenceMs, maxTurnSilenceMs })` instead. Defaults 50 /
+1500 ms (50 needs continuation; 1600 without). **`maxSilenceMs` is the
 pause-tolerance knob** (raise it for hesitant or dictating callers; only turns
 that never read as complete pay it); `minSilenceMs` taxes every finished turn —
 the doc comments on `DEFAULT_MIN_TURN_SILENCE_MS`/`DEFAULT_MAX_TURN_SILENCE_MS`
@@ -1041,7 +1041,7 @@ export default agent({
   // ── pipeline only: three groups (`PipelineTuning`), refused on s2s / text ──
   turnTaking?: {
     minSilenceMs?: number;                   // pause (ms) that ENDS a turn once the text reads
-                                             // complete (default 250) — lowered onto the default
+                                             // complete (default 50) — lowered onto the default
     maxSilenceMs?: number;                   // assemblyAIStt(); pause that ends it REGARDLESS of
                                              // content (default 1500). Invalid beside an explicit `stt`.
     detection?: "auto" | "manual";           // "manual" is push-to-talk: the CLIENT ends each turn

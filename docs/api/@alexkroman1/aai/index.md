@@ -15182,7 +15182,7 @@ refused beside one.
 
 ###### Default Value
 
-`250` (`DEFAULT_MIN_TURN_SILENCE_MS`)
+`50` (`DEFAULT_MIN_TURN_SILENCE_MS`)
 
 ##### preemptiveGeneration?
 

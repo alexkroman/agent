@@ -199,10 +199,9 @@ describe("assemblyAIStt STT adapter — endpointing (min/max_turn_silence)", () 
     const session = await openSession({ model: "universal-3-5-pro" });
     const fake = fakeOf(session);
     expect(fake.params.minTurnSilence).toBe(DEFAULT_MIN_TURN_SILENCE_MS);
-    // 250 only beside continuation, which re-joins a mid-entity split, and
-    // measured on Full-Duplex-Bench v1.5 rather than tau2 — see
-    // DEFAULT_MIN_TURN_SILENCE_MS.
-    expect(fake.params.minTurnSilence).toBe(250);
+    // 50 only beside continuation, which re-joins a mid-entity split; cut from
+    // the measured 250 without a run — see DEFAULT_MIN_TURN_SILENCE_MS.
+    expect(fake.params.minTurnSilence).toBe(50);
     expect(fake.params.maxTurnSilence).toBe(DEFAULT_MAX_TURN_SILENCE_MS);
     // 1500 since 2026-10-29: the forced commit a tau2-bench comparison asked
     // for (162 caller re-prompts under the old 3500), with a revert condition
