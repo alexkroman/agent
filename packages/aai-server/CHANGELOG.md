@@ -1,5 +1,15 @@
 # aai-server
 
+## 0.4.4
+
+### Patch Changes
+
+- Updated dependencies [634ab80]
+- Updated dependencies [634ab80]
+  - @alexkroman1/aai@0.26.1
+  - @alexkroman1/aai-runtime@0.26.1
+  - aai-guest@0.6.36
+
 ## 0.4.3
 
 ### Patch Changes
