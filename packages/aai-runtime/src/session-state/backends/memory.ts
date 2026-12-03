@@ -112,6 +112,12 @@ export function createMemoryStateBackend(): SessionStateBackend {
       }
       return Promise.resolve(out);
     },
+    rewriteEvents: (sessionId, rewritten) => {
+      const log = events.get(sessionId);
+      // Only what is already stored: an edit never inserts (see the contract).
+      for (const event of rewritten) if (log?.has(event.index)) log.set(event.index, event.json);
+      return Promise.resolve();
+    },
     countEvents: (sessionId) => {
       // `max + 1`, not `size` — see the backend type's doc. A sparse log (the
       // retention cap, a partly-failed flush) is exactly where the two differ,

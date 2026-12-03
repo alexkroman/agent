@@ -105,6 +105,15 @@ export {
 export { type LocalSttOptions, localStt } from "./sdk/providers/stt/local.ts";
 export { DTMF_KEYS, MAX_DTMF_KEYS, sendDtmf } from "./sdk/session-dtmf.ts";
 export {
+  type ClientTranscriptHit,
+  type EraseFromClientTranscriptOptions,
+  type EraseFromClientTranscriptResult,
+  type SearchClientTranscriptOptions,
+  stepEraseFromClientTranscript,
+  stepSearchClientTranscript,
+  stubClientTranscriptEraser,
+} from "./sdk/step-client-transcript.ts";
+export {
   type StepMcp,
   type StepMcpOptions,
   type StepMcpServer,

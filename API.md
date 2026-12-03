@@ -932,6 +932,11 @@ type ClientTranscript = {
 };
 
 // @public @sealed
+export type ClientTranscriptHit = ClientTranscriptMessage & {
+    sessionId: string;
+};
+
+// @public @sealed
 type ClientTranscriptMessage = {
     role: "user" | "assistant" | (string & {});
     text: string;
@@ -1303,6 +1308,17 @@ type EnvContext = {
 };
 
 // @public @input
+export type EraseFromClientTranscriptOptions = {
+    contains: readonly string[];
+};
+
+// @public @sealed
+export type EraseFromClientTranscriptResult = {
+    events: number;
+    supported: boolean;
+};
+
+// @public @input
 type FindByKeyOptions = {
     since?: number | Date;
     statuses?: readonly WorkflowRunStatus[];
@@ -1573,6 +1589,12 @@ type SayOptions = {
     record?: boolean | undefined;
 };
 
+// @public @input
+export type SearchClientTranscriptOptions = {
+    limit?: number | undefined;
+    since?: number | undefined;
+};
+
 // @public
 export function sendDtmf(ctx: Pick<ToolContext, "sessionId">, keys: string): boolean;
 
@@ -1700,6 +1722,9 @@ type StepClientTranscriptOptions = {
     } | undefined;
 };
 
+// @public
+export function stepEraseFromClientTranscript(clientId: string, options: EraseFromClientTranscriptOptions): Promise<EraseFromClientTranscriptResult>;
+
 // @public @input
 type StepGenerateOptions = {
     system?: string;
@@ -1745,6 +1770,9 @@ type StepSchemaOptions<S extends StandardSchemaV1 = StandardSchemaV1> = StepOpti
     schema: S;
 };
 
+// @public
+export function stepSearchClientTranscript(clientId: string, query: string, options?: SearchClientTranscriptOptions): Promise<ClientTranscriptHit[]>;
+
 // @public @input
 type StreamOptions = {
     namespace?: string;
@@ -1754,6 +1782,17 @@ type StreamOptions = {
 // @public
 type SttProvider = ProviderDescriptor<string, Record<string, unknown>> & {
     readonly __stage?: "stt";
+};
+
+// @public
+export function stubClientTranscriptEraser(answer?: {
+    events?: number;
+}): {
+    readonly calls: readonly {
+        readonly clientId: string;
+        readonly phrases: readonly string[];
+    }[];
+    restore(): void;
 };
 
 // @public
@@ -2823,6 +2862,9 @@ type ClientTranscript = {
     sessions: ClientTranscriptSession[];
 };
 
+// @internal
+export type ClientTranscriptEraser = (clientId: string, phrases: readonly string[]) => Promise<EraseFromClientTranscriptResult>;
+
 // @public @sealed
 type ClientTranscriptMessage = {
     role: "user" | "assistant" | (string & {});
@@ -3033,6 +3075,15 @@ export function eligibleToolMessages<T extends ToolMessageBase>(list: readonly T
 
 // @public (undocumented)
 export const EMPTY_PARAMS: z.ZodObject<{}, z.core.$strip>;
+
+// @internal
+export const ERASED_TEXT = "[forgotten]";
+
+// @public @sealed
+type EraseFromClientTranscriptResult = {
+    events: number;
+    supported: boolean;
+};
 
 // @public
 export type EvalWorkerOptions = {
@@ -3387,6 +3438,9 @@ type Message = {
     toolCallId?: string;
 };
 
+// @internal
+export const MIN_ERASE_PHRASE_CHARS = 3;
+
 // @public @input
 interface ModelTuning {
     maxOutputTokens?: number;
@@ -3561,7 +3615,13 @@ export function publishClientInboxDefaults(defaults: ClientInboxDefaults | undef
 export function publishClientNotifier(notify: ClientNotifier | undefined): void;
 
 // @internal
+export function publishClientTranscriptEraser(eraser: ClientTranscriptEraser | undefined): void;
+
+// @internal
 export function publishClientTranscriptReader(reader: ClientTranscriptReader | undefined): void;
+
+// @internal
+export function publishedClientTranscriptEraser(): ClientTranscriptEraser | undefined;
 
 // @internal
 export function publishedClientTranscriptReader(): ClientTranscriptReader | undefined;
@@ -6872,6 +6932,7 @@ export const BOUNDARY_KEYS: {
         readonly clientEventFeed: "@alexkroman1/aai-runtime.clientEventFeed";
         readonly clientInboxDefaults: "@alexkroman1/aai.clientInboxDefaults";
         readonly clientTranscriptReader: "@alexkroman1/aai.clientTranscriptReader";
+        readonly clientTranscriptEraser: "@alexkroman1/aai.clientTranscriptEraser";
         readonly metricsSinks: "@alexkroman1/aai-runtime.metricsSinks";
         readonly runtimeInstances: "@alexkroman1/aai-runtime.instances";
         readonly sessionCalls: "@alexkroman1/aai.sessionCalls";
@@ -19461,6 +19522,10 @@ export type ClientSessionLog = {
         since?: number | undefined;
         limit: number;
     }): Promise<readonly ClientSessionRecord[]>;
+    rewriteEvents(sessionId: string, events: readonly {
+        index: number;
+        json: string;
+    }[]): Promise<void>;
 };
 
 // @public
@@ -20201,6 +20266,7 @@ export type SessionStateBackend = {
     bindClient?: ClientSessionLog["bindClient"];
     clientSessions?: ClientSessionLog["clientSessions"];
     sessionClient?: ClientSessionLog["sessionClient"];
+    rewriteEvents?: ClientSessionLog["rewriteEvents"];
     settle?(sessionId: string): Promise<void>;
     appendEvents(sessionId: string, events: readonly StoredSessionEvent[]): Promise<void>;
     readEvents(sessionId: string, startIndex: number, limit: number): Promise<readonly StoredSessionEvent[]>;

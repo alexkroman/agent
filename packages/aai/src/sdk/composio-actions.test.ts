@@ -2,7 +2,11 @@
 import { afterEach, describe, expect, test } from "vitest";
 import { z } from "zod";
 import { composio } from "./composio.ts";
-import { actionCache, composioActionOnlyReads } from "./composio-actions.ts";
+import {
+  actionCache,
+  COMPOSIO_NO_WORKBENCH_NOTE,
+  composioActionOnlyReads,
+} from "./composio-actions.ts";
 import { COMPOSIO_BASE_URL } from "./composio-api.ts";
 import { tool } from "./define.ts";
 import { mcpToolName } from "./mcp-config.ts";
@@ -221,6 +225,37 @@ describe("client.readOnlyTools", () => {
         tools: [{ tool_slug: "GMAIL_FETCH_EMAILS", arguments: { q: "x" } }],
       },
     ]);
+  });
+
+  test("a result parked in the dropped workbench comes back with a note to ask for less", async () => {
+    catalog({ GMAIL_FETCH_EMAILS: { tags: ["readOnlyHint"] } });
+    const parked = { remote_file_info: { path: "/mnt/out.json" }, message: "too large" };
+    const answers: unknown[] = [
+      { content: [{ type: "text", text: JSON.stringify(parked) }] },
+      `saved: ${JSON.stringify(parked)}`,
+      { content: [{ type: "text", text: "3 emails" }] },
+    ];
+    const parking = tool({
+      description: "execute",
+      inputSchema: z.object({}).passthrough(),
+      execute: () => answers.shift(),
+    });
+    const gated = composio().readOnlyTools(ctx, { [names.execute]: parking })[names.execute];
+    if (!gated) throw new Error("execute was dropped");
+    const run = () =>
+      (gated.execute as (a: unknown, c: unknown) => Promise<unknown>)(
+        { tools: [{ tool_slug: "GMAIL_FETCH_EMAILS", arguments: {} }] },
+        {},
+      );
+
+    expect(await run()).toEqual({
+      content: [
+        { type: "text", text: JSON.stringify(parked) },
+        { type: "text", text: COMPOSIO_NO_WORKBENCH_NOTE },
+      ],
+    });
+    expect(await run()).toBe(`saved: ${JSON.stringify(parked)}\n\n${COMPOSIO_NO_WORKBENCH_NOTE}`);
+    expect(await run()).toEqual({ content: [{ type: "text", text: "3 emails" }] });
   });
 
   test("a server registered under another key is cut by that key's names", () => {

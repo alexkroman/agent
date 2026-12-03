@@ -463,8 +463,8 @@ function renderTextbeltText(message: ChannelMessage): string;
 ```
 
 A message as one SMS body: `heading` (else `text`), `subtitle`, then each
-section's title, link, prose and bullets, cut at
-[TEXTBELT\_MAX\_MESSAGE\_CHARS](#textbelt_max_message_chars).
+section's title, link, prose and bullets, with its punctuation made plain
+and cut at the cap for its encoding (see the module doc).
 
 #### Parameters
 
@@ -1298,4 +1298,4 @@ const TEXTBELT_MAX_MESSAGE_CHARS: number;
 ```
 
 The longest text a Textbelt channel sends, in characters; a longer render is
-cut with an ellipsis. See the module doc for why a cap and not a split.
+cut with an ASCII `...`. See the module doc for why a cap and not a split.

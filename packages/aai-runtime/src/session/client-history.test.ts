@@ -1,6 +1,10 @@
 // Copyright 2026 the AAI authors. MIT license.
 
 import type { SessionEventBody } from "@alexkroman1/aai";
+import {
+  stepEraseFromClientTranscript,
+  stepSearchClientTranscript,
+} from "@alexkroman1/aai/experimental";
 import { setSessionClient } from "@alexkroman1/aai/host-internal";
 import { stepClientTranscript } from "@alexkroman1/aai/step";
 import { afterEach, beforeEach, describe, expect, test, vi } from "vitest";
@@ -9,6 +13,7 @@ import { createMemoryStateBackend, type SessionStateBackend } from "../session-s
 import {
   bindClientSession,
   type ClientHistoryDeps,
+  eraseFromClientTranscript,
   loadClientHistory,
   mayResumeSession,
   publishClientTranscripts,
@@ -257,6 +262,106 @@ describe("readClientTranscript", () => {
     expect(sessions.map((s) => [s.sessionId, s.messages.map((m) => m.text)])).toEqual([
       ["s2", ["Any time."]],
     ]);
+  });
+});
+
+describe("eraseFromClientTranscript", () => {
+  beforeEach(async () => {
+    await session("s1", T0, [
+      said("my sister Dana lives on Elm Street"),
+      {
+        type: "tool.called",
+        toolCallId: "c1",
+        toolName: "remember",
+        args: { fact: "dana: Elm Street" },
+      },
+      { type: "tool.completed", toolCallId: "c1", result: '{"saved":"Dana, Elm Street"}' },
+      replied("Got it, Dana is on Elm Street."),
+    ]);
+    await session("s2", T0 + 1000, [said("what's the weather"), replied("Sunny.")]);
+    await deps.backend.bindClient?.("other", "someone-else");
+    deps.stream.append("other", said("Dana is my neighbour"));
+    await deps.stream.flush("other");
+  });
+
+  test("blanks every phrase, case-insensitively, in lines, tool args and results; shapes stay", async () => {
+    const erased = await eraseFromClientTranscript(deps, CLIENT, ["dana", "Elm Street"]);
+    expect(erased).toEqual({ events: 4, supported: true });
+
+    const { sessions } = await readClientTranscript(deps, CLIENT);
+    expect(sessions[0]?.messages.map((m) => m.text)).toEqual([
+      "my sister [forgotten] lives on [forgotten]",
+      "Got it, [forgotten] is on [forgotten].",
+    ]);
+    expect(sessions[0]?.tools).toEqual([
+      {
+        name: "remember",
+        args: { fact: "[forgotten]: [forgotten]" },
+        result: '{"saved":"[forgotten], [forgotten]"}',
+        at: T0 + 3,
+      },
+    ]);
+    expect(sessions[1]?.messages.map((m) => m.text)).toEqual(["what's the weather", "Sunny."]);
+  });
+
+  test("the next session's replayed history no longer holds the phrase", async () => {
+    await eraseFromClientTranscript(deps, CLIENT, ["Elm Street"]);
+    const events = await loadClientHistory(deps, { clientId: CLIENT, excludeSessionId: "new" });
+    expect(JSON.stringify(events)).not.toMatch(/elm street/i);
+    expect(historyFromEvents(events).messages.length).toBeGreaterThan(0);
+  });
+
+  test("never reaches another client's log, and never blanks structure", async () => {
+    await eraseFromClientTranscript(deps, CLIENT, ["Dana", "user", "remember"]);
+    const theirs = await deps.backend.readEvents("other", 0, 10);
+    expect(theirs[0]?.json).toContain("Dana is my neighbour");
+    const { sessions } = await readClientTranscript(deps, CLIENT);
+    expect(sessions[0]?.messages[0]?.role).toBe("user");
+    expect(sessions[0]?.tools[0]?.name).toBe("remember");
+  });
+
+  test("matches a phrase literally, quotes and regex characters included", async () => {
+    await session("s3", T0 + 2000, [said('the code is "a.b*c" (old)')]);
+    await eraseFromClientTranscript(deps, CLIENT, ['"a.b*c" (old)']);
+    const { sessions } = await readClientTranscript(deps, CLIENT);
+    expect(sessions.at(-1)?.messages[0]?.text).toBe("the code is [forgotten]");
+  });
+
+  test("a backend that cannot edit its log answers unsupported", async () => {
+    const { rewriteEvents: _dropped, ...readOnly } = deps.backend;
+    const result = await eraseFromClientTranscript({ ...deps, backend: readOnly }, CLIENT, [
+      "Dana",
+    ]);
+    expect(result).toEqual({ events: 0, supported: false });
+  });
+
+  test("the step wrappers: erase through the published eraser, search the lines", async () => {
+    const unpublish = publishClientTranscripts(deps);
+    try {
+      const hits = await stepSearchClientTranscript(CLIENT, "elm DANA");
+      expect(hits.map((h) => [h.sessionId, h.text])).toEqual([
+        ["s1", "Got it, Dana is on Elm Street."],
+        ["s1", "my sister Dana lives on Elm Street"],
+      ]);
+      await expect(stepSearchClientTranscript(CLIENT, "  ")).resolves.toEqual([]);
+
+      await expect(stepEraseFromClientTranscript(CLIENT, { contains: ["Dana"] })).resolves.toEqual({
+        events: 4,
+        supported: true,
+      });
+      await expect(stepSearchClientTranscript(CLIENT, "dana")).resolves.toEqual([]);
+      await expect(stepEraseFromClientTranscript(CLIENT, { contains: ["ab"] })).rejects.toThrow(
+        /at least 3 characters/,
+      );
+      await expect(stepEraseFromClientTranscript(CLIENT, { contains: [] })).rejects.toThrow(
+        /at least one/,
+      );
+    } finally {
+      unpublish();
+    }
+    await expect(stepEraseFromClientTranscript(CLIENT, { contains: ["Dana"] })).rejects.toThrow(
+      /no session log/,
+    );
   });
 });
 

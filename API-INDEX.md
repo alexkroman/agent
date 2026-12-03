@@ -18,11 +18,11 @@ of it — and want the import.
 
 ## Contents
 
-- [Agent authoring](#agent-authoring) — 651 names
+- [Agent authoring](#agent-authoring) — 658 names
 - [Browser client](#browser-client) — 216 names
 - [Testing and evals](#testing-and-evals) — 285 names
 - [Hosting and tooling](#hosting-and-tooling) — 262 names
-- [Framework internals](#framework-internals) — 545 names
+- [Framework internals](#framework-internals) — 550 names
 
 ## Agent authoring
 
@@ -88,6 +88,7 @@ What an `agent.ts`, its tools, its steps and its workflows import.
 | `ClientNotice` | type | `@alexkroman1/aai/step` |  | One thing to tell a client. |
 | `ClientToolDef` | type | `@alexkroman1/aai` |  | What `clientTool` takes: a `ToolDef` without `execute`, because the page is the execute. |
 | `ClientTranscript` | type | `@alexkroman1/aai/step` |  | What `stepClientTranscript` returns. |
+| `ClientTranscriptHit` | type | `@alexkroman1/aai/experimental` |  | One committed line a `stepSearchClientTranscript` matched. |
 | `ClientTranscriptMessage` | type | `@alexkroman1/aai/step` |  | One committed line of a client's conversation. |
 | `ClientTranscriptSession` | type | `@alexkroman1/aai/step` |  | One of a client's sessions, as `stepClientTranscript` reads it. |
 | `ClientTranscriptTool` | type | `@alexkroman1/aai/step` |  | One settled tool call in a client's conversation. |
@@ -164,6 +165,8 @@ What an `agent.ts`, its tools, its steps and its workflows import.
 | `DurableTranscript` | type | `@alexkroman1/aai/step` | `aai:transcribe` | What `transcribeUploadDurably` resolves with: the transcript, plus what the recording was CALLED. |
 | `EmptyWorkflows` | type | `@alexkroman1/aai` |  | What `W` is when a declaration names no `workflows`: the map with NO keys, not the open one. |
 | `EnvContext` | type | `@alexkroman1/aai/step` | `aai:step` | The part of a context a helper needs to reach an outside service: the agent's env, and a signal to stop on. |
+| `EraseFromClientTranscriptOptions` | type | `@alexkroman1/aai/experimental` |  | What `stepEraseFromClientTranscript` takes. |
+| `EraseFromClientTranscriptResult` | type | `@alexkroman1/aai/experimental` |  | What `stepEraseFromClientTranscript` answers. |
 | `ErrorClass` | type | `@alexkroman1/aai/step-errors` |  | An error CLASS, as `orFatal` takes one: anything `new`-able that makes an `Error`, abstract or not. |
 | `EventNameOf` | type | `@alexkroman1/aai` |  | The `type` names of a dialog's event union — what a `sendFrom: "field"` key's value must be; `string` for an erased `E` (`AnyDialog`'s `unknown`), so every … |
 | `EventStreamFrame` | type | `@alexkroman1/aai/workflow-api` |  | One parsed frame. |
@@ -262,6 +265,7 @@ What an `agent.ts`, its tools, its steps and its workflows import.
 | `STEP_SPEAK_SAMPLE_RATE` | const | `@alexkroman1/aai/step` | `aai:step` | Sample rate `stepSpeak` asks for when a caller names none. |
 | `SayOnClientNotice` | type | `@alexkroman1/aai` |  | What `ctx.sayOnClient` says: `stepSayOnClient`'s options (from `@alexkroman1/aai/step`) with the delivery `id` optional — it defaults to the run id — plus the … |
 | `SayOptions` | type | `@alexkroman1/aai` |  | Options for `SessionSpeech.say`. |
+| `SearchClientTranscriptOptions` | type | `@alexkroman1/aai/experimental` |  | What `stepSearchClientTranscript` takes. |
 | `SessionCall` | type | `@alexkroman1/aai` |  | A phone session's call identity, as the carrier's `start` frame reported it. |
 | `SessionContext` | type | `@alexkroman1/aai` |  | What `AgentSessionLifecycle.sessionContext` may answer. |
 | `SessionContextArgs` | interface | `@alexkroman1/aai` |  | What `AgentSessionLifecycle.sessionContext` is called with. |
@@ -323,7 +327,7 @@ What an `agent.ts`, its tools, its steps and its workflows import.
 | `SttProvider` | type | `@alexkroman1/aai/stt` (also `@alexkroman1/aai`) | `aai:stt` | Descriptor for an STT provider. |
 | `TEXTBELT_CHANNEL_HANDLER` | const | `@alexkroman1/aai/channels` | `aai:channels` | Textbelt as a `ChannelHandler`, typed on its own options — registered WITH its options narrowing, so `render` and `advice` are handed a checked value. |
 | `TEXTBELT_CHANNEL_KIND` | const | `@alexkroman1/aai/channels` | `aai:channels` | The `kind` tag on a Textbelt channel descriptor. |
-| `TEXTBELT_MAX_MESSAGE_CHARS` | const | `@alexkroman1/aai/channels` | `aai:channels` | The longest text a Textbelt channel sends, in characters; a longer render is cut with an ellipsis. |
+| `TEXTBELT_MAX_MESSAGE_CHARS` | const | `@alexkroman1/aai/channels` | `aai:channels` | The longest text a Textbelt channel sends, in characters; a longer render is cut with an ASCII `...`. |
 | `TRANSCRIBE_API` | const | `@alexkroman1/aai/step` | `aai:transcribe` | The async API's base. |
 | `TRANSCRIBE_DURABLY_STEPS` | const | `@alexkroman1/aai/step` | `aai:transcribe` | The three journal names `transcribeUploadDurably` writes under. |
 | `TRANSCRIBE_MODELS` | const | `@alexkroman1/aai/step` | `aai:transcribe` | The models a job asks for when a caller names none. |
@@ -532,7 +536,7 @@ What an `agent.ts`, its tools, its steps and its workflows import.
 | `renderChannelPayload` | function | `@alexkroman1/aai/channels` | `aai:channels` | The request a channel would send for this message — PURE, so the branch a channel takes over its own options is testable without a network. |
 | `renderSlackChannelPayload` | function | `@alexkroman1/aai/channels` | `aai:channels` | Block Kit, or flat variables — see the module doc. |
 | `renderSlackPlainText` | function | `@alexkroman1/aai/channels` | `aai:channels` | The trigger body: one string, because that is all a variable can hold. |
-| `renderTextbeltText` | function | `@alexkroman1/aai/channels` | `aai:channels` | A message as one SMS body: `heading` (else `text`), `subtitle`, then each section's title, link, prose and bullets, cut at `TEXTBELT_MAX_MESSAGE_CHARS`. |
+| `renderTextbeltText` | function | `@alexkroman1/aai/channels` | `aai:channels` | A message as one SMS body: `heading` (else `text`), `subtitle`, then each section's title, link, prose and bullets, with its punctuation made plain and cut at … |
 | `requireEnv` | function | `@alexkroman1/aai` |  | Read a variable off `ToolContext.env`, failing by NAME when it is not set. |
 | `requireSessionClient` | function | `@alexkroman1/aai` | `aai:inbox` | This session's client id (`sessionClientId`), or a `ToolFailure` saying why the tool cannot run without one — the guard every tool that keys work by device … |
 | `requireStepEnv` | function | `@alexkroman1/aai/step` | `aai:step` | `stepEnv`, failing by name when the key is not set. |
@@ -578,6 +582,7 @@ What an `agent.ts`, its tools, its steps and its workflows import.
 | `stepEmit` | function | `@alexkroman1/aai/step` | `aai:step` | Write one structured chunk into a NAMED stream of this run. |
 | `stepEnv` | function | `@alexkroman1/aai/step` | `aai:step` | Read one key of the agent's env from inside a step. |
 | `stepEnvContext` | function | `@alexkroman1/aai/step` | `aai:step` | The whole agent env, plus the running step's cancel signal, as an `EnvContext` — what a helper shared with tools is handed inside a step. |
+| `stepEraseFromClientTranscript` | function | `@alexkroman1/aai/experimental` |  | Blank `contains`' phrases everywhere in `clientId`'s durable log — the half of "forget that" an app's own memory cannot reach. |
 | `stepFetch` | function | `@alexkroman1/aai/step` | `aai:step` | Make one HTTP request from inside a step. |
 | `stepGenerate`, `StepGenerateOptions` | function | `@alexkroman1/aai/step` | `aai:step` | Ask the AssemblyAI LLM Gateway one question and return its reply. |
 | `stepGenerateJson`, `StepGenerateJsonOptions` | function | `@alexkroman1/aai/step` | `aai:step` | Ask the model for JSON and return it validated. |
@@ -590,6 +595,7 @@ What an `agent.ts`, its tools, its steps and its workflows import.
 | `stepReport` | function | `@alexkroman1/aai/step` | `aai:step` | Write one progress line for the run this step belongs to. |
 | `stepRequireCompleteUpload` | function | `@alexkroman1/aai/step` | `aai:uploads` | One upload's metadata, refused unless every byte is in. |
 | `stepSayOnClient`, `StepSayOnClientOptions` | function | `@alexkroman1/aai/step` |  | Say `text` on the device connected to `WS /inbox` as `clientId`: synthesize it, push the audio with `data.said` set to what was spoken, and resolve with that … |
+| `stepSearchClientTranscript` | function | `@alexkroman1/aai/experimental` |  | The committed lines of `clientId`'s conversation that contain `query` (case-insensitive, every word anywhere in the line), newest first. |
 | `stepSpeak` | function | `@alexkroman1/aai/step` | `aai:step` | Speak `text`, and answer with the whole utterance as a WAV. |
 | `stepSpeakToUpload` | function | `@alexkroman1/aai/step-files` | `aai:step-files` | Speak `text`, master it, and store it — answering with the record and the duration. |
 | `stepTextOwner`, `StepTextOwnerOptions` | function | `@alexkroman1/aai/step` | `aai:channels` | Text the owner `text`, choosing the number exactly as the `text_me` builtin does, from the step env (`TEXTBELT_KEY`, `SMS_TO_PHONE`, `SMS_ALLOWED_PHONES`, … |
@@ -602,6 +608,7 @@ What an `agent.ts`, its tools, its steps and its workflows import.
 | `stepWriteUpload` | function | `@alexkroman1/aai/step` | `aai:uploads` | Store a file a step PRODUCED, and answer with the record naming it. |
 | `stripInstruction` | function | `@alexkroman1/aai/utils` (also `@alexkroman1/aai`) | `aai:utils` | The tool result WITHOUT its instruction — a new object, the caller's untouched. |
 | `stripJsonFence` | function | `@alexkroman1/aai/step` | `aai:step` | Unwrap a ```` ```json ```` fence, which models add however firmly they are told not to. |
+| `stubClientTranscriptEraser` | function | `@alexkroman1/aai/experimental` |  | A fake `stepEraseFromClientTranscript` for a spec of a forget tool or step: records each call's client id and phrases, and answers `events` (default `0`) as … |
 | `stubStepMcp` | function | `@alexkroman1/aai/experimental` |  | Publish a fake connector for a spec: every `stepMcp` call answers `tools` (default none) and records what it was asked. |
 | `textbeltChannel` | function | `@alexkroman1/aai/channels` | `aai:channels` | Declare an SMS destination: one number, texted through Textbelt. |
 | `throwFatalStepError` | function | `@alexkroman1/aai/step-errors` |  | Stop the engine retrying: throw a `FatalError` whatever the cause was. |
@@ -1402,6 +1409,7 @@ trace or a type error can be traced back to something.
 | `ClientSessionRecord` | type | `@alexkroman1/aai-runtime/internal` |  | One session's binding to a client, as `ClientSessionLog.clientSessions` lists it. |
 | `ClientToolBrand` | type · `@internal` | `@alexkroman1/aai/internal` |  |  |
 | `ClientToolCall` | type · `@internal` | `@alexkroman1/aai/internal` |  |  |
+| `ClientTranscriptEraser` | type · `@internal` | `@alexkroman1/aai/host-internal` |  |  |
 | `ClientTranscriptReader` | type · `@internal` | `@alexkroman1/aai/host-internal` |  |  |
 | `CoalescingRunner` | interface · `@internal` | `@alexkroman1/aai/internal` |  |  |
 | `DEAD_AIR_COVER_MAX_MS` | const · `@internal` | `@alexkroman1/aai/host-internal` |  |  |
@@ -1460,6 +1468,7 @@ trace or a type error can be traced back to something.
 | `ELEVENLABS_DEFAULT_MODEL` | const | `@alexkroman1/aai/host-internal` |  | Streaming model used when the descriptor names none. |
 | `ELEVENLABS_KIND` | const | `@alexkroman1/aai/host-internal` |  | Kind tag recognised by the host-side resolver. |
 | `EMPTY_PARAMS` | const | `@alexkroman1/aai/host-internal` |  |  |
+| `ERASED_TEXT` | const · `@internal` | `@alexkroman1/aai/host-internal` |  |  |
 | `Epoch` | interface · `@internal` | `@alexkroman1/aai/internal` |  |  |
 | `EvalWorkerOptions` | type | `@alexkroman1/aai/host-internal` |  | Options for `runEvalWorker`. |
 | `ExecuteTool`, `ExecuteToolOptions` | type | `@alexkroman1/aai/host-internal` |  | Executes a named tool with parsed arguments and returns its string result. |
@@ -1524,6 +1533,7 @@ trace or a type error can be traced back to something.
 | `MIC_BUFFER_SECONDS` | const · `@internal` | `@alexkroman1/aai/internal` |  |  |
 | `MIC_SEND_MAX_BUFFERED_BYTES` | const · `@internal` | `@alexkroman1/aai/internal` |  |  |
 | `MIC_SILENCE_PROBE_MS` | const · `@internal` | `@alexkroman1/aai/internal` |  |  |
+| `MIN_ERASE_PHRASE_CHARS` | const · `@internal` | `@alexkroman1/aai/host-internal` |  |  |
 | `OPENAI_S2S_API_KEY_ENV` | const | `@alexkroman1/aai/host-internal` |  | Env var holding this stage's credential — the same string as the OpenAI LLM constant, under a name of its own so `apiKeyEnv` can repoint this stage alone (the … |
 | `OPENAI_S2S_KIND` | const | `@alexkroman1/aai/host-internal` |  | Kind tag recognised by the host-side resolver. |
 | `OpenUpload` | type | `@alexkroman1/aai/host-internal` |  | One upload OPENED: its record, and a reader over the windows THAT record named. |
@@ -1812,6 +1822,7 @@ trace or a type error can be traced back to something.
 | `publishChannelOutbox` | function · `@internal` | `@alexkroman1/aai/host-internal` |  |  |
 | `publishClientInboxDefaults` | function · `@internal` | `@alexkroman1/aai-runtime/internal` (also `@alexkroman1/aai/host-internal`) |  |  |
 | `publishClientNotifier` | function · `@internal` | `@alexkroman1/aai/host-internal` |  |  |
+| `publishClientTranscriptEraser` | function · `@internal` | `@alexkroman1/aai/host-internal` |  |  |
 | `publishClientTranscriptReader` | function · `@internal` | `@alexkroman1/aai/host-internal` |  |  |
 | `publishSpeechSynthesizer` | function · `@internal` | `@alexkroman1/aai/host-internal` |  |  |
 | `publishStepDelegate` | function · `@internal` | `@alexkroman1/aai/host-internal` |  |  |
@@ -1824,6 +1835,7 @@ trace or a type error can be traced back to something.
 | `publishStepWebhookUrl` | function · `@internal` | `@alexkroman1/aai/host-internal` |  |  |
 | `publishUploadReader` | function · `@internal` | `@alexkroman1/aai/host-internal` |  |  |
 | `publishWorkflowWebhookUrl` | function · `@internal` | `@alexkroman1/aai-runtime/internal` |  |  |
+| `publishedClientTranscriptEraser` | function · `@internal` | `@alexkroman1/aai/host-internal` |  |  |
 | `publishedClientTranscriptReader` | function · `@internal` | `@alexkroman1/aai/host-internal` |  |  |
 | `queueNameKind` | function · `@internal` | `@alexkroman1/aai-runtime/internal` |  |  |
 | `readAssemblyAILlmProviderOptions` | function · `@internal` | `@alexkroman1/aai/host-internal` |  |  |

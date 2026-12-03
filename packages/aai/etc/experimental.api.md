@@ -55,6 +55,11 @@ type ClientTranscript = {
 };
 
 // @public @sealed
+export type ClientTranscriptHit = ClientTranscriptMessage & {
+    sessionId: string;
+};
+
+// @public @sealed
 type ClientTranscriptMessage = {
     role: "user" | "assistant" | (string & {});
     text: string;
@@ -426,6 +431,17 @@ type EnvContext = {
 };
 
 // @public @input
+export type EraseFromClientTranscriptOptions = {
+    contains: readonly string[];
+};
+
+// @public @sealed
+export type EraseFromClientTranscriptResult = {
+    events: number;
+    supported: boolean;
+};
+
+// @public @input
 type FindByKeyOptions = {
     since?: number | Date;
     statuses?: readonly WorkflowRunStatus[];
@@ -696,6 +712,12 @@ type SayOptions = {
     record?: boolean | undefined;
 };
 
+// @public @input
+export type SearchClientTranscriptOptions = {
+    limit?: number | undefined;
+    since?: number | undefined;
+};
+
 // @public
 export function sendDtmf(ctx: Pick<ToolContext, "sessionId">, keys: string): boolean;
 
@@ -823,6 +845,9 @@ type StepClientTranscriptOptions = {
     } | undefined;
 };
 
+// @public
+export function stepEraseFromClientTranscript(clientId: string, options: EraseFromClientTranscriptOptions): Promise<EraseFromClientTranscriptResult>;
+
 // @public @input
 type StepGenerateOptions = {
     system?: string;
@@ -868,6 +893,9 @@ type StepSchemaOptions<S extends StandardSchemaV1 = StandardSchemaV1> = StepOpti
     schema: S;
 };
 
+// @public
+export function stepSearchClientTranscript(clientId: string, query: string, options?: SearchClientTranscriptOptions): Promise<ClientTranscriptHit[]>;
+
 // @public @input
 type StreamOptions = {
     namespace?: string;
@@ -877,6 +905,17 @@ type StreamOptions = {
 // @public
 type SttProvider = ProviderDescriptor<string, Record<string, unknown>> & {
     readonly __stage?: "stt";
+};
+
+// @public
+export function stubClientTranscriptEraser(answer?: {
+    events?: number;
+}): {
+    readonly calls: readonly {
+        readonly clientId: string;
+        readonly phrases: readonly string[];
+    }[];
+    restore(): void;
 };
 
 // @public

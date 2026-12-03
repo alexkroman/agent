@@ -45,6 +45,23 @@ export function sessionStateClientConformance(arm: SessionStateArm): void {
       expect(await backend.clientSessions?.(theirs, { limit: 10 })).toEqual([]);
     });
 
+    test("rewriteEvents edits stored events in place and never inserts one", async () => {
+      const backend = arm.backend();
+      const sessionId = arm.uid();
+      await backend.bindClient?.(sessionId, clientOf(arm));
+      await backend.appendEvents(sessionId, [at(0), at(2)]);
+
+      await backend.rewriteEvents?.(sessionId, [
+        { index: 2, json: json({ type: "x", index: 2, erased: true }) },
+        { index: 1, json: json({ type: "x", index: 1 }) },
+      ]);
+
+      const stored = await backend.readEvents(sessionId, 0, 10);
+      expect(stored.map((e) => e.index)).toEqual([0, 2]);
+      expect(JSON.parse(stored[1]?.json ?? "null")).toEqual({ type: "x", index: 2, erased: true });
+      expect(await backend.countEvents(sessionId)).toBe(3);
+    });
+
     test("discard keeps a bound session's EVENTS and reclaims its slots", async () => {
       const backend = arm.backend();
       const sessionId = arm.uid();

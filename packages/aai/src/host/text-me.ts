@@ -34,6 +34,9 @@ import {
 } from "../sdk/_owner-text-env.ts";
 import { postToChannel } from "../sdk/channels/shared/send.ts";
 import {
+  cutSmsText,
+  plainSmsText,
+  smsCharLimit,
   stripLinks,
   TEXTBELT_MAX_MESSAGE_CHARS,
   textbeltChannel,
@@ -73,12 +76,16 @@ function httpUrl(raw: string): boolean {
   }
 }
 
-/** `message`, then the link on its own line, the message cut so the link survives the cap. */
+/**
+ * `message`, then the link on its own line, the message cut so the link
+ * survives the channel's cap — the cap for the text's ENCODING, since one
+ * character outside GSM-7 lowers it (see `textbelt.ts`).
+ */
 function smsBody(message: string, url: string | undefined): string {
   if (url === undefined) return message;
-  const room = TEXTBELT_MAX_MESSAGE_CHARS - url.length - 1;
-  const cut = message.length <= room ? message : `${message.slice(0, room - 1)}…`;
-  return `${cut}\n${url}`;
+  const plain = plainSmsText(message);
+  const room = smsCharLimit(`${plain}\n${url}`) - url.length - 1;
+  return `${cutSmsText(plain, room)}\n${url}`;
 }
 
 /** The text to send and whether links were left out of it — see {@link TEXTBELT_LINKS_ENV}. */
