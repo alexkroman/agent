@@ -46,6 +46,22 @@ const forecast = {
   },
 };
 
+/** An hourly block for `dates`: dry every hour except the stamps listed in `wet`. */
+function hourlyFor(
+  dates: string[],
+  wet: Record<string, { code: number; mm: number; pct: number }>,
+) {
+  const time = dates.flatMap((d) =>
+    Array.from({ length: 24 }, (_, h) => `${d}T${String(h).padStart(2, "0")}:00`),
+  );
+  return {
+    time,
+    weather_code: time.map((t) => wet[t]?.code ?? 2),
+    precipitation: time.map((t) => wet[t]?.mm ?? 0),
+    precipitation_probability: time.map((t) => wet[t]?.pct ?? 5),
+  };
+}
+
 /** Answer the geocoder with `places` and the forecast API with `forecast`. */
 function openMeteoFetch(places: unknown[], forecastBody: unknown = forecast) {
   return vi.fn((url: string, _init: RequestInit) =>
@@ -101,6 +117,36 @@ describe("open_meteo", () => {
     expect(forecastUrl.searchParams.get("latitude")).toBe("48.85");
     expect(forecastUrl.searchParams.get("forecast_days")).toBe("2");
     expect(forecastUrl.searchParams.get("temperature_unit")).toBe("celsius");
+  });
+
+  test("each day lists the hours with precipitation", async () => {
+    const hourly = hourlyFor(["2026-09-27", "2026-09-28"], {
+      "2026-09-28T14:00": { code: 61, mm: 0.4, pct: 70 },
+      "2026-09-28T15:00": { code: 63, mm: 2.1, pct: 85 },
+      // A likely hour with no forecast amount still counts.
+      "2026-09-28T16:00": { code: 3, mm: 0, pct: 55 },
+      // An unlikely hour with no amount does not.
+      "2026-09-28T17:00": { code: 3, mm: 0, pct: 40 },
+    });
+    const mockFetch = openMeteoFetch([paris], { ...forecast, hourly });
+    const result = await run(mockFetch, { location: "Paris", days: 2 });
+    expect(result).toMatchObject({
+      daily: [
+        { date: "2026-09-27", precipitationHours: [] },
+        {
+          date: "2026-09-28",
+          precipitationHours: [
+            { time: "14:00", conditions: "light rain", chancePercent: 70, amount: 0.4 },
+            { time: "15:00", conditions: "rain", chancePercent: 85, amount: 2.1 },
+            { time: "16:00", conditions: "overcast", chancePercent: 55, amount: 0 },
+          ],
+        },
+      ],
+    });
+    const forecastUrl = new URL(String(mockFetch.mock.calls[1]?.[0]));
+    expect(forecastUrl.searchParams.get("hourly")).toBe(
+      "weather_code,precipitation,precipitation_probability",
+    );
   });
 
   test("a US place defaults to imperial units", async () => {
