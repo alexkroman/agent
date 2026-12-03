@@ -1,6 +1,6 @@
 // Copyright 2026 the AAI authors. MIT license.
 /**
- * The two settings `describeEval` reads, and the one property both share.
+ * The settings `describeEval` reads from the process env.
  *
  * These assertions are worth having because the functions they cover replaced
  * NOTHING: `AAI_EVAL_REPEAT` and `AAI_EVAL_ONLY` were plumbed end to end and
@@ -10,7 +10,7 @@
  */
 
 import { describe, expect, test } from "vitest";
-import { evalOnlySelects, evalRepeat } from "./_env.ts";
+import { declaredAgentEnv, EVAL_AGENT_ENV_VAR, evalOnlySelects, evalRepeat } from "./_env.ts";
 
 describe("evalRepeat", () => {
   test("defaults to one, so an unset environment runs what it always ran", () => {
@@ -57,5 +57,26 @@ describe("evalOnlySelects", () => {
     expect(
       evalOnlySelects("keeps the thread across two turns", { AAI_EVAL_ONLY: "own voice" }),
     ).toBe(false);
+  });
+});
+
+describe("declaredAgentEnv", () => {
+  test("is undefined outside `aai eval`, so a bare vitest run keeps its old default", () => {
+    expect(declaredAgentEnv({ SUPABASE_URL: "https://db.example" })).toBeUndefined();
+  });
+
+  test("reads the named keys and nothing else the process has", () => {
+    expect(
+      declaredAgentEnv({
+        [EVAL_AGENT_ENV_VAR]: "SUPABASE_URL,BRAVE_API_KEY",
+        SUPABASE_URL: "https://db.example",
+        BRAVE_API_KEY: "brave",
+        PATH: "/usr/bin",
+      }),
+    ).toEqual({ SUPABASE_URL: "https://db.example", BRAVE_API_KEY: "brave" });
+  });
+
+  test("leaves out a named key with no value, as `aai dev` does", () => {
+    expect(declaredAgentEnv({ [EVAL_AGENT_ENV_VAR]: "A,,B", A: "a", B: " " })).toEqual({ A: "a" });
   });
 });

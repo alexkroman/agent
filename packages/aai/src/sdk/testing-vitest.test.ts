@@ -1,6 +1,7 @@
 // Copyright 2026 the AAI authors. MIT license.
 import { describe, expect, onTestFinished, test, vi } from "vitest";
 import { agent } from "./define.ts";
+import { stepClientTranscript } from "./step-client-transcript.ts";
 import { stepFetch } from "./step-fetch.ts";
 import { stepGenerate } from "./step-generate.ts";
 import { stepNotifyClient } from "./step-notify-client.ts";
@@ -13,6 +14,7 @@ import { deployedAgent } from "./testing-discovery.ts";
 import {
   describeAgent,
   installStubClientInbox,
+  installStubClientTranscript,
   installStubFetchRoutes,
   installStubGateway,
   installStubReporter,
@@ -118,6 +120,18 @@ describe("installStubClientInbox", () => {
     await expect(
       stepNotifyClient("kitchen", { id: "wrun_3", event: "reminder" }),
     ).rejects.toThrow();
+  });
+});
+
+describe("installStubClientTranscript", () => {
+  test("answers every read and records it", async () => {
+    const transcript = installStubClientTranscript({ sessions: [] });
+    await expect(stepClientTranscript("kitchen")).resolves.toMatchObject({ sessions: [] });
+    expect(transcript.calls).toMatchObject([{ clientId: "kitchen" }]);
+  });
+
+  test("and the reader is gone by the next test", async () => {
+    await expect(stepClientTranscript("kitchen")).rejects.toThrow();
   });
 });
 

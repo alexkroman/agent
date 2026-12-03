@@ -42,6 +42,35 @@ type ClientNotice = {
     audio?: Uint8Array;
 };
 
+// @public @sealed
+type ClientTranscript = {
+    sessions: ClientTranscriptSession[];
+};
+
+// @public @sealed
+type ClientTranscriptMessage = {
+    role: "user" | "assistant" | (string & {});
+    text: string;
+    at: number;
+};
+
+// @public @sealed
+type ClientTranscriptSession = {
+    sessionId: string;
+    startedAt: number;
+    lastEventIndex: number;
+    messages: ClientTranscriptMessage[];
+    tools: ClientTranscriptTool[];
+};
+
+// @public @sealed
+type ClientTranscriptTool = {
+    name: string | undefined;
+    args: Readonly<Record<string, unknown>> | undefined;
+    result: string;
+    at: number;
+};
+
 // @public
 type ClientUnreachableReason = "offline" | "busy" | "no-ack" | "disconnected" | (string & {});
 
@@ -259,6 +288,9 @@ type InferSchemaOutput<S> = S extends StandardSchemaV1<unknown, infer O> ? O : S
 
 // @public
 export function installStubClientInbox(options?: StubClientInboxOptions): StubClientInbox;
+
+// @public
+export function installStubClientTranscript(answer?: StubClientTranscriptAnswer): StubClientTranscript;
 
 // @public
 export function installStubFetchRoutes(routes: FetchRouteTable | readonly FetchRouteHandler[], options?: FetchRoutesOptions): StubFetchRoutes;
@@ -716,6 +748,15 @@ interface StateProjection<V = unknown> {
 }
 
 // @public @input
+type StepClientTranscriptOptions = {
+    since?: number | undefined;
+    afterEventIndex?: {
+        sessionId: string;
+        index: number;
+    } | undefined;
+};
+
+// @public @input
 type StepOptions<S extends StandardSchemaV1 = StandardSchemaV1> = {
     maxAttempts?: number;
     maxWaits?: number;
@@ -748,6 +789,21 @@ type StubClientInboxCall = {
 // @public @input
 type StubClientInboxOptions = {
     answer?: "acked" | ClientUnreachableReason | ((call: StubClientInboxCall) => "acked" | ClientUnreachableReason) | undefined;
+};
+
+// @public @sealed
+type StubClientTranscript = {
+    calls: StubClientTranscriptCall[];
+    restore(): void;
+};
+
+// @public
+type StubClientTranscriptAnswer = ClientTranscript | ((call: StubClientTranscriptCall) => ClientTranscript);
+
+// @public @sealed
+type StubClientTranscriptCall = {
+    clientId: string;
+    options: StepClientTranscriptOptions;
 };
 
 // @public @sealed

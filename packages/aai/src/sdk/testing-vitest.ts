@@ -57,6 +57,11 @@ import type { StubReporter } from "./testing.ts";
 import { stubReporter } from "./testing.ts";
 import type { StubClientInbox, StubClientInboxOptions } from "./testing-client-inbox.ts";
 import { stubClientInbox } from "./testing-client-inbox.ts";
+import type {
+  StubClientTranscript,
+  StubClientTranscriptAnswer,
+} from "./testing-client-transcript.ts";
+import { stubClientTranscript } from "./testing-client-transcript.ts";
 import type { StubDelegateScript, StubStepDelegate } from "./testing-delegate.ts";
 import { stubStepDelegate } from "./testing-delegate.ts";
 import { expectDeployable } from "./testing-deployable.ts";
@@ -369,6 +374,36 @@ export function installStubClientInbox(options: StubClientInboxOptions = {}): St
   const inbox = stubClientInbox(options);
   onTestFinished(inbox.restore);
   return inbox;
+}
+
+/**
+ * Answer every `stepClientTranscript` with `answer`, restored when this test
+ * finishes.
+ *
+ * `stubClientTranscript` with the bookkeeping done — see it for the answer's
+ * shape. What a step that reads a client's recent sessions (a nightly
+ * summary, a memory "dream") is handed in a spec or an eval, where no session
+ * log exists for it to read.
+ *
+ * @example
+ * In a test body or a `beforeEach`:
+ * ```ts
+ * import { stepClientTranscript } from "@alexkroman1/aai/step";
+ * import { installStubClientTranscript } from "@alexkroman1/aai/testing/vitest";
+ *
+ * const transcript = installStubClientTranscript({ sessions: [] });
+ * await stepClientTranscript("kitchen");
+ * console.log(transcript.calls[0]?.clientId); // "kitchen"
+ * ```
+ *
+ * @public
+ */
+export function installStubClientTranscript(
+  answer?: StubClientTranscriptAnswer,
+): StubClientTranscript {
+  const transcript = stubClientTranscript(answer);
+  onTestFinished(transcript.restore);
+  return transcript;
 }
 
 /**

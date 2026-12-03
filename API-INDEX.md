@@ -20,7 +20,7 @@ of it — and want the import.
 
 - [Agent authoring](#agent-authoring) — 658 names
 - [Browser client](#browser-client) — 217 names
-- [Testing and evals](#testing-and-evals) — 285 names
+- [Testing and evals](#testing-and-evals) — 286 names
 - [Hosting and tooling](#hosting-and-tooling) — 264 names
 - [Framework internals](#framework-internals) — 553 names
 
@@ -1021,6 +1021,7 @@ What an agent's specs and evals import: stubs, harnesses, the eval runner.
 | `expectToolOk` | function | `@alexkroman1/aai/testing` (also `@alexkroman1/aai-runtime/testing`) | `aai:testing` | What a tool answered, minus the refusal — or a throw quoting the refusal. |
 | `fireEvent` | function | `@alexkroman1/aai/testing` (also `@alexkroman1/aai-runtime/testing`) | `aai:testing-events` | Drive the agent's dialogs and `events` handlers with one event, the way the session dispatches it: every declared dialog is offered the event FIRST … |
 | `installStubClientInbox` | function | `@alexkroman1/aai/testing/vitest` (also `@alexkroman1/aai-runtime/testing/vitest`) | `aai:testing-client` | Publish a device inbox for `stepNotifyClient`, restored when this test finishes. |
+| `installStubClientTranscript` | function | `@alexkroman1/aai/testing/vitest` (also `@alexkroman1/aai-runtime/testing/vitest`) | `aai:testing-client` | Answer every `stepClientTranscript` with `answer`, restored when this test finishes. |
 | `installStubFetchRoutes` | function | `@alexkroman1/aai/testing/vitest` (also `@alexkroman1/aai-runtime/testing/vitest`) | `aai:testing-network` | Route the global `fetch` (and the published step fetch) through a table, restored when this test finishes. |
 | `installStubFfmpeg` | function | `@alexkroman1/aai-runtime/testing/vitest` | `aai-runtime:testing` | Route every ffmpeg-family spawn through `script`, restored when this test finishes. |
 | `installStubGateway`, `InstallStubGatewayOptions` | function | `@alexkroman1/aai/testing/vitest` (also `@alexkroman1/aai-runtime/testing/vitest`) | `aai:testing-network` | Install a fake LLM gateway as the global `fetch`, and return its call log. |
