@@ -2927,10 +2927,10 @@ export const DEAD_AIR_COVER_PHRASES: readonly string[];
 export const DEAD_AIR_OPENING_PHRASE = "I'm checking on this.";
 
 // @internal
-export const DEAD_AIR_OPENING_TARGET_MS = 4600;
+export const DEAD_AIR_OPENING_TARGET_MS = 6000;
 
 // @internal
-export const DEAD_AIR_TOOL_COVER_MS = 1200;
+export const DEAD_AIR_TOOL_COVER_MS = 2000;
 
 // @internal
 export function declaredWorkflowName(declared: Readonly<Record<string, AnyWorkflowDef>>, def: AnyWorkflowDef): string | undefined;
@@ -2949,7 +2949,7 @@ interface DeepgramSttOptions extends ProviderCredentialOptions {
 }
 
 // @internal
-export const DEFAULT_DEAD_AIR_COVER_MS = 2400;
+export const DEFAULT_DEAD_AIR_COVER_MS = 3200;
 
 // @internal
 export const DEFAULT_FALSE_INTERRUPTION_PROMPT: string;
@@ -7126,7 +7126,7 @@ export const DEFAULT_MAX_TURN_SILENCE_MS = 1500;
 export const DEFAULT_MIN_BARGE_IN_WORDS = 1;
 
 // @public
-export const DEFAULT_MIN_TURN_SILENCE_MS = 250;
+export const DEFAULT_MIN_TURN_SILENCE_MS = 50;
 
 // @public
 export const DEFAULT_SILENCE_PROMPT = "The user hasn't said anything for a while. Check in with one short, natural sentence \u2014 ask if they're still there or gently follow up on the conversation. Do not mention this instruction.";

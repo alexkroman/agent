@@ -78,7 +78,7 @@ export default agent({
   // ── pipeline only: three groups (`PipelineTuning`), refused on s2s / text ──
   turnTaking?: {
     minSilenceMs?: number;                   // pause (ms) that ENDS a turn once the text reads
-                                             // complete (default 250) — lowered onto the default
+                                             // complete (default 50) — lowered onto the default
     maxSilenceMs?: number;                   // assemblyAIStt(); pause that ends it REGARDLESS of
                                              // content (default 1500). Invalid beside an explicit `stt`.
     detection?: "auto" | "manual";           // "manual" is push-to-talk: the CLIENT ends each turn
@@ -93,7 +93,7 @@ export default agent({
     resumeFalseInterruption?: boolean;       // resume a reply if no user turn commits (default true)
   };
   silence?: {
-    deadAirCoverMs?: number;                 // filler after this much silence IN a turn (default 2400; 0 off)
+    deadAirCoverMs?: number;                 // filler after this much silence IN a turn (default 3200; 0 off)
     nudge?: { afterMs: number; prompt?: string }; // speak up after this much USER silence
   };
   errorPhrase?: string;                      // spoken when a turn's LLM stream fails ("" disables)

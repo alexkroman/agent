@@ -12927,7 +12927,7 @@ wording is internal and purely declarative — see `DEAD_AIR_COVER_PHRASES`.
 
 ###### Default Value
 
-`2400` (`DEFAULT_DEAD_AIR_COVER_MS`)
+`3200` (`DEFAULT_DEAD_AIR_COVER_MS`)
 
 ##### nudge?
 
@@ -15182,7 +15182,7 @@ refused beside one.
 
 ###### Default Value
 
-`250` (`DEFAULT_MIN_TURN_SILENCE_MS`)
+`50` (`DEFAULT_MIN_TURN_SILENCE_MS`)
 
 ##### preemptiveGeneration?
 

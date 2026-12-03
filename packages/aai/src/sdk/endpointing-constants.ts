@@ -54,6 +54,15 @@
  * is still being spoken, then that same breath barging in and cancelling the
  * reply.
  *
+ * **50 (2026-12-03), from 250: a product decision, NOT measured.** Cut by
+ * 200 ms to take that much off every finished utterance's commit wait. On
+ * Universal-3.5 Pro this only moves when the completeness CHECK first runs, so
+ * a turn that does not read complete still waits for the ceiling — but a
+ * spelled fragment that READS complete ("Y, U, S, U, F.") now commits sooner,
+ * leaning harder on continuation to re-join it. Revert condition: split turns
+ * repaired by continuation, or mid-entity splits on tau2-bench retail, rising
+ * against the 250 run below.
+ *
  * **250 (2026-10-28), measured on Full-Duplex-Bench v1.5; still ONLY because
  * continuation is on.** On Universal-3.5 Pro this value is the completeness
  * CHECK, not a force-end, so a sentence that does not read complete stays
@@ -233,7 +242,7 @@
  * endpoints in its own recognizer rather than through these two, so a pipeline
  * fronted by Deepgram is tuned there instead.
  */
-export const DEFAULT_MIN_TURN_SILENCE_MS = 250;
+export const DEFAULT_MIN_TURN_SILENCE_MS = 50;
 
 /**
  * Maximum silence (ms) before AssemblyAI force-ends a turn regardless of

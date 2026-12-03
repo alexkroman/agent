@@ -111,7 +111,7 @@ export interface TurnTakingTuning {
    * moving it. An explicit `stt` descriptor owns its own window, so this is
    * refused beside one.
    *
-   * @defaultValue `250` (`DEFAULT_MIN_TURN_SILENCE_MS`)
+   * @defaultValue `50` (`DEFAULT_MIN_TURN_SILENCE_MS`)
    */
   minSilenceMs?: number;
   /**
@@ -270,7 +270,7 @@ export interface SilenceTuning {
    * MEASURED silence, so a prompt reply pays nothing; `0` disables. The
    * wording is internal and purely declarative — see `DEAD_AIR_COVER_PHRASES`.
    *
-   * @defaultValue `2400` (`DEFAULT_DEAD_AIR_COVER_MS`)
+   * @defaultValue `3200` (`DEFAULT_DEAD_AIR_COVER_MS`)
    */
   deadAirCoverMs?: number;
   /**

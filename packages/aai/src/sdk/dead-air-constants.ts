@@ -125,11 +125,18 @@ export const DEAD_AIR_OPENING_PHRASE = "I'm checking on this.";
  * then the fallback (no word timings, a typed or chained turn) and the base
  * the backoff doubles from.
  *
+ * **Raised from 2400 to 3200** (with the tool window, 1200 -> 2000) because
+ * "I'm checking on this." fired too often and too soon in live calls: real
+ * callers wait longer than the benchmark's 5.0s simulated caller, and an
+ * early opening filler mostly lands just ahead of an answer about to arrive.
+ * The invariant kept is the one above: this equals a p50 tool turn's first
+ * filler (1200 + {@link DEAD_AIR_TOOL_COVER_MS}).
+ *
  * Authors override it with `deadAirCoverMs`; 0 disables cover entirely.
  *
  * @internal
  */
-export const DEFAULT_DEAD_AIR_COVER_MS = 2400;
+export const DEFAULT_DEAD_AIR_COVER_MS = 3200;
 
 /**
  * Ceiling on the dead-air cover's exponential backoff, so a long tool chain
@@ -181,11 +188,15 @@ export const DEAD_AIR_COVER_MAX_MS = 8000;
  * that cancelled the real reply behind it. Do not shorten this window again
  * without checking that predicate still holds.
  *
+ * **Raised from 1200 to 2000** so a chain that returns within ~2s says
+ * nothing — the 1200 window spoke the opening filler on most tool turns
+ * (see {@link DEFAULT_DEAD_AIR_COVER_MS} for why it moved).
+ *
  * `deadAirCoverMs: 0` disables cover entirely and disables this with it.
  *
  * @internal
  */
-export const DEAD_AIR_TOOL_COVER_MS = 1200;
+export const DEAD_AIR_TOOL_COVER_MS = 2000;
 
 /**
  * When the turn's OPENING filler should become audible, measured from the
@@ -220,6 +231,13 @@ export const DEAD_AIR_TOOL_COVER_MS = 1200;
  * timing (another STT provider, a typed or chained turn) the window is
  * `coverMs` from the commit, as before.
  *
+ * **Now 6000, deliberately past that derivation.** 4.6s is tuned to the
+ * benchmark's simulated caller; on live calls the opening filler fired too
+ * often and too soon, ahead of answers that were about to arrive. 6000 trades
+ * a later reassurance (still under the ~7s point a human assumes the line is
+ * dead) for fewer redundant fillers. Expect more tau2 re-prompts ("are you
+ * still there?") at this value; re-measure before moving it back.
+ *
  * @internal
  */
-export const DEAD_AIR_OPENING_TARGET_MS = 4600;
+export const DEAD_AIR_OPENING_TARGET_MS = 6000;
