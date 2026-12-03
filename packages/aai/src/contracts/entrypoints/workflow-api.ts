@@ -96,6 +96,7 @@ export {
   type WorkflowGetOptions,
   type WorkflowRunBase,
   type WorkflowRunListOptions,
+  type WorkflowRunMeta,
   type WorkflowRunSnapshot,
   type WorkflowRunStatus,
   type WorkflowStartAndWaitOptions,

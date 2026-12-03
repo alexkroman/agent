@@ -239,6 +239,7 @@ export type ClientInboxOptions = {
 export interface ClientRun {
     createdAt: number;
     detail?: string;
+    meta?: WorkflowRunMeta;
     runId: string;
     status: ClientRunStatus;
     title: string;
@@ -576,6 +577,7 @@ type FindByKeyOptions = {
 // @public @input
 type FindOptions = {
     limit?: number;
+    statuses?: readonly WorkflowRunStatus[];
 };
 
 // @public @sealed
@@ -1635,6 +1637,7 @@ type StartOptions = {
     key?: string;
     dedupeKey?: string;
     label?: string;
+    meta?: WorkflowRunMeta;
     notify?: boolean | string;
 };
 
@@ -2071,9 +2074,13 @@ type WorkflowRunBase = {
     createdAt: number;
     key?: string;
     label?: string;
+    meta?: WorkflowRunMeta;
     startedAt?: number;
     settledAt?: number;
 };
+
+// @public
+type WorkflowRunMeta = Readonly<Record<string, string | number | boolean | null>>;
 
 // @public
 export type WorkflowRunOf<D> = WorkflowRunSnapshot<WorkflowOutputOf<D>>;

@@ -207,6 +207,8 @@ export {
   // it is part of a public type's shape — TypeDoc fails the docs build for a type
   // referenced by a public signature but not reachable from the entry point.
   type WorkflowRunBase,
+  // The type of `StartOptions.meta` and `WorkflowRunBase.meta`.
+  type WorkflowRunMeta,
   type WorkflowRunSnapshot,
   type WorkflowRunStatus,
 } from "./workflow-run.ts";

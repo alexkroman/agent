@@ -7,7 +7,7 @@
  * serves it — and re-exported from it, so an author's import path is unchanged.
  */
 
-import type { WorkflowRunStatus } from "./workflow-run.ts";
+import type { WorkflowRunMeta, WorkflowRunStatus } from "./workflow-run.ts";
 
 /**
  * Per-run options for `WorkflowClient.start` — `ctx.workflows.start`, from a
@@ -87,6 +87,27 @@ export type StartOptions = {
    */
   label?: string;
   /**
+   * A SMALL record of what this run is about, kept WITH the run and returned on
+   * every snapshot as `WorkflowRunBase.meta` — `{ text: "call the plumber",
+   * dueAt: 1767283200000 }`.
+   *
+   * The run's `input` is not on a snapshot, so a tool that lists or cancels runs
+   * ("which reminders do I have?") had nothing structured to read back and
+   * encoded it into `label` to parse out again. `meta` is that data, chosen by
+   * the author: separate from `input` deliberately, so what becomes readable is
+   * a decision rather than everything the body was handed.
+   *
+   * **Readable by anything that can list the run** — `ctx.workflows`
+   * (`get`, `find`, `recent`, `findByKey`), the workflow HTTP API's run routes
+   * and so a page, and `clientRunsRoutes`' rows. Never put a secret in it.
+   *
+   * Flat: values are strings, finite numbers, booleans or `null`. At most 16
+   * keys and 2 KB serialized as JSON; anything else makes `start` REJECT (unlike
+   * `label`, which is normalized — structured data cut short would be wrong
+   * rather than shorter). An empty record means no meta. Set once, at start.
+   */
+  meta?: WorkflowRunMeta;
+  /**
    * Have the agent SAY SOMETHING when this run finishes, without being asked.
    *
    * `true` takes the default instruction ("tell the caller the result, briefly,
@@ -122,6 +143,15 @@ export type FindOptions = {
    * `MAX_WORKFLOW_FIND_LIMIT`.
    */
   limit?: number;
+  /**
+   * Only runs in one of these statuses. Omitted, every status.
+   *
+   * As in `FindByKeyOptions`: the `limit` newest runs are read first and the
+   * filter applies to those, so pass a larger `limit` to look further back —
+   * `find(remind, key, { statuses: ["pending", "running"], limit: 100 })` is
+   * "every reminder still to go off".
+   */
+  statuses?: readonly WorkflowRunStatus[];
 };
 
 /**

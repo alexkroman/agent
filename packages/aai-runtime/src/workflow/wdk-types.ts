@@ -13,6 +13,8 @@
  * these are the part of it that is a contract rather than an implementation.
  */
 
+import type { WorkflowRunMeta } from "@alexkroman1/aai/workflow-api";
+
 /**
  * The slice of the Workflow DevKit this client touches.
  *
@@ -91,6 +93,8 @@ export type WdkAdapter = {
 export type WdkStartOptions = {
   /** `StartOptions.label`, normalized; absent for none. */
   label?: string | undefined;
+  /** `StartOptions.meta`, already checked (`checkRunMeta`); absent for none. */
+  meta?: WorkflowRunMeta | undefined;
   /**
    * `StartOptions.dedupeKey`: derive the run id from it and, when that run
    * already exists, resolve its id without creating anything.
@@ -162,6 +166,8 @@ export type WdkRunRecord = {
   error?: { message: string } | undefined;
   /** `RunRecord.label` — what the run is, absent when it was given none. */
   label?: string | undefined;
+  /** `RunRecord.meta` — the run's readable metadata, absent when it was given none. */
+  meta?: WorkflowRunMeta | undefined;
   /** `RunRecord.startedAt` — absent until the first delivery, and on a journal without it. */
   startedAt?: number | undefined;
   /** `RunRecord.settledAt` — absent on a live run, and on a journal without it. */

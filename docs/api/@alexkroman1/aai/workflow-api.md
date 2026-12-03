@@ -548,6 +548,7 @@ output can be a store read of its own, paid for nothing.
 ```ts
 type FindOptions = {
   limit?: number;
+  statuses?: readonly WorkflowRunStatus[];
 };
 ```
 
@@ -566,6 +567,19 @@ limit?: number;
 Most runs to return, newest first. Defaults to
 `DEFAULT_WORKFLOW_FIND_LIMIT` and is clamped to
 `MAX_WORKFLOW_FIND_LIMIT`.
+
+##### statuses?
+
+```ts
+statuses?: readonly WorkflowRunStatus[];
+```
+
+Only runs in one of these statuses. Omitted, every status.
+
+As in `FindByKeyOptions`: the `limit` newest runs are read first and the
+filter applies to those, so pass a larger `limit` to look further back —
+`find(remind, key, { statuses: ["pending", "running"], limit: 100 })` is
+"every reminder still to go off".
 
 ***
 
@@ -615,6 +629,7 @@ type StartOptions = {
   dedupeKey?: string;
   key?: string;
   label?: string;
+  meta?: WorkflowRunMeta;
   notify?: boolean | string;
 };
 ```
@@ -708,6 +723,31 @@ Normalized, never refused — a label is a courtesy to a reader, and failing a
 `start` over one would lose the work: control characters become spaces, the
 text is trimmed and cut at `MAX_WORKFLOW_RUN_LABEL_CHARS` (200), and what is
 left empty means no label. Set once, at start; there is no way to change it.
+
+##### meta?
+
+```ts
+meta?: WorkflowRunMeta;
+```
+
+A SMALL record of what this run is about, kept WITH the run and returned on
+every snapshot as `WorkflowRunBase.meta` — `{ text: "call the plumber",
+dueAt: 1767283200000 }`.
+
+The run's `input` is not on a snapshot, so a tool that lists or cancels runs
+("which reminders do I have?") had nothing structured to read back and
+encoded it into `label` to parse out again. `meta` is that data, chosen by
+the author: separate from `input` deliberately, so what becomes readable is
+a decision rather than everything the body was handed.
+
+**Readable by anything that can list the run** — `ctx.workflows`
+(`get`, `find`, `recent`, `findByKey`), the workflow HTTP API's run routes
+and so a page, and `clientRunsRoutes`' rows. Never put a secret in it.
+
+Flat: values are strings, finite numbers, booleans or `null`. At most 16
+keys and 2 KB serialized as JSON; anything else makes `start` REJECT (unlike
+`label`, which is normalized — structured data cut short would be wrong
+rather than shorter). An empty record means no meta. Set once, at start.
 
 ##### notify?
 
@@ -1982,6 +2022,7 @@ type WorkflowRunBase = {
   createdAt: number;
   key?: string;
   label?: string;
+  meta?: WorkflowRunMeta;
   runId: string;
   settledAt?: number;
   startedAt?: number;
@@ -2026,6 +2067,20 @@ label?: string;
 
 What the run is, as [WorkflowClient.start](index.md#start-2) was told in
 `StartOptions.label` — normalized, and absent when it was given none.
+
+##### meta?
+
+```ts
+meta?: WorkflowRunMeta;
+```
+
+What [WorkflowClient.start](index.md#start-2) was told in `StartOptions.meta` — the
+small, flat record the author chose to keep READABLE on the run — and
+absent when it was given none.
+
+Visible to everything that can list the run: tool code, the workflow HTTP
+API's run routes (`GET /workflows/runs`), and so a page, and
+`clientRunsRoutes`' rows. Put in it only what those readers may see.
 
 ##### runId
 
@@ -2094,6 +2149,21 @@ limit?: number;
 ```ts
 signal?: AbortSignal;
 ```
+
+***
+
+### WorkflowRunMeta
+
+```ts
+type WorkflowRunMeta = Readonly<Record<string, string | number | boolean | null>>;
+```
+
+A run's author-chosen, READABLE metadata — `StartOptions.meta`, returned on
+every snapshot as [WorkflowRunBase.meta](#meta-1).
+
+Flat on purpose: string, number, boolean or `null` values only, so it
+round-trips through every journal unchanged and a reader never has to guess
+what a nested value was. At most 16 keys, and at most 2 KB as JSON.
 
 ***
 

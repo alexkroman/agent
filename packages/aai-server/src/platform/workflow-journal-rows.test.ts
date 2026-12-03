@@ -28,6 +28,7 @@ describe("row codecs", () => {
         error: null,
         code_version: undefined,
         label: "nightly",
+        meta: `{"due":5}`,
       }),
     ).toEqual({
       runId: "wrun_1",
@@ -39,6 +40,7 @@ describe("row codecs", () => {
       error: undefined,
       codeVersion: undefined,
       label: "nightly",
+      meta: `{"due":5}`,
     });
   });
 

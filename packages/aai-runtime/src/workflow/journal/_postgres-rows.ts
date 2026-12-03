@@ -15,6 +15,8 @@
  * records, where a SQL template read a constant declared below it.
  */
 
+import { readStoredRunMeta } from "@alexkroman1/aai/host-internal";
+import { omitUndefined } from "@alexkroman1/aai/utils";
 import { decodeStorageJson, encodeStorageJson } from "../typed-json.ts";
 import type { RunRecord, RunStatus, SleepRecord, StepEntry } from "./types.ts";
 
@@ -32,6 +34,8 @@ export type RunRow = {
   code_version: string | null;
   /** NULL for an unlabelled run, and for a row written before the column existed. */
   label: string | null;
+  /** `meta::text` — NULL for a run started with none, and for a row older than the column. */
+  meta: string | null;
 };
 
 /** A step row. */
@@ -106,6 +110,7 @@ export function toRunRecord(row: RunRow): RunRecord {
     ...(row.error === null ? {} : { error: { message: row.error } }),
     ...(row.code_version === null ? {} : { codeVersion: row.code_version }),
     ...(row.label === null ? {} : { label: row.label }),
+    ...omitUndefined({ meta: readStoredRunMeta(row.meta) }),
   };
 }
 

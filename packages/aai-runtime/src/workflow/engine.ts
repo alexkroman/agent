@@ -318,7 +318,11 @@ export function createWorkflowEngine(options: WorkflowEngineOptions): WorkflowEn
           input: args[0],
           // Which CODE this run starts against (`workflow/code-version.ts`); the
           // label rides the same insert, so no reader sees the run without it.
-          ...omitUndefined({ codeVersion: guestCodeVersion(), label: options?.label }),
+          ...omitUndefined({
+            codeVersion: guestCodeVersion(),
+            label: options?.label,
+            meta: options?.meta,
+          }),
           // The loser of a dedupe race: the winner's run is the answer, and theirs to dispatch.
         })
         .then(

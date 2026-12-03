@@ -28,7 +28,7 @@ import { route } from "./agent-route-helpers.ts";
 import { type RouteContext, type RouteHandler, routeResponse } from "./agent-routes.ts";
 import { omitUndefined } from "./omit-undefined.ts";
 import { spokenErrorReason } from "./spoken-error-reason.ts";
-import type { WorkflowRunSnapshot } from "./workflow-run.ts";
+import type { WorkflowRunMeta, WorkflowRunSnapshot } from "./workflow-run.ts";
 
 /**
  * A {@link ClientRun}'s status: a run's own, with `pending` said as
@@ -67,6 +67,13 @@ export interface ClientRun {
    * is a string.
    */
   detail?: string;
+  /**
+   * The run's `meta` (`StartOptions.meta`), when it was started with one —
+   * passed through because the author opted in to it being readable, and a
+   * page rendering a row ("due 5 PM") wants the structured value rather than
+   * the title to parse.
+   */
+  meta?: WorkflowRunMeta;
   /** When the run was created, as epoch ms — the list is in this order, oldest first. */
   createdAt: number;
 }
@@ -222,7 +229,7 @@ export function clientRunsRoutes(
             workflow: r.workflow,
             status: r.status === "pending" ? "waiting" : r.status,
             title: r.label ?? r.workflow,
-            ...omitUndefined({ detail }),
+            ...omitUndefined({ detail, meta: r.meta }),
             createdAt: r.createdAt,
           };
         }),

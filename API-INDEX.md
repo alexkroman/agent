@@ -18,11 +18,11 @@ of it — and want the import.
 
 ## Contents
 
-- [Agent authoring](#agent-authoring) — 648 names
+- [Agent authoring](#agent-authoring) — 649 names
 - [Browser client](#browser-client) — 216 names
 - [Testing and evals](#testing-and-evals) — 285 names
 - [Hosting and tooling](#hosting-and-tooling) — 249 names
-- [Framework internals](#framework-internals) — 536 names
+- [Framework internals](#framework-internals) — 540 names
 
 ## Agent authoring
 
@@ -411,6 +411,7 @@ What an `agent.ts`, its tools, its steps and its workflows import.
 | `WorkflowOutputOf` | type | `@alexkroman1/aai/workflow-api` (also `@alexkroman1/aai`, `@alexkroman1/aai-ui`) | `aai:workflow-readings` | A workflow's OUTPUT type, for a page that polls its runs. |
 | `WorkflowRunBase` | type | `@alexkroman1/aai/workflow-api` |  | Fields every `WorkflowRunSnapshot` member carries, whatever its status. |
 | `WorkflowRunListOptions` | type | `@alexkroman1/aai/workflow-api` |  | `WorkflowApi.find` and `WorkflowApi.recent`'s options: how many runs to answer. |
+| `WorkflowRunMeta` | type | `@alexkroman1/aai/workflow-api` |  | A run's author-chosen, READABLE metadata — `StartOptions.meta`, returned on every snapshot as `WorkflowRunBase.meta`. |
 | `WorkflowRunOf` | type | `@alexkroman1/aai/workflow-api` (also `@alexkroman1/aai`) | `aai:workflow-readings` | A run of `D`, with its output already typed — `WorkflowRunSnapshot` and `WorkflowOutputOf` composed. |
 | `WorkflowRunSnapshot` | type | `@alexkroman1/aai/workflow-api` |  | A run's observable state, as `WorkflowClient.get` returns it. |
 | `WorkflowStartAndWaitOptions` | type | `@alexkroman1/aai/workflow-api` |  | `WorkflowApi.startAndWait`'s options: `WorkflowStartOptions` plus the `wait` budget, clamped to `MAX_WORKFLOW_WAIT_MS` at both ends. |
@@ -1500,6 +1501,8 @@ trace or a type error can be traced back to something.
 | `MAX_TOOL_RESULT_CHARS` | const | `@alexkroman1/aai/internal` |  | Cap (characters) on a tool result's JSON serialization **as the CLIENT sees it** — the `tool.completed` frame, and the per-message `history` content — where a … |
 | `MAX_UPLOAD_BYTES_ENV` | const | `@alexkroman1/aai/host-internal` |  | Env key an agent raises or lowers `MAX_WORKFLOW_UPLOAD_BYTES` with. |
 | `MAX_WORKFLOW_RUN_LABEL_CHARS` | const | `@alexkroman1/aai-runtime/internal` |  | The longest `StartOptions.label` a run keeps, in code points; a longer one is cut. |
+| `MAX_WORKFLOW_RUN_META_BYTES` | const · `@internal` | `@alexkroman1/aai/host-internal` |  |  |
+| `MAX_WORKFLOW_RUN_META_KEYS` | const · `@internal` | `@alexkroman1/aai/host-internal` |  |  |
 | `MAX_WORKFLOW_UPLOAD_BYTES` | const | `@alexkroman1/aai/host-internal` |  | Largest file `POST /workflows/uploads` accepts, unless the agent says otherwise (`AAI_MAX_UPLOAD_BYTES` in its env). |
 | `MAX_WORKFLOW_WAIT_MS` | const | `@alexkroman1/aai/internal` |  | Longest a request may hold open waiting for a run to settle — the ceiling on the API's SYNCHRONOUS mode. |
 | `MAX_WS_PAYLOAD_BYTES` | const · `@internal` | `@alexkroman1/aai/host-internal` |  |  |
@@ -1698,6 +1701,7 @@ trace or a type error can be traced back to something.
 | `buildSystemPrompt` | function | `@alexkroman1/aai/host-internal` |  | Build the system prompt sent to the LLM from the agent configuration. |
 | `callParametersFromQuery` | function | `@alexkroman1/aai/internal` |  | The call parameters a webhook URL's query carries — every `param.<name>`, prefix stripped. |
 | `capToolResult` | function · `@internal` | `@alexkroman1/aai/internal` |  |  |
+| `checkRunMeta` | function · `@internal` | `@alexkroman1/aai/host-internal` |  |  |
 | `claimDtmfSender` | function · `@internal` | `@alexkroman1/aai/host-internal` |  |  |
 | `claimSessionEnder` | function · `@internal` | `@alexkroman1/aai/host-internal` |  |  |
 | `clampWorkflowWait` | function | `@alexkroman1/aai/internal` |  | Clamp a requested wait to what the API will actually hold a socket open for. |
@@ -1808,6 +1812,7 @@ trace or a type error can be traced back to something.
 | `readAssemblyAILlmProviderOptions` | function · `@internal` | `@alexkroman1/aai/host-internal` |  |  |
 | `readRouteError` | function · `@internal` | `@alexkroman1/aai/host-internal` |  |  |
 | `readRouteResponse` | function · `@internal` | `@alexkroman1/aai/host-internal` |  |  |
+| `readStoredRunMeta` | function · `@internal` | `@alexkroman1/aai/host-internal` |  |  |
 | `recordFetchRequest` | function | `@alexkroman1/aai/host-internal` |  | Record `request` without consuming its body. |
 | `recordSessionIdentity` | function · `@internal` | `@alexkroman1/aai/host-internal` |  |  |
 | `recordWorkflowNames` | function · `@internal` | `@alexkroman1/aai/host-internal` |  |  |

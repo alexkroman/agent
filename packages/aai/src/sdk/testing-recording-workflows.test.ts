@@ -124,3 +124,38 @@ describe("createRecordingWorkflows", () => {
     await expect(workflows.streamTail("wrun_1")).rejects.toThrow(/createRecordingWorkflows/);
   });
 });
+
+describe("createRecordingWorkflows: meta and statuses", () => {
+  test("a started run reads back with its label and meta", async () => {
+    const workflows = createRecordingWorkflows({ workflows: declared });
+    const meta = { text: "laundry", dueAt: 5 };
+    const runId = await workflows.start(
+      remind,
+      { text: "laundry" },
+      { key: "k", label: "L", meta },
+    );
+    expect(await workflows.get(runId)).toMatchObject({ label: "L", meta });
+  });
+
+  test("refuses an oversized meta as the real client does, and records nothing", async () => {
+    const workflows = createRecordingWorkflows({ workflows: declared });
+    const meta = { text: "x".repeat(3000) };
+    await expect(workflows.start(remind, { text: "x" }, { meta })).rejects.toThrow(/bytes as JSON/);
+    expect(workflows.starts).toEqual([]);
+  });
+
+  test("find and recent filter by statuses", async () => {
+    const workflows = createRecordingWorkflows({
+      workflows: declared,
+      runs: [
+        createRunSnapshot({ workflow: "remind", key: "k", runId: "done", status: "cancelled" }),
+        createRunSnapshot({ workflow: "remind", key: "k", runId: "live" }),
+      ],
+    });
+    const live = await workflows.find(remind, "k", { statuses: ["pending", "running"] });
+    expect(live.map((r) => r.runId)).toEqual(["live"]);
+    const ended = await workflows.recent(remind, { statuses: ["cancelled"] });
+    expect(ended.map((r) => r.runId)).toEqual(["done"]);
+    expect(await workflows.find(remind, "k")).toHaveLength(2);
+  });
+});

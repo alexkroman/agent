@@ -614,6 +614,15 @@ tool with `ctx.workflows.signalRun(def, "session", "approval", payload)` — the
 token is derived on both sides, and a signal that lands before the body reaches
 its wait is held for it.
 
+A tool that LISTS or CANCELS runs ("which reminders do I have?") reads what it
+needs off the snapshot, not the input (which is not on one): start the run with
+`{ label, meta }` — `label` the line a person reads, `meta` a small flat record
+(`{ text, dueAt }`; strings, numbers, booleans or `null`, ≤ 16 keys, ≤ 2 KB, or
+`start` rejects) returned as `run.meta` on every read. Anything that can list
+the run can read `meta` (the run routes, `clientRunsRoutes`), so keep secrets
+out of it. `find(def, key, { statuses: ["pending", "running"] })` keeps only
+the runs still to go.
+
 ## Built-in tools
 
 Enable via `builtinTools` in `agent()`. **Omitted, only `think` is on**; the
