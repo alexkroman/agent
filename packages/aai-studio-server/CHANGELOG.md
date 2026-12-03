@@ -1,5 +1,23 @@
 # aai-studio-server
 
+## 0.14.7
+
+### Patch Changes
+
+- 5be57fd: Default AssemblyAI TTS to the voice AssemblyAI's docs default to: `aai-kyla`
+  (`ASSEMBLYAI_TTS_DEFAULT_VOICE`, was `aai-jane`). With `language` set and no
+  `voice`, `assemblyAITts()` and `stepSpeak()` now pick the service's default for
+  that language (`es` → `aai-antonioluis`, `de` → `aai-magdalena`, `it` →
+  `aai-giada`, `fr` → `aai-donatien`, `pt` → `aai-nelson`).
+  `ASSEMBLYAI_TTS_VOICES` is now the docs' current list of 34 starter voices (it
+  listed 11 older ones), so a voice from the docs no longer warns as unknown.
+- Updated dependencies [5be57fd]
+  - @alexkroman1/aai@0.24.0
+  - @alexkroman1/aai-runtime@0.24.0
+  - aai-server@0.4.1
+  - aai-studio-client@0.7.29
+  - @alexkroman1/aai-ui@0.24.0
+
 ## 0.14.6
 
 ### Patch Changes
