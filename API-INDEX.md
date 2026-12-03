@@ -338,6 +338,7 @@ What an `agent.ts`, its tools, its steps and its workflows import.
 | `TextAgentParams` | type | `@alexkroman1/aai` |  | The TEXT member — `mode: "text"`, optionally an `llm`, and nothing from the audio half of the agent shape. |
 | `TextbeltChannel`, `TextbeltChannelOptions` | type | `@alexkroman1/aai/channels` | `aai:channels` | A Textbelt channel descriptor, as returned by `textbeltChannel`. |
 | `ToolChoice` | type | `@alexkroman1/aai` |  | How the LLM should select tools. |
+| `ToolClient` | type | `@alexkroman1/aai` |  | The third argument a `requiresClient` tool's `execute` receives — see `ToolDef.requiresClient`. |
 | `ToolConditionOperator` | type | `@alexkroman1/aai` |  | Comparison a `ToolMessageCondition` applies. |
 | `ToolContext` | type | `@alexkroman1/aai` |  | Context passed to tool `execute` functions. |
 | `ToolDef` | type | `@alexkroman1/aai` |  | Definition of a custom tool that the agent can invoke. |

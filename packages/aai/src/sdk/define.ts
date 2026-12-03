@@ -24,8 +24,10 @@ import { omitUndefined } from "./omit-undefined.ts";
 import { bindRosterDialogs, type Roster } from "./roster.ts";
 import { rosterToolset } from "./roster-tools.ts";
 import type { ToolInputSchema } from "./schema.ts";
+import { withRequiredClient } from "./session-client.ts";
 import type { ResolvedAgentDef } from "./toolset.ts";
 import { type AgentDef, DEFAULT_SYSTEM_PROMPT, type ToolContext, type ToolDef } from "./types.ts";
+import type { ToolRefusal } from "./utils.ts";
 import type { AnyWorkflowDef } from "./workflow.ts";
 import { recordWorkflowNames } from "./workflow-names.ts";
 
@@ -67,18 +69,44 @@ import { recordWorkflowNames } from "./workflow-names.ts";
  * });
  * ```
  *
+ * @example A tool that only works for a signed-in client
+ * ```ts
+ * import { tool } from "@alexkroman1/aai";
+ * import { z } from "zod";
+ *
+ * const remember = tool({
+ *   description: "Remember a fact about them",
+ *   inputSchema: z.object({ fact: z.string() }),
+ *   requiresClient: "This only works when you're signed in.",
+ *   execute: ({ fact }, _ctx, { clientId }) => ({ saved: fact, for: clientId }),
+ * });
+ * ```
+ *
  * @remarks
  * It takes no state type parameter, and neither does {@link ToolContext}. A
  * tool reaches session state through a {@link sessionSlot}, which types the
  * value in the module that declares it — so a tool in its own file needs
  * neither an annotated context nor a cast.
  *
+ * Without `requiresClient` it is the identity. With it, the def it returns
+ * wraps `execute` in the client check ({@link ToolDef.requiresClient}), and
+ * its result type gains the `ToolRefusal` a refused call answers.
+ *
  * @public
  */
-export function tool<P extends ToolInputSchema | undefined = ToolInputSchema, R = unknown>(
-  def: ToolDef<P, R>,
-): ToolDef<P, R> {
-  return def;
+export function tool<
+  P extends ToolInputSchema | undefined = ToolInputSchema,
+  R = unknown,
+  C extends true | string | undefined = undefined,
+>(def: ToolDef<P, R, C>): ToolDef<P, [C] extends [undefined] ? R : R | ToolRefusal>;
+export function tool(
+  def: ToolDef<ToolInputSchema | undefined, unknown, true | string | undefined>,
+): ToolDef<ToolInputSchema | undefined, unknown, true | string | undefined> {
+  const { requiresClient } = def;
+  // The identity when nothing is required: a def's object is what the
+  // registry, `toolRunner` and the eval readers match by.
+  if (requiresClient === undefined) return def;
+  return withRequiredClient({ ...def, requiresClient });
 }
 
 /**

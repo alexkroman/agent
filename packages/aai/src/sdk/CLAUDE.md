@@ -540,12 +540,12 @@ set), then builtins. **`Toolset` and the resolved field are plumbing on
 names a toolset, so its type is not on the contracted surface. **`toolEntry` is
 the only place a def's identity is read** (the `clientTool` brand →
 `executor: "client"`). A `dialog.tool` refuses in its OWN `execute`, with no
-toolset layer, so the check travels with the def (specs, subagents). **A refusal
-is a `ToolRefusal`** — a `ToolFailure` plus `reason` (`unknown_tool`,
-`invalid_arguments`, `cancelled`, `persona`, `dialog`, `roster`); `reason` is
-NOT on `ToolFailure` itself, so an author's `{ error }` literal still narrows.
-`toolOf` is the lookup (the author's def); `runTool(agent, name)` is the CALL
-(gated).
+toolset layer, so the check travels with the def (specs, subagents), as does
+`tool({ requiresClient })` (`withRequiredClient`; the id is `execute`'s 3rd
+arg). **A refusal is a `ToolRefusal`** — a `ToolFailure` plus `reason`; `reason`
+is NOT on `ToolFailure` itself, so an author's `{ error }` literal still
+narrows. `toolOf` is the lookup (the author's def); `runTool(agent, name)` is
+the CALL (gated).
 
 ## Speech boundary and voice presets
 

@@ -597,6 +597,11 @@ type ToolChoice = "auto" | "required" | "none" | {
     toolName: string;
 };
 
+// @public @sealed
+type ToolClient = {
+    readonly clientId: string;
+};
+
 // @public @input
 type ToolCompletionMessage = {
     content: string;
@@ -626,10 +631,11 @@ type ToolContext = {
 };
 
 // @public @input
-type ToolDef<P extends ToolInputSchema | undefined = ToolInputSchema | undefined, R = unknown> = {
+type ToolDef<P extends ToolInputSchema | undefined = ToolInputSchema | undefined, R = unknown, C extends true | string | undefined = undefined> = {
     description: string;
     inputSchema?: P | undefined;
-    execute(args: InferSchemaOutput<P>, ctx: ToolContext): R;
+    execute(args: InferSchemaOutput<P>, ctx: ToolContext, ...client: [C] extends [undefined] ? [client?: undefined] : [undefined] extends [C] ? [client?: ToolClient] : [client: ToolClient]): R;
+    requiresClient?: C;
     onError?: ToolErrorHandler;
     messages?: ToolMessagesInput;
     ui?: ToolUi;
@@ -1765,6 +1771,11 @@ type ToolChoice = "auto" | "required" | "none" | {
     toolName: string;
 };
 
+// @public @sealed
+type ToolClient = {
+    readonly clientId: string;
+};
+
 // @public @input
 type ToolCompletionMessage = {
     content: string;
@@ -1794,10 +1805,11 @@ type ToolContext = {
 };
 
 // @public @input
-type ToolDef<P extends ToolInputSchema | undefined = ToolInputSchema | undefined, R = unknown> = {
+type ToolDef<P extends ToolInputSchema | undefined = ToolInputSchema | undefined, R = unknown, C extends true | string | undefined = undefined> = {
     description: string;
     inputSchema?: P | undefined;
-    execute(args: InferSchemaOutput<P>, ctx: ToolContext): R;
+    execute(args: InferSchemaOutput<P>, ctx: ToolContext, ...client: [C] extends [undefined] ? [client?: undefined] : [undefined] extends [C] ? [client?: ToolClient] : [client: ToolClient]): R;
+    requiresClient?: C;
     onError?: ToolErrorHandler;
     messages?: ToolMessagesInput;
     ui?: ToolUi;
@@ -4220,6 +4232,11 @@ type ToolChoice = "auto" | "required" | "none" | {
     toolName: string;
 };
 
+// @public @sealed
+type ToolClient = {
+    readonly clientId: string;
+};
+
 // @public @input
 type ToolCompletionMessage = {
     content: string;
@@ -4249,10 +4266,11 @@ type ToolContext = {
 };
 
 // @public @input
-type ToolDef<P extends ToolInputSchema | undefined = ToolInputSchema | undefined, R = unknown> = {
+type ToolDef<P extends ToolInputSchema | undefined = ToolInputSchema | undefined, R = unknown, C extends true | string | undefined = undefined> = {
     description: string;
     inputSchema?: P | undefined;
-    execute(args: InferSchemaOutput<P>, ctx: ToolContext): R;
+    execute(args: InferSchemaOutput<P>, ctx: ToolContext, ...client: [C] extends [undefined] ? [client?: undefined] : [undefined] extends [C] ? [client?: ToolClient] : [client: ToolClient]): R;
+    requiresClient?: C;
     onError?: ToolErrorHandler;
     messages?: ToolMessagesInput;
     ui?: ToolUi;
@@ -4316,7 +4334,7 @@ type ToolMessagesInput = {
 };
 
 // @public
-type ToolRefusalReason = "unknown_tool" | "invalid_arguments" | "cancelled" | "persona" | "dialog" | "roster" | (string & {});
+type ToolRefusalReason = "unknown_tool" | "invalid_arguments" | "cancelled" | "persona" | "dialog" | "roster" | "no_client" | (string & {});
 
 // @public
 type ToolSchema = {
@@ -6364,12 +6382,17 @@ export type TextAgentParams = Omit<SharedAgentParams, "sttPrompt" | "telephony">
 };
 
 // @public
-export function tool<P extends ToolInputSchema | undefined = ToolInputSchema, R = unknown>(def: ToolDef<P, R>): ToolDef<P, R>;
+export function tool<P extends ToolInputSchema | undefined = ToolInputSchema, R = unknown, C extends true | string | undefined = undefined>(def: ToolDef<P, R, C>): ToolDef<P, [C] extends [undefined] ? R : R | ToolRefusal>;
 
 // @public
 export type ToolChoice = "auto" | "required" | "none" | {
     type: "tool";
     toolName: string;
+};
+
+// @public @sealed
+export type ToolClient = {
+    readonly clientId: string;
 };
 
 // @public @input
@@ -6401,10 +6424,11 @@ export type ToolContext = {
 };
 
 // @public @input
-export type ToolDef<P extends ToolInputSchema | undefined = ToolInputSchema | undefined, R = unknown> = {
+export type ToolDef<P extends ToolInputSchema | undefined = ToolInputSchema | undefined, R = unknown, C extends true | string | undefined = undefined> = {
     description: string;
     inputSchema?: P | undefined;
-    execute(args: InferSchemaOutput<P>, ctx: ToolContext): R;
+    execute(args: InferSchemaOutput<P>, ctx: ToolContext, ...client: [C] extends [undefined] ? [client?: undefined] : [undefined] extends [C] ? [client?: ToolClient] : [client: ToolClient]): R;
+    requiresClient?: C;
     onError?: ToolErrorHandler;
     messages?: ToolMessagesInput;
     ui?: ToolUi;
@@ -6470,7 +6494,7 @@ export type ToolRefusal = ToolFailure & {
 export function toolRefusal(reason: ToolRefusalReason, message: string): ToolRefusal;
 
 // @public
-export type ToolRefusalReason = "unknown_tool" | "invalid_arguments" | "cancelled" | "persona" | "dialog" | "roster" | (string & {});
+export type ToolRefusalReason = "unknown_tool" | "invalid_arguments" | "cancelled" | "persona" | "dialog" | "roster" | "no_client" | (string & {});
 
 // @public @input
 export type ToolStartMessage = {
@@ -7610,6 +7634,11 @@ type ToolChoice = "auto" | "required" | "none" | {
     toolName: string;
 };
 
+// @public @sealed
+type ToolClient = {
+    readonly clientId: string;
+};
+
 // @public @input
 type ToolCompletionMessage = {
     content: string;
@@ -7639,10 +7668,11 @@ type ToolContext = {
 };
 
 // @public @input
-type ToolDef<P extends ToolInputSchema | undefined = ToolInputSchema | undefined, R = unknown> = {
+type ToolDef<P extends ToolInputSchema | undefined = ToolInputSchema | undefined, R = unknown, C extends true | string | undefined = undefined> = {
     description: string;
     inputSchema?: P | undefined;
-    execute(args: InferSchemaOutput<P>, ctx: ToolContext): R;
+    execute(args: InferSchemaOutput<P>, ctx: ToolContext, ...client: [C] extends [undefined] ? [client?: undefined] : [undefined] extends [C] ? [client?: ToolClient] : [client: ToolClient]): R;
+    requiresClient?: C;
     onError?: ToolErrorHandler;
     messages?: ToolMessagesInput;
     ui?: ToolUi;
@@ -7697,7 +7727,7 @@ type ToolRefusal = ToolFailure & {
 };
 
 // @public
-type ToolRefusalReason = "unknown_tool" | "invalid_arguments" | "cancelled" | "persona" | "dialog" | "roster" | (string & {});
+type ToolRefusalReason = "unknown_tool" | "invalid_arguments" | "cancelled" | "persona" | "dialog" | "roster" | "no_client" | (string & {});
 
 // @public
 interface Toolset {
@@ -9151,6 +9181,11 @@ type ToolChoice = "auto" | "required" | "none" | {
     toolName: string;
 };
 
+// @public @sealed
+type ToolClient = {
+    readonly clientId: string;
+};
+
 // @public @input
 export type ToolCompletionMessage = {
     content: string;
@@ -9180,10 +9215,11 @@ type ToolContext = {
 };
 
 // @public @input
-type ToolDef<P extends ToolInputSchema | undefined = ToolInputSchema | undefined, R = unknown> = {
+type ToolDef<P extends ToolInputSchema | undefined = ToolInputSchema | undefined, R = unknown, C extends true | string | undefined = undefined> = {
     description: string;
     inputSchema?: P | undefined;
-    execute(args: InferSchemaOutput<P>, ctx: ToolContext): R;
+    execute(args: InferSchemaOutput<P>, ctx: ToolContext, ...client: [C] extends [undefined] ? [client?: undefined] : [undefined] extends [C] ? [client?: ToolClient] : [client: ToolClient]): R;
+    requiresClient?: C;
     onError?: ToolErrorHandler;
     messages?: ToolMessagesInput;
     ui?: ToolUi;
@@ -9255,7 +9291,7 @@ type ToolRefusal = ToolFailure & {
 };
 
 // @public
-type ToolRefusalReason = "unknown_tool" | "invalid_arguments" | "cancelled" | "persona" | "dialog" | "roster" | (string & {});
+type ToolRefusalReason = "unknown_tool" | "invalid_arguments" | "cancelled" | "persona" | "dialog" | "roster" | "no_client" | (string & {});
 
 // @public
 export type ToolRegistry = Readonly<Record<string, ToolDef>>;
@@ -11096,6 +11132,11 @@ type ToolChoice = "auto" | "required" | "none" | {
     toolName: string;
 };
 
+// @public @sealed
+type ToolClient = {
+    readonly clientId: string;
+};
+
 // @public @input
 type ToolCompletionMessage = {
     content: string;
@@ -11125,10 +11166,11 @@ type ToolContext = {
 };
 
 // @public @input
-type ToolDef<P extends ToolInputSchema | undefined = ToolInputSchema | undefined, R = unknown> = {
+type ToolDef<P extends ToolInputSchema | undefined = ToolInputSchema | undefined, R = unknown, C extends true | string | undefined = undefined> = {
     description: string;
     inputSchema?: P | undefined;
-    execute(args: InferSchemaOutput<P>, ctx: ToolContext): R;
+    execute(args: InferSchemaOutput<P>, ctx: ToolContext, ...client: [C] extends [undefined] ? [client?: undefined] : [undefined] extends [C] ? [client?: ToolClient] : [client: ToolClient]): R;
+    requiresClient?: C;
     onError?: ToolErrorHandler;
     messages?: ToolMessagesInput;
     ui?: ToolUi;
@@ -13409,6 +13451,11 @@ type ToolChoice = "auto" | "required" | "none" | {
     toolName: string;
 };
 
+// @public @sealed
+type ToolClient = {
+    readonly clientId: string;
+};
+
 // @public @input
 type ToolCompletionMessage = {
     content: string;
@@ -13463,10 +13510,11 @@ export type ToolContextOverrides = {
 };
 
 // @public @input
-type ToolDef<P extends ToolInputSchema | undefined = ToolInputSchema | undefined, R = unknown> = {
+type ToolDef<P extends ToolInputSchema | undefined = ToolInputSchema | undefined, R = unknown, C extends true | string | undefined = undefined> = {
     description: string;
     inputSchema?: P | undefined;
-    execute(args: InferSchemaOutput<P>, ctx: ToolContext): R;
+    execute(args: InferSchemaOutput<P>, ctx: ToolContext, ...client: [C] extends [undefined] ? [client?: undefined] : [undefined] extends [C] ? [client?: ToolClient] : [client: ToolClient]): R;
+    requiresClient?: C;
     onError?: ToolErrorHandler;
     messages?: ToolMessagesInput;
     ui?: ToolUi;
@@ -14773,6 +14821,11 @@ type ToolChoice = "auto" | "required" | "none" | {
     toolName: string;
 };
 
+// @public @sealed
+type ToolClient = {
+    readonly clientId: string;
+};
+
 // @public @input
 type ToolCompletionMessage = {
     content: string;
@@ -14802,10 +14855,11 @@ type ToolContext = {
 };
 
 // @public @input
-type ToolDef<P extends ToolInputSchema | undefined = ToolInputSchema | undefined, R = unknown> = {
+type ToolDef<P extends ToolInputSchema | undefined = ToolInputSchema | undefined, R = unknown, C extends true | string | undefined = undefined> = {
     description: string;
     inputSchema?: P | undefined;
-    execute(args: InferSchemaOutput<P>, ctx: ToolContext): R;
+    execute(args: InferSchemaOutput<P>, ctx: ToolContext, ...client: [C] extends [undefined] ? [client?: undefined] : [undefined] extends [C] ? [client?: ToolClient] : [client: ToolClient]): R;
+    requiresClient?: C;
     onError?: ToolErrorHandler;
     messages?: ToolMessagesInput;
     ui?: ToolUi;
@@ -15436,6 +15490,11 @@ type ToolChoice = "auto" | "required" | "none" | {
     toolName: string;
 };
 
+// @public @sealed
+type ToolClient = {
+    readonly clientId: string;
+};
+
 // @public @input
 type ToolCompletionMessage = {
     content: string;
@@ -15465,10 +15524,11 @@ type ToolContext = {
 };
 
 // @public @input
-type ToolDef<P extends ToolInputSchema | undefined = ToolInputSchema | undefined, R = unknown> = {
+type ToolDef<P extends ToolInputSchema | undefined = ToolInputSchema | undefined, R = unknown, C extends true | string | undefined = undefined> = {
     description: string;
     inputSchema?: P | undefined;
-    execute(args: InferSchemaOutput<P>, ctx: ToolContext): R;
+    execute(args: InferSchemaOutput<P>, ctx: ToolContext, ...client: [C] extends [undefined] ? [client?: undefined] : [undefined] extends [C] ? [client?: ToolClient] : [client: ToolClient]): R;
+    requiresClient?: C;
     onError?: ToolErrorHandler;
     messages?: ToolMessagesInput;
     ui?: ToolUi;
@@ -16003,7 +16063,7 @@ export type ToolRefusal = ToolFailure & {
 export function toolRefusal(reason: ToolRefusalReason, message: string): ToolRefusal;
 
 // @public
-export type ToolRefusalReason = "unknown_tool" | "invalid_arguments" | "cancelled" | "persona" | "dialog" | "roster" | (string & {});
+export type ToolRefusalReason = "unknown_tool" | "invalid_arguments" | "cancelled" | "persona" | "dialog" | "roster" | "no_client" | (string & {});
 
 // @public @sealed
 export type WithInstruction<T extends Record<string, unknown>> = T & {

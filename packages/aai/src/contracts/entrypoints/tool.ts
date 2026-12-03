@@ -42,6 +42,8 @@ export {
   type Message,
   orFail,
   requireEnv,
+  // `tool({ requiresClient })`: what `execute`'s third argument carries.
+  type ToolClient,
   type ToolCompletionMessage,
   type ToolConditionOperator,
   type ToolContext,
