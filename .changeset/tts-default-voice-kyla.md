@@ -1,5 +1,6 @@
 ---
 "@alexkroman1/aai": minor
+"aai-studio-server": patch
 ---
 
 Default AssemblyAI TTS to the voice AssemblyAI's docs default to: `aai-kyla`
