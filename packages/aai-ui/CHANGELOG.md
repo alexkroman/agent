@@ -1,5 +1,16 @@
 # @alexkroman1/aai-ui
 
+## 0.27.0
+
+### Patch Changes
+
+- e5f1574: mountClient() and createBrowserSession() take `micProcessing`: echo
+  cancellation, noise suppression, auto gain and voice isolation for the
+  microphone, an object or a getter read each time the mic opens, laid over the
+  defaults one field at a time.
+- Updated dependencies [44a3a6f]
+  - @alexkroman1/aai@0.27.0
+
 ## 0.26.1
 
 ### Patch Changes
