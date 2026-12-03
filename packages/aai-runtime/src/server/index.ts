@@ -10,6 +10,12 @@
  */
 
 export { isPathInside } from "@alexkroman1/aai/workspace-files";
+export type {
+  ServerExposure,
+  ServerGate,
+  ServerGateIdentity,
+  ServerRouteFamily,
+} from "./access-gate.ts";
 export type { AgentServerOptions } from "./agent-server.ts";
 export { createAgentServer } from "./agent-server.ts";
 export { agentServerEnv } from "./env.ts";

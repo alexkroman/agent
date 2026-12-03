@@ -21,7 +21,7 @@ of it — and want the import.
 - [Agent authoring](#agent-authoring) — 648 names
 - [Browser client](#browser-client) — 216 names
 - [Testing and evals](#testing-and-evals) — 285 names
-- [Hosting and tooling](#hosting-and-tooling) — 249 names
+- [Hosting and tooling](#hosting-and-tooling) — 253 names
 - [Framework internals](#framework-internals) — 536 names
 
 ## Agent authoring
@@ -1178,7 +1178,11 @@ What runs an agent rather than what one is written in: the host runtime, the CLI
 | `SESSION_SECRET_ENV` | const | `@alexkroman1/aai-runtime/auth` | `aai-runtime:auth` | The env variable that turns the built-in ticket check on. |
 | `SESSION_TICKET_HEADER` | const | `@alexkroman1/aai/protocol` | `aai:protocol` | The request header a browser presents its LAST session ticket in, on `GET client-config`, to resume that ticket's session. |
 | `SESSION_UNAUTHORIZED_CLOSE_CODE` | const | `@alexkroman1/aai-runtime/auth` | `aai-runtime:auth` | The close code a refused session ends with — HTTP 401 in the 4000-4999 application range, so a client can tell "not allowed" from a dropped network. |
+| `ServerExposure` | type | `@alexkroman1/aai-runtime` | `aai-runtime:server` | Which route families a server answers: `"all"`, or a list. |
+| `ServerGate` | type | `@alexkroman1/aai-runtime` | `aai-runtime:server` | Per-user tenancy for a self-hosted server: who each request is, and what an anonymous one gets. |
+| `ServerGateIdentity` | type | `@alexkroman1/aai-runtime` | `aai-runtime:server` | Who a request belongs to, as `ServerGate.identify` reports it. |
 | `ServerRequestHook` | type | `@alexkroman1/aai-runtime` | `aai-runtime:server` | First look at every HTTP request (after `/health`). |
+| `ServerRouteFamily` | type | `@alexkroman1/aai-runtime` | `aai-runtime:server` | A family of routes `createServerForRuntime` serves, as `expose` names it. |
 | `ServerUpgradeHook` | type | `@alexkroman1/aai-runtime` | `aai-runtime:server` | First look at every WebSocket upgrade. |
 | `SessionAuth`, `SessionAuthOptions` | type | `@alexkroman1/aai-runtime/auth` | `aai-runtime:auth` | Who may open a session on a server — `auth` on `createAgentServer`, `createServerForRuntime` and `createHostServer`. |
 | `SessionCommand` | type | `@alexkroman1/aai/protocol` | `aai:protocol` | **Client→server** text messages (binary frames carry raw PCM16 audio). |

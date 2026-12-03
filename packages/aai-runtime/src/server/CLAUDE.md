@@ -89,3 +89,29 @@ by hand. So:
 - Reasons for each unforwarded member (sandbox seams, `stt`/`llm`/`tts`, two
   tuning numbers) are at the deny-list entry. Forward one when somebody needs it
   — `runCode` was, for `AAI_RUN_CODE=deno` (`packages/aai-cli/CLAUDE.md`).
+
+## The access gate (`gate`, `expose`) is the outermost boundary
+
+`access-gate.ts`, wired into `createServerForRuntime` ahead of `/health` and
+both embedder hooks, for HTTP and upgrades alike; `createAgentServer` and
+`createHostServer` forward both fields. Unset, the server is unchanged.
+
+- **One parse, handed on verbatim.** `canonicalRequestUrl` refuses (400) a
+  target that is not origin-form, hides a separator or dot (`%2f`, `%5c`, `%2e`,
+  `%00`, `\`), has an empty segment, or that WHATWG parsing rewrites; the
+  dispatch then reads exactly the string the gate classified.
+- **Behind a gate the caller never names the client**: every `client` param is
+  deleted, an identified request gets the identity's, a public one none.
+  `identify` answering anything but a non-empty `client` is a 500, never a pass
+  (an empty one would be one tenant for every such user).
+- **`routeFamily` classifies with the dispatch's own `routeMatches`**, path
+  only, so each handler's claim is a subset of its family. A new route in
+  `SERVER_ROUTES` or `WORKFLOW_CALLBACK_ROUTES` owes a family there, or it is
+  classified `page`.
+- **Gated default exposure excludes `workflows` and `sessionEvents`**: both read
+  records by id (and a run's `clientId` comes from its body), which a query
+  rewrite cannot scope.
+- **Every failure is one request's** (500, or a raw 500 on the socket), logged;
+  a malformed config throws at construction. The decision table is
+  `access-gate.test.ts` (no port, `node.emit`); the wire is
+  `access-gate.scenario.test.ts`.
