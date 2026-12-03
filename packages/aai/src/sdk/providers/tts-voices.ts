@@ -12,9 +12,12 @@
 /**
  * The AssemblyAI library voices, as the `voice_id` slugs the service takes.
  *
- * Source: https://www.assemblyai.com/docs/tts/voices. **Every one of them speaks
- * all six languages** — `language` picks what a voice speaks, the voice only how
- * it sounds — so there is no voice/language pairing to get wrong.
+ * Source: the "good voices to start with" table of
+ * https://www.assemblyai.com/docs/tts/voices, in its order. Each voice was
+ * RECORDED in one language (English first, then Spanish, German, Italian,
+ * French, Portuguese) but **speaks all six** — `language` picks what a voice
+ * speaks — so there is no voice/language pairing to refuse; a voice usually
+ * sounds best in its own language.
  *
  * A list rather than a map because a slug is all there is to know about one,
  * and a list is what `z.enum` takes: a form offering the caller a voice is
@@ -30,24 +33,76 @@
  * slug, or a voice UUID is a valid `voice` too.
  */
 export const ASSEMBLYAI_TTS_VOICES: readonly AssemblyAITtsVoice[] = [
-  "aai-alba",
-  "aai-anna",
-  "aai-charles",
-  "aai-eve",
-  "aai-george",
-  "aai-jane",
-  "aai-jean",
-  "aai-mary",
-  "aai-michael",
-  "aai-paul",
-  "aai-vera",
+  "aai-aaliyah",
+  "aai-abdiel",
+  "aai-annabelle",
+  "aai-april",
+  "aai-audrey",
+  "aai-buford",
+  "aai-carrie",
+  "aai-cloyd",
+  "aai-dorsey",
+  "aai-ernest",
+  "aai-ewald",
+  "aai-gunnar",
+  "aai-hailey",
+  "aai-kyla",
+  "aai-lilla",
+  "aai-nancy",
+  "aai-percival",
+  "aai-peter",
+  "aai-sara",
+  "aai-steven",
+  "aai-titus",
+  "aai-troy",
+  "aai-yasmin",
+  "aai-antonioluis",
+  "aai-constanza",
+  "aai-malvina",
+  "aai-oriol",
+  "aai-gunther",
+  "aai-jorg",
+  "aai-magdalena",
+  "aai-giada",
+  "aai-donatien",
+  "aai-benicio",
+  "aai-nelson",
 ];
 
 /**
- * Default voice when `assemblyAITts()` is called with no `voice` — the
- * service's own default, so leaving it unset and naming it are the same session.
+ * Default voice when `assemblyAITts()` is called with no `voice` and no
+ * `language` — the service's own English default (Kyla, per "The default
+ * voice" in https://www.assemblyai.com/docs/tts/voices), so leaving it unset
+ * and naming it are the same session.
  */
-export const ASSEMBLYAI_TTS_DEFAULT_VOICE: AssemblyAITtsVoice = "aai-jane";
+export const ASSEMBLYAI_TTS_DEFAULT_VOICE: AssemblyAITtsVoice = "aai-kyla";
+
+/**
+ * The service's default voice PER LANGUAGE (the same docs table), keyed by the
+ * ISO 639-1 code `assemblyAITts({ language })` takes. A session that names a
+ * language and no voice gets the voice the service itself would pick, not
+ * Kyla reading Spanish.
+ */
+const DEFAULT_VOICE_BY_LANGUAGE: Readonly<Record<string, AssemblyAITtsVoice>> = {
+  en: "aai-kyla",
+  es: "aai-antonioluis",
+  de: "aai-magdalena",
+  it: "aai-giada",
+  pt: "aai-nelson",
+  fr: "aai-donatien",
+};
+
+/**
+ * The voice a session with no `voice` speaks: the service's default for
+ * `language`, else {@link ASSEMBLYAI_TTS_DEFAULT_VOICE}.
+ *
+ * @internal
+ */
+export function defaultAssemblyAIVoice(language?: string): AssemblyAITtsVoice {
+  return language !== undefined && Object.hasOwn(DEFAULT_VOICE_BY_LANGUAGE, language)
+    ? (DEFAULT_VOICE_BY_LANGUAGE[language] as AssemblyAITtsVoice)
+    : ASSEMBLYAI_TTS_DEFAULT_VOICE;
+}
 
 /**
  * A `voice_id`: a slug from {@link ASSEMBLYAI_TTS_VOICES}, or any other slug or
@@ -60,17 +115,40 @@ export const ASSEMBLYAI_TTS_DEFAULT_VOICE: AssemblyAITtsVoice = "aai-jane";
  * time (`assemblyAIVoiceWarning`), never refused.
  */
 export type AssemblyAITtsVoice =
-  | "aai-alba"
-  | "aai-anna"
-  | "aai-charles"
-  | "aai-eve"
-  | "aai-george"
-  | "aai-jane"
-  | "aai-jean"
-  | "aai-mary"
-  | "aai-michael"
-  | "aai-paul"
-  | "aai-vera"
+  | "aai-aaliyah"
+  | "aai-abdiel"
+  | "aai-annabelle"
+  | "aai-april"
+  | "aai-audrey"
+  | "aai-buford"
+  | "aai-carrie"
+  | "aai-cloyd"
+  | "aai-dorsey"
+  | "aai-ernest"
+  | "aai-ewald"
+  | "aai-gunnar"
+  | "aai-hailey"
+  | "aai-kyla"
+  | "aai-lilla"
+  | "aai-nancy"
+  | "aai-percival"
+  | "aai-peter"
+  | "aai-sara"
+  | "aai-steven"
+  | "aai-titus"
+  | "aai-troy"
+  | "aai-yasmin"
+  | "aai-antonioluis"
+  | "aai-constanza"
+  | "aai-malvina"
+  | "aai-oriol"
+  | "aai-gunther"
+  | "aai-jorg"
+  | "aai-magdalena"
+  | "aai-giada"
+  | "aai-donatien"
+  | "aai-benicio"
+  | "aai-nelson"
   // Still `string`, but being an intersection stops the union collapsing to
   // `string`, which is what keeps the literals above visible at the call site.
   | (string & {});

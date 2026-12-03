@@ -26,7 +26,7 @@
  * {@link ASSEMBLYAI_TTS_VOICES} — read them there rather than trusting a name
  * from anywhere else, and note the TYPE cannot enforce it
  * ({@link AssemblyAITtsVoice} says why). A voice is always a descriptor
- * option — `tts: assemblyAITts({ voice: "aai-michael" })` — so this
+ * option — `tts: assemblyAITts({ voice: "aai-peter" })` — so this
  * barrel is where one is chosen.
  *
  * **Credentials are never passed here.** Each factory's vendor names the env

@@ -741,7 +741,7 @@ import { stepSpeakToUpload } from "@alexkroman1/aai/step-files";
 
 export async function narrate(script: string) {
   // Speak, master (wav, or mp3 through ffmpeg) and store, as ONE step result.
-  const spoken = await stepSpeakToUpload(script, { voice: "aai-jane", name: "summary.wav" });
+  const spoken = await stepSpeakToUpload(script, { voice: "aai-kyla", name: "summary.wav" });
   return { audio: spoken.id, durationMs: spoken.durationMs };
 }
 ```

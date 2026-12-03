@@ -30,15 +30,15 @@ describe("assemblyAIVoiceWarning", () => {
     // The reader of this line has 40-odd names to search and the one they
     // meant is one character away. "Look it up" is the version that costs an
     // afternoon.
-    const warning = assemblyAIVoiceWarning(assemblyAITts({ voice: "aai-michal" }));
-    expect(warning).toContain('"aai-michal" is not one of the library voices');
-    expect(warning).toContain('Did you mean "aai-michael"');
+    const warning = assemblyAIVoiceWarning(assemblyAITts({ voice: "aai-petr" }));
+    expect(warning).toContain('"aai-petr" is not one of the library voices');
+    expect(warning).toContain('Did you mean "aai-peter"');
   });
 
   test("points a bare library name at its slug — the service refuses the bare form", () => {
-    // `voice_id=jane` is a 3012; the retired `voice` param took bare names.
-    expect(assemblyAIVoiceWarning(assemblyAITts({ voice: "jane" }))).toContain(
-      'Did you mean "aai-jane"?',
+    // `voice_id=kyla` is a 3012; the retired `voice` param took bare names.
+    expect(assemblyAIVoiceWarning(assemblyAITts({ voice: "kyla" }))).toContain(
+      'Did you mean "aai-kyla"?',
     );
   });
 
@@ -51,7 +51,7 @@ describe("assemblyAIVoiceWarning", () => {
   });
 
   test("says nothing about a listed voice, or a stage it does not own", () => {
-    expect(assemblyAIVoiceWarning(assemblyAITts({ voice: "aai-michael" }))).toBeUndefined();
+    expect(assemblyAIVoiceWarning(assemblyAITts({ voice: "aai-peter" }))).toBeUndefined();
     expect(assemblyAIVoiceWarning(assemblyAITts())).toBeUndefined();
     expect(assemblyAIVoiceWarning({ kind: "cartesia", options: { voice: "x" } })).toBeUndefined();
   });
@@ -59,21 +59,21 @@ describe("assemblyAIVoiceWarning", () => {
 
 describe("the voice warning is computed once, off the descriptor", () => {
   test("agentConfigWarnings carries it for an author-written descriptor", () => {
-    const voiceLines = warningsFor(assemblyAITts({ voice: "aai-michal" })).filter((line) =>
-      line.includes('"aai-michal"'),
+    const voiceLines = warningsFor(assemblyAITts({ voice: "aai-petr" })).filter((line) =>
+      line.includes('"aai-petr"'),
     );
     expect(voiceLines).toHaveLength(1);
-    expect(voiceLines[0]).toContain('Did you mean "aai-michael"');
+    expect(voiceLines[0]).toContain('Did you mean "aai-peter"');
   });
 
   test("with no `language` set, which is the common shape", () => {
-    const lines = warningsFor(assemblyAITts({ voice: "aai-verra" }));
-    expect(lines).toContainEqual(expect.stringContaining('Did you mean "aai-vera"'));
+    const lines = warningsFor(assemblyAITts({ voice: "aai-carie" }));
+    expect(lines).toContainEqual(expect.stringContaining('Did you mean "aai-carrie"'));
   });
 
   test("toAgentConfig prints nothing — the CLI's warning list is the one channel", () => {
     const warn = vi.spyOn(console, "warn").mockImplementation(() => undefined);
-    configTts(assemblyAITts({ voice: "aai-michal" }));
+    configTts(assemblyAITts({ voice: "aai-petr" }));
     expect(warn).not.toHaveBeenCalled();
   });
 
@@ -86,7 +86,7 @@ describe("the voice warning is computed once, off the descriptor", () => {
 
   test("says nothing about a listed voice", () => {
     expect(
-      warningsFor(assemblyAITts({ voice: "aai-michael" })).some((l) => l.includes("voice")),
+      warningsFor(assemblyAITts({ voice: "aai-peter" })).some((l) => l.includes("voice")),
     ).toBe(false);
   });
 

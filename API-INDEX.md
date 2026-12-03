@@ -32,7 +32,7 @@ What an `agent.ts`, its tools, its steps and its workflows import.
 | --- | --- | --- | --- | --- |
 | `ASSEMBLYAI_LLM_DEFAULT_MODEL` | const | `@alexkroman1/aai/llm` | `aai:llm` | The gateway model to reach for when an agent has no opinion. |
 | `ASSEMBLYAI_STT_EU_URL` | const | `@alexkroman1/aai/stt` | `aai:stt` | EU data-residency streaming endpoint. |
-| `ASSEMBLYAI_TTS_DEFAULT_VOICE` | const | `@alexkroman1/aai/tts` | `aai:tts` | Default voice when `assemblyAITts()` is called with no `voice` — the service's own default, so leaving it unset and naming it are the same session. |
+| `ASSEMBLYAI_TTS_DEFAULT_VOICE` | const | `@alexkroman1/aai/tts` | `aai:tts` | Default voice when `assemblyAITts()` is called with no `voice` and no `language` — the service's own English default (Kyla, per "The default voice" in … |
 | `ASSEMBLYAI_TTS_LANGUAGES` | const | `@alexkroman1/aai/tts` | `aai:tts` | ISO 639-1 code → the `language` query-param value the service accepts. |
 | `ASSEMBLYAI_TTS_VOICES` | const | `@alexkroman1/aai/tts` | `aai:tts` | The AssemblyAI library voices, as the `voice_id` slugs the service takes. |
 | `AgentClientInbox` | interface | `@alexkroman1/aai` |  | The device-inbox half of an agent declaration — see this module's header. |

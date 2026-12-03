@@ -41,11 +41,11 @@ describe("AssemblyAI TTS adapter", () => {
   );
 
   test("connects to the documented streaming-TTS host with voice_id and sample rate", async () => {
-    const { ws } = await openSession({ voice: "aai-michael" });
+    const { ws } = await openSession({ voice: "aai-peter" });
     const url = new URL(ws.url);
     expect(url.host).toBe("tts.us.assemblyai.com");
     expect(url.pathname).toBe("/v1/ws");
-    expect(url.searchParams.get("voice_id")).toBe("aai-michael");
+    expect(url.searchParams.get("voice_id")).toBe("aai-peter");
     // Retired: the service closes a session sending it with 3006.
     expect(url.searchParams.has("voice")).toBe(false);
     expect(url.searchParams.get("sample_rate")).toBe("16000");
@@ -54,7 +54,7 @@ describe("AssemblyAI TTS adapter", () => {
   test("defaults the voice and omits language unless set", async () => {
     const { ws } = await openSession();
     const params = new URL(ws.url).searchParams;
-    expect(params.get("voice_id")).toBe("aai-jane");
+    expect(params.get("voice_id")).toBe("aai-kyla");
     // Unset means the service's own default.
     expect(params.has("language")).toBe(false);
   });
@@ -63,7 +63,7 @@ describe("AssemblyAI TTS adapter", () => {
     // The service rejects codes in-band: `Bad connection parameters: language:
     // language 'es' not in supported set ['english', ...]` — which arrives
     // AFTER the socket opens, so an unmapped code is a silently mute session.
-    const { ws } = await openSession({ voice: "aai-jane", language: "es" });
+    const { ws } = await openSession({ voice: "aai-kyla", language: "es" });
     expect(new URL(ws.url).searchParams.get("language")).toBe("spanish");
   });
 

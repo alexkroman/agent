@@ -128,7 +128,7 @@ describeWithKey("AssemblyAI streaming TTS, live", () => {
   });
 
   test("a library voice speaks a non-English language", async () => {
-    const session = await open({ voice: "aai-vera", language: "es" });
+    const session = await open({ voice: "aai-carrie", language: "es" });
     try {
       const turn = await speakTurn(session, "Hola, ¿cómo estás hoy?");
       expect(turn.error).toBeUndefined();
@@ -179,7 +179,7 @@ describeWithKey("AssemblyAI streaming TTS, live", () => {
     const pcm = await speakOverWebSocket({
       text,
       apiKey: KEY,
-      voice: "aai-jane",
+      voice: "aai-kyla",
       sampleRate: RATE,
       signal: AbortSignal.timeout(90_000),
     });

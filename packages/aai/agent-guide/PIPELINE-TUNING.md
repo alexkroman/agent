@@ -53,7 +53,7 @@ export default agent({
   mode: "s2s",
   sttPrompt: "Callers spell order numbers one character at a time.",
   s2s: assemblyAIS2s({
-    voice: "aai-michael",
+    voice: "aai-peter",
     languages: ["en"],
     keyterms: ["Acme Rewards", "SKU"],
   }),

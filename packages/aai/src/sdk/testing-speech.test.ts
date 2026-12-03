@@ -19,7 +19,7 @@ describe("stubSpeech", () => {
       {
         text: "Three findings.",
         apiKey: "key",
-        voice: "aai-jane",
+        voice: "aai-kyla",
         language: undefined,
         sampleRate: 24_000,
       },

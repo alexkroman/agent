@@ -18,7 +18,7 @@
  * // file: workflows/narrate.ts
  * import { stepSpeak } from "@alexkroman1/aai/step";
  *
- * export const narrate = (text: string) => stepSpeak(text, { voice: "aai-jane" });
+ * export const narrate = (text: string) => stepSpeak(text, { voice: "aai-kyla" });
  *
  * // file: narrate.test.ts
  * // The assertion is the runner's — the fake itself is framework-agnostic.

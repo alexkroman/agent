@@ -176,7 +176,7 @@ import { assemblyAITts } from "@alexkroman1/aai/tts";
 
 export default agent({
   name: "My Agent",
-  tts: assemblyAITts({ voice: "aai-paul" }),
+  tts: assemblyAITts({ voice: "aai-titus" }),
   llm: "claude-sonnet-4-6",
   greeting: "Hi, how can I help?",
   builtinTools: ["think", "web_search"],
@@ -187,7 +187,7 @@ export default agent({
 
 The fields almost every agent sets: `name` (required), `listing` (one line for
 `aai list` and the studio picker — never sent to the model), `greeting`
-(default: "Hey there..."; `""` starts silent), `tts` (voice `aai-jane` unless
+(default: "Hey there..."; `""` starts silent), `tts` (voice `aai-kyla` unless
 set), `llm`, `builtinTools` (omitted = `["think"]` only; setting it REPLACES the
 default), `maxSteps` (default 10 tool-calling steps per reply) and `requiredEnv`
 (every env var a tool or step reads; **publishing checks it**, so a missing key

@@ -17,7 +17,7 @@ default — so swapping one thing is one line.
 import { agent } from "@alexkroman1/aai";
 import { assemblyAITts } from "@alexkroman1/aai/tts";
 
-export default agent({ name: "My Agent", tts: assemblyAITts({ voice: "aai-michael" }) });
+export default agent({ name: "My Agent", tts: assemblyAITts({ voice: "aai-peter" }) });
 ```
 
 The ids are the `voice_id` slugs in `ASSEMBLYAI_TTS_VOICES`

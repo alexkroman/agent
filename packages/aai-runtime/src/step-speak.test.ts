@@ -29,7 +29,7 @@ async function speak(
     {
       text: "Three findings.",
       apiKey: "aai-key",
-      voice: "aai-jane",
+      voice: "aai-kyla",
       sampleRate: 24_000,
       signal: new AbortController().signal,
       ...overrides,
@@ -45,14 +45,14 @@ async function speak(
 
 describe("speakOverWebSocket", () => {
   test("dials the documented streaming-TTS host with voice_id and rate as query params", async () => {
-    const { audio, ws } = await speak({ voice: "aai-michael", sampleRate: 16_000 });
+    const { audio, ws } = await speak({ voice: "aai-peter", sampleRate: 16_000 });
     ws._msg({ type: "FlushDone" });
     await audio;
 
     const url = new URL(ws.url);
     expect(url.host).toBe("tts.us.assemblyai.com");
     expect(url.pathname).toBe("/v1/ws");
-    expect(url.searchParams.get("voice_id")).toBe("aai-michael");
+    expect(url.searchParams.get("voice_id")).toBe("aai-peter");
     expect(url.searchParams.has("voice")).toBe(false);
     expect(url.searchParams.get("sample_rate")).toBe("16000");
   });
@@ -109,7 +109,7 @@ describe("speakOverWebSocket", () => {
 
   test("ignores the frames that are not audio and not an ending", async () => {
     const { audio, ws } = await speak();
-    ws._msg({ type: "Begin", configuration: { voice_id: "aai-jane" } });
+    ws._msg({ type: "Begin", configuration: { voice_id: "aai-kyla" } });
     ws._msg({ type: "WordBoundaries", flush_id: 0, words: [] });
     ws._msg({ type: "Audio", audio: pcmBase64([5]) });
     ws._msg({ type: "FlushDone" });
@@ -166,7 +166,7 @@ describe("speakOverWebSocket", () => {
         {
           text: "hello",
           apiKey: "k",
-          voice: "aai-jane",
+          voice: "aai-kyla",
           sampleRate: 24_000,
           signal: AbortSignal.abort(reason),
         },
@@ -206,7 +206,7 @@ describe("speakOverWebSocket", () => {
   });
 
   test("translates the language code, because the wire wants the whole word", async () => {
-    const { audio, ws } = await speak({ voice: "aai-jane", language: "es" });
+    const { audio, ws } = await speak({ voice: "aai-kyla", language: "es" });
     ws._msg({ type: "FlushDone" });
     await audio;
 
@@ -219,7 +219,7 @@ describe("speakOverWebSocket", () => {
         {
           text: "hello",
           apiKey: "k",
-          voice: "aai-jane",
+          voice: "aai-kyla",
           language: "kl",
           sampleRate: 24_000,
           signal: new AbortController().signal,

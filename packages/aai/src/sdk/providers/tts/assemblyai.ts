@@ -25,9 +25,9 @@ import { omitUndefined } from "../../omit-undefined.ts";
 import type { ProviderCredentialOptions, TtsProvider } from "../../providers.ts";
 import { defineProvider, describeProvider } from "../define-provider.ts";
 import {
-  ASSEMBLYAI_TTS_DEFAULT_VOICE,
   ASSEMBLYAI_TTS_VOICES,
   type AssemblyAITtsVoice,
+  defaultAssemblyAIVoice,
   isCatalogVoice,
 } from "../tts-voices.ts";
 
@@ -160,7 +160,7 @@ export function assertAssemblyAITtsLanguage(tts: unknown): void {
  * cloned one, or one AssemblyAI shipped after this release — but saying
  * nothing leaves a TYPO with no signal before the service's `3012` at connect.
  * A line printed by `aai build` and `aai dev` costs a real custom voice one
- * sentence and costs `voice: "aai-michal"` an afternoon less.
+ * sentence and costs `voice: "aai-petr"` an afternoon less.
  *
  * Reads the TTS descriptor only: the S2S descriptor shares the `"assemblyai"`
  * kind but its voices are the Voice Agent API's, which this catalog does not
@@ -177,7 +177,7 @@ export function assemblyAIVoiceWarning(descriptor: unknown): string | undefined 
   if (isCatalogVoice(voice)) return undefined;
   // The catalog is the candidate list; `_nearest-names.ts` knows nothing about
   // voices, which is what keeps that seam one-way. A bare library name
-  // (`jane`) is the commonest miss, so it is matched against the slugs too.
+  // (`kyla`) is the commonest miss, so it is matched against the slugs too.
   const near = nearestNames(voice, [...ASSEMBLYAI_TTS_VOICES]);
   const bare = `aai-${voice}`;
   const candidates = isCatalogVoice(bare) ? [bare] : near;
@@ -189,10 +189,11 @@ export function assemblyAIVoiceWarning(descriptor: unknown): string | undefined 
 /** @input */
 export interface AssemblyAITtsOptions extends ProviderCredentialOptions {
   /**
-   * The `voice_id`: a library slug such as `"aai-jane"`, `"aai-michael"` or
-   * `"aai-vera"` (see {@link ASSEMBLYAI_TTS_VOICES}), or any other voice slug or
-   * UUID the service knows. Defaults to {@link ASSEMBLYAI_TTS_DEFAULT_VOICE}.
-   * Every library voice speaks every supported language.
+   * The `voice_id`: a library slug such as `"aai-kyla"`, `"aai-peter"` or
+   * `"aai-carrie"` (see {@link ASSEMBLYAI_TTS_VOICES}), or any other voice slug
+   * or UUID the service knows. Defaults to the service's default voice for
+   * `language` — {@link ASSEMBLYAI_TTS_DEFAULT_VOICE} (Kyla) for English or no
+   * language. Every library voice speaks every supported language, best its own.
    */
   voice?: AssemblyAITtsVoice;
   /**
@@ -235,7 +236,7 @@ export interface AssemblyAITtsOptions extends ProviderCredentialOptions {
  *
  * export default agent({
  *   name: "Support",
- *   tts: assemblyAITts({ voice: "aai-michael" }),
+ *   tts: assemblyAITts({ voice: "aai-peter" }),
  * });
  * ```
  *
@@ -247,7 +248,7 @@ export interface AssemblyAITtsOptions extends ProviderCredentialOptions {
 export function assemblyAITts(options: AssemblyAITtsOptions = {}): TtsProvider {
   return describeProvider(ASSEMBLYAI_TTS_PROVIDER, {
     ...options,
-    voice: options.voice ?? ASSEMBLYAI_TTS_DEFAULT_VOICE,
+    voice: options.voice ?? defaultAssemblyAIVoice(options.language),
   });
 }
 
@@ -264,7 +265,7 @@ export function resolveAssemblyAITtsSettings(options: AssemblyAITtsOptions): {
   language?: string;
 } {
   return {
-    voice: options.voice ?? ASSEMBLYAI_TTS_DEFAULT_VOICE,
+    voice: options.voice ?? defaultAssemblyAIVoice(options.language),
     // Omitted unless set: the service's own default (English) applies.
     ...omitUndefined({ language: options.language }),
   };

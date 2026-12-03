@@ -7,7 +7,7 @@ export default agent({
   listing: "Runs a spoken text adventure through an underground cave system",
   // A narrator wants a narrative voice; everything else stays on the default
   // all-AssemblyAI pipeline.
-  tts: assemblyAITts({ voice: "aai-paul" }),
+  tts: assemblyAITts({ voice: "aai-titus" }),
   // The board as it stands, under `system-prompt.md` on every request: the
   // narrator is told where the player is and what they carry instead of being
   // asked to call a tool before answering.

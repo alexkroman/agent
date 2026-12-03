@@ -25,7 +25,7 @@ import {
 
 /** What a connect URL is built from. Every field is fixed for the socket's life. */
 export interface AssemblyAITtsUrlRequest {
-  /** The `voice_id`: a slug (`"aai-jane"`) or a voice UUID. */
+  /** The `voice_id`: a slug (`"aai-kyla"`) or a voice UUID. */
   voice: string;
   /** ISO 639-1 code; omitted means the service's default, English. */
   language?: string | undefined;

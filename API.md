@@ -2714,7 +2714,7 @@ interface AssemblyAITtsOptions extends ProviderCredentialOptions {
 }
 
 // @public
-type AssemblyAITtsVoice = "aai-alba" | "aai-anna" | "aai-charles" | "aai-eve" | "aai-george" | "aai-jane" | "aai-jean" | "aai-mary" | "aai-michael" | "aai-paul" | "aai-vera" | (string & {});
+type AssemblyAITtsVoice = "aai-aaliyah" | "aai-abdiel" | "aai-annabelle" | "aai-april" | "aai-audrey" | "aai-buford" | "aai-carrie" | "aai-cloyd" | "aai-dorsey" | "aai-ernest" | "aai-ewald" | "aai-gunnar" | "aai-hailey" | "aai-kyla" | "aai-lilla" | "aai-nancy" | "aai-percival" | "aai-peter" | "aai-sara" | "aai-steven" | "aai-titus" | "aai-troy" | "aai-yasmin" | "aai-antonioluis" | "aai-constanza" | "aai-malvina" | "aai-oriol" | "aai-gunther" | "aai-jorg" | "aai-magdalena" | "aai-giada" | "aai-donatien" | "aai-benicio" | "aai-nelson" | (string & {});
 
 // @internal
 export function assertProviderTriple(stt: unknown, llm: unknown, tts: unknown, s2s?: unknown): Exclude<SessionMode, "text">;
@@ -4889,7 +4889,7 @@ export interface AssemblyAIS2sOptions extends ProviderCredentialOptions {
 }
 
 // @public
-type AssemblyAITtsVoice = "aai-alba" | "aai-anna" | "aai-charles" | "aai-eve" | "aai-george" | "aai-jane" | "aai-jean" | "aai-mary" | "aai-michael" | "aai-paul" | "aai-vera" | (string & {});
+type AssemblyAITtsVoice = "aai-aaliyah" | "aai-abdiel" | "aai-annabelle" | "aai-april" | "aai-audrey" | "aai-buford" | "aai-carrie" | "aai-cloyd" | "aai-dorsey" | "aai-ernest" | "aai-ewald" | "aai-gunnar" | "aai-hailey" | "aai-kyla" | "aai-lilla" | "aai-nancy" | "aai-percival" | "aai-peter" | "aai-sara" | "aai-steven" | "aai-titus" | "aai-troy" | "aai-yasmin" | "aai-antonioluis" | "aai-constanza" | "aai-malvina" | "aai-oriol" | "aai-gunther" | "aai-jorg" | "aai-magdalena" | "aai-giada" | "aai-donatien" | "aai-benicio" | "aai-nelson" | (string & {});
 
 // @public
 export type BuiltinTool = "web_search" | "visit_webpage" | "get_page_design" | "fetch_json" | "run_code" | "think" | "remember" | "recall" | "calculate" | "open_meteo" | "brave_search" | "google_places" | "text_me" | "workflow_status" | "workflow_progress" | "workflow_cancel" | (string & {});
@@ -15824,7 +15824,7 @@ export interface AssemblyAITtsOptions extends ProviderCredentialOptions {
 }
 
 // @public
-export type AssemblyAITtsVoice = "aai-alba" | "aai-anna" | "aai-charles" | "aai-eve" | "aai-george" | "aai-jane" | "aai-jean" | "aai-mary" | "aai-michael" | "aai-paul" | "aai-vera" | (string & {});
+export type AssemblyAITtsVoice = "aai-aaliyah" | "aai-abdiel" | "aai-annabelle" | "aai-april" | "aai-audrey" | "aai-buford" | "aai-carrie" | "aai-cloyd" | "aai-dorsey" | "aai-ernest" | "aai-ewald" | "aai-gunnar" | "aai-hailey" | "aai-kyla" | "aai-lilla" | "aai-nancy" | "aai-percival" | "aai-peter" | "aai-sara" | "aai-steven" | "aai-titus" | "aai-troy" | "aai-yasmin" | "aai-antonioluis" | "aai-constanza" | "aai-malvina" | "aai-oriol" | "aai-gunther" | "aai-jorg" | "aai-magdalena" | "aai-giada" | "aai-donatien" | "aai-benicio" | "aai-nelson" | (string & {});
 
 // @public
 export const CARTESIA_DEFAULT_VOICE: string;
