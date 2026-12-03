@@ -202,7 +202,8 @@ export interface RouteContext {
   sessionTranscript(sessionId: string): Promise<readonly ClientTranscriptMessage[]>;
   /**
    * The speech of the LIVE session `sessionId` on this server: say a sentence
-   * on that call, or stop the agent. See {@link SessionSpeech}. `undefined`
+   * on that call, have the model announce something, or stop the agent. See
+   * {@link SessionSpeech}. `undefined`
    * when no session by that id is live here: it ended, or it never existed.
    *
    * **A session id is not authorization.** Routes are as open as the server

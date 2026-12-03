@@ -466,6 +466,7 @@ type SayOptions = {
 
 // @public @sealed
 interface SessionSpeech {
+    announce(instruction: string): boolean;
     interrupt(): boolean;
     say(text: string, options?: SayOptions): SpeechHandle;
 }
@@ -1603,6 +1604,7 @@ export function sentDtmfCalls(ctx: Pick<ToolContext, "sessionId">): readonly str
 
 // @public @sealed
 interface SessionSpeech {
+    announce(instruction: string): boolean;
     interrupt(): boolean;
     say(text: string, options?: SayOptions): SpeechHandle;
 }
@@ -3973,6 +3975,7 @@ type SessionMode = "s2s" | "pipeline" | "text";
 
 // @public @sealed
 interface SessionSpeech {
+    announce(instruction: string): boolean;
     interrupt(): boolean;
     say(text: string, options?: SayOptions): SpeechHandle;
 }
@@ -6171,6 +6174,7 @@ export interface SessionSlotOptions<T, After = void, V = DeepReadonly<T>> {
 
 // @public @sealed
 export interface SessionSpeech {
+    announce(instruction: string): boolean;
     interrupt(): boolean;
     say(text: string, options?: SayOptions): SpeechHandle;
 }
@@ -7532,6 +7536,7 @@ export type SessionSourcedEventType = (typeof SESSION_SOURCED_EVENT_TYPES)[numbe
 
 // @public @sealed
 interface SessionSpeech {
+    announce(instruction: string): boolean;
     interrupt(): boolean;
     say(text: string, options?: SayOptions): SpeechHandle;
 }
@@ -9062,6 +9067,7 @@ export type SessionMode = "s2s" | "pipeline" | "text";
 
 // @public @sealed
 interface SessionSpeech {
+    announce(instruction: string): boolean;
     interrupt(): boolean;
     say(text: string, options?: SayOptions): SpeechHandle;
 }
@@ -10825,6 +10831,7 @@ type SayOptions = {
 
 // @public @sealed
 interface SessionSpeech {
+    announce(instruction: string): boolean;
     interrupt(): boolean;
     say(text: string, options?: SayOptions): SpeechHandle;
 }
@@ -12548,6 +12555,7 @@ export type RecordedStep = {
 
 // @public @sealed
 export interface RecordingSpeech extends SessionSpeech {
+    readonly announced: string[];
     readonly interrupts: number;
     readonly said: SaidLine[];
 }
@@ -12962,6 +12970,7 @@ interface SessionSlot<K extends string, T, V = DeepReadonly<T>> {
 
 // @public @sealed
 interface SessionSpeech {
+    announce(instruction: string): boolean;
     interrupt(): boolean;
     say(text: string, options?: SayOptions): SpeechHandle;
 }
@@ -14514,6 +14523,7 @@ type SessionEventType = Extract<keyof SessionEventMap, string>;
 
 // @public @sealed
 interface SessionSpeech {
+    announce(instruction: string): boolean;
     interrupt(): boolean;
     say(text: string, options?: SayOptions): SpeechHandle;
 }
@@ -15426,6 +15436,7 @@ type SayOptions = {
 
 // @public @sealed
 interface SessionSpeech {
+    announce(instruction: string): boolean;
     interrupt(): boolean;
     say(text: string, options?: SayOptions): SpeechHandle;
 }

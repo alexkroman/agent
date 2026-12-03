@@ -102,13 +102,18 @@ export function makeUsageMeter(limits?: { totalTokens?: number } | undefined): {
   return { meter, updates };
 }
 
-/** A {@link SessionSpeech} that records what it was asked to say. */
-export function makeSpeech(): SessionSpeech & { said: string[] } {
+/** A {@link SessionSpeech} that records what it was asked to say and to announce. */
+export function makeSpeech(): SessionSpeech & { said: string[]; announced: string[] } {
   const speech = {
     said: [] as string[],
+    announced: [] as string[],
     say(text: string) {
       speech.said.push(text);
       return { done: Promise.resolve("played" as const), interrupt: () => undefined };
+    },
+    announce(instruction: string) {
+      speech.announced.push(instruction);
+      return true;
     },
     interrupt() {
       return true;

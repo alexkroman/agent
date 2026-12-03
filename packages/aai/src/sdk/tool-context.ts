@@ -162,8 +162,8 @@ export type ToolContext = {
    */
   send: ClientEventSender;
   /**
-   * Say a sentence on this session's line, or stop the agent: see
-   * {@link SessionSpeech}.
+   * Say a sentence on this session's line, have the model announce
+   * something, or stop the agent: see {@link SessionSpeech}.
    *
    * **Not how a tool speaks in its own reply**: that is `messages` on the tool,
    * which is timed to the call and costs no extra reply. `speech` is for what

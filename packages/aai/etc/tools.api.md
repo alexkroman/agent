@@ -248,6 +248,7 @@ type SayOptions = {
 
 // @public @sealed
 interface SessionSpeech {
+    announce(instruction: string): boolean;
     interrupt(): boolean;
     say(text: string, options?: SayOptions): SpeechHandle;
 }

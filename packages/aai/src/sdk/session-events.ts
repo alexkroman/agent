@@ -85,8 +85,8 @@ export type SessionEventContext = {
    */
   slots: SlotStore;
   /**
-   * Say a sentence on this session's line, or stop the agent: see
-   * {@link SessionSpeech}. Usable after the handler returns, so a timer it arms
+   * Say a sentence on this session's line, have the model announce
+   * something, or stop the agent: see {@link SessionSpeech}. Usable after the handler returns, so a timer it arms
    * can speak.
    *
    * A `say` queues behind the reply in flight, and many events fire DURING a

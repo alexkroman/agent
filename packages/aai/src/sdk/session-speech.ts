@@ -1,7 +1,7 @@
 // Copyright 2026 the AAI authors. MIT license.
 /**
- * `say` and `interrupt` — putting words on a live call from code that is not
- * the model's turn.
+ * `say`, `announce` and `interrupt` — putting words on a live call from code
+ * that is not the model's turn.
  *
  * Everything else the SDK speaks is SCOPED: the greeting opens a session, a
  * tool's `messages` cover that call, `silencePrompt` covers a quiet caller,
@@ -67,6 +67,22 @@
  * `say` there settles `"dropped"` at once rather than throwing, for the reason
  * `notify` is a no-op there: the caller is often background code with nobody
  * to raise to. `interrupt()` works in every mode.
+ *
+ * ## When the MODEL should choose the words: `announce`
+ *
+ * A `say` is the host's sentence. `announce(instruction)` is the model's: the
+ * instruction reaches the model as a synthetic user message (in its history,
+ * never shown as a user transcript), and the reply it writes is an ordinary
+ * turn, queued behind a reply in flight and interruptible like one. It is the
+ * verb a tool's `workflows.start(…, { notify })` uses when a run lands, opened
+ * to code that learns something outside a tool: a webhook route, a page
+ * handing over a finished job, a timer. Use it when the wording depends on the
+ * conversation (what the caller already heard, what they are in the middle
+ * of), and `say` when the sentence must be heard exactly as written.
+ *
+ * Like `say` it never throws: it returns `false` when the session has ended,
+ * the instruction is blank, or the transport cannot take an unprompted turn
+ * (S2S, said once at session start).
  *
  * @module
  */
@@ -190,6 +206,17 @@ export interface SessionSpeech {
    * reported through `done`.
    */
   say(text: string, options?: SayOptions): SpeechHandle;
+  /**
+   * Have the MODEL take a turn nobody asked for, about `instruction`: what
+   * happened and what to do with it ("Their research on tide tables finished:
+   * … Tell them the gist in a sentence or two."). The model writes the words,
+   * so they fit what the caller already heard. See this module's header.
+   *
+   * Queued like a `say`, never talked over. Returns `true` once the turn is
+   * queued, `false` when the session has ended, `instruction` is blank, or the
+   * transport cannot take an unprompted turn (S2S). Never throws.
+   */
+  announce(instruction: string): boolean;
   /**
    * Stop the agent: cut off the reply in flight or still playing, abort its
    * tools, and drop every reply queued behind it, exactly as the client's

@@ -37,6 +37,8 @@ export interface SaidLine {
 export interface RecordingSpeech extends SessionSpeech {
   /** Every `say`, oldest first. */
   readonly said: SaidLine[];
+  /** Every `announce` instruction, oldest first. */
+  readonly announced: string[];
   /** How many times `interrupt()` was called. */
   readonly interrupts: number;
 }
@@ -66,6 +68,7 @@ export interface RecordingSpeech extends SessionSpeech {
  */
 export function createRecordingSpeech(): RecordingSpeech {
   const said: SaidLine[] = [];
+  const announced: string[] = [];
   let interrupts = 0;
   return {
     // Every line settles `"played"`: there is no call to cut it, so a handler
@@ -80,11 +83,18 @@ export function createRecordingSpeech(): RecordingSpeech {
       });
       return { done: Promise.resolve("played"), interrupt: () => undefined };
     },
+    // Queued, as a live pipeline session would; a blank one is refused there too.
+    announce(instruction: string): boolean {
+      if (instruction.trim() === "") return false;
+      announced.push(instruction);
+      return true;
+    },
     interrupt(): boolean {
       interrupts += 1;
       return true;
     },
     said,
+    announced,
     get interrupts() {
       return interrupts;
     },

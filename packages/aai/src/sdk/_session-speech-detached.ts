@@ -18,5 +18,6 @@ import type { SessionSpeech, SpeechHandle } from "./session-speech.ts";
  */
 export const DETACHED_SESSION_SPEECH: SessionSpeech = Object.freeze({
   say: (): SpeechHandle => ({ done: Promise.resolve("dropped"), interrupt: () => undefined }),
+  announce: () => false,
   interrupt: () => false,
 });

@@ -3291,6 +3291,35 @@ A [SessionSpeech](index.md#sessionspeech) that records what was said — what
 
 #### Methods
 
+##### announce()
+
+```ts
+announce(instruction: string): boolean;
+```
+
+Have the MODEL take a turn nobody asked for, about `instruction`: what
+happened and what to do with it ("Their research on tide tables finished:
+… Tell them the gist in a sentence or two."). The model writes the words,
+so they fit what the caller already heard. See this module's header.
+
+Queued like a `say`, never talked over. Returns `true` once the turn is
+queued, `false` when the session has ended, `instruction` is blank, or the
+transport cannot take an unprompted turn (S2S). Never throws.
+
+###### Parameters
+
+###### instruction
+
+`string`
+
+###### Returns
+
+`boolean`
+
+###### Inherited from
+
+[`SessionSpeech`](index.md#sessionspeech).[`announce`](index.md#announce)
+
 ##### interrupt()
 
 ```ts
@@ -3345,6 +3374,14 @@ reported through `done`.
 [`SessionSpeech`](index.md#sessionspeech).[`say`](index.md#say)
 
 #### Properties
+
+##### announced
+
+```ts
+readonly announced: string[];
+```
+
+Every `announce` instruction, oldest first.
 
 ##### interrupts
 

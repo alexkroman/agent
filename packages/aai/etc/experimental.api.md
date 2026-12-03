@@ -726,6 +726,7 @@ export function sentDtmfCalls(ctx: Pick<ToolContext, "sessionId">): readonly str
 
 // @public @sealed
 interface SessionSpeech {
+    announce(instruction: string): boolean;
     interrupt(): boolean;
     say(text: string, options?: SayOptions): SpeechHandle;
 }

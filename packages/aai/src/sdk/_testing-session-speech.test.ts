@@ -23,6 +23,15 @@ describe("createRecordingSpeech, as a recorder", () => {
     expect(a.interrupts).toBe(2);
     expect(b.interrupts).toBe(0);
   });
+
+  test("records each announce in order, refusing a blank one as a live session does", () => {
+    const speech = createRecordingSpeech();
+    expect(speech.announce("Their report is ready: tell them.")).toBe(true);
+    expect(speech.announce("  ")).toBe(false);
+    speech.announce("Their alert fired.");
+    expect(speech.announced).toEqual(["Their report is ready: tell them.", "Their alert fired."]);
+    expect(speech.said).toEqual([]);
+  });
 });
 
 describe("createRecordingSpeech", () => {
@@ -41,9 +50,10 @@ describe("createRecordingSpeech", () => {
 
   test("its methods work detached, as a handler that destructures them calls them", () => {
     const speech = createRecordingSpeech();
-    const { say, interrupt } = speech;
+    const { say, announce, interrupt } = speech;
     say("One.");
+    announce("Tell them.");
     interrupt();
-    expect([speech.said.length, speech.interrupts]).toEqual([1, 1]);
+    expect([speech.said.length, speech.announced.length, speech.interrupts]).toEqual([1, 1, 1]);
   });
 });
