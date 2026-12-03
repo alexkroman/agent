@@ -667,8 +667,8 @@ needs off the snapshot, not the input (which is not on one): start the run with
 (`{ text, dueAt }`; strings, numbers, booleans or `null`, ≤ 16 keys, ≤ 2 KB, or
 `start` rejects) returned as `run.meta` on every read. Anything that can list
 the run can read `meta` (the run routes, `clientRunsRoutes`), so keep secrets
-out of it. `find(def, key, { statuses: ["pending", "running"] })` keeps only
-the runs still to go.
+out of it. `find(def, key, { statuses: ["pending", "running"] })` keeps only the
+runs still to go.
 
 ## Built-in tools
 

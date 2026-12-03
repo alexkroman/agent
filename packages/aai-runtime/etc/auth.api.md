@@ -23,7 +23,7 @@ export type CookieSignInOptions = {
     provider?: SignInProvider | undefined;
     ttlDays?: number | undefined;
     cookieName?: string | undefined;
-    onSignIn?: ((user: string, result: SignInResult) => void | Promise<void>) | undefined;
+    onSignIn?: ((user: string, profile: Readonly<Record<string, unknown>> | undefined) => void | Promise<void>) | undefined;
     devLogin?: {
         user: string;
     } | false | undefined;
@@ -41,7 +41,7 @@ export function createSessionAuth(options: SessionAuthOptions): SessionAuth;
 // @public
 export function createSessionToken(input: SessionTokenInput): string;
 
-// @public
+// @public @sealed
 export type LoginPageContext = {
     startUrl: string;
     devLoginUrl?: string | undefined;
@@ -88,7 +88,7 @@ export type SessionTokenInput = SessionIdentity & {
 // @public
 export type SessionVerifier = (token: string, req: http.IncomingMessage) => SessionIdentity | null | undefined | Promise<SessionIdentity | null | undefined>;
 
-// @public
+// @public @sealed
 export type SignInFinishContext = {
     codeVerifier: string;
     redirectTo: string;
@@ -102,13 +102,13 @@ export type SignInProvider = {
     echoesState?: boolean | undefined;
 };
 
-// @public
+// @public @input
 export type SignInResult = {
     user: string;
     profile?: Record<string, unknown> | undefined;
 };
 
-// @public
+// @public @sealed
 export type SignInStartContext = {
     state: string;
     codeChallenge: string;

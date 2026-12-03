@@ -91,15 +91,19 @@ function mapSlot<E>(key: SlotName): () => Map<string, E> {
 }
 
 /** @internal */
-export const sessionClientEntries = mapSlot<ClientEntry>("sessionClients");
+export const sessionClientEntries: () => Map<string, ClientEntry> =
+  mapSlot<ClientEntry>("sessionClients");
 /** @internal */
-export const sessionLocationEntries = mapSlot<SessionLocationEntry>("sessionLocations");
+export const sessionLocationEntries: () => Map<string, SessionLocationEntry> =
+  mapSlot<SessionLocationEntry>("sessionLocations");
 /** @internal */
-export const sessionPhoneEntries = mapSlot<PhoneEntry>("sessionPhones");
+export const sessionPhoneEntries: () => Map<string, PhoneEntry> =
+  mapSlot<PhoneEntry>("sessionPhones");
 /** @internal */
-export const sessionCallEntries = mapSlot<CallEntry>("sessionCalls");
+export const sessionCallEntries: () => Map<string, CallEntry> = mapSlot<CallEntry>("sessionCalls");
 /** @internal */
-export const sessionTimeZoneEntries = mapSlot<TimeZoneEntry>("sessionTimeZones");
+export const sessionTimeZoneEntries: () => Map<string, TimeZoneEntry> =
+  mapSlot<TimeZoneEntry>("sessionTimeZones");
 
 /**
  * A per-session entry that has not outlived its TTL, reaping it if it has — the

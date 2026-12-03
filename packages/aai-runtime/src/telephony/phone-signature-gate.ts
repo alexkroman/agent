@@ -63,7 +63,7 @@ import {
 export const PHONE_SIGNATURE_MODE_ENV = "AAI_PHONE_SIGNATURE";
 
 /** Largest webhook body read for verification. Twilio's are a few KB. */
-export const MAX_PHONE_WEBHOOK_BODY_BYTES = 64 * 1024;
+export const MAX_PHONE_WEBHOOK_BODY_BYTES: number = 64 * 1024;
 
 /** The request fields a check reads. */
 type SignedRequest = Pick<http.IncomingMessage, "url" | "headers">;

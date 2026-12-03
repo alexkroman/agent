@@ -118,17 +118,17 @@ both embedder hooks, for HTTP and upgrades alike; `createAgentServer` and
 
 ## `cookieSignIn` is the app-side half of the door (`/auth`)
 
-`cookie-sign-in.ts` serves `/login`, `/auth/start`, `/auth/callback`,
-`/logout` (and `/auth/dev` only when `devLogin` is set) under `basePath`;
-`user(req)` reads the session cookie. Its `user`/`handle` are `this`-free so
-they plug into a request gate as `identify`/`handle`. The provider (`start` /
-`finish`) and page markup stay the app's.
+`cookie-sign-in.ts` serves `/login`, `/auth/start`, `/auth/callback`, `/logout`
+(and `/auth/dev` only when `devLogin` is set) under `basePath`; `user(req)`
+reads the session cookie. Its `user`/`handle` are `this`-free so they plug into
+a request gate as `identify`/`handle`. The provider (`start` / `finish`) and
+page markup stay the app's.
 
 - **Both cookies are `createSessionToken` tickets under keys DERIVED per
   purpose** from `secret`, so a session cookie is never a `WS /websocket`
   ticket, nor a flow cookie a session — even with one secret for all three.
-- **`Secure` comes from `publicUrl`, the TLS socket, or `X-Forwarded-Proto`
-  only with `trustProxy`** — an unconfigured proxy header is never trusted.
+- **`Secure` comes from `publicUrl`, the TLS socket, or `X-Forwarded-Proto` only
+  with `trustProxy`** — an unconfigured proxy header is never trusted.
 - **The callback needs the 10-minute flow cookie** (PKCE S256 verifier, state,
   `next`, the provider's `carry`); `state` is compared in constant time unless
   the provider sets `echoesState: false` (hosted auth that runs its own).

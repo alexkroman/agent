@@ -715,6 +715,7 @@
     "WorkflowInputOf",
     "WorkflowRunBase",
     "WorkflowRunListOptions",
+    "WorkflowRunMeta",
     "WorkflowRunStatus",
     "WorkflowStartAndWaitOptions",
     "WorkflowStartOptions",

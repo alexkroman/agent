@@ -12,7 +12,7 @@
 
 import type http from "node:http";
 import { Duplex } from "node:stream";
-import { sleep } from "@alexkroman1/aai/internal";
+import { requestQuery, sleep } from "@alexkroman1/aai/internal";
 import { describe, expect, test, vi } from "vitest";
 import { makeAgent } from "../_agent-test-utils.ts";
 import { makeLogger, silentLogger } from "../_logger-test-utils.ts";
@@ -358,7 +358,7 @@ describe("the gate over HTTP", () => {
   test("an identified request still has its ?client= replaced", async () => {
     const gate = compile({ gate: { identify: alice } });
     const out = await viaGate(gate, fakeReq("/api/x?client=mallory&client=eve&n=1"));
-    expect(new URLSearchParams(out.forwarded?.split("?")[1]).getAll("client")).toEqual(["alice"]);
+    expect(requestQuery(out.forwarded).getAll("client")).toEqual(["alice"]);
   });
 
   test("a public entry is exact unless written /x/*, which covers /x and below — not /xy", async () => {

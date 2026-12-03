@@ -49,7 +49,12 @@ const DEFAULT_COOKIE_NAME = "aai_session";
 const DEFAULT_TTL_DAYS = 30;
 const LOOPBACK = new Set(["127.0.0.1", "::1", "::ffff:127.0.0.1"]);
 
-/** What a provider's `start` is handed besides the redirect URI. @public */
+/**
+ * What a provider's `start` is handed besides the redirect URI.
+ *
+ * @sealed
+ * @public
+ */
 export type SignInStartContext = {
   /** Send this as the authorization request's `state`. */
   state: string;
@@ -72,7 +77,12 @@ export type SignInStartResult =
       carry?: string | undefined;
     };
 
-/** What a provider's `finish` is handed besides the code. @public */
+/**
+ * What a provider's `finish` is handed besides the code.
+ *
+ * @sealed
+ * @public
+ */
 export type SignInFinishContext = {
   /** The PKCE verifier whose challenge `start` was given. */
   codeVerifier: string;
@@ -82,7 +92,12 @@ export type SignInFinishContext = {
   carry: string | undefined;
 };
 
-/** Who `finish` signed in. @public */
+/**
+ * Who `finish` signed in. Built by the provider and read by the kit.
+ *
+ * @input
+ * @public
+ */
 export type SignInResult = {
   /** The id the session cookie names — what {@link CookieSignIn.user} returns. */
   user: string;
@@ -113,7 +128,12 @@ export type SignInProvider = {
   echoesState?: boolean | undefined;
 };
 
-/** What a custom login page is told besides the error. @public */
+/**
+ * What a custom login page is told besides the error.
+ *
+ * @sealed
+ * @public
+ */
 export type LoginPageContext = {
   /** Link or redirect here to begin the provider's sign-in (carries `next`). */
   startUrl: string;
@@ -141,7 +161,12 @@ export type CookieSignInOptions = {
    * REFUSES the sign-in (an allowlist fails closed); wrap a best-effort side
    * effect in your own `try`.
    */
-  onSignIn?: ((user: string, result: SignInResult) => void | Promise<void>) | undefined;
+  onSignIn?:
+    | ((
+        user: string,
+        profile: Readonly<Record<string, unknown>> | undefined,
+      ) => void | Promise<void>)
+    | undefined;
   /**
    * A fixed local user signed in without the provider, by a POST to
    * `/auth/dev` from a loopback peer. Off unless set.
@@ -220,6 +245,15 @@ export function readCookie(header: string | undefined, name: string): string | u
   return undefined;
 }
 
+/** A backslash (browsers read `/\` as `//`) or a C0/DEL control character. */
+function hasBackslashOrControl(text: string): boolean {
+  for (let i = 0; i < text.length; i += 1) {
+    const code = text.charCodeAt(i);
+    if (code === 0x5c || code < 0x20 || code === 0x7f) return true;
+  }
+  return false;
+}
+
 /**
  * `next` as a same-origin path, or `undefined` — the open-redirect check.
  * Refuses absolute and protocol-relative URLs, backslashes (browsers read `/\`
@@ -228,8 +262,7 @@ export function readCookie(header: string | undefined, name: string): string | u
 export function safeReturnPath(next: string | null | undefined): string | undefined {
   if (!next || next.length > MAX_NEXT_LENGTH) return undefined;
   if (!next.startsWith("/") || next.startsWith("//")) return undefined;
-  // biome-ignore lint/suspicious/noControlCharactersInRegex: refusing them is the point
-  if (/[\\\u0000-\u001f\u007f]/.test(next)) return undefined;
+  if (hasBackslashOrControl(next)) return undefined;
   try {
     const base = "http://same-origin.invalid";
     const url = new URL(next, base);
@@ -248,6 +281,9 @@ function normalizeBasePath(basePath: string | undefined): string {
   return trimmed;
 }
 
+/** Sent on top-level navigations (the OAuth return), withheld on cross-site subrequests. */
+const SAME_SITE = "Lax";
+
 type CookieAttrs = { maxAge: number; secure: boolean; path: string };
 
 function serializeCookie(name: string, value: string, attrs: CookieAttrs): string {
@@ -255,8 +291,7 @@ function serializeCookie(name: string, value: string, attrs: CookieAttrs): strin
     `${name}=${encodeURIComponent(value)}`,
     `Path=${attrs.path}`,
     "HttpOnly",
-    // biome-ignore lint/security/noSecrets: a cookie attribute, not a secret
-    "SameSite=Lax",
+    `SameSite=${SAME_SITE}`,
     `Max-Age=${attrs.maxAge}`,
     ...(attrs.secure ? ["Secure"] : []),
   ].join("; ");
@@ -281,9 +316,9 @@ ${dev}
 
 /** The page `/logout` answers with: clear what the browser stored for the user leaving. */
 function logoutPage(loginPath: string): string {
+  const clearStorage = ["sessionStorage", "localStorage"].map((store) => `${store}.clear()`);
   return (
-    // biome-ignore lint/security/noSecrets: inline script text, not a secret
-    "<!doctype html><script>try{sessionStorage.clear();localStorage.clear()}catch(e){}" +
+    `<!doctype html><script>try{${clearStorage.join(";")}}catch(e){}` +
     `location.replace(${JSON.stringify(loginPath)})</script>`
   );
 }
@@ -530,7 +565,7 @@ export function cookieSignIn(options: CookieSignInOptions): CookieSignIn {
         carry: flow.carry,
       });
       if (!validUser(result?.user)) throw new TypeError("provider.finish returned no user id");
-      await options.onSignIn?.(result.user, result);
+      await options.onSignIn?.(result.user, result.profile);
       return result;
     } catch (err) {
       reportError(err);

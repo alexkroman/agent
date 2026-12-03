@@ -164,7 +164,6 @@
     "packages/aai/src/host/text-me.ts": 3,
     "packages/aai/src/host/web-search.ts": 4,
     "packages/aai/src/sdk/_internal-types.ts": 1,
-    "packages/aai/src/sdk/_session-identity-store.ts": 4,
     "packages/aai/src/sdk/_testing-tool-results.ts": 1,
     "packages/aai/src/sdk/_tuning-schema.ts": 18,
     "packages/aai/src/sdk/_upload-retry.ts": 1,

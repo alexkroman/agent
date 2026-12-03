@@ -138,8 +138,8 @@ Point the carrier at `wss://<your-agent-url>/phone?carrier=twilio` (or
 `telnyx`). An unknown `carrier` gets a `400`, an undeclared one a `404`. 8 kHz
 mu-law is transcoded both ways, so a call is a transport, not a mode.
 
-**Set `TWILIO_AUTH_TOKEN` and only Twilio can call.** With it in the agent's
-env (or `TELNYX_PUBLIC_KEY` for Telnyx), the `/phone` webhook and Twilio's
+**Set `TWILIO_AUTH_TOKEN` and only Twilio can call.** With it in the agent's env
+(or `TELNYX_PUBLIC_KEY` for Telnyx), the `/phone` webhook and Twilio's
 media-stream handshake must carry a valid carrier signature, else `403` — on the
 platform and on a self-hosted `aai start`/`server.mjs` alike. Self-hosted,
 Twilio signs the URL it dialled, so behind a proxy set `PUBLIC_URL` to the

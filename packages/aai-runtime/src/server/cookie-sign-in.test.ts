@@ -40,7 +40,9 @@ function request(
 /** The two `ServerResponse` members the kit writes, recorded. */
 function response() {
   const out: Recorded = { status: 0, headers: {}, body: "" };
-  const res = {
+  // `Object.create(null)` is an `any`, so the two members below stand in for a
+  // whole `ServerResponse` without a double cast.
+  const res: http.ServerResponse = Object.assign(Object.create(null), {
     writeHead(status: number, headers: Record<string, string | string[]>) {
       out.status = status;
       out.headers = headers;
@@ -50,8 +52,8 @@ function response() {
       out.body = body ?? "";
       return res;
     },
-  };
-  return { res: res as unknown as http.ServerResponse, out };
+  });
+  return { res, out };
 }
 
 async function call(
@@ -262,10 +264,7 @@ describe("the PKCE state flow", () => {
     expect(onError).toHaveBeenCalledOnce();
     flow = await start(kit, seen);
     await call(kit, `/auth/callback?code=ok&state=${flow.state}`, { cookie: flow.cookie });
-    expect(onSignIn).toHaveBeenLastCalledWith("user-for-ok", {
-      user: "user-for-ok",
-      profile: { email: "a@b.test" },
-    });
+    expect(onSignIn).toHaveBeenLastCalledWith("user-for-ok", { email: "a@b.test" });
     // The page shows only the fixed message, never text from the URL.
     const page = await call(kit, "/login?error=<b>pwned</b>");
     expect(page.body).not.toContain("pwned");

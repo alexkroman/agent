@@ -6,9 +6,9 @@
 
 import { createHmac } from "node:crypto";
 import type http from "node:http";
-import type { Duplex } from "node:stream";
+import { Duplex } from "node:stream";
 import { describe, expect, test, vi } from "vitest";
-import type { WebSocketServer } from "ws";
+import { WebSocketServer } from "ws";
 import { silentLogger } from "../logger.ts";
 import type { SessionRuntime } from "../server/index.ts";
 import {
@@ -227,13 +227,24 @@ describe("answerTelephonyWebhook", () => {
 describe("handleTelephonyUpgrade with signatures", () => {
   function upgrade(signatures: PhoneSignatureGate | undefined, headers = {}) {
     const written: string[] = [];
-    const socket = { end: (s: string) => written.push(s), destroy: vi.fn() } as unknown as Duplex;
-    const handleUpgrade = vi.fn();
+    // A real socket that records what is written to it, and a real server whose
+    // handshake is observed rather than run.
+    const socket = new Duplex({
+      read() {
+        /* nothing to read */
+      },
+      write(chunk: Buffer, _encoding, done) {
+        written.push(chunk.toString());
+        done();
+      },
+    });
+    const wss = new WebSocketServer({ noServer: true });
+    const handleUpgrade = vi.spyOn(wss, "handleUpgrade").mockImplementation(() => undefined);
     const claimed = handleTelephonyUpgrade({
       req: req("/phone?carrier=twilio", headers) as http.IncomingMessage,
       socket,
       head: Buffer.alloc(0),
-      wss: { handleUpgrade } as unknown as WebSocketServer,
+      wss,
       runtime: {} as SessionRuntime,
       logger: silentLogger,
       carriers: ["twilio"],
