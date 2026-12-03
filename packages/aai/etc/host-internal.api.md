@@ -627,6 +627,9 @@ type ClientTranscript = {
     sessions: ClientTranscriptSession[];
 };
 
+// @internal
+export type ClientTranscriptEraser = (clientId: string, phrases: readonly string[]) => Promise<EraseFromClientTranscriptResult>;
+
 // @public @sealed
 type ClientTranscriptMessage = {
     role: "user" | "assistant" | (string & {});
@@ -837,6 +840,15 @@ export function eligibleToolMessages<T extends ToolMessageBase>(list: readonly T
 
 // @public (undocumented)
 export const EMPTY_PARAMS: z.ZodObject<{}, z.core.$strip>;
+
+// @internal
+export const ERASED_TEXT = "[forgotten]";
+
+// @public @sealed
+type EraseFromClientTranscriptResult = {
+    events: number;
+    supported: boolean;
+};
 
 // @public
 export type EvalWorkerOptions = {
@@ -1191,6 +1203,9 @@ type Message = {
     toolCallId?: string;
 };
 
+// @internal
+export const MIN_ERASE_PHRASE_CHARS = 3;
+
 // @public @input
 interface ModelTuning {
     maxOutputTokens?: number;
@@ -1365,7 +1380,13 @@ export function publishClientInboxDefaults(defaults: ClientInboxDefaults | undef
 export function publishClientNotifier(notify: ClientNotifier | undefined): void;
 
 // @internal
+export function publishClientTranscriptEraser(eraser: ClientTranscriptEraser | undefined): void;
+
+// @internal
 export function publishClientTranscriptReader(reader: ClientTranscriptReader | undefined): void;
+
+// @internal
+export function publishedClientTranscriptEraser(): ClientTranscriptEraser | undefined;
 
 // @internal
 export function publishedClientTranscriptReader(): ClientTranscriptReader | undefined;

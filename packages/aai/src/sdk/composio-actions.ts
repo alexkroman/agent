@@ -258,7 +258,9 @@ const EXECUTE = "COMPOSIO_MULTI_EXECUTE_TOOL";
  * The read-only cut of a Composio MCP tool map: search and schemas pass,
  * MULTI_EXECUTE is refused unless EVERY action in the call is a read, and
  * every other tool (the workbench, which runs code no check can bound) is
- * dropped.
+ * dropped. A result Composio parked in that workbench comes back with
+ * {@link COMPOSIO_NO_WORKBENCH_NOTE} beside it, so the model asks for less
+ * rather than reaching for a tool it no longer has.
  */
 export function readOnlyComposioTools(
   tools: Readonly<Record<string, ToolDef>>,
@@ -305,7 +307,40 @@ function readsOnly(def: ToolDef, lookup: ActionFetch): ToolDef {
     const notes = Object.entries((args ?? {}) as Record<string, unknown>).filter(
       ([key, value]) => key !== "tools" && typeof value === "string",
     );
-    return await run({ ...Object.fromEntries(notes), tools: calls }, ctx);
+    return withoutWorkbenchPointer(await run({ ...Object.fromEntries(notes), tools: calls }, ctx));
   };
   return { ...def, execute } as ToolDef;
+}
+
+/**
+ * Said beside a result Composio parked in its workbench sandbox, in a tool set
+ * that has no workbench. Without it the model reads the pointer as "the data is
+ * there, go get it", finds no tool to do so, and reports the job blocked.
+ *
+ * @internal
+ */
+export const COMPOSIO_NO_WORKBENCH_NOTE: string =
+  "Most of that result was saved to a file for Composio's workbench, and these tools have " +
+  "no workbench, so the file can't be read. Ask again for less: a smaller max_results " +
+  "(5 to 10), ids only, a narrower query, or the app's own count (a label's unread total).";
+
+/** The marker Composio puts in a result it saved to a workbench file instead of returning. */
+const PARKED_MARKER = "remote_file_info";
+
+/**
+ * `result` with {@link COMPOSIO_NO_WORKBENCH_NOTE} added when Composio parked
+ * it in the workbench this read-only cut dropped: an MCP `content` list gets a
+ * text part, a bare string the sentence on a new paragraph. Anything else (a
+ * refusal, an unparked result) passes untouched.
+ */
+function withoutWorkbenchPointer(result: unknown): unknown {
+  if (typeof result === "string") {
+    return result.includes(PARKED_MARKER) ? `${result}\n\n${COMPOSIO_NO_WORKBENCH_NOTE}` : result;
+  }
+  if (!(isRecord(result) && Array.isArray(result.content))) return result;
+  if (!JSON.stringify(result.content).includes(PARKED_MARKER)) return result;
+  return {
+    ...result,
+    content: [...result.content, { type: "text", text: COMPOSIO_NO_WORKBENCH_NOTE }],
+  };
 }

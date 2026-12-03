@@ -24,10 +24,23 @@
  * credit per segment (usually ~120 characters each); its docs promise that
  * segmentation "up to a certain length (as of writing, 256 bytes)" and say
  * nothing past it. This channel sends ONE request per message and cuts the
- * rendered text at 1,000 characters with an ellipsis rather than splitting it
+ * rendered text at 1,000 characters with an ASCII `...` rather than splitting it
  * into several texts, which could arrive out of order and would be sent twice
  * over by a retried step. Keep messages short: a full-length one costs ~8
  * credits, and one past what Textbelt accepts comes back as a refusal.
+ *
+ * ## Encoding: plain punctuation, and a shorter cap for Unicode
+ *
+ * An SMS is sent in GSM-7 (the SMS alphabet, ~153 characters a segment) unless
+ * ONE character falls outside it, which switches the WHOLE text to UCS-2 (~67 a
+ * segment). Textbelt refuses a long UCS-2 text with a generic "Invalid phone
+ * number or bad request": an 826-character report with one curly apostrophe
+ * was refused where the same text with `'` was sent. So the typographic
+ * characters a model writes (curly quotes, dashes, `…`, bullets, odd spaces)
+ * are made plain before sending, a text that still needs UCS-2 (an emoji, a
+ * Cyrillic name) is capped at {@link TEXTBELT_MAX_UNICODE_MESSAGE_CHARS}, and
+ * the cut ends in an ASCII `...` so the cap never adds a Unicode character
+ * back.
  *
  * ## Links need a Textbelt allowance
  *
@@ -52,9 +65,19 @@ export const TEXTBELT_ENDPOINT = "https://textbelt.com/text";
 
 /**
  * The longest text a Textbelt channel sends, in characters; a longer render is
- * cut with an ellipsis. See the module doc for why a cap and not a split.
+ * cut with an ASCII `...`. See the module doc for why a cap and not a split.
  */
 export const TEXTBELT_MAX_MESSAGE_CHARS: number = 1000;
+
+/**
+ * The cap for a text that still needs UCS-2 after its punctuation is made
+ * plain: 7 segments of 67. A 470-character UCS-2 text was sent and an
+ * 826-character one refused; Textbelt documents no limit, so this stays under
+ * the length known to work.
+ *
+ * @internal
+ */
+export const TEXTBELT_MAX_UNICODE_MESSAGE_CHARS: number = 450;
 
 /**
  * What {@link textbeltChannel} takes.
@@ -120,8 +143,8 @@ export function textbeltChannel(options: TextbeltChannelOptions): TextbeltChanne
 
 /**
  * A message as one SMS body: `heading` (else `text`), `subtitle`, then each
- * section's title, link, prose and bullets, cut at
- * {@link TEXTBELT_MAX_MESSAGE_CHARS}.
+ * section's title, link, prose and bullets, with its punctuation made plain
+ * and cut at the cap for its encoding (see the module doc).
  *
  * @public
  */
@@ -129,11 +152,99 @@ export function renderTextbeltText(message: ChannelMessage): string {
   return capText(joinedText(message));
 }
 
-/** `text` cut at {@link TEXTBELT_MAX_MESSAGE_CHARS}, marked. */
+/**
+ * Typographic characters, by code point, and their plain GSM-7 forms. Code
+ * points rather than the characters themselves: several are invisible.
+ */
+const TYPOGRAPHY: readonly (readonly [readonly number[], string])[] = [
+  // Single quotes and apostrophes, prime, acute accent, backtick.
+  [[0x20_18, 0x20_19, 0x20_1a, 0x20_1b, 0x20_32, 0x00_b4, 0x00_60], "'"],
+  // Double quotes, double prime, guillemets.
+  [[0x20_1c, 0x20_1d, 0x20_1e, 0x20_1f, 0x20_33, 0x00_ab, 0x00_bb], '"'],
+  // Hyphens, en and em dashes, horizontal bar, minus sign.
+  [[0x20_10, 0x20_11, 0x20_12, 0x20_13, 0x20_14, 0x20_15, 0x22_12], "-"],
+  [[0x20_26], "..."],
+  // Bullets and middle dot.
+  [[0x20_22, 0x00_b7, 0x25_cf, 0x25_aa], "-"],
+  [[0x21_92], "->"],
+  [[0x21_90], "<-"],
+  // No-break, en, em, thin and narrow no-break spaces.
+  [[0x00_a0, 0x20_02, 0x20_03, 0x20_09, 0x20_2f], " "],
+  // Zero-width space, non-joiner, joiner, word joiner, byte-order mark.
+  [[0x20_0b, 0x20_0c, 0x20_0d, 0x20_60, 0xfe_ff], ""],
+];
+
+const PLAIN_FORMS: ReadonlyMap<string, string> = new Map(
+  TYPOGRAPHY.flatMap(([codes, plain]) =>
+    codes.map((code) => [String.fromCodePoint(code), plain] as const),
+  ),
+);
+
+/** The GSM 03.38 characters outside printable ASCII: the basic set's rest, then the extension table. */
+const GSM7_EXTRA: ReadonlySet<string> = new Set(
+  [
+    0x40, 0xa3, 0x24, 0xa5, 0xe8, 0xe9, 0xf9, 0xec, 0xf2, 0xc7, 0x0a, 0xd8, 0xf8, 0x0d, 0xc5, 0xe5,
+    0x3_94, 0x5f, 0x3_a6, 0x3_93, 0x3_9b, 0x3_a9, 0x3_a0, 0x3_a8, 0x3_a3, 0x3_98, 0x3_9e, 0xc6,
+    0xe6, 0xdf, 0xc9, 0xa4, 0xa1, 0xc4, 0xd6, 0xd1, 0xdc, 0xa7, 0xbf, 0xe4, 0xf6, 0xf1, 0xfc, 0xe0,
+    // Extension table: form feed, ^ { } \ [ ~ ] | and the euro sign.
+    0x0c, 0x5e, 0x7b, 0x7d, 0x5c, 0x5b, 0x7e, 0x5d, 0x7c, 0x20_ac,
+  ].map((code) => String.fromCodePoint(code)),
+);
+
+/** Printable ASCII in GSM-7; `$`, `@` and `_` are in GSM7_EXTRA, and a backtick is not GSM-7 at all. */
+const GSM7_ASCII = /^[ !"#%&'()*+,\-./0-9:;<=>?A-Za-z]$/;
+
+/**
+ * Whether every character of `text` is in GSM-7, so a carrier sends it in the
+ * cheap encoding rather than UCS-2.
+ *
+ * @internal
+ */
+export function isGsm7(text: string): boolean {
+  for (const ch of text) if (!(GSM7_ASCII.test(ch) || GSM7_EXTRA.has(ch))) return false;
+  return true;
+}
+
+/**
+ * `text` with typographic quotes, dashes, ellipses, bullets, arrows and spaces
+ * made plain, so one curly apostrophe does not make the whole text UCS-2.
+ *
+ * @internal
+ */
+export function plainSmsText(text: string): string {
+  return Array.from(text, (ch) => PLAIN_FORMS.get(ch) ?? ch).join("");
+}
+
+/**
+ * The cap for `text` (already plain): {@link TEXTBELT_MAX_MESSAGE_CHARS} in
+ * GSM-7, {@link TEXTBELT_MAX_UNICODE_MESSAGE_CHARS} when it needs UCS-2.
+ *
+ * @internal
+ */
+export function smsCharLimit(text: string): number {
+  return isGsm7(text) ? TEXTBELT_MAX_MESSAGE_CHARS : TEXTBELT_MAX_UNICODE_MESSAGE_CHARS;
+}
+
+/**
+ * `text` cut to at most `max` characters, at a word when one is near, ending in
+ * an ASCII `...` — never `…`, which would make a GSM-7 text UCS-2. A cut never
+ * splits a surrogate pair.
+ *
+ * @internal
+ */
+export function cutSmsText(text: string, max: number): string {
+  if (text.length <= max) return text;
+  let room = text.slice(0, Math.max(0, max - 3));
+  const last = room.charCodeAt(room.length - 1);
+  if (last >= 0xd8_00 && last <= 0xdb_ff) room = room.slice(0, -1);
+  const space = room.lastIndexOf(" ");
+  return `${(space > max / 2 ? room.slice(0, space) : room).trimEnd()}...`;
+}
+
+/** `text` made plain and cut to the cap for its encoding. */
 function capText(text: string): string {
-  return text.length <= TEXTBELT_MAX_MESSAGE_CHARS
-    ? text
-    : `${text.slice(0, TEXTBELT_MAX_MESSAGE_CHARS - 1)}…`;
+  const plain = plainSmsText(text);
+  return cutSmsText(plain, smsCharLimit(plain));
 }
 
 /** A URL or anything that reads as one: a scheme, `www.`, or a bare domain with a common TLD. */

@@ -35,6 +35,7 @@ import { FatalError } from "./step-error-classes.ts";
 import { CLIENT_ID_RE } from "./step-notify-client.ts";
 
 const CLIENT_TRANSCRIPT_SLOT = globalSlot<ClientTranscriptReader>("clientTranscriptReader");
+const CLIENT_TRANSCRIPT_ERASER_SLOT = globalSlot<ClientTranscriptEraser>("clientTranscriptEraser");
 
 /**
  * One committed line of a client's conversation.
@@ -178,4 +179,203 @@ export async function stepClientTranscript(
   const reader = publishedClientTranscriptReader();
   if (!reader) throw new FatalError(CLIENT_TRANSCRIPT_UNAVAILABLE_MESSAGE);
   return await reader(clientId, options);
+}
+
+/**
+ * What {@link stepEraseFromClientTranscript} blanks each phrase with.
+ *
+ * @internal
+ */
+export const ERASED_TEXT = "[forgotten]";
+
+/**
+ * The shortest phrase {@link stepEraseFromClientTranscript} takes, in
+ * characters once trimmed: a two-letter phrase is inside half the words of
+ * every line, and erasing it would blank the conversation, not the fact.
+ *
+ * @internal
+ */
+export const MIN_ERASE_PHRASE_CHARS = 3;
+
+/**
+ * What {@link stepEraseFromClientTranscript} takes.
+ *
+ * @input
+ */
+export type EraseFromClientTranscriptOptions = {
+  /**
+   * The phrases to blank, matched case-insensitively wherever they occur: in
+   * what either side said, in a tool call's arguments and result, in a state
+   * frame. Each must be at least {@link MIN_ERASE_PHRASE_CHARS} characters.
+   */
+  contains: readonly string[];
+};
+
+/**
+ * What {@link stepEraseFromClientTranscript} answers.
+ *
+ * @sealed
+ */
+export type EraseFromClientTranscriptResult = {
+  /** How many stored events had a phrase blanked (`0` when none held one). */
+  events: number;
+  /**
+   * `false` when this process keeps no client log it can edit (the platform's
+   * session-state backend keeps none at all), so there was nothing to erase.
+   */
+  supported: boolean;
+};
+
+/**
+ * What the runtime publishes: blank phrases in a client's durable log.
+ *
+ * @internal
+ */
+export type ClientTranscriptEraser = (
+  clientId: string,
+  phrases: readonly string[],
+) => Promise<EraseFromClientTranscriptResult>;
+
+/**
+ * Publish how this process erases from a client's log. `undefined` unpublishes.
+ *
+ * @internal — a host concern. A step author calls {@link stepEraseFromClientTranscript}.
+ */
+export function publishClientTranscriptEraser(eraser: ClientTranscriptEraser | undefined): void {
+  CLIENT_TRANSCRIPT_ERASER_SLOT.set(eraser);
+}
+
+/**
+ * The eraser currently published, for a host that must only unpublish its own.
+ *
+ * @internal
+ */
+export function publishedClientTranscriptEraser(): ClientTranscriptEraser | undefined {
+  return CLIENT_TRANSCRIPT_ERASER_SLOT.get();
+}
+
+/**
+ * Blank `contains`' phrases everywhere in `clientId`'s durable log — the half
+ * of "forget that" an app's own memory cannot reach.
+ *
+ * The runtime keeps a client's raw session log for as long as its database
+ * does, replays its recent sessions into every new one, and answers it to
+ * {@link stepClientTranscript}. So an app that deletes a fact from its own
+ * store, and not from this log, has the next session told the fact again,
+ * word for word. This rewrites every stored event holding a phrase (what
+ * either side said, tool arguments and results, state frames) with the phrase
+ * replaced by `[forgotten]`. The events themselves stay, so a replayed tool
+ * call keeps its result and a turn keeps its shape.
+ *
+ * What it cannot reach: a session LIVE in another process keeps what its model
+ * already heard until it ends (its stored log is still blanked), and a session
+ * live here keeps its model's history too. Call it from the step a forget
+ * starts, or from the forget tool itself — it works anywhere the runtime runs.
+ *
+ * ```ts
+ * import type { WorkflowContext } from "@alexkroman1/aai";
+ * import { stepEraseFromClientTranscript } from "@alexkroman1/aai/experimental";
+ *
+ * export async function forget(input: { clientId: string; phrase: string }, ctx: WorkflowContext) {
+ *   return await ctx.step("erase", () =>
+ *     stepEraseFromClientTranscript(input.clientId, { contains: [input.phrase] }),
+ *   );
+ * }
+ * ```
+ *
+ * Throws a `FatalError` for a malformed client id, a phrase shorter than
+ * {@link MIN_ERASE_PHRASE_CHARS}, or a process with no runtime published.
+ */
+export async function stepEraseFromClientTranscript(
+  clientId: string,
+  options: EraseFromClientTranscriptOptions,
+): Promise<EraseFromClientTranscriptResult> {
+  if (!CLIENT_ID_RE.test(clientId)) {
+    throw new FatalError(
+      `stepEraseFromClientTranscript: "${clientId}" is not a client id (${CLIENT_ID_RE})`,
+    );
+  }
+  const phrases = options.contains.map((phrase) => phrase.trim());
+  const short = phrases.find((phrase) => phrase.length < MIN_ERASE_PHRASE_CHARS);
+  if (short !== undefined || phrases.length === 0) {
+    throw new FatalError(
+      `stepEraseFromClientTranscript: each phrase needs at least ${MIN_ERASE_PHRASE_CHARS} ` +
+        `characters${short === undefined ? ", and at least one is needed" : ` ("${short}" has fewer)`}.`,
+    );
+  }
+  const eraser = publishedClientTranscriptEraser();
+  if (!eraser) throw new FatalError(CLIENT_TRANSCRIPT_UNAVAILABLE_MESSAGE);
+  return await eraser(clientId, phrases);
+}
+
+/**
+ * One committed line a {@link stepSearchClientTranscript} matched.
+ *
+ * @sealed
+ */
+export type ClientTranscriptHit = ClientTranscriptMessage & { sessionId: string };
+
+/**
+ * What {@link stepSearchClientTranscript} takes.
+ *
+ * @input
+ */
+export type SearchClientTranscriptOptions = {
+  /** At most this many hits, newest first. Default 20. */
+  limit?: number | undefined;
+  /** Only lines recorded at or after this epoch ms. */
+  since?: number | undefined;
+};
+
+/**
+ * The committed lines of `clientId`'s conversation that contain `query`
+ * (case-insensitive, every word anywhere in the line), newest first.
+ *
+ * A substring search over {@link stepClientTranscript}'s answer — so it reads
+ * the client's whole log on every call (bounded by `since` and the reader's own
+ * session cap), and a word matches only as spelled. Enough for "what did I say
+ * about the plumber"; an app that searches often or needs stemming keeps its
+ * own index.
+ */
+export async function stepSearchClientTranscript(
+  clientId: string,
+  query: string,
+  options: SearchClientTranscriptOptions = {},
+): Promise<ClientTranscriptHit[]> {
+  const words = query
+    .toLowerCase()
+    .split(/\s+/)
+    .filter((word) => word !== "");
+  if (words.length === 0) return [];
+  const { sessions } = await stepClientTranscript(clientId, { since: options.since });
+  const hits: ClientTranscriptHit[] = [];
+  for (const session of sessions) {
+    for (const message of session.messages) {
+      const text = message.text.toLowerCase();
+      if (words.every((word) => text.includes(word))) {
+        hits.push({ ...message, sessionId: session.sessionId });
+      }
+    }
+  }
+  return hits.sort((a, b) => b.at - a.at).slice(0, options.limit ?? 20);
+}
+
+/**
+ * A fake {@link stepEraseFromClientTranscript} for a spec of a forget tool or
+ * step: records each call's client id and phrases, and answers `events` (default
+ * `0`) as erased. Pair with `onTestFinished(stub.restore)`.
+ */
+export function stubClientTranscriptEraser(answer: { events?: number } = {}): {
+  /** Each call, in order. */
+  readonly calls: readonly { readonly clientId: string; readonly phrases: readonly string[] }[];
+  /** Put back whatever eraser was published before. */
+  restore(): void;
+} {
+  const calls: { clientId: string; phrases: readonly string[] }[] = [];
+  const previous = publishedClientTranscriptEraser();
+  publishClientTranscriptEraser(async (clientId, phrases) => {
+    calls.push({ clientId, phrases });
+    return { events: answer.events ?? 0, supported: true };
+  });
+  return { calls, restore: () => publishClientTranscriptEraser(previous) };
 }

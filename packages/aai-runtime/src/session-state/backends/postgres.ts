@@ -347,6 +347,11 @@ select $1, s.event_index::bigint, s.event::jsonb
 from unnest($2::bigint[], $3::text[]) as s(event_index, event)
 on conflict (session_id, event_index) do nothing`;
 
+/** An in-place edit of stored rows: `update … from unnest`, so an index not stored matches nothing. */
+const REWRITE_EVENTS_SQL = `update ${SESSION_EVENT_TABLE} as t set event = s.event::jsonb
+from unnest($2::bigint[], $3::text[]) as s(event_index, event)
+where t.session_id = $1 and t.event_index = s.event_index::bigint`;
+
 const READ_EVENTS_SQL = `select event_index, event::text as event from ${SESSION_EVENT_TABLE}
 where session_id = $1 and event_index >= $2 order by event_index limit $3`;
 
@@ -470,6 +475,14 @@ export function createPostgresStateBackend(options: { db: Db }): SessionStateBac
         limit,
       ]);
       return rows.map((row) => ({ index: Number(row.event_index), json: row.event }));
+    },
+    async rewriteEvents(sessionId, rewritten) {
+      if (rewritten.length === 0) return;
+      await db.query(REWRITE_EVENTS_SQL, [
+        sessionId,
+        rewritten.map((event) => event.index),
+        rewritten.map((event) => event.json),
+      ]);
     },
     async countEvents(sessionId) {
       const rows = await db.query<{ count: number }>(NEXT_EVENT_INDEX_SQL, [sessionId]);

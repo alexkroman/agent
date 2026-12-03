@@ -145,6 +145,10 @@ export type ClientSessionLog = {
         since?: number | undefined;
         limit: number;
     }): Promise<readonly ClientSessionRecord[]>;
+    rewriteEvents(sessionId: string, events: readonly {
+        index: number;
+        json: string;
+    }[]): Promise<void>;
 };
 
 // @public
@@ -885,6 +889,7 @@ export type SessionStateBackend = {
     bindClient?: ClientSessionLog["bindClient"];
     clientSessions?: ClientSessionLog["clientSessions"];
     sessionClient?: ClientSessionLog["sessionClient"];
+    rewriteEvents?: ClientSessionLog["rewriteEvents"];
     settle?(sessionId: string): Promise<void>;
     appendEvents(sessionId: string, events: readonly StoredSessionEvent[]): Promise<void>;
     readEvents(sessionId: string, startIndex: number, limit: number): Promise<readonly StoredSessionEvent[]>;

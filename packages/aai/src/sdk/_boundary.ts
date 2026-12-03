@@ -90,6 +90,7 @@ export const BOUNDARY_KEYS = {
     clientEventFeed: "@alexkroman1/aai-runtime.clientEventFeed",
     clientInboxDefaults: "@alexkroman1/aai.clientInboxDefaults",
     clientTranscriptReader: "@alexkroman1/aai.clientTranscriptReader",
+    clientTranscriptEraser: "@alexkroman1/aai.clientTranscriptEraser",
     /**
      * `aai-runtime`'s process-wide metrics sinks (`metrics-sink.ts`): the one
      * runtime registry that still crosses copies — a self-hosted host's runtime

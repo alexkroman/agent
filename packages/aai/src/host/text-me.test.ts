@@ -116,8 +116,20 @@ describe("text_me", () => {
       createToolContext({ env }),
     );
     const message = sentBody(mockFetch).message ?? "";
-    expect(message.endsWith(`…\n${url}`)).toBe(true);
+    expect(message.endsWith(`...\n${url}`)).toBe(true);
     expect(message.length).toBeLessThanOrEqual(1000);
+  });
+
+  test("a message that needs Unicode is cut to the Unicode cap, and its link still arrives", async () => {
+    const mockFetch = textbelt();
+    const url = "https://example.com/recipe";
+    await createTextMe(fakeFetch(mockFetch)).execute(
+      { message: `\u{1F35D} ${"word ".repeat(150)}`, url },
+      createToolContext({ env }),
+    );
+    const message = sentBody(mockFetch).message ?? "";
+    expect(message.endsWith(`...\n${url}`)).toBe(true);
+    expect(message.length).toBeLessThanOrEqual(450);
   });
 
   test("TEXTBELT_LINKS=strip leaves every link out, and the result says so", async () => {

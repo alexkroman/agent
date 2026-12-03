@@ -382,8 +382,13 @@ export { publishStepInfoReader, type StepInfoReader } from "./sdk/step-attempt.t
 // session log publishes how a step reads one client's part of it.
 export {
   CLIENT_TRANSCRIPT_UNAVAILABLE_MESSAGE,
+  type ClientTranscriptEraser,
   type ClientTranscriptReader,
+  ERASED_TEXT,
+  MIN_ERASE_PHRASE_CHARS,
+  publishClientTranscriptEraser,
   publishClientTranscriptReader,
+  publishedClientTranscriptEraser,
   publishedClientTranscriptReader,
 } from "./sdk/step-client-transcript.ts";
 export { publishStepDelegate, type StepDelegateFn } from "./sdk/step-delegate.ts";

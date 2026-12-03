@@ -17,7 +17,9 @@
  *   transcript is kept for as long as the database is, because the client's
  *   future sessions and the app's summarizer (`stepClientTranscript`) both
  *   read it. That is a retention decision, and it is the app's database: an
- *   app that wants less deletes rows itself.
+ *   app that wants less deletes rows itself, and an app whose user asks it to
+ *   forget something blanks it with `stepEraseFromClientTranscript`
+ *   (`rewriteEvents`).
  * - **A client's sessions can be LISTED**, newest first, which is what
  *   `../session/client-history.ts` pages through to seed a new session.
  *
@@ -80,4 +82,16 @@ export type ClientSessionLog = {
     clientId: string,
     options: { since?: number | undefined; limit: number },
   ): Promise<readonly ClientSessionRecord[]>;
+  /**
+   * Replace the stored JSON of events ALREADY in `sessionId`'s log, at the
+   * indices they carry. An index that is not stored is skipped, never inserted:
+   * this edits a record, it does not extend one, so it cannot collide with an
+   * append racing it. What `stepEraseFromClientTranscript` writes through — a
+   * client's log is kept for as long as the database is, so it is also the one
+   * place a client's "forget that" can reach.
+   */
+  rewriteEvents(
+    sessionId: string,
+    events: readonly { index: number; json: string }[],
+  ): Promise<void>;
 };

@@ -39,9 +39,15 @@
  */
 
 import { type SessionEvent, sessionClientId } from "@alexkroman1/aai";
-import type { ClientTranscriptReader } from "@alexkroman1/aai/host-internal";
+import type {
+  ClientTranscriptEraser,
+  ClientTranscriptReader,
+} from "@alexkroman1/aai/host-internal";
 import {
+  ERASED_TEXT,
+  publishClientTranscriptEraser,
   publishClientTranscriptReader,
+  publishedClientTranscriptEraser,
   publishedClientTranscriptReader,
 } from "@alexkroman1/aai/host-internal";
 import { SessionEventSchema } from "@alexkroman1/aai/protocol";
@@ -52,7 +58,7 @@ import {
   mapConcurrent,
   type StepClientTranscriptOptions,
 } from "@alexkroman1/aai/step";
-import { errorMessage } from "@alexkroman1/aai/utils";
+import { errorMessage, isRecord } from "@alexkroman1/aai/utils";
 import type { Logger } from "../logger.ts";
 import type { ClientSessionRecord } from "../session-state/clients.ts";
 import type { SessionStateBackend } from "../session-state/store.ts";
@@ -376,8 +382,123 @@ export async function readClientTranscript(
 }
 
 /**
+ * Keys whose string values are STRUCTURE, never something a person said: an
+ * event's own tag, its envelope, a message's role, a tool's name and call id.
+ * A phrase that happens to spell one ("user") must not break the event.
+ */
+const STRUCTURAL_KEYS: ReadonlySet<string> = new Set([
+  "type",
+  "meta",
+  "role",
+  "toolName",
+  "toolCallId",
+  "sessionId",
+]);
+
+/** `items` mapped by `next`, or the SAME array when no item changed. */
+function mapIfChanged(items: readonly unknown[], next: (item: unknown) => unknown): unknown {
+  let changed = false;
+  const out = items.map((item) => {
+    const mapped = next(item);
+    if (mapped !== item) changed = true;
+    return mapped;
+  });
+  return changed ? out : items;
+}
+
+/**
+ * `value` with every phrase replaced by {@link ERASED_TEXT} in each string it
+ * holds, at any depth, except under {@link STRUCTURAL_KEYS}; object keys are
+ * never touched. Answers the SAME value when nothing matched, so the caller
+ * can skip an unchanged row.
+ */
+function eraseDeep(value: unknown, pattern: RegExp): unknown {
+  if (typeof value === "string") {
+    const erased = value.replace(pattern, ERASED_TEXT);
+    return erased === value ? value : erased;
+  }
+  if (Array.isArray(value)) return mapIfChanged(value, (item) => eraseDeep(item, pattern));
+  if (!isRecord(value)) return value;
+  const entries = Object.entries(value);
+  const next = mapIfChanged(entries, (entry) => {
+    const [key, item] = entry as [string, unknown];
+    if (STRUCTURAL_KEYS.has(key)) return entry;
+    const erased = eraseDeep(item, pattern);
+    return erased === item ? entry : [key, erased];
+  });
+  return next === entries ? value : Object.fromEntries(next as [string, unknown][]);
+}
+
+/** One case-insensitive alternation of `phrases`, each matched literally. */
+function phrasePattern(phrases: readonly string[]): RegExp {
+  const escaped = phrases.map((phrase) => phrase.replace(/[.*+?^${}()|[\]\\]/g, "\\$&"));
+  return new RegExp(escaped.join("|"), "gi");
+}
+
+/** Every stored row of `sessionId`, raw — flushed first, so a live session's buffer is included. */
+async function readRaw(
+  deps: ClientHistoryDeps,
+  sessionId: string,
+): Promise<{ index: number; json: string }[]> {
+  await deps.stream.flush(sessionId);
+  const out: { index: number; json: string }[] = [];
+  let from = 0;
+  while (true) {
+    const page = await deps.backend.readEvents(sessionId, from, SESSION_EVENT_READ_LIMIT);
+    out.push(...page);
+    const last = page.at(-1);
+    if (page.length < SESSION_EVENT_READ_LIMIT || last === undefined) break;
+    from = last.index + 1;
+  }
+  return out;
+}
+
+/**
+ * Blank `phrases` in every stored event of `clientId`'s sessions — what
+ * `stepEraseFromClientTranscript` does. Each matching row is rewritten in place
+ * (`ClientSessionLog.rewriteEvents`), keeping its index and its shape; a row
+ * this code cannot parse is left alone, as every reader here leaves it. A
+ * backend with no editable client log answers `supported: false`.
+ *
+ * @internal
+ */
+export async function eraseFromClientTranscript(
+  deps: ClientHistoryDeps,
+  clientId: string,
+  phrases: readonly string[],
+): Promise<{ events: number; supported: boolean }> {
+  const { backend } = deps;
+  if (!(backend.clientSessions && backend.rewriteEvents)) return { events: 0, supported: false };
+  const pattern = phrasePattern(phrases);
+  const records = await backend.clientSessions(clientId, {
+    limit: MAX_CLIENT_TRANSCRIPT_SESSIONS,
+  });
+  let events = 0;
+  for (const record of records) {
+    const rewritten: { index: number; json: string }[] = [];
+    for (const row of await readRaw(deps, record.sessionId)) {
+      // Parsed, never matched against the raw JSON: a phrase holding a quote or
+      // a backslash is spelled differently there, and a pre-filter would miss it.
+      let parsed: unknown;
+      try {
+        parsed = JSON.parse(row.json);
+      } catch {
+        continue;
+      }
+      const erased = eraseDeep(parsed, pattern);
+      if (erased !== parsed) rewritten.push({ index: row.index, json: JSON.stringify(erased) });
+    }
+    if (rewritten.length === 0) continue;
+    await backend.rewriteEvents(record.sessionId, rewritten);
+    events += rewritten.length;
+  }
+  return { events, supported: true };
+}
+
+/**
  * Publish {@link readClientTranscript} over this runtime's log as
- * `stepClientTranscript`'s reader, and return how to take it back down —
+ * `stepClientTranscript`'s reader (and {@link eraseFromClientTranscript} as
+ * `stepEraseFromClientTranscript`'s eraser), and return how to take both down —
  * which only unpublishes if the slot still holds THIS reader: one process can
  * hold several runtimes (a rebuild, a spec), the last one built is the one a
  * step reads through, and disposing an older one must not unpublish it.
@@ -387,8 +508,12 @@ export async function readClientTranscript(
 export function publishClientTranscripts(deps: ClientHistoryDeps): () => void {
   const reader: ClientTranscriptReader = (clientId, options) =>
     readClientTranscript(deps, clientId, options);
+  const eraser: ClientTranscriptEraser = (clientId, phrases) =>
+    eraseFromClientTranscript(deps, clientId, phrases);
   publishClientTranscriptReader(reader);
+  publishClientTranscriptEraser(eraser);
   return () => {
     if (publishedClientTranscriptReader() === reader) publishClientTranscriptReader(undefined);
+    if (publishedClientTranscriptEraser() === eraser) publishClientTranscriptEraser(undefined);
   };
 }

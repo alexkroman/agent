@@ -4,6 +4,15 @@
 import "@testing-library/jest-dom/vitest";
 import { cleanup } from "@testing-library/react";
 import { afterEach, beforeAll, beforeEach } from "vitest";
+import { loadAudioModules } from "./session/index.ts";
+
+// `connect()` prefetches the audio chunk with an UNAWAITED dynamic import
+// (`session/audio-setup.ts`), and that chunk reaches `@alexkroman1/aai/step`'s
+// whole barrel. On a cold worker the import could outlive the file that
+// started it and land after its environment was torn down
+// (`EnvironmentTeardownError`, charged to whichever file ran next). Loading
+// the graph here, before any test, makes every later prefetch a memo hit.
+await loadAudioModules();
 
 // Testing Library registers its hooks ONCE, when its module first loads: an
 // `afterEach` that unmounts what a test rendered, and a `beforeAll`/`afterAll`

@@ -131,6 +131,8 @@ export type SessionStateBackend = {
   clientSessions?: ClientSessionLog["clientSessions"];
   /** The client a session is bound to (`clients.ts`). Absent with `bindClient`. */
   sessionClient?: ClientSessionLog["sessionClient"];
+  /** Edit stored events in place (`clients.ts`). Absent with `bindClient`. */
+  rewriteEvents?: ClientSessionLog["rewriteEvents"];
   /** The session stopped: write what was deferred (Postgres' throttled touch). Absent: none. */
   settle?(sessionId: string): Promise<void>;
   /**
