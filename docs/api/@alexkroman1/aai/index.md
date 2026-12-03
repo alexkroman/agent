@@ -10524,7 +10524,8 @@ speech(sessionId: string): SessionSpeech | undefined;
 ```
 
 The speech of the LIVE session `sessionId` on this server: say a sentence
-on that call, or stop the agent. See [SessionSpeech](#sessionspeech). `undefined`
+on that call, have the model announce something, or stop the agent. See
+[SessionSpeech](#sessionspeech). `undefined`
 when no session by that id is live here: it ended, or it never existed.
 
 **A session id is not authorization.** Routes are as open as the server
@@ -12792,6 +12793,31 @@ export default agent({
 - [`RecordingSpeech`](../aai-runtime/testing.md#recordingspeech)
 
 #### Methods
+
+##### announce()
+
+```ts
+announce(instruction: string): boolean;
+```
+
+Have the MODEL take a turn nobody asked for, about `instruction`: what
+happened and what to do with it ("Their research on tide tables finished:
+… Tell them the gist in a sentence or two."). The model writes the words,
+so they fit what the caller already heard. See this module's header.
+
+Queued like a `say`, never talked over. Returns `true` once the turn is
+queued, `false` when the session has ended, `instruction` is blank, or the
+transport cannot take an unprompted turn (S2S). Never throws.
+
+###### Parameters
+
+###### instruction
+
+`string`
+
+###### Returns
+
+`boolean`
 
 ##### interrupt()
 
@@ -18509,8 +18535,8 @@ slot means a crash in between loses it.
 speech: SessionSpeech;
 ```
 
-Say a sentence on this session's line, or stop the agent: see
-[SessionSpeech](#sessionspeech). Usable after the handler returns, so a timer it arms
+Say a sentence on this session's line, have the model announce
+something, or stop the agent: see [SessionSpeech](#sessionspeech). Usable after the handler returns, so a timer it arms
 can speak.
 
 A `say` queues behind the reply in flight, and many events fire DURING a
@@ -19714,8 +19740,8 @@ types it, and is the only thing that writes it.
 speech: SessionSpeech;
 ```
 
-Say a sentence on this session's line, or stop the agent: see
-[SessionSpeech](#sessionspeech).
+Say a sentence on this session's line, have the model announce
+something, or stop the agent: see [SessionSpeech](#sessionspeech).
 
 **Not how a tool speaks in its own reply**: that is `messages` on the tool,
 which is timed to the call and costs no extra reply. `speech` is for what

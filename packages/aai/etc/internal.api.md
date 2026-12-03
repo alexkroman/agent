@@ -660,6 +660,7 @@ export type SessionSourcedEventType = (typeof SESSION_SOURCED_EVENT_TYPES)[numbe
 
 // @public @sealed
 interface SessionSpeech {
+    announce(instruction: string): boolean;
     interrupt(): boolean;
     say(text: string, options?: SayOptions): SpeechHandle;
 }

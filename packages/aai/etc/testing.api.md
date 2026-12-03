@@ -593,6 +593,7 @@ export type RecordedStep = {
 
 // @public @sealed
 export interface RecordingSpeech extends SessionSpeech {
+    readonly announced: string[];
     readonly interrupts: number;
     readonly said: SaidLine[];
 }
@@ -1007,6 +1008,7 @@ interface SessionSlot<K extends string, T, V = DeepReadonly<T>> {
 
 // @public @sealed
 interface SessionSpeech {
+    announce(instruction: string): boolean;
     interrupt(): boolean;
     say(text: string, options?: SayOptions): SpeechHandle;
 }

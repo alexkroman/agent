@@ -1717,6 +1717,7 @@ type SessionMode = "s2s" | "pipeline" | "text";
 
 // @public @sealed
 interface SessionSpeech {
+    announce(instruction: string): boolean;
     interrupt(): boolean;
     say(text: string, options?: SayOptions): SpeechHandle;
 }

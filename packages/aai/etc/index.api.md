@@ -1428,6 +1428,7 @@ export interface SessionSlotOptions<T, After = void, V = DeepReadonly<T>> {
 
 // @public @sealed
 export interface SessionSpeech {
+    announce(instruction: string): boolean;
     interrupt(): boolean;
     say(text: string, options?: SayOptions): SpeechHandle;
 }

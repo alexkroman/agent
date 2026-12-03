@@ -6,7 +6,7 @@
 import { describe, expect, test, vi } from "vitest";
 import { ASSEMBLYAI_S2S_CAPABILITIES } from "../transports/capabilities.ts";
 import type { SpokenLine, SpokenLineOutcome, Transport } from "../transports/types.ts";
-import { createSpeechVerbs, type SpeechVerbs, speechDirectory } from "./speech.ts";
+import { createSpeechVerbs, type SessionVerbs, speechDirectory } from "./speech.ts";
 
 /** A transport with the two speech verbs scripted, and every other verb inert. */
 function transport(overrides: Partial<Transport> = {}): Transport {
@@ -177,7 +177,7 @@ describe("interrupt", () => {
 });
 
 describe("speechDirectory", () => {
-  function session(): SpeechVerbs & { announce: (instruction: string) => boolean } {
+  function session(): SessionVerbs {
     return {
       say: vi.fn(() => ({ done: Promise.resolve("played" as const), interrupt: vi.fn() })),
       interrupt: vi.fn(() => true),
@@ -211,6 +211,35 @@ describe("speechDirectory", () => {
     const speech = directory.of("gone");
     await expect(speech.say("Hello?").done).resolves.toBe("dropped");
     expect(speech.interrupt()).toBe(false);
+    expect(speech.announce("Tell them.")).toBe(false);
     expect(directory.announce("gone", "Tell them.")).toBe(false);
+  });
+
+  test("a held speech's announce reaches the session's, trimmed, and follows a resume", () => {
+    const sessions = new Map<string, ReturnType<typeof session>>();
+    const speech = speechDirectory(sessions).of("s-1");
+    const first = session();
+    const resumed = session();
+
+    sessions.set("s-1", first);
+    expect(speech.announce("  Their report is ready.  ")).toBe(true);
+    sessions.set("s-1", resumed);
+    speech.announce("Their alert fired.");
+
+    expect(first.announce).toHaveBeenCalledWith("Their report is ready.");
+    expect(resumed.announce).toHaveBeenCalledWith("Their alert fired.");
+  });
+
+  test("announce answers the session's own false (S2S, stopped)", () => {
+    const refusing = { ...session(), announce: vi.fn(() => false) };
+    const speech = speechDirectory(new Map([["s-1", refusing]])).of("s-1");
+    expect(speech.announce("Tell them.")).toBe(false);
+  });
+
+  test("a blank instruction is false and never reaches the session", () => {
+    const live = session();
+    const speech = speechDirectory(new Map([["s-1", live]])).live("s-1");
+    expect(speech?.announce("   ")).toBe(false);
+    expect(live.announce).not.toHaveBeenCalled();
   });
 });

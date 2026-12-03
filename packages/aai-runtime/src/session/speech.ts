@@ -1,6 +1,6 @@
 // Copyright 2026 the AAI authors. MIT license.
 /**
- * A session's `say` and `interrupt`: the host half of the SDK's
+ * A session's `say`, `announce` and `interrupt`: the host half of the SDK's
  * `SessionSpeech` (`sdk/session-speech.ts`, which argues what it is for).
  *
  * Two layers, because they answer to different lifetimes:
@@ -45,6 +45,14 @@ export type SpeechVerbs = {
   say(text: string, options?: SayOptions): SpeechHandle;
   interrupt(): boolean;
 };
+
+/**
+ * What a live session in the runtime's map answers: its {@link SpeechVerbs}
+ * plus `ServerSession.announce`, the model-written unprompted turn.
+ *
+ * @internal
+ */
+export type SessionVerbs = SpeechVerbs & { announce(instruction: string): boolean };
 
 /**
  * Build one session's pair — see this module's header.
@@ -107,13 +115,17 @@ export function createSpeechVerbs(deps: SpeechVerbDeps): SpeechVerbs {
 /**
  * The `SessionSpeech` an author holds for `sessionId`, resolved through
  * `lookup` on each call — see this module's header. A session that is gone
- * answers as a stopped one: `say` settles `"dropped"`, `interrupt` is `false`.
+ * answers as a stopped one: `say` settles `"dropped"`, `announce` and
+ * `interrupt` are `false`. A blank instruction is `false` without reaching the
+ * session, as a blank line settles `"dropped"`.
  *
  * @internal
  */
-export function sessionSpeechFor(lookup: () => SpeechVerbs | undefined): SessionSpeech {
+export function sessionSpeechFor(lookup: () => SessionVerbs | undefined): SessionSpeech {
   return {
     say: (text, options) => lookup()?.say(text, options) ?? settledHandle("dropped"),
+    announce: (instruction) =>
+      instruction.trim() !== "" && (lookup()?.announce(instruction.trim()) ?? false),
     interrupt: () => lookup()?.interrupt() ?? false,
   };
 }
@@ -143,7 +155,7 @@ export type SpeechDirectory = {
 
 /** Build the {@link SpeechDirectory} over `sessions`. @internal */
 export function speechDirectory(sessions: {
-  get(id: string): (SpeechVerbs & { announce(instruction: string): boolean }) | undefined;
+  get(id: string): SessionVerbs | undefined;
 }): SpeechDirectory {
   const of = (sessionId: string) => sessionSpeechFor(() => sessions.get(sessionId));
   return {
