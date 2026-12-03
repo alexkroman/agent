@@ -1,5 +1,13 @@
 # @alexkroman1/aai
 
+## 0.26.0
+
+### Minor Changes
+
+- b84ac92: StartOptions.client names which signed-in client a durable run works for;
+  stepEnv, requireStepEnv and stepEnvContext read that client's provider keys in
+  place of the published ones when the host supplies per-client credentials.
+
 ## 0.25.0
 
 ### Minor Changes

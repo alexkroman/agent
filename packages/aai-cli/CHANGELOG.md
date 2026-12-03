@@ -1,5 +1,21 @@
 # @alexkroman1/aai-cli
 
+## 0.26.0
+
+### Minor Changes
+
+- b84ac92: executeStart and createProjectServer forward credentials, the per-client
+  provider key lookup (requires gate).
+
+### Patch Changes
+
+- Updated dependencies [b84ac92]
+- Updated dependencies [b84ac92]
+- Updated dependencies [b84ac92]
+  - @alexkroman1/aai-runtime@0.26.0
+  - @alexkroman1/aai@0.26.0
+  - @alexkroman1/aai-ui@0.26.0
+
 ## 0.25.0
 
 ### Patch Changes
