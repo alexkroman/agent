@@ -136,11 +136,11 @@ describe("a run's label", () => {
     await journal.createRun({ ...run, runId: "wrun_2" });
     await journal.getRun("wrun_1");
     await journal.listRuns("digest", 5);
-    expect(issued[0]?.sql).toMatch(/code_version, label\)/);
+    expect(issued[0]?.sql).toMatch(/code_version, label, meta\)/);
     expect(issued[0]?.params).toContain("call the plumber");
-    expect(issued[1]?.params.at(-1)).toBeNull();
-    expect(issued[2]?.sql).toMatch(/code_version, label from/);
-    expect(issued[3]?.sql).toMatch(/code_version, label from/);
+    expect(issued[1]?.params.at(-2)).toBeNull();
+    expect(issued[2]?.sql).toMatch(/code_version, label, meta::text as meta from/);
+    expect(issued[3]?.sql).toMatch(/code_version, label, meta::text as meta from/);
   });
 
   test("reads back as the row's text, and a NULL column as no label at all", () => {
@@ -153,9 +153,44 @@ describe("a run's label", () => {
       output: null,
       error: null,
       code_version: null,
+      meta: null,
     };
     expect(toRunRecord({ ...row, label: "call the plumber" }).label).toBe("call the plumber");
     expect(toRunRecord({ ...row, label: null })).not.toHaveProperty("label");
+  });
+});
+
+describe("a run's meta", () => {
+  const row = {
+    run_id: "wrun_1",
+    workflow: "digest",
+    status: "pending" as const,
+    created_at: 1,
+    input: null,
+    output: null,
+    error: null,
+    code_version: null,
+    label: null,
+  };
+
+  test("is bound as JSON text into a jsonb position, and NULL when absent", async () => {
+    const run = { workflow: "digest", status: "pending" as const, createdAt: 1, input: {} };
+    const { db, issued } = recorder();
+    const journal = createPostgresJournal({ db });
+    await journal.createRun({ ...run, runId: "wrun_1", meta: { text: "plumber", dueAt: 5 } });
+    await journal.createRun({ ...run, runId: "wrun_2" });
+    expect(issued[0]?.sql).toMatch(/\$8::text::jsonb/);
+    expect(issued[0]?.params.at(-1)).toBe('{"text":"plumber","dueAt":5}');
+    expect(issued[1]?.params.at(-1)).toBeNull();
+  });
+
+  test("reads back as a record, NULL as absent, and a malformed value as absent", () => {
+    expect(toRunRecord({ ...row, meta: '{"text":"plumber","dueAt":5}' }).meta).toEqual({
+      text: "plumber",
+      dueAt: 5,
+    });
+    expect(toRunRecord({ ...row, meta: null })).not.toHaveProperty("meta");
+    expect(toRunRecord({ ...row, meta: "[1,2]" })).not.toHaveProperty("meta");
   });
 });
 

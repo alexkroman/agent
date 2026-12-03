@@ -376,6 +376,11 @@ export function createAgentServer(options: AgentServerOptions): AgentServer {
     // resolved carrier LIST by the time it gets here, and the list passed is
     // exactly the one the boot line names.
     telephony: servesCarriers,
+    // Carrier signatures are checked on this door — self-hosted, the server is
+    // the only thing between a phone number and the agent. Signed against
+    // `publicUrl`, the URL the carrier dialled behind a proxy. The guest does
+    // not set this: the platform checks the webhook before brokering it.
+    telephonySignatures: { publicUrl },
     ...omitUndefined({
       greeting: agent.greeting,
       page: effectivePage,

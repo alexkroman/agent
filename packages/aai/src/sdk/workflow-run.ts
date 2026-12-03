@@ -42,6 +42,18 @@ export const TERMINAL_WORKFLOW_STATUSES = [
 ] as const satisfies readonly WorkflowRunStatus[];
 
 /**
+ * A run's author-chosen, READABLE metadata — `StartOptions.meta`, returned on
+ * every snapshot as {@link WorkflowRunBase.meta}.
+ *
+ * Flat on purpose: string, number, boolean or `null` values only, so it
+ * round-trips through every journal unchanged and a reader never has to guess
+ * what a nested value was. At most 16 keys, and at most 2 KB as JSON.
+ *
+ * @public
+ */
+export type WorkflowRunMeta = Readonly<Record<string, string | number | boolean | null>>;
+
+/**
  * Fields every {@link WorkflowRunSnapshot} member carries, whatever its status.
  *
  * Exported because it is part of a public type's shape: `WorkflowRunSnapshot`
@@ -67,6 +79,16 @@ export type WorkflowRunBase = {
    * `StartOptions.label` — normalized, and absent when it was given none.
    */
   label?: string;
+  /**
+   * What {@link WorkflowClient.start} was told in `StartOptions.meta` — the
+   * small, flat record the author chose to keep READABLE on the run — and
+   * absent when it was given none.
+   *
+   * Visible to everything that can list the run: tool code, the workflow HTTP
+   * API's run routes (`GET /workflows/runs`), and so a page, and
+   * `clientRunsRoutes`' rows. Put in it only what those readers may see.
+   */
+  meta?: WorkflowRunMeta;
   /**
    * When the run's FIRST delivery began walking the body, as epoch ms.
    *

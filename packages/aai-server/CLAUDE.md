@@ -482,7 +482,8 @@ this exists instead of `/:slug/websocket`. The guest half is
   `PHONE_READY_TIMEOUT_MS` (8s), bounded so a broken agent hangs up.
 - **Verification is enabled by the agent's own secret** (`TWILIO_AUTH_TOKEN`
   HMAC-SHA1, or `TELNYX_PUBLIC_KEY` Ed25519 with a freshness bound); an agent
-  with neither is as open as `/client-config`.
+  with neither is as open as `/client-config`. The algorithm is aai-runtime's
+  `verifyPhoneWebhook` (`/internal`), shared with self-hosted `/phone`.
 - **Enablement is per AGENT, never per CARRIER** — `?carrier=` is caller-chosen.
   Once ANY carrier secret is set, an unverifiable request is refused, including
   one naming a carrier whose secret is absent.

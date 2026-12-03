@@ -18,11 +18,11 @@ of it — and want the import.
 
 ## Contents
 
-- [Agent authoring](#agent-authoring) — 648 names
+- [Agent authoring](#agent-authoring) — 651 names
 - [Browser client](#browser-client) — 216 names
 - [Testing and evals](#testing-and-evals) — 285 names
-- [Hosting and tooling](#hosting-and-tooling) — 249 names
-- [Framework internals](#framework-internals) — 536 names
+- [Hosting and tooling](#hosting-and-tooling) — 262 names
+- [Framework internals](#framework-internals) — 545 names
 
 ## Agent authoring
 
@@ -338,6 +338,7 @@ What an `agent.ts`, its tools, its steps and its workflows import.
 | `TextAgentParams` | type | `@alexkroman1/aai` |  | The TEXT member — `mode: "text"`, optionally an `llm`, and nothing from the audio half of the agent shape. |
 | `TextbeltChannel`, `TextbeltChannelOptions` | type | `@alexkroman1/aai/channels` | `aai:channels` | A Textbelt channel descriptor, as returned by `textbeltChannel`. |
 | `ToolChoice` | type | `@alexkroman1/aai` |  | How the LLM should select tools. |
+| `ToolClient` | type | `@alexkroman1/aai` |  | The third argument a `requiresClient` tool's `execute` receives — see `ToolDef.requiresClient`. |
 | `ToolConditionOperator` | type | `@alexkroman1/aai` |  | Comparison a `ToolMessageCondition` applies. |
 | `ToolContext` | type | `@alexkroman1/aai` |  | Context passed to tool `execute` functions. |
 | `ToolDef` | type | `@alexkroman1/aai` |  | Definition of a custom tool that the agent can invoke. |
@@ -411,6 +412,7 @@ What an `agent.ts`, its tools, its steps and its workflows import.
 | `WorkflowOutputOf` | type | `@alexkroman1/aai/workflow-api` (also `@alexkroman1/aai`, `@alexkroman1/aai-ui`) | `aai:workflow-readings` | A workflow's OUTPUT type, for a page that polls its runs. |
 | `WorkflowRunBase` | type | `@alexkroman1/aai/workflow-api` |  | Fields every `WorkflowRunSnapshot` member carries, whatever its status. |
 | `WorkflowRunListOptions` | type | `@alexkroman1/aai/workflow-api` |  | `WorkflowApi.find` and `WorkflowApi.recent`'s options: how many runs to answer. |
+| `WorkflowRunMeta` | type | `@alexkroman1/aai/workflow-api` |  | A run's author-chosen, READABLE metadata — `StartOptions.meta`, returned on every snapshot as `WorkflowRunBase.meta`. |
 | `WorkflowRunOf` | type | `@alexkroman1/aai/workflow-api` (also `@alexkroman1/aai`) | `aai:workflow-readings` | A run of `D`, with its output already typed — `WorkflowRunSnapshot` and `WorkflowOutputOf` composed. |
 | `WorkflowRunSnapshot` | type | `@alexkroman1/aai/workflow-api` |  | A run's observable state, as `WorkflowClient.get` returns it. |
 | `WorkflowStartAndWaitOptions` | type | `@alexkroman1/aai/workflow-api` |  | `WorkflowApi.startAndWait`'s options: `WorkflowStartOptions` plus the `wait` budget, clamped to `MAX_WORKFLOW_WAIT_MS` at both ends. |
@@ -553,6 +555,7 @@ What an `agent.ts`, its tools, its steps and its workflows import.
 | `sessionClientId` | function | `@alexkroman1/aai` | `aai:inbox` | The client id this session's device connected with (`?client=` on `WS /websocket`), or `undefined` for a client that sent none — a browser tab, a phone call. |
 | `sessionClientLocation` | function | `@alexkroman1/aai` |  | Where this session's client is — the location `sessionContext` answered for it, else the one its socket reported (`?location=` on `WS /websocket`, the … |
 | `sessionClientPhone` | function | `@alexkroman1/aai` | `aai:channels` | The phone number this session's client reported (`?phone=` on `WS /websocket`, the `phone` option of `createBrowserSession` and `mountClient`), in E.164 form — … |
+| `sessionClientTimeZone` | function | `@alexkroman1/aai` |  | The IANA time zone this session's client reported (`?tz=` on `WS /websocket` — sent automatically by `createBrowserSession` and `mountClient` unless their … |
 | `sessionSlot` | function | `@alexkroman1/aai` | `aai:state` | Declare a named slot of per-session state. |
 | `shuffled` | function | `@alexkroman1/aai` | `aai:random` | A NEW array holding the same items in a random order. |
 | `signCallBrief` | function | `@alexkroman1/aai` |  | The `<Parameter>`s for one call: `call`, `sig`, and the prompt as `p0…pN`. |
@@ -1104,6 +1107,7 @@ What runs an agent rather than what one is written in: the host runtime, the CLI
 | `ClientConfigResponseSchema` | const | `@alexkroman1/aai/protocol` (also `@alexkroman1/aai/workflow-api`) |  | Body of `GET /client-config`. |
 | `ClientSink` | interface | `@alexkroman1/aai/protocol` | `aai:protocol` | Typed interface for pushing session events to a connected client. |
 | `CloseableDb` | type | `@alexkroman1/aai-runtime` | `aai-runtime:db` | A `Db` whose underlying connection pool the caller owns and must close. |
+| `CookieSignIn`, `CookieSignInOptions` | type | `@alexkroman1/aai-runtime/auth` | `aai-runtime:auth` | The sign-in kit for one server. |
 | `DEFAULT_LISTEN_HOST` | const | `@alexkroman1/aai-runtime` | `aai-runtime:server` | Default bind address. |
 | `DEFAULT_SERVICE_NAME` | const | `@alexkroman1/aai-runtime/tracing` | `aai-runtime:tracing` | What a span says it came from when the operator did not say. |
 | `DEFAULT_START_PORT` | const | `@alexkroman1/aai-cli/start` |  | The port `aai start` binds when neither an argument nor `PORT` says otherwise. |
@@ -1131,6 +1135,7 @@ What runs an agent rather than what one is written in: the host runtime, the CLI
 | `LogFn` | type | `@alexkroman1/aai-runtime` (also `@alexkroman1/aai-runtime/eval`, `@alexkroman1/aai-runtime/eval/vitest`, `@alexkroman1/aai-runtime/testing/vitest`) | `aai-runtime:logging` | A single log method: message plus optional structured context. |
 | `LogLevel` | type | `@alexkroman1/aai-runtime` (also `@alexkroman1/aai-runtime/eval`, `@alexkroman1/aai-runtime/eval/vitest`, `@alexkroman1/aai-runtime/testing/vitest`) | `aai-runtime:logging` | Log severity levels a `Logger` implements. |
 | `Logger` | interface | `@alexkroman1/aai-runtime` (also `@alexkroman1/aai-runtime/eval`, `@alexkroman1/aai-runtime/eval/vitest`, `@alexkroman1/aai-runtime/testing/vitest`) | `aai-runtime:logging` | Structured logger interface. |
+| `LoginPageContext` | type | `@alexkroman1/aai-runtime/auth` | `aai-runtime:auth` | What a custom login page is told besides the error. |
 | `MAX_WORKFLOW_FIND_LIMIT` | const | `@alexkroman1/aai-runtime` | `aai-runtime:workflow` | Ceiling on `FindOptions.limit`, so one lookup cannot scan a whole history. |
 | `MAX_WORKFLOW_INPUT_BYTES` | const | `@alexkroman1/aai-runtime` | `aai-runtime:workflow` | Largest `POST /workflows/runs` body. |
 | `MAX_WORKSPACE_FILES` | const | `@alexkroman1/aai/workspace-files` |  | Max files in one workspace. |
@@ -1178,7 +1183,11 @@ What runs an agent rather than what one is written in: the host runtime, the CLI
 | `SESSION_SECRET_ENV` | const | `@alexkroman1/aai-runtime/auth` | `aai-runtime:auth` | The env variable that turns the built-in ticket check on. |
 | `SESSION_TICKET_HEADER` | const | `@alexkroman1/aai/protocol` | `aai:protocol` | The request header a browser presents its LAST session ticket in, on `GET client-config`, to resume that ticket's session. |
 | `SESSION_UNAUTHORIZED_CLOSE_CODE` | const | `@alexkroman1/aai-runtime/auth` | `aai-runtime:auth` | The close code a refused session ends with — HTTP 401 in the 4000-4999 application range, so a client can tell "not allowed" from a dropped network. |
+| `ServerExposure` | type | `@alexkroman1/aai-runtime` | `aai-runtime:server` | Which route families a server answers: `"all"`, or a list. |
+| `ServerGate` | type | `@alexkroman1/aai-runtime` | `aai-runtime:server` | Per-user tenancy for a self-hosted server: who each request is, and what an anonymous one gets. |
+| `ServerGateIdentity` | type | `@alexkroman1/aai-runtime` | `aai-runtime:server` | Who a request belongs to, as `ServerGate.identify` reports it. |
 | `ServerRequestHook` | type | `@alexkroman1/aai-runtime` | `aai-runtime:server` | First look at every HTTP request (after `/health`). |
+| `ServerRouteFamily` | type | `@alexkroman1/aai-runtime` | `aai-runtime:server` | A family of routes `createServerForRuntime` serves, as `expose` names it. |
 | `ServerUpgradeHook` | type | `@alexkroman1/aai-runtime` | `aai-runtime:server` | First look at every WebSocket upgrade. |
 | `SessionAuth`, `SessionAuthOptions` | type | `@alexkroman1/aai-runtime/auth` | `aai-runtime:auth` | Who may open a session on a server — `auth` on `createAgentServer`, `createServerForRuntime` and `createHostServer`. |
 | `SessionCommand` | type | `@alexkroman1/aai/protocol` | `aai:protocol` | **Client→server** text messages (binary frames carry raw PCM16 audio). |
@@ -1200,6 +1209,11 @@ What runs an agent rather than what one is written in: the host runtime, the CLI
 | `SessionVerifier` | type | `@alexkroman1/aai-runtime/auth` | `aai-runtime:auth` | A caller's own ticket check — a JWT from your IdP, an API key lookup. |
 | `SessionWebSocket` | type | `@alexkroman1/aai-runtime` | `aai-runtime:session` | Minimal WebSocket interface accepted by `AgentRuntime.startSession`. |
 | `SharedServerOptions` | type | `@alexkroman1/aai-runtime` | `aai-runtime:server` | The options every front door over `createServerForRuntime` passes straight through — a logger and the two request hooks. |
+| `SignInFinishContext` | type | `@alexkroman1/aai-runtime/auth` | `aai-runtime:auth` | What a provider's `finish` is handed besides the code. |
+| `SignInProvider` | type | `@alexkroman1/aai-runtime/auth` | `aai-runtime:auth` | Your OAuth / OIDC provider, as two calls. |
+| `SignInResult` | type | `@alexkroman1/aai-runtime/auth` | `aai-runtime:auth` | Who `finish` signed in. |
+| `SignInStartContext` | type | `@alexkroman1/aai-runtime/auth` | `aai-runtime:auth` | What a provider's `start` is handed besides the redirect URI. |
+| `SignInStartResult` | type | `@alexkroman1/aai-runtime/auth` | `aai-runtime:auth` | What a provider's `start` returns: the consent URL, and optionally state of its own. |
 | `StartResult` | interface | `@alexkroman1/aai-cli/start` |  | What the start command answers, for `--json` and for tests. |
 | `SttError` | interface | `@alexkroman1/aai-runtime` (also `@alexkroman1/aai-runtime/eval`, `@alexkroman1/aai-runtime/eval/vitest`, `@alexkroman1/aai-runtime/testing/vitest`) | `aai-runtime:providers` | Error raised by an STT provider stream, with a typed `code` naming the failure phase: connecting, authenticating, or mid-stream. |
 | `SttEvents` | type | `@alexkroman1/aai-runtime` (also `@alexkroman1/aai-runtime/eval`, `@alexkroman1/aai-runtime/eval/vitest`, `@alexkroman1/aai-runtime/testing/vitest`) | `aai-runtime:providers` |  |
@@ -1262,6 +1276,7 @@ What runs an agent rather than what one is written in: the host runtime, the CLI
 | `carrierByName` | function | `@alexkroman1/aai-runtime` | `aai-runtime:telephony` | The codec for a `?carrier=` value. |
 | `composeToolsets` | function | `@alexkroman1/aai/manifest` |  | Compose toolsets, FIRST WINS: a later set's tool of an already-taken name is dropped, and `onShadowed` hears about it — the precedence is the order. |
 | `connectSession` | function | `@alexkroman1/aai-runtime` | `aai-runtime:runtime` | Run a session over your OWN audio I/O — anything that is not a WebSocket. |
+| `cookieSignIn` | function | `@alexkroman1/aai-runtime/auth` | `aai-runtime:auth` | Build the cookie sign-in kit: `/login`, `/auth/start`, `/auth/callback`, `/logout` under `basePath`, and `user(req)` for every other request. |
 | `createAgentServer` | function | `@alexkroman1/aai-runtime` | `aai-runtime:server` | Serve ONE AGENT DEFINITION over HTTP + WebSocket — the self-hosting front door. |
 | `createHostServer` | function | `@alexkroman1/aai-runtime` | `aai-runtime:server` | Create a multi-tenant host server: an HTTP + WebSocket server whose voice sessions run agents supplied by their callers. |
 | `createMemoryJournal` | function | `@alexkroman1/aai-runtime` (also `@alexkroman1/aai-runtime/testing`) | `aai-runtime:workflow` | A run journal in this process's memory, for a host that must hold one across a runtime rebuild. |
@@ -1499,7 +1514,9 @@ trace or a type error can be traced back to something.
 | `MAX_START_SPEAKING_FLOOR_MS` | const · `@internal` | `@alexkroman1/aai/internal` |  |  |
 | `MAX_TOOL_RESULT_CHARS` | const | `@alexkroman1/aai/internal` |  | Cap (characters) on a tool result's JSON serialization **as the CLIENT sees it** — the `tool.completed` frame, and the per-message `history` content — where a … |
 | `MAX_UPLOAD_BYTES_ENV` | const | `@alexkroman1/aai/host-internal` |  | Env key an agent raises or lowers `MAX_WORKFLOW_UPLOAD_BYTES` with. |
-| `MAX_WORKFLOW_RUN_LABEL_CHARS` | const | `@alexkroman1/aai-runtime/internal` |  | The longest `StartOptions.label` a run keeps, in code points; a longer one is cut. |
+| `MAX_WORKFLOW_RUN_LABEL_CHARS` | const | `@alexkroman1/aai-runtime/internal` (also `@alexkroman1/aai/host-internal`) |  | The longest `StartOptions.label` a run keeps, in code points; a longer one is cut. |
+| `MAX_WORKFLOW_RUN_META_BYTES` | const · `@internal` | `@alexkroman1/aai/host-internal` |  |  |
+| `MAX_WORKFLOW_RUN_META_KEYS` | const · `@internal` | `@alexkroman1/aai/host-internal` |  |  |
 | `MAX_WORKFLOW_UPLOAD_BYTES` | const | `@alexkroman1/aai/host-internal` |  | Largest file `POST /workflows/uploads` accepts, unless the agent says otherwise (`AAI_MAX_UPLOAD_BYTES` in its env). |
 | `MAX_WORKFLOW_WAIT_MS` | const | `@alexkroman1/aai/internal` |  | Longest a request may hold open waiting for a run to settle — the ceiling on the API's SYNCHRONOUS mode. |
 | `MAX_WS_PAYLOAD_BYTES` | const · `@internal` | `@alexkroman1/aai/host-internal` |  |  |
@@ -1680,6 +1697,7 @@ trace or a type error can be traced back to something.
 | `WORKFLOW_QUEUE_PATH` | const · `@internal` | `@alexkroman1/aai-runtime/internal` |  |  |
 | `WS_NORMAL_CLOSURE` | const · `@internal` | `@alexkroman1/aai/host-internal` |  |  |
 | `WS_OPEN` | const · `@internal` | `@alexkroman1/aai/internal` |  |  |
+| `WebhookVerdict` | type · `@internal` | `@alexkroman1/aai-runtime/internal` |  |  |
 | `WorkflowKeyStore` | type | `@alexkroman1/aai-runtime/internal` |  | The index, as the client uses it. |
 | `agentInstructionsSection` | function · `@internal` | `@alexkroman1/aai/host-internal` |  |  |
 | `agentRequiredEnv` | function · `@internal` | `@alexkroman1/aai/internal` |  |  |
@@ -1698,10 +1716,12 @@ trace or a type error can be traced back to something.
 | `buildSystemPrompt` | function | `@alexkroman1/aai/host-internal` |  | Build the system prompt sent to the LLM from the agent configuration. |
 | `callParametersFromQuery` | function | `@alexkroman1/aai/internal` |  | The call parameters a webhook URL's query carries — every `param.<name>`, prefix stripped. |
 | `capToolResult` | function · `@internal` | `@alexkroman1/aai/internal` |  |  |
+| `checkRunMeta` | function · `@internal` | `@alexkroman1/aai/host-internal` |  |  |
 | `claimDtmfSender` | function · `@internal` | `@alexkroman1/aai/host-internal` |  |  |
 | `claimSessionEnder` | function · `@internal` | `@alexkroman1/aai/host-internal` |  |  |
 | `clampWorkflowWait` | function | `@alexkroman1/aai/internal` |  | Clamp a requested wait to what the API will actually hold a socket open for. |
 | `clientEventDropMessage` | function · `@internal` | `@alexkroman1/aai/internal` |  |  |
+| `clientTimeSection` | function · `@internal` | `@alexkroman1/aai/host-internal` |  |  |
 | `clientToolBrand` | function · `@internal` | `@alexkroman1/aai/internal` |  |  |
 | `connectStreamTwiml` | function | `@alexkroman1/aai/internal` |  | The `<Connect><Stream>` element that connects an answered call's audio to `streamUrl`, one `<Parameter>` per entry. |
 | `consoleLogger` | const · `@internal` | `@alexkroman1/aai-runtime/internal` |  |  |
@@ -1770,8 +1790,9 @@ trace or a type error can be traced back to something.
 | `normalizeClientLocation` | function · `@internal` | `@alexkroman1/aai/host-internal` |  |  |
 | `normalizeE164` | function · `@internal` | `@alexkroman1/aai/host-internal` |  |  |
 | `normalizeLlm` | function | `@alexkroman1/aai/host-internal` |  | Normalize an `llm` field that may be a model-id string shorthand. |
-| `normalizeRunLabel` | function | `@alexkroman1/aai-runtime/internal` |  | The label a run is stored with, or `undefined` for none — see the module doc for each rule. |
+| `normalizeRunLabel` | function | `@alexkroman1/aai-runtime/internal` (also `@alexkroman1/aai/host-internal`) |  | The label a run is stored with, or `undefined` for none — see the module doc for each rule. |
 | `normalizeSpeechText` | function | `@alexkroman1/aai/internal` |  | Normalize text on its way to a TTS engine: typographic quotes and apostrophes become their ASCII equivalents. |
+| `normalizeTimeZone` | function · `@internal` | `@alexkroman1/aai/host-internal` |  |  |
 | `notifyClientHere` | const · `@internal` | `@alexkroman1/aai-runtime/internal` |  |  |
 | `outputWithKillNote` | function | `@alexkroman1/aai/host-internal` |  | The child's stdout with a KILL annotated onto it — the shape every surface that returns one string to the model shares. |
 | `parseBearer` | function | `@alexkroman1/aai-runtime/internal` (also `@alexkroman1/aai/host-internal`) |  | Token from an `Authorization: Bearer <token>` header value. |
@@ -1808,6 +1829,7 @@ trace or a type error can be traced back to something.
 | `readAssemblyAILlmProviderOptions` | function · `@internal` | `@alexkroman1/aai/host-internal` |  |  |
 | `readRouteError` | function · `@internal` | `@alexkroman1/aai/host-internal` |  |  |
 | `readRouteResponse` | function · `@internal` | `@alexkroman1/aai/host-internal` |  |  |
+| `readStoredRunMeta` | function · `@internal` | `@alexkroman1/aai/host-internal` |  |  |
 | `recordFetchRequest` | function | `@alexkroman1/aai/host-internal` |  | Record `request` without consuming its body. |
 | `recordSessionIdentity` | function · `@internal` | `@alexkroman1/aai/host-internal` |  |  |
 | `recordWorkflowNames` | function · `@internal` | `@alexkroman1/aai/host-internal` |  |  |
@@ -1847,6 +1869,7 @@ trace or a type error can be traced back to something.
 | `setSessionIdMinter` | function · `@internal` | `@alexkroman1/aai-runtime/internal` |  |  |
 | `setSessionLocation` | function · `@internal` | `@alexkroman1/aai/host-internal` |  |  |
 | `setSessionPhone` | function · `@internal` | `@alexkroman1/aai/host-internal` |  |  |
+| `setSessionTimeZone` | function · `@internal` | `@alexkroman1/aai/host-internal` |  |  |
 | `settleDelegateReply` | function · `@internal` | `@alexkroman1/aai/internal` |  |  |
 | `signalTokenFor` | function · `@internal` | `@alexkroman1/aai/host-internal` |  |  |
 | `sleep` | function · `@internal` | `@alexkroman1/aai/internal` |  |  |
@@ -1859,6 +1882,7 @@ trace or a type error can be traced back to something.
 | `toArgsRecord` | function · `@internal` | `@alexkroman1/aai/internal` |  |  |
 | `toToolJsonSchema` | function | `@alexkroman1/aai/host-internal` |  | Convert a Standard Schema to the JSON Schema shape providers expect. |
 | `traceIdOf` | function · `@internal` | `@alexkroman1/aai-runtime/internal` |  |  |
+| `verifyPhoneWebhook` | function · `@internal` | `@alexkroman1/aai-runtime/internal` |  |  |
 | `waitForSignalWorkflow` | function · `@internal` | `@alexkroman1/aai/host-internal` |  |  |
 | `wireSessionSocket` | function · `@internal` | `@alexkroman1/aai-runtime/internal` |  |  |
 | `withHostCredentialFallback` | function | `@alexkroman1/aai-runtime/internal` |  | Return `env` with any missing provider credential filled in from `hostEnv` (defaults to `process.env`). |

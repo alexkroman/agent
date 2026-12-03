@@ -239,6 +239,7 @@ export type ClientInboxOptions = {
 export interface ClientRun {
     createdAt: number;
     detail?: string;
+    meta?: WorkflowRunMeta;
     runId: string;
     status: ClientRunStatus;
     title: string;
@@ -576,6 +577,7 @@ type FindByKeyOptions = {
 // @public @input
 type FindOptions = {
     limit?: number;
+    statuses?: readonly WorkflowRunStatus[];
 };
 
 // @public @sealed
@@ -1146,6 +1148,9 @@ export function sessionClientLocation(ctx: Pick<ToolContext, "sessionId">): stri
 // @public
 export function sessionClientPhone(ctx: Pick<ToolContext, "sessionId">): string | undefined;
 
+// @public
+export function sessionClientTimeZone(ctx: Pick<ToolContext, "sessionId">): string | undefined;
+
 // @public @sealed
 export type SessionContext = {
     instructions?: string | undefined;
@@ -1635,6 +1640,7 @@ type StartOptions = {
     key?: string;
     dedupeKey?: string;
     label?: string;
+    meta?: WorkflowRunMeta;
     notify?: boolean | string;
 };
 
@@ -1699,12 +1705,17 @@ export type TextAgentParams = Omit<SharedAgentParams, "sttPrompt" | "telephony">
 };
 
 // @public
-export function tool<P extends ToolInputSchema | undefined = ToolInputSchema, R = unknown>(def: ToolDef<P, R>): ToolDef<P, R>;
+export function tool<P extends ToolInputSchema | undefined = ToolInputSchema, R = unknown, C extends true | string | undefined = undefined>(def: ToolDef<P, R, C>): ToolDef<P, [C] extends [undefined] ? R : R | ToolRefusal>;
 
 // @public
 export type ToolChoice = "auto" | "required" | "none" | {
     type: "tool";
     toolName: string;
+};
+
+// @public @sealed
+export type ToolClient = {
+    readonly clientId: string;
 };
 
 // @public @input
@@ -1736,10 +1747,11 @@ export type ToolContext = {
 };
 
 // @public @input
-export type ToolDef<P extends ToolInputSchema | undefined = ToolInputSchema | undefined, R = unknown> = {
+export type ToolDef<P extends ToolInputSchema | undefined = ToolInputSchema | undefined, R = unknown, C extends true | string | undefined = undefined> = {
     description: string;
     inputSchema?: P | undefined;
-    execute(args: InferSchemaOutput<P>, ctx: ToolContext): R;
+    execute(args: InferSchemaOutput<P>, ctx: ToolContext, ...client: [C] extends [undefined] ? [client?: undefined] : [undefined] extends [C] ? [client?: ToolClient] : [client: ToolClient]): R;
+    requiresClient?: C;
     onError?: ToolErrorHandler;
     messages?: ToolMessagesInput;
     ui?: ToolUi;
@@ -1805,7 +1817,7 @@ export type ToolRefusal = ToolFailure & {
 export function toolRefusal(reason: ToolRefusalReason, message: string): ToolRefusal;
 
 // @public
-export type ToolRefusalReason = "unknown_tool" | "invalid_arguments" | "cancelled" | "persona" | "dialog" | "roster" | (string & {});
+export type ToolRefusalReason = "unknown_tool" | "invalid_arguments" | "cancelled" | "persona" | "dialog" | "roster" | "no_client" | (string & {});
 
 // @public @input
 export type ToolStartMessage = {
@@ -2071,9 +2083,13 @@ type WorkflowRunBase = {
     createdAt: number;
     key?: string;
     label?: string;
+    meta?: WorkflowRunMeta;
     startedAt?: number;
     settledAt?: number;
 };
+
+// @public
+type WorkflowRunMeta = Readonly<Record<string, string | number | boolean | null>>;
 
 // @public
 export type WorkflowRunOf<D> = WorkflowRunSnapshot<WorkflowOutputOf<D>>;

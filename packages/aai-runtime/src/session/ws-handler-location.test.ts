@@ -1,8 +1,8 @@
 // Copyright 2026 the AAI authors. MIT license.
-// wireSessionSocket records a client-reported `?location=` (and `?phone=`) under
-// the session's id before the session is built, where builtins and tools read it.
+// wireSessionSocket records a client-reported `?location=` (and `?phone=`, `?tz=`)
+// under the session's id before the session is built, where builtins and tools read it.
 
-import { sessionClientPhone } from "@alexkroman1/aai";
+import { sessionClientPhone, sessionClientTimeZone } from "@alexkroman1/aai";
 import { getSessionLocation } from "@alexkroman1/aai/host-internal";
 
 import { omitUndefined } from "@alexkroman1/aai/utils";
@@ -74,5 +74,36 @@ describe("wireSessionSocket client phone", () => {
     open("resumed-phoned", "+15035550123");
     open("resumed-phoned");
     expect(sessionClientPhone({ sessionId: "resumed-phoned" })).toBe("+15035550123");
+  });
+});
+
+describe("wireSessionSocket client time zone", () => {
+  const open = (sessionId: string, clientTimeZone?: string, seen?: (sid: string) => void) =>
+    wireSessionSocket(openSocket(), {
+      sessions: createSessionDirectory(),
+      createSession: (sid) => {
+        seen?.(sid);
+        return makeMockCore();
+      },
+      readyConfig: defaultConfig,
+      logger: silentLogger,
+      resumeFrom: sessionId,
+      ...omitUndefined({ clientTimeZone }),
+    });
+
+  test("is recorded under the session id before the session is created", () => {
+    let seenAtCreate: string | undefined;
+    open("zoned-session", "America/Denver", (sid) => {
+      seenAtCreate = sessionClientTimeZone({ sessionId: sid });
+    });
+    expect(seenAtCreate).toBe("America/Denver");
+  });
+
+  test("a resume without a zone keeps the one before; none at all (a phone call) is none", () => {
+    open("resumed-zoned", "Europe/Paris");
+    open("resumed-zoned");
+    expect(sessionClientTimeZone({ sessionId: "resumed-zoned" })).toBe("Europe/Paris");
+    open("never-zoned");
+    expect(sessionClientTimeZone({ sessionId: "never-zoned" })).toBeUndefined();
   });
 });

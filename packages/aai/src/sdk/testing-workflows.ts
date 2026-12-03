@@ -139,6 +139,7 @@ export function createRunSnapshot<R = unknown>(
     ...omitUndefined({
       key: overrides.key,
       label: overrides.label,
+      meta: overrides.meta,
       startedAt: overrides.startedAt,
       settledAt: overrides.settledAt,
     }),

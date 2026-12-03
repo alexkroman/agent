@@ -60,6 +60,7 @@
 
 import { readdirSync, readFileSync } from "node:fs";
 import path from "node:path";
+import { readStoredRunMeta } from "@alexkroman1/aai/host-internal";
 import { isRecord, omitUndefined } from "@alexkroman1/aai/utils";
 import { describe, expect, test } from "vitest";
 import { createMemoryJournal } from "./backends/memory.ts";
@@ -206,6 +207,8 @@ function runRow(run: RunRecord): Record<string, unknown> {
     error: run.error?.message,
     codeVersion: run.codeVersion,
     label: run.label,
+    // JSON text on the wire, as the platform's `meta::text` answers it.
+    meta: run.meta === undefined ? undefined : JSON.stringify(run.meta),
   };
 }
 
@@ -223,6 +226,9 @@ function serve(store: JournalStore, method: string, body: Body): Promise<unknown
           input: optStr(body, "input"),
           codeVersion: optStr(body, "codeVersion"),
           label: optStr(body, "label"),
+          // Parsed back only because this fake stores into a typed record; the
+          // platform keeps the checked text in a `jsonb` column.
+          meta: readStoredRunMeta(optStr(body, "meta")),
         })
         .then(() => null);
     case "getRun":

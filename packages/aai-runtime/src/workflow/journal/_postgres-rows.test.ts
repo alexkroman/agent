@@ -23,6 +23,7 @@ const RUN: RunRow = {
   error: null,
   code_version: null,
   label: null,
+  meta: null,
 };
 
 describe("toRunRecord", () => {

@@ -68,6 +68,70 @@ needs, since it owns the socket and hands you a request, and
 `createAgentServer()` instead when you want to compose the agent in code, as
 above.
 
+## Several users on one server: `gate`
+
+The server takes the caller's identity from a `?client=` the caller writes,
+which is fine for one device and wrong for anything with more than one user.
+Pass a `gate` and the server decides who each request is — HTTP and WebSocket
+alike — before any route sees it:
+
+```ts
+import { agent } from "@alexkroman1/aai";
+import { createAgentServer } from "@alexkroman1/aai-runtime";
+
+/** Your own session lookup — a signed cookie, a database row. */
+function userFromCookie(cookie: string | undefined): string | undefined {
+  return cookie?.startsWith("sid=") ? cookie.slice(4) : undefined;
+}
+
+const server = createAgentServer({
+  agent: agent({ name: "My Agent" }),
+  env: { ASSEMBLYAI_API_KEY: process.env.ASSEMBLYAI_API_KEY ?? "" },
+  gate: {
+    identify: (req) => {
+      const user = userFromCookie(req.headers.cookie);
+      return user ? { client: user } : undefined;
+    },
+    public: ["/api/webhooks/*"],
+    handle: (_req, res, url) => {
+      if (url.pathname !== "/login") return false;
+      res.writeHead(200, { "content-type": "text/html" });
+      res.end("<form>…</form>");
+      return true;
+    },
+    anonymous: { redirect: "/login" },
+  },
+});
+
+await server.listen(3000, "0.0.0.0");
+```
+
+What the gate guarantees:
+
+- **The caller never names the client.** Every `client` query parameter is
+  deleted; a signed-in request gets exactly one, the identity's. `/api/*`,
+  `WS /inbox` and `WS /websocket` (resume included) then act for that user.
+- **One canonical URL.** An encoded `/`, `\` or `.` in the path, a `..` segment,
+  an empty segment or anything the URL parser would rewrite is a 400 before your
+  code or a route reads it, so a check and the router cannot disagree about
+  which path a request names.
+- **`public`** paths (exact, or `/x/*` for `/x` and below) skip `identify` and
+  lose `?client=`; `/health` is always public. **`handle`** gets every request
+  first, for your sign-in routes. An anonymous page load goes to `redirect`;
+  anything else, and every anonymous WebSocket, is a 401.
+- **A throw in `identify` or `handle` is that request's 500**, logged, never the
+  process's.
+- **`/workflows/*` and `/session-events/*` are off behind a gate** — both read
+  records by id with no notion of a user. Name them in `expose` to turn them
+  back on.
+
+`expose` also works alone: `expose: ["phone"]` serves only the carrier webhook,
+`WS /phone` and `/health`, which is a phone-only deployable.
+`createProjectServer` and `executeStart` from `@alexkroman1/aai-cli/start` take
+the same two options, so a gated project keeps `npm start`'s boot by calling
+`executeStart({ cwd, gate })` from its own `server.mjs`. The `aai start` command
+itself takes no gate.
+
 ## Durability is yours to provision
 
 The platform gives an agent somewhere to keep things. Off it, you do, and it is

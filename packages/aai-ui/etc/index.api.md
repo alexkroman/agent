@@ -185,7 +185,7 @@ export function ChatView(input: {
 export function CheckboxField(input: FieldShell & Omit<InputHTMLAttributes<HTMLInputElement>, "name" | "className" | "type">): JSX.Element;
 
 // @public @input
-export type ClientConfig = Pick<VoiceSessionOptions, "onSessionId" | "resumeSessionId" | "location" | "phone" | "client" | "token" | "WebSocket"> & {
+export type ClientConfig = Pick<VoiceSessionOptions, "onSessionId" | "resumeSessionId" | "location" | "phone" | "timeZone" | "client" | "token" | "WebSocket"> & {
     target?: string | HTMLElement;
     platformUrl?: string;
     theme?: ClientTheme;
@@ -1261,6 +1261,7 @@ export type VoiceSessionOptions = {
     resumeSessionId?: string | undefined;
     location?: string | (() => string | undefined) | undefined;
     phone?: string | (() => string | undefined) | undefined;
+    timeZone?: string | (() => string | undefined) | false | undefined;
     client?: string | (() => string | undefined) | undefined;
     preConnectAudio?: boolean | undefined;
     token?: string | ((attempt: {

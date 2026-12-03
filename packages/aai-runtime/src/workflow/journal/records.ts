@@ -19,6 +19,7 @@
  * @module
  */
 
+import type { WorkflowRunMeta } from "@alexkroman1/aai/workflow-api";
 import type { RunStatus } from "./types.ts";
 
 /**
@@ -66,6 +67,13 @@ export type RunRecord = {
    * (`conformance-cases.ts`).
    */
   label?: string | undefined;
+  /**
+   * The run's readable metadata — `StartOptions.meta`, checked by the client
+   * before it gets here (`checkRunMeta`), or absent. On the record for the
+   * reason {@link RunRecord.label} is, and under the same rule: every backend
+   * round-trips it and none invents one.
+   */
+  meta?: WorkflowRunMeta | undefined;
   /**
    * When the FIRST delivery began walking the body, as epoch ms.
    *

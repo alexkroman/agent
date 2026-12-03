@@ -151,6 +151,24 @@ describe("clientRunsRoutes", () => {
     ]);
   });
 
+  test("passes a run's meta through to its row, and leaves it off a run with none", async () => {
+    const meta = { text: "call the plumber", dueAt: NOW + MIN };
+    const runs: WorkflowRunSnapshot[] = [
+      {
+        ...base,
+        runId: "r-meta",
+        workflow: "remind",
+        createdAt: NOW - MIN,
+        status: "pending",
+        meta,
+      },
+      { ...base, runId: "r-bare", workflow: "remind", createdAt: NOW, status: "pending" },
+    ];
+    const body = await list(clientRunsRoutes(), ctxWith({ findByKey: async () => runs }));
+    expect(body.runs[0]?.meta).toEqual(meta);
+    expect(body.runs[1]).not.toHaveProperty("meta");
+  });
+
   test("include, progressFor, detail and recentMs express the app's own rules", async () => {
     const lastLine = vi.fn(async () => "never read");
     const handlers = clientRunsRoutes({

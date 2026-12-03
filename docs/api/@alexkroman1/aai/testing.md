@@ -6373,6 +6373,7 @@ type ToolContextOverrides = {
   clientId?: string;
   clientLocation?: string;
   clientPhone?: string;
+  clientTimeZone?: string;
   deadlineAt?: ToolContext["deadlineAt"];
   delegate?:   | ToolContext["delegate"]
      | StubDelegateScript;
@@ -6474,6 +6475,17 @@ The phone number this session's client reported, as `sessionClientPhone(ctx)`
 will read it — recorded the way the runtime records `?phone=`, in E.164
 (`"+1 (503) 555-0123"` reads back `"+15035550123"`). Omitted, or not an
 E.164 number at all, `sessionClientPhone` answers `undefined`.
+
+##### clientTimeZone?
+
+```ts
+clientTimeZone?: string;
+```
+
+The IANA time zone this session's client reported, as
+`sessionClientTimeZone(ctx)` will read it — checked and canonicalized by
+the `?tz=` rule. Omitted, or not a zone this runtime knows, it answers
+`undefined`.
 
 ##### deadlineAt?
 

@@ -479,11 +479,44 @@ describe("POST /:slug/workflow-journal", () => {
         (s) => s.sql.includes("insert into") && s.sql.includes("label"),
       );
       expect(inserts).toHaveLength(2);
-      const stored = inserts[0]?.params.at(-1);
+      // The label is the second-to-last parameter; `meta` follows it.
+      const stored = inserts[0]?.params.at(-2);
       expect(stored).toBe(normalizeRunLabel(sent));
       expect(String(stored)).toHaveLength(MAX_WORKFLOW_RUN_LABEL_CHARS);
       expect(String(stored)).toMatch(/^a b/);
+      expect(inserts[1]?.params.at(-2)).toBeNull();
+    });
+  });
+
+  describe("a run's meta is checked HERE, not trusted from the guest", () => {
+    const run = { runId: "wrun_1", workflow: "remind", status: "pending", createdAt: 1 };
+
+    test("createRun binds a flat meta as JSON text, and NULL for none", async () => {
+      const p = await platform();
+      const bearer = await bearerFor(p.store, MINE);
+      const meta = JSON.stringify({ text: "plumber", dueAt: 5, daily: false, tz: null });
+      await callMethodRoute(p.fetch, MINE, "createRun", { ...run, meta }, bearer);
+      await callMethodRoute(p.fetch, MINE, "createRun", { ...run, runId: "wrun_2" }, bearer);
+      const inserts = p.seen.filter((s) => s.sql.includes("insert into") && s.sql.includes("meta"));
+      expect(inserts).toHaveLength(2);
+      expect(JSON.parse(String(inserts[0]?.params.at(-1)))).toEqual(JSON.parse(meta));
       expect(inserts[1]?.params.at(-1)).toBeNull();
+    });
+
+    test.each([
+      ["nested", JSON.stringify({ when: { at: 5 } })],
+      [
+        "too many keys",
+        JSON.stringify(Object.fromEntries([...new Array(17)].map((_, i) => [`k${i}`, i]))),
+      ],
+      ["oversized", JSON.stringify({ text: "x".repeat(3000) })],
+      ["not JSON", "{"],
+    ])("refuses a %s meta with a 400, and issues NO insert", async (_label, meta) => {
+      const p = await platform();
+      const bearer = await bearerFor(p.store, MINE);
+      const res = await callMethodRoute(p.fetch, MINE, "createRun", { ...run, meta }, bearer);
+      expect(res.status).toBe(400);
+      expect(p.seen.filter((s) => /insert into\s+\S*workflow_runs/.test(s.sql))).toHaveLength(0);
     });
   });
 

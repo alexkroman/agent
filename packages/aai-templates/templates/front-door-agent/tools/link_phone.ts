@@ -1,4 +1,4 @@
-import { hashCode, requireSessionClient, spokenDigits, tool, toolFailure } from "@alexkroman1/aai";
+import { hashCode, spokenDigits, tool, toolFailure } from "@alexkroman1/aai";
 import { isToolFailure } from "@alexkroman1/aai/utils";
 import { z } from "zod";
 import { linkSlot, MAX_LINK_ATTEMPTS } from "../shared.ts";
@@ -20,9 +20,8 @@ export default tool({
   inputSchema: z.object({
     code: z.string().describe("The digits they read out, exactly as heard"),
   }),
-  async execute({ code }, ctx) {
-    const doorId = requireSessionClient(ctx, "This door has no id to link a phone to.");
-    if (isToolFailure(doorId)) return doorId;
+  requiresClient: "This door has no id to link a phone to.",
+  async execute({ code }, ctx, { clientId: doorId }) {
     const key = await linkSlot.transact(ctx, {
       require: (link) =>
         link.attempts >= MAX_LINK_ATTEMPTS

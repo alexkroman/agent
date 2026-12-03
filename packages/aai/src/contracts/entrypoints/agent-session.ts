@@ -8,7 +8,7 @@
  * (`AgentSessionContext`) and an event handler (`SessionEventContext`) read,
  * the `speech` both carry (`SessionSpeech`, `SayOptions`, `SpeechHandle`,
  * `SpeechOutcome`), and the session readings a tool makes (`sessionCall`,
- * `sessionClientLocation`, `endSession`).
+ * `sessionClientLocation`, `sessionClientTimeZone`, `endSession`).
  *
  * Split off `agent` when it reached 77 names: these are the shapes an author
  * RECEIVES, which grow as the runtime learns more about a session, where `agent`
@@ -46,5 +46,6 @@ export {
   type SpeechOutcome,
   sessionCall,
   sessionClientLocation,
+  sessionClientTimeZone,
   signCallBrief,
 } from "../../index.ts";

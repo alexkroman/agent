@@ -50,7 +50,15 @@ pipeline only).
 - **`findByKey`/`cancelAll` are `find`/`cancel` composed**
   (`workflow/client-keyed.ts`) — the key index is `(workflow, key)` in all three
   backends, the platform's table included, so a cross-workflow read is N lookups
-  merged once, not a new query.
+  merged once, not a new query. `FindOptions.statuses` (on `find` and `recent`)
+  filters the `limit` newest exactly as `FindByKeyOptions.statuses` does.
+- **`StartOptions.meta` is REFUSED, never normalized**
+  (`sdk/workflow-run-meta.ts`: flat values, ≤ 16 keys, ≤ 2 KB as JSON), where
+  `label` is cut: structured data cut short is wrong, not shorter. It rides the
+  run row in every journal (a `meta jsonb` column on both Postgres stores) and
+  every snapshot, so it is readable wherever the run is listed — HTTP run routes
+  and `clientRunsRoutes` rows included. The platform's guest handler re-checks
+  it with the same `checkRunMeta`; reads use the lenient `readStoredRunMeta`.
 - **`ctx.poll` is `ctx.step` + `ctx.sleep` under one name**
   (`workflow-poll.ts`), so it journals exactly the hand-written loop's keys; its
   budget is a COUNT (`floor(maxMs / everyMs)` sleeps), replay-safe without a

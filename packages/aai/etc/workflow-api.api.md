@@ -65,6 +65,7 @@ export type FindByKeyOptions = {
 // @public @input
 export type FindOptions = {
     limit?: number;
+    statuses?: readonly WorkflowRunStatus[];
 };
 
 // @public
@@ -169,6 +170,7 @@ export type StartOptions = {
     key?: string;
     dedupeKey?: string;
     label?: string;
+    meta?: WorkflowRunMeta;
     notify?: boolean | string;
 };
 
@@ -457,6 +459,7 @@ export type WorkflowRunBase = {
     createdAt: number;
     key?: string;
     label?: string;
+    meta?: WorkflowRunMeta;
     startedAt?: number;
     settledAt?: number;
 };
@@ -466,6 +469,9 @@ export type WorkflowRunListOptions = {
     limit?: number;
     signal?: AbortSignal;
 };
+
+// @public
+export type WorkflowRunMeta = Readonly<Record<string, string | number | boolean | null>>;
 
 // @public
 export type WorkflowRunOf<D> = WorkflowRunSnapshot<WorkflowOutputOf<D>>;
