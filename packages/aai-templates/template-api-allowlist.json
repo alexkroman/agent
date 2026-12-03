@@ -247,6 +247,7 @@
     "runTextAgent",
     "scriptedTextModel",
     "stubClientInbox",
+    "stubClientTranscript",
     "stubGateway",
     "stubReporter",
     "stubSpeech",

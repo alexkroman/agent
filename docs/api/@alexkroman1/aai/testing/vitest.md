@@ -148,6 +148,44 @@ console.log(inbox.calls[0]?.clientId); // "kitchen"
 
 ***
 
+### installStubClientTranscript()
+
+```ts
+function installStubClientTranscript(answer?: StubClientTranscriptAnswer): StubClientTranscript;
+```
+
+Answer every `stepClientTranscript` with `answer`, restored when this test
+finishes.
+
+`stubClientTranscript` with the bookkeeping done — see it for the answer's
+shape. What a step that reads a client's recent sessions (a nightly
+summary, a memory "dream") is handed in a spec or an eval, where no session
+log exists for it to read.
+
+#### Parameters
+
+##### answer?
+
+[`StubClientTranscriptAnswer`](../testing.md#stubclienttranscriptanswer)
+
+#### Returns
+
+[`StubClientTranscript`](../testing.md#stubclienttranscript)
+
+#### Example
+
+In a test body or a `beforeEach`:
+```ts
+import { stepClientTranscript } from "@alexkroman1/aai/step";
+import { installStubClientTranscript } from "@alexkroman1/aai/testing/vitest";
+
+const transcript = installStubClientTranscript({ sessions: [] });
+await stepClientTranscript("kitchen");
+console.log(transcript.calls[0]?.clientId); // "kitchen"
+```
+
+***
+
 ### installStubFetchRoutes()
 
 ```ts

@@ -26,13 +26,18 @@
  */
 
 import type { AgentDef, SessionCall } from "@alexkroman1/aai";
-import { normalizeE164, recordSessionIdentity } from "@alexkroman1/aai/host-internal";
+import {
+  normalizeClientLocation,
+  normalizeE164,
+  recordSessionIdentity,
+} from "@alexkroman1/aai/host-internal";
 import { answeredGreeting } from "../session/index.ts";
 
-/** The three identity fields of `EvalSessionOptions`. */
+/** The identity fields of `EvalSessionOptions`. */
 export type EvalSessionIdentity = {
   readonly clientId?: string;
   readonly phone?: string;
+  readonly location?: string;
   readonly call?: SessionCall;
 };
 
@@ -46,6 +51,13 @@ export type EvalSessionIdentity = {
 export function checkedIdentity(identity: EvalSessionIdentity): EvalSessionIdentity {
   if (identity.clientId !== undefined && identity.clientId.trim() === "") {
     throw new Error("eval session: `clientId` is empty — omit it for a session with no client");
+  }
+  if (identity.location !== undefined && normalizeClientLocation(identity.location) === undefined) {
+    throw new Error(
+      `eval session: \`location\` ${JSON.stringify(identity.location)} is not a location the ` +
+        'socket would keep (an address, or "lat,lng"). The socket would drop it silently; an ' +
+        "eval refuses, because the case would measure an agent that knows no place.",
+    );
   }
   if (identity.phone === undefined) return identity;
   const phone = normalizeE164(identity.phone);
@@ -65,8 +77,8 @@ export function checkedIdentity(identity: EvalSessionIdentity): EvalSessionIdent
  * session is built.
  */
 export function recordIdentity(sessionId: string, identity: EvalSessionIdentity): void {
-  const { clientId, phone, call } = identity;
-  recordSessionIdentity(sessionId, { clientId, phone, call });
+  const { clientId, phone, location, call } = identity;
+  recordSessionIdentity(sessionId, { clientId, phone, location, call });
 }
 
 /** An agent whose `sessionContext` answer is watched, and what it said. */

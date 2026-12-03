@@ -14,14 +14,14 @@ import {
   createWorkflowContext,
   expectDeployable,
   runWorkflow,
-  stubClientTranscript,
 } from "@alexkroman1/aai-runtime/testing";
 import {
   describeAgent,
   installStubClientInbox,
+  installStubClientTranscript,
   installStubWorkflows,
 } from "@alexkroman1/aai-runtime/testing/vitest";
-import { describe, expect, onTestFinished, test, vi } from "vitest";
+import { describe, expect, test, vi } from "vitest";
 import { MAX_LINK_ATTEMPTS, PAIR_CODE_DIGITS } from "./shared.ts";
 import leaveMessage from "./tools/leave_message.ts";
 import linkPhone from "./tools/link_phone.ts";
@@ -353,7 +353,7 @@ describeAgent(deployedDef, (run) => {
     });
 
     test("digest reads the day once, even when the worker dies before telling the phone", async () => {
-      const transcript = stubClientTranscript({
+      const transcript = installStubClientTranscript({
         sessions: [
           createTranscriptSession({
             sessionId: "s1",
@@ -365,7 +365,6 @@ describeAgent(deployedDef, (run) => {
           }),
         ],
       });
-      onTestFinished(transcript.restore);
       const inbox = installStubClientInbox();
       const handle = await runWorkflow(
         deployedDef,

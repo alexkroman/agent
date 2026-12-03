@@ -13987,6 +13987,35 @@ type ClientNotice = {
     audio?: Uint8Array;
 };
 
+// @public @sealed
+type ClientTranscript = {
+    sessions: ClientTranscriptSession[];
+};
+
+// @public @sealed
+type ClientTranscriptMessage = {
+    role: "user" | "assistant" | (string & {});
+    text: string;
+    at: number;
+};
+
+// @public @sealed
+type ClientTranscriptSession = {
+    sessionId: string;
+    startedAt: number;
+    lastEventIndex: number;
+    messages: ClientTranscriptMessage[];
+    tools: ClientTranscriptTool[];
+};
+
+// @public @sealed
+type ClientTranscriptTool = {
+    name: string | undefined;
+    args: Readonly<Record<string, unknown>> | undefined;
+    result: string;
+    at: number;
+};
+
 // @public
 type ClientUnreachableReason = "offline" | "busy" | "no-ack" | "disconnected" | (string & {});
 
@@ -14204,6 +14233,9 @@ type InferSchemaOutput<S> = S extends StandardSchemaV1<unknown, infer O> ? O : S
 
 // @public
 export function installStubClientInbox(options?: StubClientInboxOptions): StubClientInbox;
+
+// @public
+export function installStubClientTranscript(answer?: StubClientTranscriptAnswer): StubClientTranscript;
 
 // @public
 export function installStubFetchRoutes(routes: FetchRouteTable | readonly FetchRouteHandler[], options?: FetchRoutesOptions): StubFetchRoutes;
@@ -14661,6 +14693,15 @@ interface StateProjection<V = unknown> {
 }
 
 // @public @input
+type StepClientTranscriptOptions = {
+    since?: number | undefined;
+    afterEventIndex?: {
+        sessionId: string;
+        index: number;
+    } | undefined;
+};
+
+// @public @input
 type StepOptions<S extends StandardSchemaV1 = StandardSchemaV1> = {
     maxAttempts?: number;
     maxWaits?: number;
@@ -14693,6 +14734,21 @@ type StubClientInboxCall = {
 // @public @input
 type StubClientInboxOptions = {
     answer?: "acked" | ClientUnreachableReason | ((call: StubClientInboxCall) => "acked" | ClientUnreachableReason) | undefined;
+};
+
+// @public @sealed
+type StubClientTranscript = {
+    calls: StubClientTranscriptCall[];
+    restore(): void;
+};
+
+// @public
+type StubClientTranscriptAnswer = ClientTranscript | ((call: StubClientTranscriptCall) => ClientTranscript);
+
+// @public @sealed
+type StubClientTranscriptCall = {
+    clientId: string;
+    options: StepClientTranscriptOptions;
 };
 
 // @public @sealed
@@ -17218,6 +17274,7 @@ export interface EvalSessionOptions extends HostAgentOptions {
     readonly clientId?: string;
     readonly env?: Record<string, string>;
     readonly llm?: LlmProvider;
+    readonly location?: string;
     readonly phone?: string;
     // (undocumented)
     readonly turnTimeoutMs?: number;
@@ -17868,6 +17925,7 @@ export type DescribeEvalOptions = Omit<EvalSessionOptions, "agent"> & {
     readonly workflowOptions?: Omit<EvalWorkflowsOptions, "agent">;
     readonly network?: EvalNetwork | (() => EvalNetwork);
     readonly steps?: EvalStepsOptions;
+    readonly settleRuns?: boolean;
 };
 
 // @public
@@ -17905,8 +17963,12 @@ export type EvalCaseOptions = {
     readonly scripted?: boolean;
     readonly clientId?: string | null;
     readonly phone?: string | null;
+    readonly location?: string | null;
     readonly call?: SessionCall | null;
     readonly network?: EvalNetwork | (() => EvalNetwork);
+    readonly beforeSession?: (ctx: {
+        readonly network: EvalNetwork | undefined;
+    }) => void | Promise<void>;
 };
 
 // @public @sealed
@@ -17998,6 +18060,7 @@ export interface EvalSessionOptions extends HostAgentOptions {
     readonly clientId?: string;
     readonly env?: Record<string, string>;
     readonly llm?: LlmProvider;
+    readonly location?: string;
     readonly phone?: string;
     // (undocumented)
     readonly turnTimeoutMs?: number;
@@ -21396,6 +21459,7 @@ import type { InferSchemaOutput } from '@alexkroman1/aai';
 import type { InferToolInput } from '@alexkroman1/aai';
 import type { InferToolOutput } from '@alexkroman1/aai';
 import { installStubClientInbox } from '@alexkroman1/aai/testing/vitest';
+import { installStubClientTranscript } from '@alexkroman1/aai/testing/vitest';
 import { installStubFetchRoutes } from '@alexkroman1/aai/testing/vitest';
 import { installStubGateway } from '@alexkroman1/aai/testing/vitest';
 import { InstallStubGatewayOptions } from '@alexkroman1/aai/testing/vitest';
@@ -21505,6 +21569,7 @@ export type DescribeEvalOptions = Omit<EvalSessionOptions, "agent"> & {
     readonly workflowOptions?: Omit<EvalWorkflowsOptions, "agent">;
     readonly network?: EvalNetwork | (() => EvalNetwork);
     readonly steps?: EvalStepsOptions;
+    readonly settleRuns?: boolean;
 };
 
 // @public
@@ -21542,8 +21607,12 @@ export type EvalCaseOptions = {
     readonly scripted?: boolean;
     readonly clientId?: string | null;
     readonly phone?: string | null;
+    readonly location?: string | null;
     readonly call?: SessionCall | null;
     readonly network?: EvalNetwork | (() => EvalNetwork);
+    readonly beforeSession?: (ctx: {
+        readonly network: EvalNetwork | undefined;
+    }) => void | Promise<void>;
 };
 
 // @public @sealed
@@ -21635,6 +21704,7 @@ export interface EvalSessionOptions extends HostAgentOptions {
     readonly clientId?: string;
     readonly env?: Record<string, string>;
     readonly llm?: LlmProvider;
+    readonly location?: string;
     readonly phone?: string;
     // (undocumented)
     readonly turnTimeoutMs?: number;
@@ -21861,6 +21931,8 @@ export interface HostAgentOptions {
 }
 
 export { installStubClientInbox }
+
+export { installStubClientTranscript }
 
 export { installStubFetchRoutes }
 

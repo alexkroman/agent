@@ -21,6 +21,7 @@ import { createGenerateFn, GenerateSchemaMismatchError, type HostGenerateFn } fr
 import type { EvalMode } from "./_announce.ts";
 import { refuseStepsBeside, withCaseSteps } from "./_case-steps.ts";
 import { hasWorkflows } from "./_declared-tools.ts";
+import { declaredAgentEnv } from "./_env.ts";
 import { type SuiteNetwork, stepFetchOver } from "./_network-install.ts";
 import { noteTranscript } from "./_spread.ts";
 import { stubbedEnv, stubProcessEnv } from "./_stubbed-env.ts";
@@ -67,6 +68,16 @@ export async function runCase(run: CaseRun): Promise<void> {
   // no repeat reads another's requests.
   assertStepsAlone(run);
   const net = caseNetwork(run);
+  // Before anything else is installed, so a throw has only the network to
+  // give back; after the network, so a seed's requests are this case's.
+  if (caseOptions?.beforeSession !== undefined) {
+    try {
+      await caseOptions.beforeSession({ network: net?.network });
+    } catch (err) {
+      if (net !== undefined) run.net.end();
+      throw err;
+    }
+  }
   // A declared credential nobody has, as a placeholder in the PROCESS env: what
   // a tool calling a step helper outside a run reads. See `stubProcessEnv`.
   stubProcessEnv(agent, mode);
@@ -82,15 +93,18 @@ export async function runCase(run: CaseRun): Promise<void> {
   // The suite's identity comes OUT of the spread, so a case's `null` can
   // clear it: spreading it in and then overriding could only ever replace.
   // `workflows` too: a factory is not a client, and `caseWorkflows` built it.
-  const { clientId, phone, call, workflows: _suiteWorkflows, ...suite } = options ?? {};
+  const { clientId, phone, location, call, workflows: _suiteWorkflows, ...suite } = options ?? {};
   const session = await openEvalSessionWithSeams({
     ...suite,
     agent,
     ...omitUndefined({
+      // The suite's own `env`, else the one `aai eval` declared (`declaredAgentEnv`).
+      env: suite.env ?? declaredAgentEnv(),
       // The case's identity over the suite's, field by field: a case naming
       // only a `call` still runs as the suite's client.
       clientId: caseOrSuite(caseOptions?.clientId, clientId),
       phone: caseOrSuite(caseOptions?.phone, phone),
+      location: caseOrSuite(caseOptions?.location, location),
       call: caseOrSuite(caseOptions?.call, call),
       workflows: workflowClient,
       // What the builtins take — the network, when there is one.
@@ -112,6 +126,7 @@ export async function runCase(run: CaseRun): Promise<void> {
   // tool call may start a run whose steps dial. The drain runs FIRST at the
   // end, while the routes are still published, and the closes run whether or
   // not it did — see `withCaseSteps`.
+  let bodyFailed = false;
   await withCaseSteps(
     run.options?.steps,
     workflows,
@@ -119,6 +134,7 @@ export async function runCase(run: CaseRun): Promise<void> {
       try {
         await body({ session, mode, workflows, workflowClient, network: net?.network, steps });
       } catch (err) {
+        bodyFailed = true;
         // Taken NOW, before the close below adds its own events: this is the
         // try the `AAI_EVAL_REPEAT` summary prints under an UNSTABLE case.
         noteTranscript(err, transcriptOf(session, net?.network));
@@ -127,14 +143,43 @@ export async function runCase(run: CaseRun): Promise<void> {
     },
     async () => {
       await session.close();
-      await workflows?.close();
-      stub?.release();
-      generateStub?.release();
-      // Last: a hook the close set off may still be reaching for the network,
-      // and is refused into this case's log rather than let out.
-      if (net !== undefined) run.net.end();
+      // After the close, so the runs `onSessionEnd` starts are waited for too.
+      // In a `try` so the engine and the stubs are given back whatever it did.
+      try {
+        if (run.options?.settleRuns === true) await settleCaseRuns(workflows, bodyFailed);
+      } finally {
+        await closeCase();
+      }
     },
   );
+
+  async function closeCase(): Promise<void> {
+    await workflows?.close();
+    stub?.release();
+    generateStub?.release();
+    // Last: a hook the close set off may still be reaching for the network,
+    // and is refused into this case's log rather than let out.
+    if (net !== undefined) run.net.end();
+  }
+}
+
+/**
+ * `settleRuns`: wait for every run the case started before its engine closes.
+ *
+ * When the BODY already failed, a settle that fails too is swallowed, the rule
+ * `drainCaseSteps` follows: the body's error is the finding, and a run that
+ * then times out is a consequence of it.
+ */
+async function settleCaseRuns(
+  workflows: EvalWorkflows | undefined,
+  bodyFailed: boolean,
+): Promise<void> {
+  if (workflows === undefined) return;
+  if (bodyFailed) {
+    await workflows.settleAll().catch(() => undefined);
+    return;
+  }
+  await workflows.settleAll();
 }
 
 /**
@@ -177,7 +222,9 @@ function caseWorkflows(
     // declared key nobody has is a placeholder, so a step's `requireStepEnv`
     // reaches the scripted provider instead of throwing over a credential the
     // case was never going to use.
-    env: options?.env ?? stubbedEnv(agent, mode),
+    // `aai eval`'s declared env goes OVER it: the placeholders stand in only
+    // for what the project has no value for.
+    env: options?.env ?? { ...stubbedEnv(agent, mode), ...declaredAgentEnv() },
     ...(options?.workflowOptions ?? {}),
     // The engine publishes this and unpublishes the slot on close; handed the
     // network's, a step's HTTP is routed or refused like a tool's.

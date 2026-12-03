@@ -4,7 +4,7 @@ import { writeFile } from "node:fs/promises";
 import path from "node:path";
 import { describe, expect } from "vitest";
 import { invocation, test } from "./_vitest-runner-test-utils.ts";
-import { EVAL_TEST_TIMEOUT_MS, executeEval } from "./eval.ts";
+import { EVAL_AGENT_ENV_VAR, EVAL_TEST_TIMEOUT_MS, executeEval } from "./eval.ts";
 
 describe("executeEval", () => {
   test("skips, saying what to create, when the project has no eval file", async ({
@@ -64,6 +64,18 @@ describe("executeEval", () => {
     // The rest of the parent environment is still inherited — a key exported in
     // the shell has to keep working too.
     expect(opts.env?.PATH).toBe(process.env.PATH);
+  });
+
+  test("names the .env keys, so describeEval gives the agent the env aai dev would", async ({
+    tmpDir,
+    deps,
+    exec,
+  }) => {
+    await writeFile(path.join(tmpDir, "agent.eval.test.ts"), "// eval file");
+    await writeFile(path.join(tmpDir, ".env"), "SUPABASE_URL=https://db.example\nBLANK=\n");
+    await executeEval(tmpDir, deps);
+    // A blank key is not in the agent env, so it is not named either.
+    expect(invocation(exec).opts.env?.[EVAL_AGENT_ENV_VAR]).toBe("SUPABASE_URL");
   });
 
   test("falls back to agent.eval.test.js", async ({ tmpDir, deps, exec }) => {

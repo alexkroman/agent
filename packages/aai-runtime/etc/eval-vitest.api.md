@@ -116,6 +116,7 @@ export type DescribeEvalOptions = Omit<EvalSessionOptions, "agent"> & {
     readonly workflowOptions?: Omit<EvalWorkflowsOptions, "agent">;
     readonly network?: EvalNetwork | (() => EvalNetwork);
     readonly steps?: EvalStepsOptions;
+    readonly settleRuns?: boolean;
 };
 
 // @public
@@ -153,8 +154,12 @@ export type EvalCaseOptions = {
     readonly scripted?: boolean;
     readonly clientId?: string | null;
     readonly phone?: string | null;
+    readonly location?: string | null;
     readonly call?: SessionCall | null;
     readonly network?: EvalNetwork | (() => EvalNetwork);
+    readonly beforeSession?: (ctx: {
+        readonly network: EvalNetwork | undefined;
+    }) => void | Promise<void>;
 };
 
 // @public @sealed
@@ -246,6 +251,7 @@ export interface EvalSessionOptions extends HostAgentOptions {
     readonly clientId?: string;
     readonly env?: Record<string, string>;
     readonly llm?: LlmProvider;
+    readonly location?: string;
     readonly phone?: string;
     // (undocumented)
     readonly turnTimeoutMs?: number;

@@ -271,6 +271,19 @@ export interface EvalSessionOptions extends HostAgentOptions {
    */
   readonly phone?: string;
   /**
+   * Where the client is — what the socket's `?location=` reports, and what
+   * `sessionClientLocation(ctx)`, `google_places` and `open_meteo` read for
+   * "near me" and "the weather here". An address or a bare `"lat,lng"`.
+   *
+   * Recorded with the client id, before the session is built, so the
+   * runtime's own precedence holds: a `location` that `sessionContext`
+   * answers still wins over this one, as it wins over a device's. Like
+   * {@link EvalSessionOptions.phone}, a value the socket would DROP throws:
+   * a case that meant "near the Willis Tower" must not silently measure an
+   * agent that knows no place at all.
+   */
+  readonly location?: string;
+  /**
    * The placed phone call this session IS — what `sessionContext` and
    * `onSessionEnd` receive as `call`, and `sessionCall(ctx)` answers.
    *

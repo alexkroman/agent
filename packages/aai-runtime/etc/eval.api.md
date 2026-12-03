@@ -178,6 +178,7 @@ export interface EvalSessionOptions extends HostAgentOptions {
     readonly clientId?: string;
     readonly env?: Record<string, string>;
     readonly llm?: LlmProvider;
+    readonly location?: string;
     readonly phone?: string;
     // (undocumented)
     readonly turnTimeoutMs?: number;

@@ -39,6 +39,13 @@ type EvalData = {
 export const EVAL_FILES = ["agent.eval.test.ts", "agent.eval.test.js"] as const;
 
 /**
+ * Where `aai eval` lists the agent env's names for the child. The same literal
+ * as `@alexkroman1/aai-runtime`'s `EVAL_AGENT_ENV_VAR` (`eval/_env.ts`, not
+ * exported): an env var name is the contract between a process and its child.
+ */
+export const EVAL_AGENT_ENV_VAR = "AAI_EVAL_AGENT_ENV";
+
+/**
  * How long one eval case may run.
  *
  * Vitest's default is 5s, which is shorter than a single live model turn on a
@@ -61,7 +68,11 @@ export async function executeEval(
   // shell alone, so a developer whose key lives in `.env` — which is where this
   // CLI puts it — would watch every case skip for want of a credential the
   // agent itself runs fine with.
-  const env = await resolveServerEnv(cwd);
+  const resolved = await resolveServerEnv(cwd);
+  // And WHICH keys those are, so `describeEval` hands the agent the same env
+  // `aai dev` would (aai-runtime's `declaredAgentEnv`). The child inherits the
+  // whole parent env besides, so the values alone could not say it.
+  const env = { ...resolved, [EVAL_AGENT_ENV_VAR]: Object.keys(resolved).join(",") };
   try {
     const ran = runVitest(cwd, {
       candidates: EVAL_FILES,

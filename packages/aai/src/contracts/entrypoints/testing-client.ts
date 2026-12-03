@@ -5,7 +5,7 @@
  * Testing what a step delivers to a DEVICE: the recording inbox behind
  * `stepNotifyClient`/`stepSayOnClient` (`stubClientInbox`, and its `/vitest`
  * installer), the scripted transcript `stepClientTranscript` reads
- * (`stubClientTranscript`, and `createTranscriptSession` to build one of its
+ * (`stubClientTranscript` and its `/vitest` installer, and `createTranscriptSession` to build one of its
  * sessions), and a live session's recording `speech` handle
  * (`createRecordingSpeech`) — what a route context's `clientTranscript` and
  * `speech` answer.
@@ -33,4 +33,7 @@ export {
   stubClientTranscript,
   type TranscriptSessionInput,
 } from "../../sdk/testing-barrel.ts";
-export { installStubClientInbox } from "../../sdk/testing-vitest-barrel.ts";
+export {
+  installStubClientInbox,
+  installStubClientTranscript,
+} from "../../sdk/testing-vitest-barrel.ts";

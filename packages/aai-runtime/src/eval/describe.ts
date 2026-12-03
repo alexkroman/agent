@@ -122,6 +122,11 @@ export type EvalCaseOptions = {
    */
   readonly phone?: string | null;
   /**
+   * This case's client location, over the suite's. See
+   * `EvalSessionOptions.location`. `null` is "no location for this case".
+   */
+  readonly location?: string | null;
+  /**
    * This case's placed phone call, over the suite's — what `sessionContext`
    * receives as `call`. See `EvalSessionOptions.call`; a call the hook refuses
    * lands on `session.refused`. `null` is "not a placed call": a calling
@@ -135,6 +140,19 @@ export type EvalCaseOptions = {
    * service that answers differently in this one scenario) passes them here.
    */
   readonly network?: EvalNetwork | (() => EvalNetwork);
+  /**
+   * Run before this case's session opens — once per `AAI_EVAL_REPEAT` repeat.
+   *
+   * For what `sessionContext` reads at CONNECT: memory the agent should
+   * already know, a profile, a row its greeting depends on. The body runs
+   * after the session is built, which is too late for any of that. A `fetch`
+   * made here goes through this case's network and is in its log; seed a fake
+   * through `network.state` instead where there is one. A throw fails the case
+   * before anything else is installed.
+   */
+  readonly beforeSession?: (ctx: {
+    readonly network: EvalNetwork | undefined;
+  }) => void | Promise<void>;
 };
 
 // `EvalMode` is DECLARED in `_announce.ts`, beside the three functions that
@@ -268,6 +286,12 @@ export type { EvalSteps, EvalStepsOptions } from "./_case-steps.ts";
  * hand off to a run had to install that inside the case body, which worked only
  * because the engine publishes nothing when nobody passed one.
  *
+ * `env` differs from {@link openEvalSession}'s in its DEFAULT: under `aai eval`,
+ * a suite that passes none runs on the env `aai dev` would build for the same
+ * project — every key its `.env` sets — for the session and the engine alike.
+ * A bare `vitest` run, with no `aai eval` to say which keys those are, keeps
+ * the old default.
+ *
  * @input
  */
 export type DescribeEvalOptions = Omit<EvalSessionOptions, "agent"> & {
@@ -307,6 +331,19 @@ export type DescribeEvalOptions = Omit<EvalSessionOptions, "agent"> & {
    * `workflowOptions.stepFetch`, which answer the same requests.
    */
   readonly steps?: EvalStepsOptions;
+  /**
+   * Wait for every workflow run a case started before its engine closes —
+   * after the session closes, so the runs `onSessionEnd` starts are included.
+   * Pass or fail: a failing case's runs are settled too, and a settle that
+   * then fails is swallowed in favour of the case's own error.
+   *
+   * Off by default, and that is deliberate (`_workflow-drain.ts`): a case that
+   * holds a provider answer to observe a run mid-flight would deadlock a drain
+   * it cannot release. Turn it on for a suite whose cases hold no gate and
+   * whose runs write somewhere the next case reads — a real database, say —
+   * where a run still in flight would write into the next case.
+   */
+  readonly settleRuns?: boolean;
 };
 
 /**

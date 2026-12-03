@@ -909,6 +909,7 @@ Every call, in order — the same log [stubDelegate](../testing.md#stubdelegate-
 type DescribeEvalOptions = Omit<EvalSessionOptions, "agent"> & {
   network?:   | EvalNetwork
      | (() => EvalNetwork);
+  settleRuns?: boolean;
   steps?: EvalStepsOptions;
   workflowOptions?: Omit<EvalWorkflowsOptions, "agent">;
 };
@@ -927,6 +928,12 @@ the run outright because a step's `maxRetries` is inert here — is to script
 the step's HTTP while leaving the SESSION's model live. Both templates that
 hand off to a run had to install that inside the case body, which worked only
 because the engine publishes nothing when nobody passed one.
+
+`env` differs from [openEvalSession](../eval.md#openevalsession)'s in its DEFAULT: under `aai eval`,
+a suite that passes none runs on the env `aai dev` would build for the same
+project — every key its `.env` sets — for the session and the engine alike.
+A bare `vitest` run, with no `aai eval` to say which keys those are, keeps
+the old default.
 
 #### Type Declaration
 
@@ -959,6 +966,23 @@ rebuilt per case and per repeat, and the case reads it, typed, as
 use a factory for that — and state carried from one repeat into the next
 makes the second repeat measure the first. Mutually exclusive with
 `fetch`, which it replaces.
+
+##### settleRuns?
+
+```ts
+readonly settleRuns?: boolean;
+```
+
+Wait for every workflow run a case started before its engine closes —
+after the session closes, so the runs `onSessionEnd` starts are included.
+Pass or fail: a failing case's runs are settled too, and a settle that
+then fails is swallowed in favour of the case's own error.
+
+Off by default, and that is deliberate (`_workflow-drain.ts`): a case that
+holds a provider answer to observe a run mid-flight would deadlock a drain
+it cannot release. Turn it on for a suite whose cases hold no gate and
+whose runs write somewhere the next case reads — a real database, say —
+where a run still in flight would write into the next case.
 
 ##### steps?
 
@@ -999,9 +1023,13 @@ What [describeTextEval](#describetexteval) takes beyond the agent.
 
 ```ts
 type EvalCaseOptions = {
+  beforeSession?: (ctx: {
+     network: EvalNetwork | undefined;
+  }) => void | Promise<void>;
   call?: SessionCall | null;
   clientId?: string | null;
   live?: boolean;
+  location?: string | null;
   network?:   | EvalNetwork
      | (() => EvalNetwork);
   phone?: string | null;
@@ -1016,6 +1044,35 @@ type EvalCaseOptions = {
 What a case gets to say about how it should be run.
 
 #### Properties
+
+##### beforeSession?
+
+```ts
+readonly beforeSession?: (ctx: {
+  network: EvalNetwork | undefined;
+}) => void | Promise<void>;
+```
+
+Run before this case's session opens — once per `AAI_EVAL_REPEAT` repeat.
+
+For what `sessionContext` reads at CONNECT: memory the agent should
+already know, a profile, a row its greeting depends on. The body runs
+after the session is built, which is too late for any of that. A `fetch`
+made here goes through this case's network and is in its log; seed a fake
+through `network.state` instead where there is one. A throw fails the case
+before anything else is installed.
+
+###### Parameters
+
+###### ctx
+
+###### network
+
+[`EvalNetwork`](../eval.md#evalnetwork) \| `undefined`
+
+###### Returns
+
+`void` \| `Promise`\<`void`\>
 
 ##### call?
 
@@ -1054,6 +1111,15 @@ readonly live?: boolean;
 This case only means something against a live model — it is SKIPPED in stub
 mode. Use it for a claim no script can honestly satisfy: a tool the model
 has to choose for itself, a refusal, a judgement.
+
+##### location?
+
+```ts
+readonly location?: string | null;
+```
+
+This case's client location, over the suite's. See
+`EvalSessionOptions.location`. `null` is "no location for this case".
 
 ##### network?
 

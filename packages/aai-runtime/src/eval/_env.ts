@@ -85,3 +85,34 @@ export function evalOnlySelects(
   const only = envValue(env, "AAI_EVAL_ONLY");
   return only === undefined || name.toLowerCase().includes(only.toLowerCase());
 }
+
+/**
+ * The variable `aai eval` names the project's agent env in: the keys it
+ * resolved from `.env`, comma-separated (`resolveServerEnv`, the rule `aai dev`
+ * builds an agent's env by). Their VALUES are already in the process env, put
+ * there by the same command, so only the names need saying.
+ */
+export const EVAL_AGENT_ENV_VAR = "AAI_EVAL_AGENT_ENV";
+
+/**
+ * The agent env `aai eval` declared for this run — the values of the names in
+ * {@link EVAL_AGENT_ENV_VAR}, read from `env` — or `undefined` when the run was
+ * not started by `aai eval` (a bare `vitest`, a CI job that sets its own).
+ *
+ * What `describeEval` hands the session and the engine when the suite passes no
+ * `env`: the env `aai dev` would have given the same agent, so a suite whose
+ * tools read a database no longer reads `.env` itself to build it. A name with
+ * no value (unset, or blank) is left out, as `resolveServerEnv` leaves it out.
+ */
+export function declaredAgentEnv(
+  env: Record<string, string | undefined> = process.env,
+): Record<string, string> | undefined {
+  const names = envValue(env, EVAL_AGENT_ENV_VAR);
+  if (names === undefined) return;
+  const declared: Record<string, string> = {};
+  for (const name of names.split(",").map((n) => n.trim())) {
+    const value = name === "" ? undefined : envValue(env, name);
+    if (value !== undefined) declared[name] = value;
+  }
+  return declared;
+}

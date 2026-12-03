@@ -232,6 +232,7 @@ describe("API-EXPORTS.json", () => {
       "StubWorldOptions",
       "describeAgent",
       "installStubClientInbox",
+      "installStubClientTranscript",
       "installStubFetchRoutes",
       "installStubGateway",
       "installStubReporter",
