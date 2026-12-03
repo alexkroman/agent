@@ -320,6 +320,7 @@ export type {
   ClientTheme,
   ClientThemePreset,
   ClientThemeTokens,
+  MicProcessing,
   ResolvedClientTheme,
   SessionError,
   SessionErrorCode,

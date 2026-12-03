@@ -61,6 +61,9 @@ const browserSessionBrand: unique symbol;
 // @internal
 export function buildAgentUrl(platformUrl: string, endpointPath: string): URL;
 
+// @public
+export function captureConstraints(processing?: MicProcessing): MediaTrackConstraints;
+
 // @public @sealed
 type ChatMessage = {
     id: number;
@@ -104,6 +107,14 @@ export function loadClientConfig(platformUrl: string, fetchFn?: typeof globalThi
 
 // @public
 export const MAX_MISSING_READS = 3;
+
+// @public @input
+type MicProcessing = {
+    echoCancellation?: boolean | undefined;
+    noiseSuppression?: boolean | undefined;
+    autoGainControl?: boolean | undefined;
+    voiceIsolation?: boolean | undefined;
+};
 
 // @public @input
 type SendTextOptions = {

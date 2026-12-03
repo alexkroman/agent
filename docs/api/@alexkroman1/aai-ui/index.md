@@ -6487,6 +6487,7 @@ type ClientConfig = Pick<VoiceSessionOptions,
   | "onSessionId"
   | "resumeSessionId"
   | "location"
+  | "micProcessing"
   | "phone"
   | "timeZone"
   | "client"
@@ -8268,6 +8269,71 @@ log?: readonly ConversationLogEntry[];
 
 A persisted transcript to show in place of the live session's items —
 `useConversationLog().entries`, rendered as [ConversationView](#conversationview) renders it.
+
+***
+
+### MicProcessing
+
+```ts
+type MicProcessing = {
+  autoGainControl?: boolean;
+  echoCancellation?: boolean;
+  noiseSuppression?: boolean;
+  voiceIsolation?: boolean;
+};
+```
+
+**`Input`**
+
+The browser's own processing of the microphone signal, as a caller chooses
+it — the four `getUserMedia` audio flags the framework otherwise pins.
+
+#### Remarks
+
+Each field left out keeps the framework's choice: echo cancellation on,
+noise suppression, auto gain and voice isolation off. Read the reasons on
+those defaults before turning one on — noise suppression and voice isolation
+can gate a quiet room to exact zeros, which the dead-mic probe reports as a
+muted microphone, and auto gain moves the level the speech detector is
+calibrated against. Turning echo cancellation off lets the agent hear itself
+and interrupt its own reply unless the caller wears headphones.
+
+A browser that does not support a flag ignores it; `voiceIsolation` is the
+newest and the least supported.
+
+#### Properties
+
+##### autoGainControl?
+
+```ts
+autoGainControl?: boolean;
+```
+
+The browser's automatic gain control. Default `false`.
+
+##### echoCancellation?
+
+```ts
+echoCancellation?: boolean;
+```
+
+Cancel the agent's own voice from the microphone. Default `true`.
+
+##### noiseSuppression?
+
+```ts
+noiseSuppression?: boolean;
+```
+
+The browser's noise suppression. Default `false`.
+
+##### voiceIsolation?
+
+```ts
+voiceIsolation?: boolean;
+```
+
+The platform's voice isolation, where the browser offers it. Default `false`.
 
 ***
 
@@ -12139,6 +12205,8 @@ synchronous mode. Omitted (the default) returns as soon as the run exists.
 type VoiceSessionOptions = {
   client?: string | (() => string | undefined);
   location?: string | (() => string | undefined);
+  micProcessing?:   | MicProcessing
+     | (() => MicProcessing | undefined);
   onSessionId?: (sessionId: string) => void;
   phone?: string | (() => string | undefined);
   platformUrl: string;
@@ -12219,6 +12287,25 @@ longer than 200 characters.
 Treat it as personal data: like the session id it travels as a query
 parameter (browsers cannot set WebSocket headers), so it may appear in
 proxy and access logs.
+
+##### micProcessing?
+
+```ts
+micProcessing?: 
+  | MicProcessing
+  | (() => MicProcessing | undefined);
+```
+
+The browser's processing of the microphone signal — echo cancellation,
+noise suppression, auto gain and voice isolation. See [MicProcessing](#micprocessing)
+for the defaults and why each is what it is.
+
+An object, or a getter asked each time the session opens the microphone
+(at `connect()` and again when a reconnect opens a fresh audio path), so a
+settings screen passes `() => current` and the next conversation uses the
+new choice without a remount. A microphone already open keeps the
+processing it was opened with. A getter that throws is treated as
+`undefined`: the defaults.
 
 ##### onSessionId?
 

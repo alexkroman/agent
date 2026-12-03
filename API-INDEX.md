@@ -19,10 +19,10 @@ of it — and want the import.
 ## Contents
 
 - [Agent authoring](#agent-authoring) — 658 names
-- [Browser client](#browser-client) — 216 names
+- [Browser client](#browser-client) — 217 names
 - [Testing and evals](#testing-and-evals) — 285 names
 - [Hosting and tooling](#hosting-and-tooling) — 264 names
-- [Framework internals](#framework-internals) — 552 names
+- [Framework internals](#framework-internals) — 553 names
 
 ## Agent authoring
 
@@ -690,6 +690,7 @@ The React client an agent's page is built from (`@alexkroman1/aai-ui`).
 | `Markdown`, `MarkdownProps` | const | `@alexkroman1/aai-ui` | `aai-ui:components` | Agent prose, rendered as Markdown. |
 | `MarkdownVariant` | type | `@alexkroman1/aai-ui` | `aai-ui:components` | Type scale for `Markdown`: `"default"` is the deployed agent UI's scale, `"compact"` a notch smaller for denser surfaces (the studio's chat transcript). |
 | `MessageList`, `MessageListProps` | const | `@alexkroman1/aai-ui` | `aai-ui:components` | Scrollable list of all chat messages, tool-call blocks, live transcript, streaming agent utterance, and a thinking indicator. |
+| `MicProcessing` | type | `@alexkroman1/aai-ui` | `aai-ui:session` | The browser's own processing of the microphone signal, as a caller chooses it — the four `getUserMedia` audio flags the framework otherwise pins. |
 | `NamedTextValue` | type | `@alexkroman1/aai-ui` | `aai-ui:forms` | What a `<FileField read="text" as="namedText">` contributes: the file's name and its text, and nothing else — the shape a workflow schema declares as … |
 | `NumberField` | component | `@alexkroman1/aai-ui` | `aai-ui:forms` | A number input. |
 | `PageConfig` | type | `@alexkroman1/aai-ui` | `aai-ui:page` | Configuration for `mountPage`. |
@@ -1729,6 +1730,7 @@ trace or a type error can be traced back to something.
 | `buildSystemPrompt` | function | `@alexkroman1/aai/host-internal` |  | Build the system prompt sent to the LLM from the agent configuration. |
 | `callParametersFromQuery` | function | `@alexkroman1/aai/internal` |  | The call parameters a webhook URL's query carries — every `param.<name>`, prefix stripped. |
 | `capToolResult` | function · `@internal` | `@alexkroman1/aai/internal` |  |  |
+| `captureConstraints` | function | `@alexkroman1/aai-ui/internal` |  | `VOICE_CAPTURE_CONSTRAINTS` with the fields `processing` sets laid over it. |
 | `checkRunMeta` | function · `@internal` | `@alexkroman1/aai/host-internal` |  |  |
 | `claimDtmfSender` | function · `@internal` | `@alexkroman1/aai/host-internal` |  |  |
 | `claimSessionEnder` | function · `@internal` | `@alexkroman1/aai/host-internal` |  |  |

@@ -40,6 +40,12 @@ export function loadAudioModules(): Promise<AudioModules> {
 export type AudioPathConfig = {
   sampleRate: number;
   ttsSampleRate: number;
+  /**
+   * The microphone's `getUserMedia` constraints — the caller's
+   * `micProcessing` over the defaults. Not from the server: the session lays
+   * it on at bring-up.
+   */
+  constraints?: MediaTrackConstraints | undefined;
 };
 
 /**
@@ -104,6 +110,7 @@ async function openVoiceIO(
     onPreConnectAudio: callbacks.onPreConnectAudio,
     sttSampleRate: config.sampleRate,
     ttsSampleRate: config.ttsSampleRate,
+    constraints: config.constraints,
     captureWorkletSrc: captureWorklet,
     playbackWorkletSrc: playbackWorklet,
     onMicData: callbacks.onMicData,

@@ -36,6 +36,11 @@ export type AudioEffectsDeps = {
    * hands in one whose promise it settles by hand.
    */
   openAudioPath?: typeof openAudioPath | undefined;
+  /**
+   * The microphone constraints for a path opened now — read at each bring-up,
+   * so a changed `micProcessing` reaches the next one. Unset, the defaults.
+   */
+  captureConstraints?: (() => MediaTrackConstraints) | undefined;
 };
 
 /** Build the effects for one session's audio path. */
@@ -70,7 +75,12 @@ export function createAudioEffects(deps: AudioEffectsDeps): AudioPathEffects {
 
   return {
     open: (config, callbacks, signal) =>
-      (deps.openAudioPath ?? openAudioPath)(config, callbacks, preConnect.take(signal), signal),
+      (deps.openAudioPath ?? openAudioPath)(
+        deps.captureConstraints ? { ...config, constraints: deps.captureConstraints() } : config,
+        callbacks,
+        preConnect.take(signal),
+        signal,
+      ),
     sendMicAudio: (pcm16) => {
       try {
         mic.sendAudio(pcm16);

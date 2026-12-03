@@ -53,7 +53,10 @@ export type PreConnectAudio = {
 };
 
 /** Build one session's pre-connect capture holder. @internal */
-export function createPreConnectAudio(enabled: boolean): PreConnectAudio {
+export function createPreConnectAudio(
+  enabled: boolean,
+  constraints?: () => MediaTrackConstraints,
+): PreConnectAudio {
   let held: Promise<PreConnectCapture | null> | null = null;
   // The attempt `held` belongs to. Released before the module loads settle, it
   // never opens the mic: closing a capture after it opens would still light the
@@ -78,6 +81,7 @@ export function createPreConnectAudio(enabled: boolean): PreConnectAudio {
                 sampleRate: PRE_CONNECT_SAMPLE_RATE,
                 captureWorkletSrc: captureWorklet,
                 maxSeconds: PRE_CONNECT_MAX_SECONDS,
+                constraints: constraints?.(),
               }),
         )
         // A failure here is not reported: the bring-up at `config` opens the

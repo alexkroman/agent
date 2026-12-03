@@ -2439,6 +2439,7 @@
     "MarkdownVariant",
     "MessageList",
     "MessageListProps",
+    "MicProcessing",
     "NamedTextValue",
     "NumberField",
     "PageConfig",
@@ -2617,6 +2618,7 @@
     "UiUrlChip",
     "VOICE_CAPTURE_CONSTRAINTS",
     "buildAgentUrl",
+    "captureConstraints",
     "loadClientConfig"
   ],
   "@alexkroman1/aai-ui/testing": [

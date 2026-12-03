@@ -46,9 +46,13 @@ export {
  *
  * Cast because `voiceIsolation` is newer than TypeScript's DOM lib.
  *
+ * These are the DEFAULTS: a caller may override any of the four with
+ * `mountClient({ micProcessing })` ({@link MicProcessing}), merged by
+ * {@link captureConstraints}.
+ *
  * On `@alexkroman1/aai-ui/internal` rather than the root barrel, for the same
- * reason as the audio budgets above: it is a framework decision with no
- * `mountClient()` field to set, and the root is the authoring surface. A custom
+ * reason as the audio budgets above: it is a framework decision, and the root
+ * is the authoring surface. A custom
  * chrome that bypasses `mountClient()` and opens its own microphone reaches it there
  * alongside the providers it also needs.
  */
@@ -58,6 +62,57 @@ export const VOICE_CAPTURE_CONSTRAINTS = {
   autoGainControl: false,
   voiceIsolation: false,
 } as MediaTrackConstraints;
+
+/**
+ * The browser's own processing of the microphone signal, as a caller chooses
+ * it — the four `getUserMedia` audio flags the framework otherwise pins.
+ *
+ * @remarks
+ * Each field left out keeps the framework's choice: echo cancellation on,
+ * noise suppression, auto gain and voice isolation off. Read the reasons on
+ * those defaults before turning one on — noise suppression and voice isolation
+ * can gate a quiet room to exact zeros, which the dead-mic probe reports as a
+ * muted microphone, and auto gain moves the level the speech detector is
+ * calibrated against. Turning echo cancellation off lets the agent hear itself
+ * and interrupt its own reply unless the caller wears headphones.
+ *
+ * A browser that does not support a flag ignores it; `voiceIsolation` is the
+ * newest and the least supported.
+ *
+ * @input
+ * @public
+ */
+export type MicProcessing = {
+  /** Cancel the agent's own voice from the microphone. Default `true`. */
+  echoCancellation?: boolean | undefined;
+  /** The browser's noise suppression. Default `false`. */
+  noiseSuppression?: boolean | undefined;
+  /** The browser's automatic gain control. Default `false`. */
+  autoGainControl?: boolean | undefined;
+  /** The platform's voice isolation, where the browser offers it. Default `false`. */
+  voiceIsolation?: boolean | undefined;
+};
+
+const MIC_PROCESSING_KEYS = [
+  "echoCancellation",
+  "noiseSuppression",
+  "autoGainControl",
+  "voiceIsolation",
+] as const satisfies readonly (keyof MicProcessing)[];
+
+/**
+ * {@link VOICE_CAPTURE_CONSTRAINTS} with the fields `processing` sets laid
+ * over it. A field set to `undefined` keeps the default.
+ */
+export function captureConstraints(processing?: MicProcessing): MediaTrackConstraints {
+  const constraints: Record<string, unknown> = { ...VOICE_CAPTURE_CONSTRAINTS };
+  if (!processing) return constraints as MediaTrackConstraints;
+  for (const key of MIC_PROCESSING_KEYS) {
+    const value = processing[key];
+    if (typeof value === "boolean") constraints[key] = value;
+  }
+  return constraints as MediaTrackConstraints;
+}
 
 /**
  * Current state of the voice agent session — the `state` field of
@@ -333,6 +388,19 @@ export type VoiceSessionOptions = {
    * follow its own greeting might.
    */
   preConnectAudio?: boolean | undefined;
+  /**
+   * The browser's processing of the microphone signal — echo cancellation,
+   * noise suppression, auto gain and voice isolation. See {@link MicProcessing}
+   * for the defaults and why each is what it is.
+   *
+   * An object, or a getter asked each time the session opens the microphone
+   * (at `connect()` and again when a reconnect opens a fresh audio path), so a
+   * settings screen passes `() => current` and the next conversation uses the
+   * new choice without a remount. A microphone already open keeps the
+   * processing it was opened with. A getter that throws is treated as
+   * `undefined`: the defaults.
+   */
+  micProcessing?: MicProcessing | (() => MicProcessing | undefined) | undefined;
   /**
    * The session ticket this client presents — for a server that requires one
    * (`AAI_SESSION_SECRET`, or `createSessionAuth()` on

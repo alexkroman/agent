@@ -121,6 +121,19 @@ describe("createVoiceIO", () => {
     await io.close();
   });
 
+  test("opens the mic with the constraints it is given", async () => {
+    const io = await createVoiceIO(
+      // Cast: `voiceIsolation` is newer than TypeScript's DOM lib.
+      voiceOpts({
+        constraints: { echoCancellation: true, voiceIsolation: true } as MediaTrackConstraints,
+      }),
+    );
+    const constraints = audio.lastAudioConstraints() as Record<string, unknown>;
+    expect(constraints.voiceIsolation).toBe(true);
+    expect(constraints.deviceId).toEqual({ ideal: "default" });
+    await io.close();
+  });
+
   test("creates capture node with channelCount: 1", async () => {
     const io = await createVoiceIO(voiceOpts());
     const capNode = findWorkletNode(audio.workletNodes(), "capture-processor");
