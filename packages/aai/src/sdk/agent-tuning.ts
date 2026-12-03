@@ -270,7 +270,7 @@ export interface SilenceTuning {
    * MEASURED silence, so a prompt reply pays nothing; `0` disables. The
    * wording is internal and purely declarative — see `DEAD_AIR_COVER_PHRASES`.
    *
-   * @defaultValue `2400` (`DEFAULT_DEAD_AIR_COVER_MS`)
+   * @defaultValue `3200` (`DEFAULT_DEAD_AIR_COVER_MS`)
    */
   deadAirCoverMs?: number;
   /**

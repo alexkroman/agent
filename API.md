@@ -2925,10 +2925,10 @@ export const DEAD_AIR_COVER_PHRASES: readonly string[];
 export const DEAD_AIR_OPENING_PHRASE = "I'm checking on this.";
 
 // @internal
-export const DEAD_AIR_OPENING_TARGET_MS = 4600;
+export const DEAD_AIR_OPENING_TARGET_MS = 6000;
 
 // @internal
-export const DEAD_AIR_TOOL_COVER_MS = 1200;
+export const DEAD_AIR_TOOL_COVER_MS = 2000;
 
 // @internal
 export function declaredWorkflowName(declared: Readonly<Record<string, AnyWorkflowDef>>, def: AnyWorkflowDef): string | undefined;
@@ -2947,7 +2947,7 @@ interface DeepgramSttOptions extends ProviderCredentialOptions {
 }
 
 // @internal
-export const DEFAULT_DEAD_AIR_COVER_MS = 2400;
+export const DEFAULT_DEAD_AIR_COVER_MS = 3200;
 
 // @internal
 export const DEFAULT_FALSE_INTERRUPTION_PROMPT: string;
