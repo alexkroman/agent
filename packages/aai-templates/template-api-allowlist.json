@@ -423,6 +423,7 @@
     "MarkdownProps",
     "MarkdownVariant",
     "MessageListProps",
+    "MicProcessing",
     "NamedTextValue",
     "PageConfig",
     "PageHandle",

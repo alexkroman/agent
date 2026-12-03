@@ -7,10 +7,11 @@ import type {
   ChatMessage,
   ClientTheme,
   ClientThemeTokens,
+  MicProcessing,
   SessionError,
   ToolCallInfo,
 } from "./types.ts";
-import { MIC_BUFFER_SECONDS } from "./types.ts";
+import { captureConstraints, MIC_BUFFER_SECONDS, VOICE_CAPTURE_CONSTRAINTS } from "./types.ts";
 
 describe("types", () => {
   test("MIC_BUFFER_SECONDS equals 0.1", () => {
@@ -131,5 +132,36 @@ describe("Session type contract", () => {
     expectTypeOf<Session["cancel"]>().toBeFunction();
     expectTypeOf<Session["disconnect"]>().toBeFunction();
     expectTypeOf<Session["toggle"]>().toBeFunction();
+  });
+});
+
+describe("captureConstraints", () => {
+  test("without a choice it is the framework's defaults", () => {
+    expect(captureConstraints()).toEqual(VOICE_CAPTURE_CONSTRAINTS);
+    expect(captureConstraints({})).toEqual(VOICE_CAPTURE_CONSTRAINTS);
+  });
+
+  test("a chosen flag replaces its default and leaves the rest", () => {
+    expect(captureConstraints({ voiceIsolation: true, echoCancellation: false })).toEqual({
+      echoCancellation: false,
+      noiseSuppression: false,
+      autoGainControl: false,
+      voiceIsolation: true,
+    });
+  });
+
+  test("an undefined flag keeps its default, and nothing else gets through", () => {
+    // A non-literal object, so the stray field reaches the merge the way an
+    // untyped caller's would.
+    const chosen: MicProcessing = Object.assign(
+      { noiseSuppression: undefined },
+      { deviceId: "evil" },
+    );
+    expect(captureConstraints(chosen)).toEqual(VOICE_CAPTURE_CONSTRAINTS);
+  });
+
+  test("never mutates the shared defaults", () => {
+    captureConstraints({ autoGainControl: true });
+    expect((VOICE_CAPTURE_CONSTRAINTS as Record<string, unknown>).autoGainControl).toBe(false);
   });
 });

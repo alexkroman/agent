@@ -90,6 +90,12 @@ export type VoiceIOOptions = {
    * `onMicData` chunk by chunk.
    */
   onPreConnectAudio?: ((chunks: ArrayBuffer[]) => void) | undefined;
+  /**
+   * The `getUserMedia` audio constraints. Defaults to
+   * {@link VOICE_CAPTURE_CONSTRAINTS}. Ignored with
+   * {@link VoiceIOOptions.preConnect}, whose stream is already open.
+   */
+  constraints?: MediaTrackConstraints | undefined;
 };
 
 /**
@@ -185,7 +191,10 @@ export async function createVoiceIO(opts: VoiceIOOptions): Promise<VoiceIO> {
   const streamPromise = preConnect
     ? Promise.resolve(preConnect.stream)
     : navigator.mediaDevices.getUserMedia({
-        audio: { deviceId: { ideal: "default" }, ...VOICE_CAPTURE_CONSTRAINTS },
+        audio: {
+          deviceId: { ideal: "default" },
+          ...(opts.constraints ?? VOICE_CAPTURE_CONSTRAINTS),
+        },
       });
 
   // A single Promise.all so the first rejection (typically getUserMedia

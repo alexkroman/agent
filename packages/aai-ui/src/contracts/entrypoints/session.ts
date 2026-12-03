@@ -23,6 +23,7 @@ export {
   type ChatMessage,
   type ConversationItem,
   createBrowserSession,
+  type MicProcessing,
   type SendTextOptions,
   type Session,
   type SessionActions,

@@ -64,12 +64,14 @@ export async function openPreConnectCapture(opts: {
   sampleRate: number;
   captureWorkletSrc: string;
   maxSeconds: number;
+  /** The `getUserMedia` audio constraints. Defaults to {@link VOICE_CAPTURE_CONSTRAINTS}. */
+  constraints?: MediaTrackConstraints | undefined;
 }): Promise<PreConnectCapture> {
   const { sampleRate, captureWorkletSrc, maxSeconds } = opts;
   const ctx = new AudioContext({ sampleRate, latencyHint: "interactive" });
   pinVoiceAudioSession();
   const streamPromise = navigator.mediaDevices.getUserMedia({
-    audio: { deviceId: { ideal: "default" }, ...VOICE_CAPTURE_CONSTRAINTS },
+    audio: { deviceId: { ideal: "default" }, ...(opts.constraints ?? VOICE_CAPTURE_CONSTRAINTS) },
   });
   let stream: MediaStream;
   try {

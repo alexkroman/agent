@@ -185,7 +185,7 @@ export function ChatView(input: {
 export function CheckboxField(input: FieldShell & Omit<InputHTMLAttributes<HTMLInputElement>, "name" | "className" | "type">): JSX.Element;
 
 // @public @input
-export type ClientConfig = Pick<VoiceSessionOptions, "onSessionId" | "resumeSessionId" | "location" | "phone" | "timeZone" | "client" | "token" | "WebSocket"> & {
+export type ClientConfig = Pick<VoiceSessionOptions, "onSessionId" | "resumeSessionId" | "location" | "micProcessing" | "phone" | "timeZone" | "client" | "token" | "WebSocket"> & {
     target?: string | HTMLElement;
     platformUrl?: string;
     theme?: ClientTheme;
@@ -511,6 +511,14 @@ export const MessageList: MemoExoticComponent<FunctionComponent<MessageListProps
 export type MessageListProps = {
     className?: string;
     log?: readonly ConversationLogEntry[] | undefined;
+};
+
+// @public @input
+export type MicProcessing = {
+    echoCancellation?: boolean | undefined;
+    noiseSuppression?: boolean | undefined;
+    autoGainControl?: boolean | undefined;
+    voiceIsolation?: boolean | undefined;
 };
 
 // @public
@@ -1264,6 +1272,7 @@ export type VoiceSessionOptions = {
     timeZone?: string | (() => string | undefined) | false | undefined;
     client?: string | (() => string | undefined) | undefined;
     preConnectAudio?: boolean | undefined;
+    micProcessing?: MicProcessing | (() => MicProcessing | undefined) | undefined;
     token?: string | ((attempt: {
         readonly sessionId: string | undefined;
     }) => string | undefined | Promise<string | undefined>) | undefined;

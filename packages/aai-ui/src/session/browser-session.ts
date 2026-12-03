@@ -16,7 +16,7 @@
 import { createEpoch, RESUME_ID_RE, WS_OPEN } from "@alexkroman1/aai/internal";
 import type { SessionCommand } from "@alexkroman1/aai/protocol";
 import { createSessionIdentity } from "../client-identity.ts";
-import type { VoiceSessionOptions } from "../types.ts";
+import { captureConstraints, type MicProcessing, type VoiceSessionOptions } from "../types.ts";
 import { type AudioEffectsDeps, createAudioEffects } from "./audio-effects.ts";
 import { createAudioPath } from "./audio-state.ts";
 import { createConnection } from "./connection.ts";
@@ -196,7 +196,9 @@ export function createBrowserSessionWith(
    * frame and snapshot write the machine decides on but cannot make.
    */
   // The mic opened at `connect()`, taken over at `config` (`session/preconnect.ts`).
-  const preConnect = createPreConnectAudio(options.preConnectAudio !== false);
+  const micConstraints = (): MediaTrackConstraints =>
+    captureConstraints(readMicProcessing(options.micProcessing));
+  const preConnect = createPreConnectAudio(options.preConnectAudio !== false, micConstraints);
   const audio = createAudioPath(
     createAudioEffects({
       conn,
@@ -206,6 +208,7 @@ export function createBrowserSessionWith(
       mic,
       preConnect,
       openAudioPath: internals.openAudioPath,
+      captureConstraints: micConstraints,
     }),
   );
 
@@ -433,4 +436,21 @@ export function createBrowserSessionWith(
     },
   };
   return session as BrowserSession;
+}
+
+/**
+ * `micProcessing` as it stands now: the object, or the getter's answer. A
+ * getter that throws gets the defaults rather than failing the bring-up — a
+ * settings store a UI reads is not a reason to lose the microphone.
+ */
+function readMicProcessing(
+  option: VoiceSessionOptions["micProcessing"],
+): MicProcessing | undefined {
+  if (typeof option !== "function") return option;
+  try {
+    return option();
+  } catch (err: unknown) {
+    console.warn("[aai-ui] micProcessing getter threw; using the defaults", err);
+    return undefined;
+  }
 }

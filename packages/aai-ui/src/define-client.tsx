@@ -51,6 +51,7 @@ export type ClientConfig = Pick<
   | "onSessionId"
   | "resumeSessionId"
   | "location"
+  | "micProcessing"
   | "phone"
   | "timeZone"
   | "client"
@@ -451,6 +452,7 @@ export function mountClientWith(
     onSessionId: config.onSessionId,
     resumeSessionId: config.resumeSessionId,
     location: config.location,
+    micProcessing: config.micProcessing,
     phone: config.phone,
     timeZone: config.timeZone,
     client: config.client,

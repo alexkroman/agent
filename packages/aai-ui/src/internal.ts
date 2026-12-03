@@ -54,13 +54,15 @@ export { ApiUrlChip, SessionUrlChips, UiUrlChip } from "./components/url-chips.t
 // them when it bypasses `mountClient()` and mounts React itself — which is the case
 // this subpath exists to keep possible without advertising it.
 export { SessionProvider, ThemeProvider } from "./context.ts";
-// The `getUserMedia` constraints every capture path in this package shares.
-// The same category as the audio budgets `types.ts` re-exports from the SDK's
-// own `/internal`: a framework decision with no `mountClient()` field to set. It was
-// on the root barrel and no `client.tsx` in the tree ever named it — a custom
-// chrome opening its own microphone is the case it was published for, and one
-// that bypasses `mountClient()` reaches it here along with the providers.
-export { VOICE_CAPTURE_CONSTRAINTS } from "./types.ts";
+// The `getUserMedia` constraints every capture path in this package shares,
+// and the same with a caller's `micProcessing` laid over them. The same
+// category as the audio budgets `types.ts` re-exports from the SDK's own
+// `/internal`: the defaults are a framework decision, which `mountClient()`'s
+// `micProcessing` overrides field by field. It was on the root barrel and no
+// `client.tsx` in the tree ever named it — a custom chrome opening its own
+// microphone is the case it was published for, and one that bypasses
+// `mountClient()` reaches it here along with the providers.
+export { captureConstraints, VOICE_CAPTURE_CONSTRAINTS } from "./types.ts";
 // The four tuning numbers the hooks are built around: the transcript
 // placeholder, the two poll intervals and the missing-read tolerance. Every one
 // is referenced by NO public signature — each appeared in the report as its own
