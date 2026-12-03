@@ -102,6 +102,21 @@ describe.each([
   });
 });
 
+describe.each([
+  ["same-origin", (timeZone?: string) => buildWsUrl("https://host/agent/", "s-1", { timeZone })],
+  [
+    "brokered",
+    (timeZone?: string) =>
+      buildBrokeredWsUrl("https://sandbox.example/websocket?tz=old", "s-1", { timeZone }),
+  ],
+])("%s connect URL `tz`", (_route, build) => {
+  test("rides beside the resume id as `?tz=`, overriding a broker's, never doubled", () => {
+    const url = build("America/New_York");
+    expect(url.searchParams.getAll("tz")).toEqual(["America/New_York"]);
+    expect(url.searchParams.get("sessionId")).toBe("s-1");
+  });
+});
+
 test("a broker URL that already names a client is overridden, never doubled", () => {
   const url = buildBrokeredWsUrl("https://sandbox.example/websocket?client=old", undefined, {
     client: "kitchen-speaker",

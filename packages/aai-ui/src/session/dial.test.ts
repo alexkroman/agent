@@ -18,6 +18,7 @@ describe("createDialer client report", () => {
   test("`phone` rides on the first attempt and on the resume after it", () => {
     const dialer = createDialer({
       platformUrl: "http://test.local",
+      timeZone: false,
       WebSocket: MockWebSocketConstructor,
       phone: "+15035550123",
     });
@@ -30,6 +31,7 @@ describe("createDialer client report", () => {
     let phone: string | undefined = "  +15035550123 ";
     const dialer = createDialer({
       platformUrl: "http://test.local",
+      timeZone: false,
       WebSocket: MockWebSocketConstructor,
       phone: () => phone,
     });
@@ -45,6 +47,7 @@ describe("createDialer client report", () => {
   test("`phone` and `location` travel together, each independently optional", () => {
     const dialer = createDialer({
       platformUrl: "http://test.local",
+      timeZone: false,
       WebSocket: MockWebSocketConstructor,
       location: "Portland, Oregon",
       phone: "+15035550123",
@@ -56,6 +59,7 @@ describe("createDialer client report", () => {
     let client: string | undefined = " kitchen-speaker ";
     const dialer = createDialer({
       platformUrl: "http://test.local",
+      timeZone: false,
       WebSocket: MockWebSocketConstructor,
       phone: "+15035550123",
       client: () => client,
@@ -70,6 +74,52 @@ describe("createDialer client report", () => {
     });
     client = "  ";
     expect(params(dialer.open())).toEqual({ sessionId: "sess-1", phone: "+15035550123" });
+  });
+});
+
+describe("createDialer time zone", () => {
+  const browserZone = Intl.DateTimeFormat().resolvedOptions().timeZone;
+
+  test("by default the browser's own zone rides on every attempt, first and resumed", () => {
+    const dialer = createDialer({
+      platformUrl: "http://test.local",
+      WebSocket: MockWebSocketConstructor,
+    });
+    expect(params(dialer.open())).toEqual({ tz: browserZone });
+    dialer.configured("sess-1");
+    expect(params(dialer.open())).toEqual({ sessionId: "sess-1", tz: browserZone });
+  });
+
+  test("`timeZone: false` opts out — no `?tz=` at all", () => {
+    const dialer = createDialer({
+      platformUrl: "http://test.local",
+      WebSocket: MockWebSocketConstructor,
+      timeZone: false,
+    });
+    expect(params(dialer.open())).toEqual({});
+  });
+
+  test("a string or a getter overrides the browser's, read per attempt; blank sends none", () => {
+    let zone: string | undefined = " America/New_York ";
+    const dialer = createDialer({
+      platformUrl: "http://test.local",
+      WebSocket: MockWebSocketConstructor,
+      timeZone: () => zone,
+    });
+    expect(params(dialer.open())).toEqual({ tz: "America/New_York" });
+    zone = "Etc/GMT+5";
+    const url = new URL(dialer.open().url);
+    // Encoded, so the `+` is not read back as a space.
+    expect(url.searchParams.get("tz")).toBe("Etc/GMT+5");
+    expect(url.search).toContain("Etc%2FGMT%2B5");
+    zone = "  ";
+    expect(params(dialer.open())).toEqual({});
+    const fixed = createDialer({
+      platformUrl: "http://test.local",
+      WebSocket: MockWebSocketConstructor,
+      timeZone: "Asia/Tokyo",
+    });
+    expect(params(fixed.open())).toEqual({ tz: "Asia/Tokyo" });
   });
 });
 

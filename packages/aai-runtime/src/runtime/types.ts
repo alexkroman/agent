@@ -47,6 +47,12 @@ export type SessionStartOptions = {
    */
   clientPhone?: string;
   /**
+   * The client's IANA time zone (`?tz=` on the upgrade, already canonical),
+   * kept per session for `sessionClientTimeZone(ctx)` and the prompt's
+   * current-time line.
+   */
+  clientTimeZone?: string;
+  /**
    * The phone call this session is (`WS /phone`: the carrier's `start` frame),
    * kept per session for `sessionCall(ctx)` and handed to `sessionContext` and
    * `onSessionEnd` as `call`. What the far end claimed; the app checks it.

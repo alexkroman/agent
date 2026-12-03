@@ -29,6 +29,7 @@ describe("BrowserSession.resume", () => {
       platformUrl: AGENT,
       WebSocket: MockWebSocketConstructor,
       client: "kitchen",
+      timeZone: false,
     });
   });
 
@@ -87,7 +88,11 @@ describe("BrowserSession.resume", () => {
 describe("createDialer adopt", () => {
   it("makes the next attempt present the adopted id, replacing the one it had", () => {
     sessionStorage.clear();
-    const dialer = createDialer({ platformUrl: AGENT, WebSocket: MockWebSocketConstructor });
+    const dialer = createDialer({
+      platformUrl: AGENT,
+      WebSocket: MockWebSocketConstructor,
+      timeZone: false,
+    });
     dialer.configured("first");
     dialer.adopt("second");
     expect(params(dialer.open().url)).toEqual({ sessionId: "second" });

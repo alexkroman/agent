@@ -69,6 +69,7 @@ export const BOUNDARY_KEYS: {
         readonly sessionEnders: "@alexkroman1/aai.sessionEnders";
         readonly sessionLocations: "@alexkroman1/aai.sessionLocations";
         readonly sessionPhones: "@alexkroman1/aai.sessionPhones";
+        readonly sessionTimeZones: "@alexkroman1/aai.sessionTimeZones";
         readonly speechSynthesizer: "@alexkroman1/aai.speechSynthesizer";
         readonly stepDelegate: "@alexkroman1/aai.stepDelegate";
         readonly stepEnv: "@alexkroman1/aai.stepEnv";
@@ -536,6 +537,7 @@ export function parseWsUpgradeParams(rawUrl: string, log?: {
     clientLocation?: string;
     clientId?: string;
     clientPhone?: string;
+    clientTimeZone?: string;
 };
 
 // @public

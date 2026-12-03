@@ -6488,6 +6488,7 @@ type ClientConfig = Pick<VoiceSessionOptions,
   | "resumeSessionId"
   | "location"
   | "phone"
+  | "timeZone"
   | "client"
   | "token"
   | "WebSocket"> & {
@@ -12143,6 +12144,7 @@ type VoiceSessionOptions = {
   platformUrl: string;
   preConnectAudio?: boolean;
   resumeSessionId?: string;
+  timeZone?: string | (() => string | undefined) | false;
   token?:   | string
      | ((attempt: {
      sessionId: string | undefined;
@@ -12296,6 +12298,24 @@ Session ID from a previous connection. When set, the server resumes
 that session if its per-session state is still within the resume grace
 window (`SESSION_RESUME_GRACE_MS`), replaying history into the new
 connection. Sensitive — see [onSessionId](#onsessionid).
+
+##### timeZone?
+
+```ts
+timeZone?: string | (() => string | undefined) | false;
+```
+
+The IANA time zone this client is in — sent as `?tz=` on every connection
+attempt. **Sent by default**: omitted, it is this browser's own zone
+(`Intl.DateTimeFormat().resolvedOptions().timeZone`); `false` sends none.
+Otherwise the same rules as [location](#location): a string or a getter asked per
+attempt, trimmed, an empty answer sends none — so a page that stores a
+user's chosen zone passes `() => profile.timeZone`.
+
+The server keeps it only if it is a zone it knows (canonicalized, so
+`"america/new_york"` reads back `"America/New_York"`). A tool reads it with
+`sessionClientTimeZone(ctx)`, and the system prompt states the caller's
+local time at session start when one is known.
 
 ##### token?
 

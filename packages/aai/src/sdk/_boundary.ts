@@ -105,6 +105,7 @@ export const BOUNDARY_KEYS = {
     sessionEnders: "@alexkroman1/aai.sessionEnders",
     sessionLocations: "@alexkroman1/aai.sessionLocations",
     sessionPhones: "@alexkroman1/aai.sessionPhones",
+    sessionTimeZones: "@alexkroman1/aai.sessionTimeZones",
     speechSynthesizer: "@alexkroman1/aai.speechSynthesizer",
     stepDelegate: "@alexkroman1/aai.stepDelegate",
     stepEnv: "@alexkroman1/aai.stepEnv",

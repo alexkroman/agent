@@ -48,7 +48,14 @@ import type { ClientTheme, VoiceSessionOptions } from "./types.ts";
  */
 export type ClientConfig = Pick<
   VoiceSessionOptions,
-  "onSessionId" | "resumeSessionId" | "location" | "phone" | "client" | "token" | "WebSocket"
+  | "onSessionId"
+  | "resumeSessionId"
+  | "location"
+  | "phone"
+  | "timeZone"
+  | "client"
+  | "token"
+  | "WebSocket"
 > & {
   /** CSS selector or DOM element to render into. Defaults to `"#app"`. */
   target?: string | HTMLElement;
@@ -445,6 +452,7 @@ export function mountClientWith(
     resumeSessionId: config.resumeSessionId,
     location: config.location,
     phone: config.phone,
+    timeZone: config.timeZone,
     client: config.client,
     token: config.token,
     WebSocket: config.WebSocket,

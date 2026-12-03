@@ -378,6 +378,11 @@ export * from "./sdk/session-speech.ts";
  */
 export type { SlotHolder, SlotStore, StateProjection } from "./sdk/session-state.ts";
 /**
+ * The IANA time zone a session's client reported (`?tz=`, sent by aai-ui from
+ * the browser), canonical, read from `ctx.sessionId` — a CLAIM by the client.
+ */
+export { sessionClientTimeZone } from "./sdk/session-time-zone.ts";
+/**
  * `speaker()` and the `ctx.delegate` contract — one definition for a second
  * voice, run OFF the line by `ctx.delegate` (a tool loop with its own context
  * window) or put ON it by a roster's `handoff`.

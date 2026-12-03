@@ -619,6 +619,9 @@ export type ClientNotifier = (clientId: string, notice: ClientNotice, options: {
     signal?: AbortSignal | undefined;
 }) => Promise<"acked" | ClientUnreachableReason>;
 
+// @internal
+export function clientTimeSection(timeZone: string, at: number): string;
+
 // @public @sealed
 type ClientTranscript = {
     sessions: ClientTranscriptSession[];
@@ -1210,6 +1213,9 @@ export function normalizeE164(raw: string): string | undefined;
 // @public
 export function normalizeLlm(value: LlmProvider | string | undefined): LlmProvider | undefined;
 
+// @internal
+export function normalizeTimeZone(raw: string | null | undefined): string | undefined;
+
 // @public
 export const OPENAI_S2S_API_KEY_ENV: string;
 
@@ -1697,6 +1703,7 @@ export type SessionIdentity = {
     location?: string | undefined;
     phone?: string | undefined;
     call?: SessionCall | undefined;
+    timeZone?: string | undefined;
 };
 
 // @public
@@ -1719,6 +1726,9 @@ export function setSessionLocation(sessionId: string, location: string): void;
 
 // @internal
 export function setSessionPhone(sessionId: string, phone: string): void;
+
+// @internal
+export function setSessionTimeZone(sessionId: string, timeZone: string): void;
 
 // @internal
 export type SignalHost = {

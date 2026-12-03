@@ -1,9 +1,10 @@
 // Copyright 2026 the AAI authors. MIT license.
 /**
- * The one store behind WHO a session is — its client id, the location and
- * phone number the client reported, and the phone call it arrived as. Each has
- * a public reader in its own module (`session-client.ts`, `session-location.ts`,
- * `session-phone.ts`, `session-call.ts`); the write side is here, once.
+ * The one store behind WHO a session is — its client id, the location, phone
+ * number and time zone the client reported, and the phone call it arrived as.
+ * Each has a public reader in its own module (`session-client.ts`,
+ * `session-location.ts`, `session-phone.ts`, `session-time-zone.ts`,
+ * `session-call.ts`); the write side is here, once.
  *
  * ## One writer, and it normalizes
  *
@@ -32,6 +33,7 @@
 
 import { globalSlot, type SlotName } from "./_boundary.ts";
 import type { SessionCall } from "./session-call.ts";
+import { isTimeZone } from "./zoned-time.ts";
 
 /** Longer than any session; this only reaps abandoned entries. */
 const SESSION_IDENTITY_TTL_MS = 86_400_000;
@@ -69,6 +71,7 @@ export type SessionLocationEntry = {
 type ClientEntry = { clientId: string; expiresAt: number };
 type PhoneEntry = { phone: string; expiresAt: number };
 type CallEntry = { call: SessionCall; expiresAt: number };
+type TimeZoneEntry = { timeZone: string; expiresAt: number };
 
 /**
  * A lazily created map in a global slot.
@@ -95,6 +98,8 @@ export const sessionLocationEntries = mapSlot<SessionLocationEntry>("sessionLoca
 export const sessionPhoneEntries = mapSlot<PhoneEntry>("sessionPhones");
 /** @internal */
 export const sessionCallEntries = mapSlot<CallEntry>("sessionCalls");
+/** @internal */
+export const sessionTimeZoneEntries = mapSlot<TimeZoneEntry>("sessionTimeZones");
 
 /**
  * A per-session entry that has not outlived its TTL, reaping it if it has — the
@@ -168,6 +173,20 @@ export function normalizeClientLocation(raw: string | null | undefined): string 
 }
 
 /**
+ * `raw` as the canonical name of a time zone this runtime knows
+ * (`" america/new_york "` → `"America/New_York"`), or `undefined` when it is
+ * not one (`isTimeZone`). An unknown zone is refused rather than guessed at:
+ * every later conversion in it would throw.
+ *
+ * @internal
+ */
+export function normalizeTimeZone(raw: string | null | undefined): string | undefined {
+  const trimmed = raw?.trim();
+  if (!isTimeZone(trimmed)) return;
+  return new Intl.DateTimeFormat("en-US", { timeZone: trimmed }).resolvedOptions().timeZone;
+}
+
+/**
  * What a session's connection said about who it is. Every field is optional:
  * an absent one keeps what the session had (a resume that names no client
  * keeps the previous one).
@@ -183,6 +202,8 @@ export type SessionIdentity = {
   phone?: string | undefined;
   /** The carrier call — stored frozen, parameters too. */
   call?: SessionCall | undefined;
+  /** The client's IANA time zone — stored canonical; one this runtime does not know is not recorded. */
+  timeZone?: string | undefined;
 };
 
 function recordLocation(sessionId: string, raw: string): void {
@@ -209,7 +230,7 @@ function recordLocation(sessionId: string, raw: string): void {
  */
 export function recordSessionIdentity(sessionId: string, identity: SessionIdentity): void {
   const expiresAt = Date.now() + SESSION_IDENTITY_TTL_MS;
-  const { clientId, location, phone, call } = identity;
+  const { clientId, location, phone, call, timeZone } = identity;
   if (clientId !== undefined) {
     writeSessionEntry(
       sessionClientEntries(),
@@ -225,6 +246,15 @@ export function recordSessionIdentity(sessionId: string, identity: SessionIdenti
       sessionPhoneEntries(),
       sessionId,
       { phone: e164, expiresAt },
+      MAX_SESSION_IDENTITIES,
+    );
+  }
+  const zone = timeZone === undefined ? undefined : normalizeTimeZone(timeZone);
+  if (zone !== undefined) {
+    writeSessionEntry(
+      sessionTimeZoneEntries(),
+      sessionId,
+      { timeZone: zone, expiresAt },
       MAX_SESSION_IDENTITIES,
     );
   }

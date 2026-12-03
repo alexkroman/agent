@@ -109,4 +109,24 @@ describe("parseWsUpgradeParams", () => {
     expect(parseWsUpgradeParams("/websocket", { warn })).toEqual({ skipGreeting: false });
     expect(warn).toHaveBeenCalledTimes(1);
   });
+
+  test("tz is checked against known zones and canonicalized; an unknown one is dropped with a warning", () => {
+    const warn = vi.fn();
+    const q = (v: string) =>
+      parseWsUpgradeParams(`/websocket?tz=${encodeURIComponent(v)}`, { warn });
+    expect(q("America/New_York")).toEqual({
+      skipGreeting: false,
+      clientTimeZone: "America/New_York",
+    });
+    expect(q(" america/new_york ").clientTimeZone).toBe("America/New_York");
+    // A `+` in a zone name survives the query string.
+    expect(q("Etc/GMT+5").clientTimeZone).toBe("Etc/GMT+5");
+    expect(warn).not.toHaveBeenCalled();
+    expect(q("Mars/Olympus_Mons")).toEqual({ skipGreeting: false });
+    expect(q("x".repeat(65))).toEqual({ skipGreeting: false });
+    expect(warn).toHaveBeenCalledTimes(2);
+    expect(String(warn.mock.calls[0]?.[0])).not.toContain("Mars");
+    expect(q("   ")).toEqual({ skipGreeting: false });
+    expect(warn).toHaveBeenCalledTimes(2);
+  });
 });
