@@ -186,7 +186,7 @@ describe("the declaration", () => {
         ?.issues,
     ).toBeTruthy();
     expect(
-      (await audit.input?.["~standard"].validate({ recording: UPLOAD_ID, voice: "aai-jane" }))
+      (await audit.input?.["~standard"].validate({ recording: UPLOAD_ID, voice: "aai-kyla" }))
         ?.issues,
     ).toBeUndefined();
   });
@@ -946,7 +946,7 @@ describe("the ffmpeg steps, up to the spawn", () => {
     // calling the voice service.
     const { speech } = installStubWorld({ speech: true, uploads: { writable: true } });
 
-    await expect(narrate("Read this back.", "aai-jane")).rejects.toBeInstanceOf(FatalError);
+    await expect(narrate("Read this back.", "aai-kyla")).rejects.toBeInstanceOf(FatalError);
     expect(speech.length).toBe(1);
     expect(speech[0]?.text).toBe("Read this back.");
   });

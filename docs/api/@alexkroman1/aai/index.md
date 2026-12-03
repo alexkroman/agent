@@ -205,7 +205,7 @@ import { assemblyAITts } from "@alexkroman1/aai/tts";
 
 export default agent({
   name: "My Agent",
-  tts: assemblyAITts({ voice: "aai-michael" }),
+  tts: assemblyAITts({ voice: "aai-peter" }),
   llm: "claude-sonnet-4-6",
 });
 ```
@@ -5209,7 +5209,7 @@ tts?: TtsProvider;
 
 Pluggable TTS provider for pipeline mode. Unset (with no `s2s`), the
 stage defaults to `assemblyAITts()`. A voice is this descriptor's option
-(`assemblyAITts({ voice: "aai-michael" })`); there is no agent-level field.
+(`assemblyAITts({ voice: "aai-peter" })`); there is no agent-level field.
 
 ##### turnTaking?
 
@@ -6208,7 +6208,7 @@ tts?: TtsProvider;
 
 Pluggable TTS provider for pipeline mode. Unset (with no `s2s`), the
 stage defaults to `assemblyAITts()`. A voice is this descriptor's option
-(`assemblyAITts({ voice: "aai-michael" })`); there is no agent-level field.
+(`assemblyAITts({ voice: "aai-peter" })`); there is no agent-level field.
 
 ###### Inherited from
 
@@ -7027,8 +7027,8 @@ preset's descriptor including its region.
 voice?: AssemblyAITtsVoice;
 ```
 
-TTS voice id, e.g. `"aai-jane"`, `"aai-michael"`, `"aai-alba"`. Defaults
-to `"aai-jane"`. See `ASSEMBLYAI_TTS_VOICES` (from `@alexkroman1/aai/tts`)
+TTS voice id, e.g. `"aai-kyla"`, `"aai-peter"`, `"aai-aaliyah"`. Defaults
+to `"aai-kyla"`. See `ASSEMBLYAI_TTS_VOICES` (from `@alexkroman1/aai/tts`)
 for the library voices; an unknown id is refused when the session opens. (`tts: assemblyAITts({ voice })` is the same setting
 without the preset.)
 
@@ -17624,7 +17624,7 @@ tts?: TtsProvider;
 ```
 
 See [AgentDeclaration.tts](#tts). The voice is the descriptor's own option
-(`assemblyAITts({ voice: "aai-michael" })`); unset, the default stage
+(`assemblyAITts({ voice: "aai-peter" })`); unset, the default stage
 speaks `ASSEMBLYAI_TTS_DEFAULT_VOICE`.
 
 ***

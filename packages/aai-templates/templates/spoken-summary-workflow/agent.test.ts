@@ -193,10 +193,10 @@ describe("speaking", () => {
   test("passes a chosen voice through, and omits it entirely when none was chosen", async () => {
     const { speech } = world();
 
-    await speak("Hello.", { voice: "aai-michael" });
+    await speak("Hello.", { voice: "aai-peter" });
     await speak("Hello.");
 
-    expect(speech[0]?.voice).toBe("aai-michael");
+    expect(speech[0]?.voice).toBe("aai-peter");
     // The SDK's own default, named rather than restated.
     expect(speech[1]?.voice).toBe(ASSEMBLYAI_TTS_DEFAULT_VOICE);
   });
@@ -227,12 +227,9 @@ describe("the whole run", () => {
   test("the voice the form chose reaches the synthesizer", async () => {
     const { speech } = world({ transcribe: provider(), model: JSON.stringify(SUMMARY) });
 
-    await spokenSummaryFlow(
-      { recording: UPLOAD_ID, voice: "aai-michael" },
-      createWorkflowContext(),
-    );
+    await spokenSummaryFlow({ recording: UPLOAD_ID, voice: "aai-peter" }, createWorkflowContext());
 
-    expect(speech[0]).toMatchObject({ text: SUMMARY.spoken, voice: "aai-michael" });
+    expect(speech[0]).toMatchObject({ text: SUMMARY.spoken, voice: "aai-peter" });
   });
 
   test("a recording the provider gave up on fails the run rather than half-summarizing", async () => {

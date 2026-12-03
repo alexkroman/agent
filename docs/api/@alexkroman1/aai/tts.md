@@ -29,7 +29,7 @@ ready and is permanently silent. For AssemblyAI the library voices are
 [ASSEMBLYAI\_TTS\_VOICES](#assemblyai_tts_voices) — read them there rather than trusting a name
 from anywhere else, and note the TYPE cannot enforce it
 ([AssemblyAITtsVoice](#assemblyaittsvoice) says why). A voice is always a descriptor
-option — `tts: assemblyAITts({ voice: "aai-michael" })` — so this
+option — `tts: assemblyAITts({ voice: "aai-peter" })` — so this
 barrel is where one is chosen.
 
 **Credentials are never passed here.** Each factory's vendor names the env
@@ -92,7 +92,7 @@ import { assemblyAITts } from "@alexkroman1/aai/tts";
 
 export default agent({
   name: "Support",
-  tts: assemblyAITts({ voice: "aai-michael" }),
+  tts: assemblyAITts({ voice: "aai-peter" }),
 });
 ```
 
@@ -226,10 +226,11 @@ code fails at build and connect time rather than muting the session.
 voice?: AssemblyAITtsVoice;
 ```
 
-The `voice_id`: a library slug such as `"aai-jane"`, `"aai-michael"` or
-`"aai-vera"` (see [ASSEMBLYAI\_TTS\_VOICES](#assemblyai_tts_voices)), or any other voice slug or
-UUID the service knows. Defaults to [ASSEMBLYAI\_TTS\_DEFAULT\_VOICE](#assemblyai_tts_default_voice).
-Every library voice speaks every supported language.
+The `voice_id`: a library slug such as `"aai-kyla"`, `"aai-peter"` or
+`"aai-carrie"` (see [ASSEMBLYAI\_TTS\_VOICES](#assemblyai_tts_voices)), or any other voice slug
+or UUID the service knows. Defaults to the service's default voice for
+`language` — [ASSEMBLYAI\_TTS\_DEFAULT\_VOICE](#assemblyai_tts_default_voice) (Kyla) for English or no
+language. Every library voice speaks every supported language, best its own.
 
 ***
 
@@ -353,17 +354,40 @@ ISO 639-1 code for a language AssemblyAI streaming TTS speaks.
 
 ```ts
 type AssemblyAITtsVoice = 
-  | "aai-alba"
-  | "aai-anna"
-  | "aai-charles"
-  | "aai-eve"
-  | "aai-george"
-  | "aai-jane"
-  | "aai-jean"
-  | "aai-mary"
-  | "aai-michael"
-  | "aai-paul"
-  | "aai-vera"
+  | "aai-aaliyah"
+  | "aai-abdiel"
+  | "aai-annabelle"
+  | "aai-april"
+  | "aai-audrey"
+  | "aai-buford"
+  | "aai-carrie"
+  | "aai-cloyd"
+  | "aai-dorsey"
+  | "aai-ernest"
+  | "aai-ewald"
+  | "aai-gunnar"
+  | "aai-hailey"
+  | "aai-kyla"
+  | "aai-lilla"
+  | "aai-nancy"
+  | "aai-percival"
+  | "aai-peter"
+  | "aai-sara"
+  | "aai-steven"
+  | "aai-titus"
+  | "aai-troy"
+  | "aai-yasmin"
+  | "aai-antonioluis"
+  | "aai-constanza"
+  | "aai-malvina"
+  | "aai-oriol"
+  | "aai-gunther"
+  | "aai-jorg"
+  | "aai-magdalena"
+  | "aai-giada"
+  | "aai-donatien"
+  | "aai-benicio"
+  | "aai-nelson"
   | string & {
 };
 ```
@@ -385,8 +409,10 @@ time (`assemblyAIVoiceWarning`), never refused.
 const ASSEMBLYAI_TTS_DEFAULT_VOICE: AssemblyAITtsVoice;
 ```
 
-Default voice when `assemblyAITts()` is called with no `voice` — the
-service's own default, so leaving it unset and naming it are the same session.
+Default voice when `assemblyAITts()` is called with no `voice` and no
+`language` — the service's own English default (Kyla, per "The default
+voice" in https://www.assemblyai.com/docs/tts/voices), so leaving it unset
+and naming it are the same session.
 
 ***
 
@@ -464,9 +490,12 @@ const ASSEMBLYAI_TTS_VOICES: readonly AssemblyAITtsVoice[];
 
 The AssemblyAI library voices, as the `voice_id` slugs the service takes.
 
-Source: https://www.assemblyai.com/docs/tts/voices. **Every one of them speaks
-all six languages** — `language` picks what a voice speaks, the voice only how
-it sounds — so there is no voice/language pairing to get wrong.
+Source: the "good voices to start with" table of
+https://www.assemblyai.com/docs/tts/voices, in its order. Each voice was
+RECORDED in one language (English first, then Spanish, German, Italian,
+French, Portuguese) but **speaks all six** — `language` picks what a voice
+speaks — so there is no voice/language pairing to refuse; a voice usually
+sounds best in its own language.
 
 A list rather than a map because a slug is all there is to know about one,
 and a list is what `z.enum` takes: a form offering the caller a voice is

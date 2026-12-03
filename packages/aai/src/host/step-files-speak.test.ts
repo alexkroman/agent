@@ -78,7 +78,7 @@ describe("stepSpeakToUpload", () => {
     const spawn = vi.spyOn(ffmpegProcess, "spawn");
 
     const stored = await stepSpeakToUpload("Three findings.", {
-      voice: "aai-vera",
+      voice: "aai-carrie",
       name: "digest.wav",
     });
 
@@ -89,7 +89,7 @@ describe("stepSpeakToUpload", () => {
       type: "audio/wav",
       size: WAV_HEADER_BYTES + STUB_SPEECH_PCM_BYTES,
       complete: true,
-      voice: "aai-vera",
+      voice: "aai-carrie",
     });
     // The stub's PCM at 24 kHz PCM16: 12 000 bytes is a quarter second.
     expect(stored.durationMs).toBe(250);

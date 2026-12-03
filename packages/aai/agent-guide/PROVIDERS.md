@@ -116,7 +116,7 @@ export default agent({
 
 | Factory         | Default voice                            | Env var              |
 | --------------- | ---------------------------------------- | -------------------- |
-| `assemblyAITts` | `"aai-jane"`                             | `ASSEMBLYAI_API_KEY` |
+| `assemblyAITts` | `"aai-kyla"`                             | `ASSEMBLYAI_API_KEY` |
 | `cartesiaTts`   | `"f786b574-daa5-4673-aa0c-cbe3e8534c02"` | `CARTESIA_API_KEY`   |
 | `rimeTts`       | `"cove"` (model `mistv2`)                | `RIME_API_KEY`       |
 
@@ -125,28 +125,34 @@ Override with `{ voice, model, language }`.
 
 **AssemblyAI TTS** shares `ASSEMBLYAI_API_KEY` with AssemblyAI STT and the LLM
 Gateway, so an all-AssemblyAI pipeline needs exactly one secret. On the default
-pipeline, `tts: assemblyAITts({ voice: "aai-michael" })` changes the voice and
+pipeline, `tts: assemblyAITts({ voice: "aai-peter" })` changes the voice and
 leaves the other two stages on the default. A voice is a `voice_id` SLUG — the
 `aai-` prefix is part of it, and the bare name is refused — and **an unknown one
 is refused when the session opens**, so pick from the library
 (`ASSEMBLYAI_TTS_VOICES`) rather than guessing a plausible name:
 
-`aai-alba`, `aai-anna`, `aai-charles`, `aai-eve`, `aai-george`, `aai-jane` (the
-default), `aai-jean`, `aai-mary`, `aai-michael`, `aai-paul`, `aai-vera`
+English: `aai-aaliyah`, `aai-abdiel`, `aai-annabelle`, `aai-april`,
+`aai-audrey`, `aai-buford`, `aai-carrie`, `aai-cloyd`, `aai-dorsey`,
+`aai-ernest`, `aai-ewald`, `aai-gunnar`, `aai-hailey`, `aai-kyla` (the default),
+`aai-lilla`, `aai-nancy`, `aai-percival`, `aai-peter`, `aai-sara`, `aai-steven`,
+`aai-titus`, `aai-troy`, `aai-yasmin`. Spanish: `aai-antonioluis`,
+`aai-constanza`, `aai-malvina`, `aai-oriol`. German: `aai-gunther`, `aai-jorg`,
+`aai-magdalena`. Italian: `aai-giada`. French: `aai-donatien`. Portuguese:
+`aai-benicio`, `aai-nelson`.
 
-Every library voice speaks all six languages; `language` (`"en"`, `"fr"`,
-`"de"`, `"it"`, `"pt"`, `"es"`) picks which. There is no separate
+Every library voice speaks all six languages, best the one it was recorded in;
+`language` (`"en"`, `"fr"`, `"de"`, `"it"`, `"pt"`, `"es"`) picks which. With no
+`voice`, `language` alone picks the service's default voice for it (`es` →
+`aai-antonioluis`, `de` → `aai-magdalena`, `it` → `aai-giada`, `fr` →
+`aai-donatien`, `pt` → `aai-nelson`, otherwise `aai-kyla`). There is no separate
 age/gender/style axis — match the persona by picking a voice, and put the
 delivery in the system prompt instead.
 
 Set `language` only alongside a voice that speaks it, as an ISO 639-1 code —
 `"en"`, `"fr"`, `"de"`, `"it"`, `"pt"`, `"es"` are the six the catalog covers,
 and the SDK translates each to the full name the service wants. An unsupported
-code, and a code the declared voice does not speak, are both build errors naming
-the voices that do speak it — including the one you get by setting `language`
-alone, since the descriptor then fills in the default English voice. (A voice
-this release's catalog does not list is passed through: the catalog is the
-service's, so a voice it ships later still works.)
+code is a build error. (A voice this release's catalog does not list is passed
+through: the catalog is the service's, so a voice it ships later still works.)
 
 **Rime quirk:** language uses ISO 639-3 three-letter codes (e.g. `"eng"` not
 `"en"`).

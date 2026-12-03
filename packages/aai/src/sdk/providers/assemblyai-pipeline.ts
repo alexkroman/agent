@@ -19,7 +19,7 @@
  *   name: "Jane",
  *   stt: assemblyAIStt({ model: "universal-3-5-pro" }),
  *   llm: llm({ provider: "assemblyai", model: "qwen3-next-80b-a3b" }),
- *   tts: assemblyAITts({ voice: "aai-jane" }),
+ *   tts: assemblyAITts({ voice: "aai-kyla" }),
  * });
  * ```
  *
@@ -28,11 +28,11 @@
  * preset, then structurally — an `agent()` that declares no providers runs
  * this pipeline by default, unset stages of a partial triple are filled from
  * it, and a voice is one descriptor option
- * (`tts: assemblyAITts({ voice: "aai-jane" })`). The golden path needs no preset:
+ * (`tts: assemblyAITts({ voice: "aai-kyla" })`). The golden path needs no preset:
  *
  * ```ts
  * import { agent } from "@alexkroman1/aai";
- * export default agent({ name: "Jane" }); // the default pipeline, voice "aai-jane"
+ * export default agent({ name: "Jane" }); // the default pipeline, voice "aai-kyla"
  * // Swap one stage; the other two stay on AssemblyAI:
  * agent({ name: "Jane", llm: "claude-sonnet-4-6" });
  * ```
@@ -71,8 +71,8 @@ import {
 /** @input */
 export interface AssemblyAIPipelineOptions {
   /**
-   * TTS voice id, e.g. `"aai-jane"`, `"aai-michael"`, `"aai-alba"`. Defaults
-   * to `"aai-jane"`. See `ASSEMBLYAI_TTS_VOICES` (from `@alexkroman1/aai/tts`)
+   * TTS voice id, e.g. `"aai-kyla"`, `"aai-peter"`, `"aai-aaliyah"`. Defaults
+   * to `"aai-kyla"`. See `ASSEMBLYAI_TTS_VOICES` (from `@alexkroman1/aai/tts`)
    * for the library voices; an unknown id is refused when the session opens. (`tts: assemblyAITts({ voice })` is the same setting
    * without the preset.)
    */

@@ -1753,7 +1753,7 @@ this in two would carry the audio across the queue on every resume.
 import { stepSpeak, stepWriteUpload } from "@alexkroman1/aai/step";
 
 export async function narrate(summary: string): Promise<string> {
-  const spoken = await stepSpeak(summary, { voice: "aai-jane" });
+  const spoken = await stepSpeak(summary, { voice: "aai-kyla" });
   const stored = await stepWriteUpload(spoken.audio, {
     name: "summary.wav",
     type: "audio/wav",
@@ -4049,8 +4049,9 @@ than replacing it, so a caller passing one still cannot hang forever.
 voice?: string;
 ```
 
-Voice id, e.g. `"aai-jane"`, `"aai-michael"`, `"aai-vera"`. Defaults to
-`ASSEMBLYAI_TTS_DEFAULT_VOICE`; the library voices are
+Voice id, e.g. `"aai-kyla"`, `"aai-peter"`, `"aai-carrie"`. Defaults to
+the service's default voice for `language` (`ASSEMBLYAI_TTS_DEFAULT_VOICE`,
+Kyla, for English or none); the library voices are
 `ASSEMBLYAI_TTS_VOICES` on `@alexkroman1/aai/tts`, each speaking every
 supported language.
 

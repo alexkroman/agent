@@ -34,7 +34,7 @@ export interface AssemblyAITtsOptions extends ProviderCredentialOptions {
 }
 
 // @public
-export type AssemblyAITtsVoice = "aai-alba" | "aai-anna" | "aai-charles" | "aai-eve" | "aai-george" | "aai-jane" | "aai-jean" | "aai-mary" | "aai-michael" | "aai-paul" | "aai-vera" | (string & {});
+export type AssemblyAITtsVoice = "aai-aaliyah" | "aai-abdiel" | "aai-annabelle" | "aai-april" | "aai-audrey" | "aai-buford" | "aai-carrie" | "aai-cloyd" | "aai-dorsey" | "aai-ernest" | "aai-ewald" | "aai-gunnar" | "aai-hailey" | "aai-kyla" | "aai-lilla" | "aai-nancy" | "aai-percival" | "aai-peter" | "aai-sara" | "aai-steven" | "aai-titus" | "aai-troy" | "aai-yasmin" | "aai-antonioluis" | "aai-constanza" | "aai-malvina" | "aai-oriol" | "aai-gunther" | "aai-jorg" | "aai-magdalena" | "aai-giada" | "aai-donatien" | "aai-benicio" | "aai-nelson" | (string & {});
 
 // @public
 export const CARTESIA_DEFAULT_VOICE: string;

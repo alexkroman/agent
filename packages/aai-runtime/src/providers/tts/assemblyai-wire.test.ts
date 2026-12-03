@@ -7,11 +7,11 @@ const fail = (message: string) => new Error(message);
 
 describe("assemblyAITtsUrl", () => {
   test("dials the documented US host and path with voice_id and sample_rate", () => {
-    const url = new URL(assemblyAITtsUrl({ voice: "aai-jane", sampleRate: 24_000 }, fail));
+    const url = new URL(assemblyAITtsUrl({ voice: "aai-kyla", sampleRate: 24_000 }, fail));
     expect(url.protocol).toBe("wss:");
     expect(url.host).toBe("tts.us.assemblyai.com");
     expect(url.pathname).toBe("/v1/ws");
-    expect(url.searchParams.get("voice_id")).toBe("aai-jane");
+    expect(url.searchParams.get("voice_id")).toBe("aai-kyla");
     expect(url.searchParams.get("sample_rate")).toBe("24000");
     // Retired: the service closes a session that sends it with 3006.
     expect(url.searchParams.has("voice")).toBe(false);
@@ -26,21 +26,21 @@ describe("assemblyAITtsUrl", () => {
 
   test("maps the ISO code to the service's language name", () => {
     const url = new URL(
-      assemblyAITtsUrl({ voice: "aai-jane", language: "es", sampleRate: 24_000 }, fail),
+      assemblyAITtsUrl({ voice: "aai-kyla", language: "es", sampleRate: 24_000 }, fail),
     );
     expect(url.searchParams.get("language")).toBe("spanish");
   });
 
   test("throws through `fail` on an unsupported language", () => {
     expect(() =>
-      assemblyAITtsUrl({ voice: "aai-jane", language: "xx", sampleRate: 24_000 }, fail),
+      assemblyAITtsUrl({ voice: "aai-kyla", language: "xx", sampleRate: 24_000 }, fail),
     ).toThrow(/unsupported language "xx"/);
   });
 
   test("a host override replaces the default — the EU host for residency", () => {
     const url = new URL(
       assemblyAITtsUrl(
-        { voice: "aai-jane", sampleRate: 24_000, host: "tts.eu.assemblyai.com" },
+        { voice: "aai-kyla", sampleRate: 24_000, host: "tts.eu.assemblyai.com" },
         fail,
       ),
     );
@@ -50,7 +50,7 @@ describe("assemblyAITtsUrl", () => {
 
   test("an empty host counts as unset rather than building wss:///v1/ws", () => {
     const url = new URL(
-      assemblyAITtsUrl({ voice: "aai-jane", sampleRate: 24_000, host: "" }, fail),
+      assemblyAITtsUrl({ voice: "aai-kyla", sampleRate: 24_000, host: "" }, fail),
     );
     expect(url.host).toBe("tts.us.assemblyai.com");
   });

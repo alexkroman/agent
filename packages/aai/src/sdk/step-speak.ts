@@ -12,7 +12,7 @@
  * import { requireStepEnv, stepSpeak } from "@alexkroman1/aai/step";
  *
  * export async function narrate(summary: string) {
- *   const spoken = await stepSpeak(summary, { voice: "aai-jane" });
+ *   const spoken = await stepSpeak(summary, { voice: "aai-kyla" });
  *   return { wav: spoken.audio, seconds: spoken.durationMs / 1000 };
  * }
  * ```
@@ -59,10 +59,8 @@
  */
 
 import { globalSlot, readBrand, setBrand } from "./_boundary.ts";
-import {
-  ASSEMBLYAI_TTS_API_KEY_ENV,
-  ASSEMBLYAI_TTS_DEFAULT_VOICE,
-} from "./providers/tts/assemblyai.ts";
+import { ASSEMBLYAI_TTS_API_KEY_ENV } from "./providers/tts/assemblyai.ts";
+import { defaultAssemblyAIVoice } from "./providers/tts-voices.ts";
 import { requireStepEnv, stepEnv } from "./step-env.ts";
 import { encodeWav, pcmDurationMs } from "./wav.ts";
 
@@ -88,8 +86,9 @@ export const STEP_SPEAK_TIMEOUT_MS: number = 120_000;
  */
 export type SpeakOptions = {
   /**
-   * Voice id, e.g. `"aai-jane"`, `"aai-michael"`, `"aai-vera"`. Defaults to
-   * `ASSEMBLYAI_TTS_DEFAULT_VOICE`; the library voices are
+   * Voice id, e.g. `"aai-kyla"`, `"aai-peter"`, `"aai-carrie"`. Defaults to
+   * the service's default voice for `language` (`ASSEMBLYAI_TTS_DEFAULT_VOICE`,
+   * Kyla, for English or none); the library voices are
    * `ASSEMBLYAI_TTS_VOICES` on `@alexkroman1/aai/tts`, each speaking every
    * supported language.
    */
@@ -234,7 +233,7 @@ export const SPEECH_UNAVAILABLE_MESSAGE: string =
  * import { stepSpeak, stepWriteUpload } from "@alexkroman1/aai/step";
  *
  * export async function narrate(summary: string): Promise<string> {
- *   const spoken = await stepSpeak(summary, { voice: "aai-jane" });
+ *   const spoken = await stepSpeak(summary, { voice: "aai-kyla" });
  *   const stored = await stepWriteUpload(spoken.audio, {
  *     name: "summary.wav",
  *     type: "audio/wav",
@@ -254,7 +253,7 @@ export async function stepSpeak(text: string, options: SpeakOptions = {}): Promi
   if (!synthesizer) throw new Error(SPEECH_UNAVAILABLE_MESSAGE);
 
   const sampleRate = options.sampleRate ?? STEP_SPEAK_SAMPLE_RATE;
-  const voice = options.voice ?? ASSEMBLYAI_TTS_DEFAULT_VOICE;
+  const voice = options.voice ?? defaultAssemblyAIVoice(options.language);
   // Combined rather than either/or: a caller's signal cancels sooner, and the
   // deadline still bounds a caller that passed none — or one whose own signal
   // never fires. Sources are held weakly, so there is no unlink bookkeeping.

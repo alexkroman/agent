@@ -62,7 +62,7 @@ export default agent({
   name: "Quickstart Assistant",
   listing: "Looks up the current weather for any city",
   greeting: "Hi — I can look up the weather anywhere. Which city?",
-  tts: assemblyAITts({ voice: "aai-jane" }),
+  tts: assemblyAITts({ voice: "aai-kyla" }),
 });
 ```
 

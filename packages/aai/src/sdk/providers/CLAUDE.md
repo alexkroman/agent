@@ -146,13 +146,15 @@ curve; read it before touching either constant). Each `Flush` earns exactly one
 
 ## Voices
 
-**`ASSEMBLYAI_TTS_VOICES` (`tts-voices.ts`) is the list**: the docs' 11 library
-voices as `voice_id` slugs (`aai-jane`), a tuple a form passes straight to
-`z.enum`. Do not restate it; a bare name (`jane`) is a 3012 at connect. Every
-library voice speaks all six languages, so only the language CODE is checked
-(`assertAssemblyAITtsLanguage`). **`AssemblyAITtsVoice` is autocomplete, not a
-guard** — an open-dataset or cloned voice's slug or UUID is valid too. Both are
-on the root and `/tts`.
+**`ASSEMBLYAI_TTS_VOICES` (`tts-voices.ts`) is the list**: the docs' 34 "voices
+to start with" as `voice_id` slugs (`aai-kyla`), a tuple a form passes straight
+to `z.enum`. Do not restate it; a bare name (`kyla`) is a 3012 at connect. **The
+default voice is the docs' per-language default** (Kyla for English or no
+`language`; `defaultAssemblyAIVoice`, shared by `assemblyAITts` and
+`stepSpeak`). Every library voice speaks all six languages, so only the language
+CODE is checked (`assertAssemblyAITtsLanguage`). **`AssemblyAITtsVoice` is
+autocomplete, not a guard** — an open-dataset or cloned voice's slug or UUID is
+valid too. Both are on the root and `/tts`.
 
 A voice has ONE spelling, the descriptor's option (`assemblyAITts({ voice })`,
 `assemblyAIS2s({ voice })`); there is no agent-level `voice`, and the

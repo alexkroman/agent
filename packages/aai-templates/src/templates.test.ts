@@ -120,7 +120,7 @@ describe("scaffold guide voice catalog", () => {
     expect(missing).toEqual([]);
   });
 
-  test("names no voice by its bare name — the service refuses `jane` for `aai-jane`", () => {
+  test("names no voice by its bare name — the service refuses `jane` for `aai-kyla`", () => {
     const bare = ASSEMBLYAI_TTS_VOICES.map((v) => v.replace(/^aai-/, "")).filter(
       (name) => scaffoldGuide.includes(`\`${name}\``) || scaffoldGuide.includes(`"${name}"`),
     );

@@ -181,18 +181,18 @@ describe("agentConfigWarnings", () => {
     // stale, so refusing an unlisted voice would refuse one shipped last week.
     // Saying nothing leaves the common case — a typo — to surface as an agent
     // that connects, reports ready and never speaks.
-    expect(agentConfigWarnings({ tts: assemblyAITts({ voice: "aai-michal" }) })).toEqual([
-      expect.stringContaining('AssemblyAI voice "aai-michal" is not one of the library voices'),
+    expect(agentConfigWarnings({ tts: assemblyAITts({ voice: "aai-petr" }) })).toEqual([
+      expect.stringContaining('AssemblyAI voice "aai-petr" is not one of the library voices'),
     ]);
   });
 
   test("says nothing about a voice the catalog lists", () => {
-    expect(agentConfigWarnings({ tts: assemblyAITts({ voice: "aai-michael" }) })).toEqual([]);
+    expect(agentConfigWarnings({ tts: assemblyAITts({ voice: "aai-peter" }) })).toEqual([]);
   });
 
   test("points a bare library name at its slug — the form the service takes", () => {
-    expect(agentConfigWarnings({ tts: assemblyAITts({ voice: "jane" }) })).toEqual([
-      expect.stringContaining('Did you mean "aai-jane"?'),
+    expect(agentConfigWarnings({ tts: assemblyAITts({ voice: "kyla" }) })).toEqual([
+      expect.stringContaining('Did you mean "aai-kyla"?'),
     ]);
   });
 
@@ -421,7 +421,7 @@ describe("toAgentConfig — AssemblyAI TTS language validation", () => {
     const fields = {
       stt: { kind: "assemblyai", options: {} },
       llm: { kind: "anthropic", options: { model: "m" } },
-      tts: { kind: "assemblyai", options: { voice: "aai-jane", language: "spanish" } },
+      tts: { kind: "assemblyai", options: { voice: "aai-kyla", language: "spanish" } },
     };
     expect(() => config(fields)).toThrow(/unsupported language "spanish".*en, fr, de, it, pt, es/s);
   });
@@ -454,9 +454,9 @@ describe("toAgentConfig — AssemblyAI TTS language validation", () => {
     const parsed = config({
       stt: { kind: "assemblyai", options: {} },
       llm: { kind: "anthropic", options: { model: "m" } },
-      tts: assemblyAITts({ voice: "aai-jane", language: "es" }),
+      tts: assemblyAITts({ voice: "aai-kyla", language: "es" }),
     });
-    expect(parsed.tts?.options).toMatchObject({ voice: "aai-jane", language: "es" });
+    expect(parsed.tts?.options).toMatchObject({ voice: "aai-kyla", language: "es" });
   });
 });
 

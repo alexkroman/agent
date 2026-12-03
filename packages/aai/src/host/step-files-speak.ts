@@ -16,7 +16,7 @@
  * import { stepSpeakToUpload } from "@alexkroman1/aai/step-files";
  *
  * export async function narrate(script: string): Promise<{ audio: string; durationMs: number }> {
- *   const stored = await stepSpeakToUpload(script, { voice: "aai-jane", master: "mp3", name: "digest.mp3" });
+ *   const stored = await stepSpeakToUpload(script, { voice: "aai-kyla", master: "mp3", name: "digest.mp3" });
  *   return { audio: stored.id, durationMs: stored.durationMs };
  * }
  * ```

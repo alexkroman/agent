@@ -162,7 +162,7 @@ export function tool(
  *
  * export default agent({
  *   name: "My Agent",
- *   tts: assemblyAITts({ voice: "aai-michael" }),
+ *   tts: assemblyAITts({ voice: "aai-peter" }),
  *   llm: "claude-sonnet-4-6",
  * });
  * ```

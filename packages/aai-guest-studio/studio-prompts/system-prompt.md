@@ -262,12 +262,12 @@ placeholders or guess missing parameters.
     export default agent({ name: "…" });
   An agent() with no stt/llm/tts runs the default AssemblyAI pipeline with
   real defaults for all three stages (universal-3-5-pro,
-  gpt-6-luna, aai-jane), so
+  gpt-6-luna, aai-kyla), so
   there is no gateway model id to invent — an invented one is a 400 at the
   first session, with no compile-time or deploy-time check to catch it.
   To change a stage, declare just that field — every stage you leave unset
   stays on the AssemblyAI default. A voice is the TTS descriptor's option:
-    agent({ name: "…", tts: assemblyAITts({ voice: "aai-michael" }) });
+    agent({ name: "…", tts: assemblyAITts({ voice: "aai-peter" }) });
     agent({ name: "…", tts: cartesiaTts({ voice: "…" }) });
   The gateway LLM model works the same way — llm accepts the model id as a
   plain string:
@@ -708,7 +708,7 @@ import { assemblyAITts } from "@alexkroman1/aai/tts";
 
 export default agent({
   name: "My Agent",
-  tts: assemblyAITts({ voice: "aai-paul" }),
+  tts: assemblyAITts({ voice: "aai-titus" }),
   llm: "claude-sonnet-4-6",
   greeting: "Hi, how can I help?",
   builtinTools: ["think", "web_search"],
@@ -719,7 +719,7 @@ export default agent({
 
 The fields almost every agent sets: `name` (required), `listing` (one line for
 `aai list` and the studio picker — never sent to the model), `greeting`
-(default: "Hey there..."; `""` starts silent), `tts` (voice `aai-jane` unless
+(default: "Hey there..."; `""` starts silent), `tts` (voice `aai-kyla` unless
 set), `llm`, `builtinTools` (omitted = `["think"]` only; setting it REPLACES the
 default), `maxSteps` (default 10 tool-calling steps per reply) and `requiredEnv`
 (every env var a tool or step reads; **publishing checks it**, so a missing key
@@ -2776,7 +2776,7 @@ import { stepSpeakToUpload } from "@alexkroman1/aai/step-files";
 
 export async function narrate(script: string) {
   // Speak, master (wav, or mp3 through ffmpeg) and store, as ONE step result.
-  const spoken = await stepSpeakToUpload(script, { voice: "aai-jane", name: "summary.wav" });
+  const spoken = await stepSpeakToUpload(script, { voice: "aai-kyla", name: "summary.wav" });
   return { audio: spoken.id, durationMs: spoken.durationMs };
 }
 ```
@@ -2957,7 +2957,7 @@ export default agent({
   mode: "s2s",
   sttPrompt: "Callers spell order numbers one character at a time.",
   s2s: assemblyAIS2s({
-    voice: "aai-michael",
+    voice: "aai-peter",
     languages: ["en"],
     keyterms: ["Acme Rewards", "SKU"],
   }),
@@ -3267,7 +3267,7 @@ export default agent({
 
 | Factory         | Default voice                            | Env var              |
 | --------------- | ---------------------------------------- | -------------------- |
-| `assemblyAITts` | `"aai-jane"`                             | `ASSEMBLYAI_API_KEY` |
+| `assemblyAITts` | `"aai-kyla"`                             | `ASSEMBLYAI_API_KEY` |
 | `cartesiaTts`   | `"f786b574-daa5-4673-aa0c-cbe3e8534c02"` | `CARTESIA_API_KEY`   |
 | `rimeTts`       | `"cove"` (model `mistv2`)                | `RIME_API_KEY`       |
 
@@ -3276,28 +3276,34 @@ Override with `{ voice, model, language }`.
 
 **AssemblyAI TTS** shares `ASSEMBLYAI_API_KEY` with AssemblyAI STT and the LLM
 Gateway, so an all-AssemblyAI pipeline needs exactly one secret. On the default
-pipeline, `tts: assemblyAITts({ voice: "aai-michael" })` changes the voice and
+pipeline, `tts: assemblyAITts({ voice: "aai-peter" })` changes the voice and
 leaves the other two stages on the default. A voice is a `voice_id` SLUG — the
 `aai-` prefix is part of it, and the bare name is refused — and **an unknown one
 is refused when the session opens**, so pick from the library
 (`ASSEMBLYAI_TTS_VOICES`) rather than guessing a plausible name:
 
-`aai-alba`, `aai-anna`, `aai-charles`, `aai-eve`, `aai-george`, `aai-jane` (the
-default), `aai-jean`, `aai-mary`, `aai-michael`, `aai-paul`, `aai-vera`
+English: `aai-aaliyah`, `aai-abdiel`, `aai-annabelle`, `aai-april`,
+`aai-audrey`, `aai-buford`, `aai-carrie`, `aai-cloyd`, `aai-dorsey`,
+`aai-ernest`, `aai-ewald`, `aai-gunnar`, `aai-hailey`, `aai-kyla` (the default),
+`aai-lilla`, `aai-nancy`, `aai-percival`, `aai-peter`, `aai-sara`, `aai-steven`,
+`aai-titus`, `aai-troy`, `aai-yasmin`. Spanish: `aai-antonioluis`,
+`aai-constanza`, `aai-malvina`, `aai-oriol`. German: `aai-gunther`, `aai-jorg`,
+`aai-magdalena`. Italian: `aai-giada`. French: `aai-donatien`. Portuguese:
+`aai-benicio`, `aai-nelson`.
 
-Every library voice speaks all six languages; `language` (`"en"`, `"fr"`,
-`"de"`, `"it"`, `"pt"`, `"es"`) picks which. There is no separate
+Every library voice speaks all six languages, best the one it was recorded in;
+`language` (`"en"`, `"fr"`, `"de"`, `"it"`, `"pt"`, `"es"`) picks which. With no
+`voice`, `language` alone picks the service's default voice for it (`es` →
+`aai-antonioluis`, `de` → `aai-magdalena`, `it` → `aai-giada`, `fr` →
+`aai-donatien`, `pt` → `aai-nelson`, otherwise `aai-kyla`). There is no separate
 age/gender/style axis — match the persona by picking a voice, and put the
 delivery in the system prompt instead.
 
 Set `language` only alongside a voice that speaks it, as an ISO 639-1 code —
 `"en"`, `"fr"`, `"de"`, `"it"`, `"pt"`, `"es"` are the six the catalog covers,
 and the SDK translates each to the full name the service wants. An unsupported
-code, and a code the declared voice does not speak, are both build errors naming
-the voices that do speak it — including the one you get by setting `language`
-alone, since the descriptor then fills in the default English voice. (A voice
-this release's catalog does not list is passed through: the catalog is the
-service's, so a voice it ships later still works.)
+code is a build error. (A voice this release's catalog does not list is passed
+through: the catalog is the service's, so a voice it ships later still works.)
 
 **Rime quirk:** language uses ISO 639-3 three-letter codes (e.g. `"eng"` not
 `"en"`).
