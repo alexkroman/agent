@@ -28,6 +28,14 @@ export interface PipelineProviderOptions {
   tts: TtsOpener;
   /** Provider-specific API keys. */
   providerKeys: { stt: string; tts: string };
+  /**
+   * Why this session's LLM could not be opened (its key missing, say), or
+   * absent when it opened. The LLM is opened on the session's key when the
+   * transport is BUILT, before the session can report anything; this carries
+   * the refusal to `open()`, which reports it as STT and TTS report theirs —
+   * a fatal `llm` error naming the cause — and fails the start.
+   */
+  llmOpenError?: string | undefined;
   /** STT audio input sample rate (PCM16, Hz). */
   sttSampleRate: number;
   /** TTS audio output sample rate (PCM16, Hz). */
@@ -157,6 +165,13 @@ export function createPipelineProviderSessions(
   }
 
   async function open(): Promise<"ok" | "failed"> {
+    if (opts.llmOpenError !== undefined) {
+      // Nothing else is opened: a session with no model cannot answer, and
+      // dialling STT and TTS on its key would only spend a connect each.
+      log.error("LLM open failed", { error: opts.llmOpenError, sid: opts.sid });
+      opts.emitError("llm", opts.llmOpenError);
+      return "failed";
+    }
     const [sttOutcome, ttsOutcome] = await Promise.all([
       openSide(
         "stt",

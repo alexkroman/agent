@@ -24,6 +24,7 @@ export type CookieSignInOptions = {
     ttlDays?: number | undefined;
     cookieName?: string | undefined;
     onSignIn?: ((user: string, profile: Readonly<Record<string, unknown>> | undefined) => void | Promise<void>) | undefined;
+    onSignOut?: ((user: string) => void | Promise<void>) | undefined;
     devLogin?: {
         user: string;
     } | false | undefined;

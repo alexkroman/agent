@@ -56,6 +56,40 @@ import { stepInfo } from "./step-attempt.ts";
 const STEP_ENV_SLOT = globalSlot<Readonly<Record<string, string>>>("stepEnv");
 
 /**
+ * What the RUNNING step reads IN PLACE of the published env for the names it
+ * holds — the provider keys of the client its run works for
+ * (`StartOptions.client`), when the server holds per-client credentials. A
+ * name mapped to `undefined` is ABSENT, never the published value: a client
+ * with no key of its own must not read the operator's. Undefined outside such
+ * a run.
+ *
+ * @internal
+ */
+export type StepEnvOverlayReader = () => Readonly<Record<string, string | undefined>> | undefined;
+
+/**
+ * A READER, not a value, for the reason `stepInfoReader` is one: the answer
+ * changes per run while the slot is filled once, by the host's workflow
+ * support. Read per call, so a fan-out's steps each see their own run's.
+ */
+const STEP_ENV_OVERLAY_SLOT = globalSlot<StepEnvOverlayReader>("stepEnvOverlay");
+
+/**
+ * Publish the overlay reader — `aai-runtime`'s workflow support, once per
+ * server. `undefined` unpublishes.
+ *
+ * @internal — a host concern.
+ */
+export function publishStepEnvOverlay(reader: StepEnvOverlayReader | undefined): void {
+  STEP_ENV_OVERLAY_SLOT.set(reader);
+}
+
+/** The running step's overlay, or undefined. */
+function overlay(): Readonly<Record<string, string | undefined>> | undefined {
+  return STEP_ENV_OVERLAY_SLOT.get()?.();
+}
+
+/**
  * `process.env` where there is a process, an empty record otherwise.
  *
  * Reached off `globalThis` rather than named directly because this module is in
@@ -129,6 +163,10 @@ export function publishStepEnv(
  * @public
  */
 export function stepEnv(name: string): string | undefined {
+  // The run's own client's keys first, and authoritative for every name they
+  // hold — including one they hold as absent.
+  const own = overlay();
+  if (own !== undefined && Object.hasOwn(own, name)) return own[name];
   const published = STEP_ENV_SLOT.get();
   // See the module doc: no per-key fallback once an env is published, so a key
   // absent from the agent's env reads the same in dev as it does deployed.
@@ -230,7 +268,9 @@ export type EnvContext = {
  */
 export function stepEnvContext(): EnvContext {
   const published = STEP_ENV_SLOT.get();
-  const env: Readonly<Partial<Record<string, string>>> =
+  const base: Readonly<Partial<Record<string, string>>> =
     published ?? Object.freeze({ ...processEnv() });
+  const own = overlay();
+  const env = own === undefined ? base : Object.freeze(omitUndefined({ ...base, ...own }));
   return { env, ...omitUndefined({ signal: stepInfo()?.signal }) };
 }

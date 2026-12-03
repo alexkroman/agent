@@ -24,6 +24,7 @@ function wiring(): SessionWiring {
     meter: {} as SessionWiring["meter"],
     turns: createTurnCounter(),
     workflows: undefined,
+    providerEnv: {},
   };
 }
 

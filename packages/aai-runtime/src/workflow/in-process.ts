@@ -58,8 +58,9 @@
 
 import { randomUUID } from "node:crypto";
 import type { WorkflowDef } from "@alexkroman1/aai";
-import { errorMessage } from "@alexkroman1/aai/utils";
+import { errorMessage, omitUndefined } from "@alexkroman1/aai/utils";
 import type { Logger } from "../logger.ts";
+import type { ServerCredentials } from "../providers/client-credentials.ts";
 import { createWorkflowEngine, type WorkflowEngine } from "./engine.ts";
 import { createMemoryJournal } from "./journal/backends/memory.ts";
 import {
@@ -137,6 +138,8 @@ export type InProcessWorkflowEngineOptions = {
    * it at runtime.
    */
   dispatch?: ((runId: string, at?: number) => void | Promise<void>) | undefined;
+  /** Each run's client's own provider keys — `WorkflowEngineOptions.credentials`. */
+  credentials?: ServerCredentials | undefined;
 };
 
 /** The engine plus the one thing a host must do on the way down. */
@@ -409,6 +412,7 @@ export function createInProcessWorkflowEngine(
       // owes is uniqueness and the grammar `workflow/_run-id.ts` will accept.
       newRunId: () => `wrun_${randomUUID().replaceAll("-", "")}`,
       logger,
+      ...omitUndefined({ credentials: options.credentials }),
     }),
   );
 

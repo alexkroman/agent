@@ -21,8 +21,8 @@ of it — and want the import.
 - [Agent authoring](#agent-authoring) — 658 names
 - [Browser client](#browser-client) — 216 names
 - [Testing and evals](#testing-and-evals) — 285 names
-- [Hosting and tooling](#hosting-and-tooling) — 262 names
-- [Framework internals](#framework-internals) — 550 names
+- [Hosting and tooling](#hosting-and-tooling) — 264 names
+- [Framework internals](#framework-internals) — 552 names
 
 ## Agent authoring
 
@@ -1112,6 +1112,7 @@ What runs an agent rather than what one is written in: the host runtime, the CLI
 | `CarrierName` | type | `@alexkroman1/aai-runtime` | `aai-runtime:telephony` | A carrier's name — the `?carrier=` value, and what a `telephony` declaration lists. |
 | `CarrierOutbound` | type | `@alexkroman1/aai-runtime` | `aai-runtime:telephony` | One thing a session asks a carrier to do, for `CarrierCodec.encode`. |
 | `ClientConfigResponseSchema` | const | `@alexkroman1/aai/protocol` (also `@alexkroman1/aai/workflow-api`) |  | Body of `GET /client-config`. |
+| `ClientCredentials` | type | `@alexkroman1/aai-runtime` | `aai-runtime:server` | One client's provider keys, as a `credentials` lookup answers them — see the module doc for the three cases. |
 | `ClientSink` | interface | `@alexkroman1/aai/protocol` | `aai:protocol` | Typed interface for pushing session events to a connected client. |
 | `CloseableDb` | type | `@alexkroman1/aai-runtime` | `aai-runtime:db` | A `Db` whose underlying connection pool the caller owns and must close. |
 | `CookieSignIn`, `CookieSignInOptions` | type | `@alexkroman1/aai-runtime/auth` | `aai-runtime:auth` | The sign-in kit for one server. |
@@ -1190,6 +1191,7 @@ What runs an agent rather than what one is written in: the host runtime, the CLI
 | `SESSION_SECRET_ENV` | const | `@alexkroman1/aai-runtime/auth` | `aai-runtime:auth` | The env variable that turns the built-in ticket check on. |
 | `SESSION_TICKET_HEADER` | const | `@alexkroman1/aai/protocol` | `aai:protocol` | The request header a browser presents its LAST session ticket in, on `GET client-config`, to resume that ticket's session. |
 | `SESSION_UNAUTHORIZED_CLOSE_CODE` | const | `@alexkroman1/aai-runtime/auth` | `aai-runtime:auth` | The close code a refused session ends with — HTTP 401 in the 4000-4999 application range, so a client can tell "not allowed" from a dropped network. |
+| `ServerCredentials` | type | `@alexkroman1/aai-runtime` | `aai-runtime:server` | Where each signed-in client's provider keys come from: called with the client the server's `gate` identified (a session's, or a run's `StartOptions.client`). |
 | `ServerExposure` | type | `@alexkroman1/aai-runtime` | `aai-runtime:server` | Which route families a server answers: `"all"`, or a list. |
 | `ServerGate` | type | `@alexkroman1/aai-runtime` | `aai-runtime:server` | Per-user tenancy for a self-hosted server: who each request is, and what an anonymous one gets. |
 | `ServerGateIdentity` | type | `@alexkroman1/aai-runtime` | `aai-runtime:server` | Who a request belongs to, as `ServerGate.identify` reports it. |
@@ -1319,7 +1321,7 @@ What runs an agent rather than what one is written in: the host runtime, the CLI
 | `registerTtsKind` | function | `@alexkroman1/aai-runtime` | `aai-runtime:providers` | Register a TTS kind. |
 | `rejectingRuntime` | function | `@alexkroman1/aai-runtime` | `aai-runtime:runtime` | A `SessionRuntime` that turns every session away with a protocol error and closes, instead of accepting a socket it cannot answer. |
 | `resolveInside` | function | `@alexkroman1/aai/workspace-files` |  | Resolve a workspace-relative path, refusing one that escapes the root. |
-| `resolveLlm` | function | `@alexkroman1/aai-runtime` | `aai-runtime:providers` | Resolve an `LlmProvider` descriptor into a Vercel AI SDK `LanguageModel`. |
+| `resolveLlm` | function | `@alexkroman1/aai-runtime` | `aai-runtime:providers` | Resolve an `LlmProvider` descriptor into a Vercel AI SDK `LanguageModel`, keyed from the agent's env (e.g. `OPENAI_API_KEY`). |
 | `runtimeBrand` | const | `@alexkroman1/aai-runtime` | `aai-runtime:runtime` | The seal on a `Runtime`. |
 | `salvageJson` | function | `@alexkroman1/aai-runtime` | `aai-runtime:providers` | Best-effort repair of *nearly* valid JSON, without an LLM round trip. |
 | `sessionAuthBrand` | const | `@alexkroman1/aai-runtime/auth` | `aai-runtime:auth` | The seal on a `SessionAuth`. |
@@ -1644,6 +1646,7 @@ trace or a type error can be traced back to something.
 | `StateSyncSession` | type | `@alexkroman1/aai-runtime/internal` |  | The per-session state this decision reads and writes. |
 | `StepDelegateFn` | type · `@internal` | `@alexkroman1/aai/host-internal` |  |  |
 | `StepEntry` | type | `@alexkroman1/aai-runtime/internal` |  | One journal entry: a step that reached a verdict. |
+| `StepEnvOverlayReader` | type · `@internal` | `@alexkroman1/aai/host-internal` |  |  |
 | `StepFetch` | type · `@internal` | `@alexkroman1/aai/host-internal` |  |  |
 | `StepInfoReader` | type · `@internal` | `@alexkroman1/aai/host-internal` |  |  |
 | `StepMcpFn` | type · `@internal` | `@alexkroman1/aai/host-internal` |  |  |
@@ -1827,6 +1830,7 @@ trace or a type error can be traced back to something.
 | `publishSpeechSynthesizer` | function · `@internal` | `@alexkroman1/aai/host-internal` |  |  |
 | `publishStepDelegate` | function · `@internal` | `@alexkroman1/aai/host-internal` |  |  |
 | `publishStepEnv` | function · `@internal` | `@alexkroman1/aai-runtime/internal` (also `@alexkroman1/aai/host-internal`) |  |  |
+| `publishStepEnvOverlay` | function · `@internal` | `@alexkroman1/aai/host-internal` |  |  |
 | `publishStepFetch` | function · `@internal` | `@alexkroman1/aai/host-internal` |  |  |
 | `publishStepInfoReader` | function · `@internal` | `@alexkroman1/aai/host-internal` |  |  |
 | `publishStepMcp` | function · `@internal` | `@alexkroman1/aai/host-internal` |  |  |

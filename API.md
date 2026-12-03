@@ -571,6 +571,7 @@ type StartOptions = {
     dedupeKey?: string;
     label?: string;
     meta?: WorkflowRunMeta;
+    client?: string;
     notify?: boolean | string;
 };
 
@@ -1712,6 +1713,7 @@ type StartOptions = {
     dedupeKey?: string;
     label?: string;
     meta?: WorkflowRunMeta;
+    client?: string;
     notify?: boolean | string;
 };
 
@@ -3638,6 +3640,9 @@ export function publishStepDelegate(runner: StepDelegateFn | undefined): void;
 export function publishStepEnv(env: Readonly<Record<string, string | undefined>> | undefined): void;
 
 // @internal
+export function publishStepEnvOverlay(reader: StepEnvOverlayReader | undefined): void;
+
+// @internal
 export function publishStepFetch(fetchFn: StepFetch | undefined): void;
 
 // @internal
@@ -4149,6 +4154,7 @@ type StartOptions = {
     dedupeKey?: string;
     label?: string;
     meta?: WorkflowRunMeta;
+    client?: string;
     notify?: boolean | string;
 };
 
@@ -4184,6 +4190,9 @@ type StepClientTranscriptOptions = {
 
 // @internal
 export type StepDelegateFn = DelegateFn;
+
+// @internal
+export type StepEnvOverlayReader = () => Readonly<Record<string, string | undefined>> | undefined;
 
 // @internal
 export type StepFetch = (url: string, init?: StepFetchInit) => Promise<Response>;
@@ -6388,6 +6397,7 @@ type StartOptions = {
     dedupeKey?: string;
     label?: string;
     meta?: WorkflowRunMeta;
+    client?: string;
     notify?: boolean | string;
 };
 
@@ -6949,6 +6959,7 @@ export const BOUNDARY_KEYS: {
         readonly speechSynthesizer: "@alexkroman1/aai.speechSynthesizer";
         readonly stepDelegate: "@alexkroman1/aai.stepDelegate";
         readonly stepEnv: "@alexkroman1/aai.stepEnv";
+        readonly stepEnvOverlay: "@alexkroman1/aai.stepEnvOverlay";
         readonly stepFetch: "@alexkroman1/aai.stepFetch";
         readonly stepInfoReader: "@alexkroman1/aai.stepInfoReader";
         readonly stepMcp: "@alexkroman1/aai.stepMcp";
@@ -7661,6 +7672,7 @@ type StartOptions = {
     dedupeKey?: string;
     label?: string;
     meta?: WorkflowRunMeta;
+    client?: string;
     notify?: boolean | string;
 };
 
@@ -9189,6 +9201,7 @@ type StartOptions = {
     dedupeKey?: string;
     label?: string;
     meta?: WorkflowRunMeta;
+    client?: string;
     notify?: boolean | string;
 };
 
@@ -10965,6 +10978,7 @@ type StartOptions = {
     dedupeKey?: string;
     label?: string;
     meta?: WorkflowRunMeta;
+    client?: string;
     notify?: boolean | string;
 };
 
@@ -13122,6 +13136,7 @@ type StartOptions = {
     dedupeKey?: string;
     label?: string;
     meta?: WorkflowRunMeta;
+    client?: string;
     notify?: boolean | string;
 };
 
@@ -14634,6 +14649,7 @@ type StartOptions = {
     dedupeKey?: string;
     label?: string;
     meta?: WorkflowRunMeta;
+    client?: string;
     notify?: boolean | string;
 };
 
@@ -15541,6 +15557,7 @@ type StartOptions = {
     dedupeKey?: string;
     label?: string;
     meta?: WorkflowRunMeta;
+    client?: string;
     notify?: boolean | string;
 };
 
@@ -16325,6 +16342,7 @@ export type StartOptions = {
     dedupeKey?: string;
     label?: string;
     meta?: WorkflowRunMeta;
+    client?: string;
     notify?: boolean | string;
 };
 
@@ -16810,6 +16828,7 @@ export function writeConfigHome(configDir: string, data: GlobalConfig): Promise<
 ```ts
 import type { AgentDef } from '@alexkroman1/aai';
 import { AgentServer } from '@alexkroman1/aai-runtime';
+import { ServerCredentials } from '@alexkroman1/aai-runtime';
 import { ServerExposure } from '@alexkroman1/aai-runtime';
 import { ServerGate } from '@alexkroman1/aai-runtime';
 
@@ -16830,6 +16849,7 @@ export function loadBuiltAgent(cwd: string): Promise<AgentDef>;
 
 // @public
 export interface ProjectServerOptions {
+    credentials?: ServerCredentials | undefined;
     cwd: string;
     drainTimeoutMs?: number | undefined;
     expose?: ServerExposure | undefined;
@@ -16913,6 +16933,7 @@ export type CookieSignInOptions = {
     ttlDays?: number | undefined;
     cookieName?: string | undefined;
     onSignIn?: ((user: string, profile: Readonly<Record<string, unknown>> | undefined) => void | Promise<void>) | undefined;
+    onSignOut?: ((user: string) => void | Promise<void>) | undefined;
     devLogin?: {
         user: string;
     } | false | undefined;
@@ -18690,6 +18711,7 @@ export type AgentServer = {
 export interface AgentServerOptions extends SharedServerOptions {
     agent: AgentDef;
     clientDir?: string;
+    credentials?: ServerCredentials | undefined;
     db?: Db | undefined;
     env: AgentEnv;
     journal?: WorkflowJournal | undefined;
@@ -18782,6 +18804,13 @@ export type CarrierOutbound =
     kind: "clear";
     streamId: string | null;
 };
+
+// @public
+export type ClientCredentials = {
+    readonly keys: Readonly<Record<string, string>>;
+} | {
+    readonly refuse: string;
+} | undefined;
 
 // @public @sealed
 export type CloseableDb = {
@@ -19014,6 +19043,7 @@ export const runtimeBrand: unique symbol;
 
 // @public @input
 export interface RuntimeOptions extends HostAgentOptions {
+    credentials?: ServerCredentials | undefined;
     db?: Db | undefined;
     env: AgentEnv;
     journal?: WorkflowJournal | undefined;
@@ -19049,6 +19079,9 @@ export type RuntimeServerOptions = {
 
 // @public
 export function salvageJson(input: string): Promise<string | null>;
+
+// @public
+export type ServerCredentials = (client: string) => ClientCredentials | Promise<ClientCredentials>;
 
 // @public @input
 export type ServerExposure = "all" | readonly ServerRouteFamily[];
@@ -19127,6 +19160,7 @@ export type SessionStartOptions = {
     resumeFrom?: string;
     clientLocation?: string;
     clientId?: string;
+    credentials?: ClientCredentials;
     clientPhone?: string;
     clientTimeZone?: string;
     call?: SessionCall;
@@ -19519,6 +19553,13 @@ export const CARRIER_PARAM = "carrier";
 
 // @public
 type CarrierName = string;
+
+// @public
+type ClientCredentials = {
+    readonly keys: Readonly<Record<string, string>>;
+} | {
+    readonly refuse: string;
+} | undefined;
 
 // @internal
 export interface ClientNotifyRelay {
@@ -20191,6 +20232,7 @@ export type SessionDirectory = {
     meter(sessionId: string): UsageMeter | undefined;
     turn(sessionId: string): number;
     workflows(sessionId: string): WorkflowClient | undefined;
+    providerEnv(sessionId: string): Record<string, string> | undefined;
     readonly speech: SpeechDirectory;
     live(): IterableIterator<ServerSession>;
     ids(): IterableIterator<string>;
@@ -20248,6 +20290,7 @@ type SessionStartOptions = {
     resumeFrom?: string;
     clientLocation?: string;
     clientId?: string;
+    credentials?: ClientCredentials;
     clientPhone?: string;
     clientTimeZone?: string;
     call?: SessionCall;
@@ -20335,6 +20378,7 @@ export type SessionWiring = {
     meter: UsageMeter;
     turns: TurnCounter;
     workflows: WorkflowClient | undefined;
+    providerEnv: Record<string, string>;
 };
 
 // @internal

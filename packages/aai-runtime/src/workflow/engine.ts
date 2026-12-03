@@ -40,13 +40,21 @@ import { resolveFailureHandler } from "@alexkroman1/aai/host-internal";
 import { isRecord, omitUndefined } from "@alexkroman1/aai/utils";
 import { DEFAULT_SIGNAL_HOLD_MS } from "@alexkroman1/aai/workflow-api";
 import type { Logger } from "../logger.ts";
+import type { ServerCredentials } from "../providers/client-credentials.ts";
 import { guestCodeVersion } from "./code-version.ts";
 import { dedupedRunId } from "./dedupe-run-id.ts";
 import { holdSignal, takeHeldSignal } from "./held-signals.ts";
-import { isTerminalStatus, type JournalStore, type RunRecord } from "./journal/types.ts";
+import {
+  isTerminalStatus,
+  type JournalStore,
+  type RunRecord,
+  type StepEntry,
+} from "./journal/types.ts";
 import { settleRunOutcome } from "./output.ts";
+import { runClientEntry } from "./replay/run-client.ts";
 import { runKeyEntry } from "./replay/run-key.ts";
 import { type ReplayOptions, type ReplayOutcome, replayRun } from "./replay.ts";
+import { currentRun } from "./run-context.ts";
 import { createStepGate, resolveStepConcurrency, type StepGate } from "./step-gate.ts";
 import { type StreamStore, streamNamespace } from "./streams.ts";
 import { toWdkRunRecord } from "./wdk-record.ts";
@@ -100,6 +108,12 @@ export type WorkflowEngineOptions = {
    * `workflow/step-gate.ts`.
    */
   stepConcurrency?: number | undefined;
+  /**
+   * Each run's client's own provider keys — `RuntimeOptions.credentials`,
+   * asked once per walk (`ReplayOptions.credentials`). Absent, every step reads
+   * the published env alone.
+   */
+  credentials?: ServerCredentials | undefined;
   logger: Logger;
 };
 
@@ -120,6 +134,21 @@ export type WorkflowEngine = WdkAdapter & {
 function toWdkRecord(record: RunRecord): WdkRunRecord {
   // The DECLARED key; the field keeps the DevKit's name because `WdkRunRecord` is the run API's shape.
   return toWdkRunRecord({ ...record, workflowName: record.workflow });
+}
+
+/**
+ * The entries a WINNING start journals before the first dispatch: the run's
+ * correlation key (`key!`, `replay/run-key.ts`) and its client (`client!`,
+ * `replay/run-client.ts`). The client defaults to the run this start is made
+ * FROM — a body's own `ctx.workflows`, or a step's — so a child works for
+ * whoever its parent does.
+ */
+function startEntries(options: WdkStartOptions | undefined): StepEntry[] {
+  const client = options?.client ?? currentRun()?.client;
+  return [
+    ...(options?.key === undefined ? [] : [runKeyEntry(options.key)]),
+    ...(client === undefined || client === "" ? [] : [runClientEntry(client)]),
+  ];
 }
 
 /**
@@ -271,6 +300,7 @@ export function createWorkflowEngine(options: WorkflowEngineOptions): WorkflowEn
             : controller.signal,
           gate,
           logger,
+          ...omitUndefined({ credentials: options.credentials }),
         }),
       );
     } catch (err: unknown) {
@@ -339,9 +369,7 @@ export function createWorkflowEngine(options: WorkflowEngineOptions): WorkflowEn
       // caller's key-INDEX write (`WdkStartOptions.index`) rides the same
       // wait, so the two round trips overlap rather than queue.
       await Promise.all([
-        created && options?.key !== undefined
-          ? journal.appendStep(runId, runKeyEntry(options.key))
-          : undefined,
+        ...(created ? startEntries(options).map((entry) => journal.appendStep(runId, entry)) : []),
         options?.index?.(runId),
       ]);
       // After the record exists, never before: a dispatcher that delivered first

@@ -107,6 +107,11 @@ export function attachSessionStream(
     findings?: ResumeFindings | undefined;
     /** Client binding, `sessionContext`, prior sessions and `onSessionEnd`. */
     memory?: SessionMemory | undefined;
+    /**
+     * Why the client's provider keys refuse this session (`{ refuse }` from
+     * `RuntimeOptions.credentials`), refused exactly as `sessionContext`'s own.
+     */
+    refused?: string | undefined;
   },
 ): void {
   const { stream, sessionId, resumed, findings, memory } = opts;
@@ -138,7 +143,7 @@ export function attachSessionStream(
     if (memory?.unbound === true) {
       throw new Error("the session could not be bound to its client");
     }
-    const refused = memory?.refused;
+    const refused = opts.refused ?? memory?.refused;
     if (refused !== undefined) throw new SessionRefusedError(refused);
     // Recorded only when the session's OWN log had something to restore: an
     // EMPTY log is exactly the case that must fall through to a greeting.

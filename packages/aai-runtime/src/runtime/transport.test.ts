@@ -29,6 +29,24 @@ import type { Transport, TransportCallbacks } from "../transports/types.ts";
 import { createTransportFactory, type TransportFactoryDeps } from "./transport.ts";
 
 /**
+ * A resolved LLM opener over a scripted model, recording each key it is opened
+ * with — the LLM's `ResolvedOpener`, as the STT and TTS fixtures are.
+ */
+function fakeLlm(keys: string[] = []) {
+  const model = createFakeLanguageModel({ script: [] });
+  return {
+    envVar: "FAKE_LLM_API_KEY",
+    opener: {
+      name: "fake",
+      open: ({ apiKey }: { apiKey: string }) => {
+        keys.push(apiKey);
+        return model;
+      },
+    },
+  };
+}
+
+/**
  * The factory's dependencies, TYPED.
  *
  * Every call site used to hand `createTransportFactory` an object literal
@@ -274,12 +292,75 @@ describe("createTransportFactory (pipeline)", () => {
         pipelineProviders: () => ({
           stt: { opener: createFakeSttProvider(), envVar: FAKE_STT_API_KEY_ENV },
           tts: { opener: createFakeTtsProvider(), envVar: FAKE_TTS_API_KEY_ENV },
-          llm: createFakeLanguageModel({ script: [] }),
+          llm: fakeLlm(),
         }),
       }),
     );
     factory(buildArgs());
     expect(build).toHaveBeenCalledWith(expect.objectContaining({ [field]: value }));
+  });
+
+  test("opens the LLM per session, on the key its env names — as STT and TTS take theirs", () => {
+    vi.spyOn(pipelineTransport, "createPipelineTransport").mockReturnValue(fakeTransport());
+    const keys: string[] = [];
+    const factory = createTransportFactory(
+      transportDeps({
+        agent: makeAgent({
+          stt: assemblyAIStt(),
+          llm: llm({ provider: "assemblyai", model: ASSEMBLYAI_LLM_DEFAULT_MODEL }),
+          tts: assemblyAITts(),
+        }),
+        env: { FAKE_LLM_API_KEY: "llm-key" },
+        pipelineProviders: () => ({
+          stt: { opener: createFakeSttProvider(), envVar: FAKE_STT_API_KEY_ENV },
+          tts: { opener: createFakeTtsProvider(), envVar: FAKE_TTS_API_KEY_ENV },
+          llm: fakeLlm(keys),
+        }),
+      }),
+    );
+    factory(buildArgs());
+    factory(buildArgs());
+    expect(keys).toEqual(["llm-key", "llm-key"]);
+  });
+
+  test("a session's own provider env is what THAT session opens with", () => {
+    const build = vi
+      .spyOn(pipelineTransport, "createPipelineTransport")
+      .mockReturnValue(fakeTransport());
+    const keys: string[] = [];
+    const factory = createTransportFactory(
+      transportDeps({
+        agent: makeAgent({
+          stt: assemblyAIStt(),
+          llm: llm({ provider: "assemblyai", model: ASSEMBLYAI_LLM_DEFAULT_MODEL }),
+          tts: assemblyAITts(),
+        }),
+        env: { FAKE_LLM_API_KEY: "house", FAKE_STT_API_KEY: "house", FAKE_TTS_API_KEY: "house" },
+        pipelineProviders: () => ({
+          stt: { opener: createFakeSttProvider(), envVar: FAKE_STT_API_KEY_ENV },
+          tts: { opener: createFakeTtsProvider(), envVar: FAKE_TTS_API_KEY_ENV },
+          llm: fakeLlm(keys),
+        }),
+      }),
+    );
+    const mine = buildArgs();
+    factory({
+      ...mine,
+      sessionOpts: {
+        ...mine.sessionOpts,
+        providerEnv: {
+          FAKE_LLM_API_KEY: "alice",
+          FAKE_STT_API_KEY: "alice-stt",
+          FAKE_TTS_API_KEY: "house",
+        },
+      },
+    });
+    factory(buildArgs());
+    expect(keys).toEqual(["alice", "house"]);
+    expect(build.mock.calls.map(([o]) => o.providerKeys)).toEqual([
+      { stt: "alice-stt", tts: "house" },
+      { stt: "house", tts: "house" },
+    ]);
   });
 
   test("a pipelineProviders thunk that throws reports ITS error, not 'no transport'", () => {
@@ -322,7 +403,7 @@ describe("createTransportFactory (pipeline)", () => {
         pipelineProviders: () => ({
           stt: { opener: createFakeSttProvider(), envVar: FAKE_STT_API_KEY_ENV },
           tts: { opener: createFakeTtsProvider(), envVar: FAKE_TTS_API_KEY_ENV },
-          llm: createFakeLanguageModel({ script: [] }),
+          llm: fakeLlm(),
         }),
       }),
     );
@@ -374,7 +455,7 @@ describe("createTransportFactory (pipeline)", () => {
         pipelineProviders: () => ({
           stt: { opener: stt, envVar: "A" },
           tts: { opener: createFakeTtsProvider(), envVar: FAKE_TTS_API_KEY_ENV },
-          llm: createFakeLanguageModel({ script: [] }),
+          llm: fakeLlm(),
         }),
       }),
     );

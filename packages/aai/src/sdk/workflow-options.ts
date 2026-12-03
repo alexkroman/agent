@@ -108,6 +108,18 @@ export type StartOptions = {
    */
   meta?: WorkflowRunMeta;
   /**
+   * Which signed-in CLIENT this run works for — whose provider keys its steps
+   * spend when the server was given per-client `credentials`.
+   *
+   * Defaults to the client of whatever started it: a session's tool or hook
+   * (the session's `clientId`), a gated route (`req.clientId`), or a workflow
+   * body (its own run's client, so a child inherits it). Name it only where
+   * nothing knows it — a public webhook route that looked the user up itself.
+   * The workflow HTTP API cannot set it. Journaled with the run; never on a
+   * snapshot.
+   */
+  client?: string;
+  /**
    * Have the agent SAY SOMETHING when this run finishes, without being asked.
    *
    * `true` takes the default instruction ("tell the caller the result, briefly,

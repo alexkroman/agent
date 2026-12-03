@@ -392,7 +392,11 @@ export {
   publishedClientTranscriptReader,
 } from "./sdk/step-client-transcript.ts";
 export { publishStepDelegate, type StepDelegateFn } from "./sdk/step-delegate.ts";
-export { publishStepEnv } from "./sdk/step-env.ts";
+export {
+  publishStepEnv,
+  publishStepEnvOverlay,
+  type StepEnvOverlayReader,
+} from "./sdk/step-env.ts";
 export { publishStepFetch, type StepFetch } from "./sdk/step-fetch.ts";
 export {
   STEP_FETCH_CONNECTIONS,

@@ -1642,6 +1642,7 @@ type StartOptions = {
     dedupeKey?: string;
     label?: string;
     meta?: WorkflowRunMeta;
+    client?: string;
     notify?: boolean | string;
 };
 

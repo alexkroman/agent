@@ -13,7 +13,13 @@
 
 import { afterEach, describe, expect, test, vi } from "vitest";
 import { publishStepInfoReader } from "./step-attempt.ts";
-import { publishStepEnv, requireStepEnv, stepEnv, stepEnvContext } from "./step-env.ts";
+import {
+  publishStepEnv,
+  publishStepEnvOverlay,
+  requireStepEnv,
+  stepEnv,
+  stepEnvContext,
+} from "./step-env.ts";
 
 // Return the process to "nothing has published", which is how it starts.
 // Through the module's own unpublish rather than by hand-copying its private
@@ -23,7 +29,28 @@ import { publishStepEnv, requireStepEnv, stepEnv, stepEnvContext } from "./step-
 // fallback test into one that passes on the previous test's leftovers.
 afterEach(() => {
   publishStepEnv(undefined);
+  publishStepEnvOverlay(undefined);
   publishStepInfoReader(undefined);
+});
+
+describe("the per-client overlay", () => {
+  test("is authoritative for every name it holds — one held as absent reads absent", () => {
+    // A client with no key of its own must not read the operator's: the
+    // overlay names every provider key, the missing ones as `undefined`.
+    publishStepEnv({ ASSEMBLYAI_API_KEY: "house", ANTHROPIC_API_KEY: "house", DB: "db" });
+    publishStepEnvOverlay(() => ({ ASSEMBLYAI_API_KEY: "alice", ANTHROPIC_API_KEY: undefined }));
+    expect(stepEnv("ASSEMBLYAI_API_KEY")).toBe("alice");
+    expect(stepEnv("ANTHROPIC_API_KEY")).toBeUndefined();
+    expect(stepEnv("DB")).toBe("db");
+    expect(stepEnvContext().env).toEqual({ ASSEMBLYAI_API_KEY: "alice", DB: "db" });
+  });
+
+  test("outside a keyed run, the published env alone", () => {
+    publishStepEnv({ ASSEMBLYAI_API_KEY: "house" });
+    publishStepEnvOverlay(() => undefined);
+    expect(stepEnv("ASSEMBLYAI_API_KEY")).toBe("house");
+    expect(stepEnvContext().env).toEqual({ ASSEMBLYAI_API_KEY: "house" });
+  });
 });
 
 describe("stepEnv", () => {

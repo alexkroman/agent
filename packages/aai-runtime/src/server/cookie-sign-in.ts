@@ -182,6 +182,14 @@ export type CookieSignInOptions = {
       ) => void | Promise<void>)
     | undefined;
   /**
+   * Runs when `/logout` signs a user out — only a sign-out this server honours
+   * (same-origin), never the confirm page a cross-site request gets. Not
+   * awaited: the cookie is cleared regardless, and a throw or rejection goes
+   * to `onError`. Where an app ends what the sign-in started (revoking a
+   * grant its `onSignIn` minted).
+   */
+  onSignOut?: ((user: string) => void | Promise<void>) | undefined;
+  /**
    * A fixed local user signed in without the provider, by a POST to
    * `/auth/dev` from a loopback peer. Off unless set.
    */
@@ -690,6 +698,16 @@ export function cookieSignIn(options: CookieSignInOptions): CookieSignIn {
       );
     }
     const secure = isSecure(req);
+    // Only a sign-out this server honours reaches the hook — never the confirm
+    // page above, so another site cannot end a user's connections by linking
+    // here. Not awaited: leaving must not wait on the app's network calls.
+    const leaving = kit.user(req);
+    if (leaving !== undefined && options.onSignOut) {
+      const onSignOut = options.onSignOut;
+      void Promise.resolve()
+        .then(() => onSignOut(leaving))
+        .catch((err: unknown) => options.onError?.(err));
+    }
     return send(
       res,
       200,

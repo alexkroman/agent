@@ -14,12 +14,19 @@ import { createStubWorkflows } from "@alexkroman1/aai/testing";
 import { omitUndefined } from "@alexkroman1/aai/utils";
 import { afterEach, describe, expect, test, vi } from "vitest";
 import WebSocket from "ws";
+import { makeAgent } from "../_agent-test-utils.ts";
 import { silentLogger } from "../_logger-test-utils.ts";
-import { compileAgentRoutes } from "../runtime/index.ts";
+import { compileAgentRoutes, createRuntime, registerClientCredentials } from "../runtime/index.ts";
 import { createSessionEventStream } from "../session/index.ts";
 import { createMemoryStateBackend } from "../session-state/store.ts";
 import type { ServerGate } from "./access-gate.ts";
-import { type AgentServer, createServerForRuntime, type SessionRuntime } from "./server.ts";
+import {
+  type AgentServer,
+  type ClientCredentials,
+  createServerForRuntime,
+  type ServerCredentials,
+  type SessionRuntime,
+} from "./server.ts";
 
 let server: AgentServer | undefined;
 afterEach(async () => {
@@ -34,13 +41,15 @@ const cookieGate: ServerGate = {
   anonymous: { redirect: "/login" },
 };
 
-async function start(gate: ServerGate = cookieGate) {
+async function start(gate: ServerGate = cookieGate, credentials?: ServerCredentials) {
   const starts: (string | undefined)[] = [];
+  const keys: ClientCredentials[] = [];
   const echo: RouteHandler = (req) => ({ client: req.clientId ?? null });
   const backend = createMemoryStateBackend();
   const runtime: SessionRuntime = {
     startSession: (ws, opts) => {
       starts.push(opts?.clientId);
+      keys.push(opts?.credentials);
       ws.close?.();
     },
     shutdown: async () => undefined,
@@ -53,9 +62,11 @@ async function start(gate: ServerGate = cookieGate) {
       logger: silentLogger,
     }),
   };
+  // As `createRuntime({ credentials })` registers its own.
+  if (credentials) registerClientCredentials(runtime, credentials);
   server = createServerForRuntime({ runtime, logger: silentLogger, gate });
   await server.listen(0);
-  return { port: server.port as number, starts };
+  return { port: server.port as number, starts, keys };
 }
 
 /** A request with the path sent BYTE FOR BYTE — `fetch` would normalize it. */
@@ -97,7 +108,8 @@ function dial(url: string, headers: Record<string, string> = {}): Promise<number
       resolve(res.statusCode ?? 0);
       ws.terminate();
     });
-    ws.once("error", () => undefined);
+    // A socket destroyed before the handshake answers no status at all.
+    ws.once("error", () => resolve(0));
   });
 }
 
@@ -167,6 +179,64 @@ describe("a gated server on a real port", () => {
       "open",
     );
     expect(starts).toEqual(["alice"]);
+  });
+
+  test("credentials: the session runs on the IDENTITY's keys, looked up by the gate's client", async () => {
+    const asked: string[] = [];
+    const { port, starts, keys } = await start(cookieGate, async (client) => {
+      asked.push(client);
+      return { keys: { ASSEMBLYAI_API_KEY: `key-of-${client}` } };
+    });
+    expect(await dial(`ws://127.0.0.1:${port}/websocket?client=bob`, { cookie: "sid=alice" })).toBe(
+      "open",
+    );
+    expect(asked).toEqual(["alice"]);
+    expect(starts).toEqual(["alice"]);
+    expect(keys).toEqual([{ keys: { ASSEMBLYAI_API_KEY: "key-of-alice" } }]);
+  });
+
+  test("credentials: none answered runs the session on the server's own keys", async () => {
+    const { port, keys } = await start(cookieGate, () => undefined);
+    expect(await dial(`ws://127.0.0.1:${port}/websocket`, { cookie: "sid=alice" })).toBe("open");
+    expect(keys).toEqual([undefined]);
+  });
+
+  test("credentials: a refusal reaches the session start, which refuses it with the reason", async () => {
+    const { port, keys } = await start(cookieGate, () => ({ refuse: "sign in again" }));
+    expect(await dial(`ws://127.0.0.1:${port}/websocket`, { cookie: "sid=alice" })).toBe("open");
+    expect(keys).toEqual([{ refuse: "sign in again" }]);
+  });
+
+  test("credentials: a non-provider name, a bad shape or a throw refuses before the handshake", async () => {
+    for (const lookup of [
+      () => ({ keys: { DATABASE_URL: "postgres://elsewhere" } }),
+      // A bare record — the shape before `{ keys }` — is not an answer.
+      () => JSON.parse(`{"ASSEMBLYAI_API_KEY":"k"}`),
+      () => Promise.reject(new Error("store down")),
+    ] satisfies ServerCredentials[]) {
+      const { port, starts } = await start(cookieGate, lookup);
+      // Destroyed, never answered: no handshake, and no status to read.
+      expect(await dial(`ws://127.0.0.1:${port}/websocket`, { cookie: "sid=alice" })).toBe(0);
+      expect(starts).toEqual([]);
+      await server?.close();
+      server = undefined;
+    }
+  });
+
+  test("a runtime with per-client credentials is refused without a gate", () => {
+    // `?client=` is caller-chosen without a gate, and both a session's keys and
+    // its runs' client come from it.
+    const runtime = createRuntime({
+      agent: makeAgent(),
+      env: {},
+      credentials: () => undefined,
+    });
+    expect(() => createServerForRuntime({ runtime, logger: silentLogger })).toThrow(
+      /requires a `gate`/,
+    );
+    expect(() =>
+      createServerForRuntime({ runtime, logger: silentLogger, gate: cookieGate }),
+    ).not.toThrow();
   });
 
   test("a non-canonical upgrade is refused 400 on the wire", async () => {

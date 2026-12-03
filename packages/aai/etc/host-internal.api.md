@@ -1401,6 +1401,9 @@ export function publishStepDelegate(runner: StepDelegateFn | undefined): void;
 export function publishStepEnv(env: Readonly<Record<string, string | undefined>> | undefined): void;
 
 // @internal
+export function publishStepEnvOverlay(reader: StepEnvOverlayReader | undefined): void;
+
+// @internal
 export function publishStepFetch(fetchFn: StepFetch | undefined): void;
 
 // @internal
@@ -1912,6 +1915,7 @@ type StartOptions = {
     dedupeKey?: string;
     label?: string;
     meta?: WorkflowRunMeta;
+    client?: string;
     notify?: boolean | string;
 };
 
@@ -1947,6 +1951,9 @@ type StepClientTranscriptOptions = {
 
 // @internal
 export type StepDelegateFn = DelegateFn;
+
+// @internal
+export type StepEnvOverlayReader = () => Readonly<Record<string, string | undefined>> | undefined;
 
 // @internal
 export type StepFetch = (url: string, init?: StepFetchInit) => Promise<Response>;

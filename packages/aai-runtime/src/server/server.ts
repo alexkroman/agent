@@ -17,7 +17,8 @@ import escapeHtml from "escape-html";
 import { WebSocketServer } from "ws";
 import { adoptRequestTrace } from "../_request-trace.ts";
 import { consoleLogger } from "../logger.ts";
-import { resolveResume } from "../runtime/index.ts";
+import type { ClientCredentials } from "../providers/client-credentials.ts";
+import { clientCredentialsOf, resolveResume } from "../runtime/index.ts";
 import { asSessionWebSocket } from "../session/index.ts";
 import { createPhoneSignatureGate } from "../telephony/phone-signature-gate.ts";
 import {
@@ -48,12 +49,19 @@ export type {
 } from "./access-gate.ts";
 export type {
   AgentServer,
+  ClientCredentials,
   RuntimeServerOptions,
+  ServerCredentials,
   ServerRequestHook,
   ServerUpgradeHook,
   SessionRuntime,
   SharedServerOptions,
 } from "./types.ts";
+
+/** A session upgrade's parsed options, and the client's own keys once looked up. */
+type AdmittedStart = ReturnType<typeof parseWsUpgradeParams> & {
+  credentials?: ClientCredentials;
+};
 
 /**
  * Default bind address. Loopback, not every interface: this server
@@ -158,6 +166,51 @@ export function createServerForRuntimeWithSeams(
   const { runtime, clientDir, logger = consoleLogger, env, hostBaseAgent } = options;
   const name = options.name ?? "agent";
   const isStatic = options.page === "static";
+  // The runtime's per-client lookup (`RuntimeOptions.credentials`), screened
+  // there. Without a gate `?client=` is the caller's own word, and a run's
+  // client defaults from it, so a lookup would hand any caller any user's key.
+  const sessionCredentials = clientCredentialsOf(runtime);
+  if (sessionCredentials !== undefined && options.gate === undefined) {
+    throw new Error("`credentials` requires a `gate`: without one, `?client=` is caller-chosen");
+  }
+
+  /**
+   * What must be READ before a session upgrade is admitted, or `undefined`
+   * when nothing must — both before the handshake, so a session that cannot
+   * run never opens and no frame is lost while they are read:
+   *
+   * - A `?sessionId=` resume of a session bound to ANOTHER client becomes a new
+   *   session, decided before anything is replayed or evicted
+   *   (`runtime/resume-ownership.ts`).
+   * - The client's own provider keys, for the gate's identity (a `gate` is
+   *   required, checked above). The lookup's throw refuses the upgrade.
+   *
+   * The two are independent, so they are read together. Host mode checks a
+   * resume itself, against the per-connection runtime that will serve it
+   * (`host-mode.ts`) — this runtime's store may not be that one — and brings
+   * its own keys.
+   */
+  function prepareSessionStart(
+    parsed: AdmittedStart,
+    wantsHost: boolean,
+  ): Promise<AdmittedStart> | undefined {
+    if (wantsHost) return undefined;
+    const { clientId } = parsed;
+    const keys =
+      clientId === undefined || sessionCredentials === undefined
+        ? undefined
+        : sessionCredentials(clientId);
+    if (parsed.resumeFrom === undefined && keys === undefined) return undefined;
+    const resumed =
+      parsed.resumeFrom === undefined
+        ? parsed
+        : resolveResume(runtime, parsed).catch((err: unknown) => {
+            throw new Error(`resolving its resume: ${errorMessage(err)}`);
+          });
+    return Promise.all([resumed, keys]).then(([startOpts, credentials]) =>
+      credentials === undefined ? startOpts : { ...startOpts, credentials },
+    );
+  }
 
   const defaultHtml = `<!DOCTYPE html><html><body><h1>${escapeHtml(name)}</h1><p>Agent server running.</p></body></html>`;
 
@@ -451,7 +504,7 @@ export function createServerForRuntimeWithSeams(
     const wantsHost = requestQuery(req.url).has("host");
     const parsed = parseWsUpgradeParams(req.url ?? "", logger);
 
-    const admit = (startOpts: typeof parsed): void => {
+    const admit = (startOpts: AdmittedStart): void => {
       // The gate runs BEFORE the handshake; with none configured this is the bare
       // `wss.handleUpgrade` it replaced. See `session-auth.ts`.
       admitSessionUpgrade(
@@ -486,22 +539,15 @@ export function createServerForRuntimeWithSeams(
       );
     };
 
-    // Host mode checks a resume itself, against the per-connection runtime that
-    // will serve it (`host-mode.ts`) — this runtime's store may not be that one.
-    if (parsed.resumeFrom === undefined || wantsHost) {
+    const prepared = prepareSessionStart(parsed, wantsHost);
+    if (prepared === undefined) {
       admit(parsed);
       return;
     }
-    // A `?sessionId=` resume of a session bound to ANOTHER client becomes a new
-    // session, decided here — before the handshake, so no frame is lost while
-    // the owner is read, and before anything is replayed or evicted. See
-    // `runtime/resume-ownership.ts`.
-    resolveResume(runtime, parsed)
-      .then(admit)
-      .catch((err: unknown) => {
-        logger.error(`WS upgrade ${url} failed resolving its resume`, { error: errorMessage(err) });
-        socket.destroy();
-      });
+    prepared.then(admit).catch((err: unknown) => {
+      logger.error(`WS upgrade ${url} refused`, { error: errorMessage(err) });
+      socket.destroy();
+    });
   }
 
   // Post-listen server errors have no promise to reject into (listen()'s

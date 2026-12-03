@@ -78,7 +78,9 @@ import {
   signalTokenFor,
   waitForSignalWorkflow,
 } from "@alexkroman1/aai/host-internal";
+import { omitUndefined } from "@alexkroman1/aai/utils";
 import type { Logger } from "../logger.ts";
+import { runProviderKeys, type ServerCredentials } from "../providers/client-credentials.ts";
 import { describeCodeChange } from "./code-version.ts";
 import { journalBound, WORKFLOW_JOURNAL_MAX_STEPS } from "./journal/bound.ts";
 import type { JournalStore, SleepEntry, SleepRecord, StepEntry } from "./journal/types.ts";
@@ -87,6 +89,7 @@ import { watchDivergence } from "./replay/divergence.ts";
 import { afterRunFailed } from "./replay/failure-hook.ts";
 import { watchJournalFailure } from "./replay/journal-failure.ts";
 import { classifyThrow, type ReplayOutcome } from "./replay/outcome.ts";
+import { readRunClient } from "./replay/run-client.ts";
 import { readRunKey } from "./replay/run-key.ts";
 import { journaledStepOutput } from "./replay/schema.ts";
 import { runStepAttempts, stepFailure } from "./replay/step.ts";
@@ -131,6 +134,13 @@ export type ReplayOptions = {
    * never read as unchanged — `workflow/code-version.ts` carries why.
    */
   startedUnder?: string | undefined;
+  /**
+   * The run's client's own provider keys — `RuntimeOptions.credentials`,
+   * asked ONCE per walk for the client journaled as `client!` (a run with none
+   * reads no provider key). A throw rejects the walk (the delivery is
+   * retried), never the run.
+   */
+  credentials?: ServerCredentials | undefined;
   journal: JournalStore;
   /**
    * This walk's step snapshot, already in flight.
@@ -295,6 +305,15 @@ export async function replayRun(options: ReplayOptions): Promise<ReplayOutcome> 
   // The run's correlation key, journaled by `start` as the entry `key!` and
   // REACHED here so the watch does not count it as work this walk skipped.
   const key = readRunKey(settled, divergence);
+  // The run's client, journaled by `start` as `client!`, and its own keys —
+  // asked once, before the body, so every step of this walk reads the same.
+  const client = readRunClient(settled, divergence);
+  // Not awaited without a lookup: a walk on a runtime with no per-client keys
+  // reaches its body in the same tick it always did.
+  const credentials =
+    options.credentials === undefined
+      ? undefined
+      : await runProviderKeys(options.credentials, client);
 
   // How many times each NAME has been reached in this execution. Reset per call
   // because it is a property of the walk, not of the run — a replay walks the
@@ -467,6 +486,7 @@ export async function replayRun(options: ReplayOptions): Promise<ReplayOutcome> 
       {
         runId,
         workflow,
+        ...omitUndefined({ client, credentials }),
         // HELD like a journal call, so a `stepReport()` between two waits cannot be
         // mistaken for quiescence and suspend the walk before the second one is
         // reached. It is the one piece of engine work a BODY can start directly.

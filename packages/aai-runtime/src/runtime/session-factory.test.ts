@@ -25,7 +25,7 @@ function fakeTransport(): Transport {
   };
 }
 
-function harness() {
+function harness(providerEnv: Record<string, string> = {}) {
   const agent = makeAgent({ name: "Factory", systemPrompt: "You are the factory agent." });
   const agentConfig = toAgentConfig(agent);
   const sessionState = createRuntimeSessionState({ db: undefined, logger: silentLogger });
@@ -36,6 +36,7 @@ function harness() {
   const createSession = createSessionFactory({
     agent,
     env: {},
+    providerEnv,
     agentConfig,
     logger: silentLogger,
     sessionState,
@@ -103,6 +104,24 @@ describe("createSessionFactory", () => {
     h.createSession({ id: "s-1", agent: "Factory", client: makeClientSink() });
     expect(h.sessions.emitter("s-1")).toBeDefined();
     expect(h.sessions.emitter("s-other")).toBeUndefined();
+  });
+
+  test("a session's own keys REPLACE the runtime's, in its transport and its wiring alike", () => {
+    const house = { ASSEMBLYAI_API_KEY: "house", ANTHROPIC_API_KEY: "house", SUPABASE_URL: "db" };
+    const h = harness(house);
+    const credentials = { keys: { ASSEMBLYAI_API_KEY: "alice" } };
+    h.createSession({ id: "s-1", agent: "Factory", client: makeClientSink(), credentials });
+    h.createSession({ id: "s-2", agent: "Factory", client: makeClientSink() });
+    // A provider key the client has none of is ABSENT, never the house's; the
+    // rest of the env is untouched.
+    const own = { ASSEMBLYAI_API_KEY: "alice", SUPABASE_URL: "db" };
+    expect(h.buildTransport.mock.calls[0]?.[0].sessionOpts.providerEnv).toEqual(own);
+    // ONE object, shared by the transport and the tools' models.
+    expect(h.sessions.providerEnv("s-1")).toBe(
+      h.buildTransport.mock.calls[0]?.[0].sessionOpts.providerEnv,
+    );
+    // No credentials: the runtime's own env, the same object.
+    expect(h.sessions.providerEnv("s-2")).toBe(house);
   });
 
   test("a resume under the same id cancels the sweep the previous stop scheduled", () => {

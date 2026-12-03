@@ -305,6 +305,7 @@ export function createPipelineTransport(opts: PipelineTransportOptions): Transpo
     stt: opts.stt,
     tts: opts.tts,
     providerKeys: opts.providerKeys,
+    llmOpenError: opts.llmOpenError,
     sttSampleRate,
     ttsSampleRate,
     sttPrompt: opts.sttPrompt,

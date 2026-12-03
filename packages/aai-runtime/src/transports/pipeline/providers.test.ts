@@ -85,6 +85,22 @@ describe("createPipelineProviderSessions", () => {
     expect(sessions.stt).toBe(stt.last());
   });
 
+  test("an LLM that could not be opened is reported as a failed side, and nothing is dialled", async () => {
+    // The runtime opens the LLM on the session's key while BUILDING the
+    // transport, when nothing can be reported yet; `open()` is where that
+    // refusal reaches the client, named, as a failed STT or TTS open does.
+    const { stt, tts, opts, sessions } = setup({
+      llmOpenError: "AssemblyAI LLM: missing API key. Set ASSEMBLYAI_API_KEY in the agent env.",
+    });
+    await expect(sessions.open()).resolves.toBe("failed");
+    expect(opts.emitError).toHaveBeenCalledWith(
+      "llm",
+      expect.stringContaining("ASSEMBLYAI_API_KEY"),
+    );
+    expect(stt.last()).toBeUndefined();
+    expect(tts.last()).toBeUndefined();
+  });
+
   test("a session aborted mid-open closes the late arrival instead of adopting it", async () => {
     const ctl = new AbortController();
     const { tts, opts, sessions } = setup({ signal: ctl.signal });

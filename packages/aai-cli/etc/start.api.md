@@ -6,6 +6,7 @@
 
 import type { AgentDef } from '@alexkroman1/aai';
 import { AgentServer } from '@alexkroman1/aai-runtime';
+import { ServerCredentials } from '@alexkroman1/aai-runtime';
 import { ServerExposure } from '@alexkroman1/aai-runtime';
 import { ServerGate } from '@alexkroman1/aai-runtime';
 
@@ -26,6 +27,7 @@ export function loadBuiltAgent(cwd: string): Promise<AgentDef>;
 
 // @public
 export interface ProjectServerOptions {
+    credentials?: ServerCredentials | undefined;
     cwd: string;
     drainTimeoutMs?: number | undefined;
     expose?: ServerExposure | undefined;

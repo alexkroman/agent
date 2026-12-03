@@ -70,6 +70,13 @@ export interface PipelineTransportOptions {
     stt: string;
     tts: string;
   };
+  /**
+   * Why this session's LLM could not be opened, or absent when it opened. Set
+   * by the runtime, which opens `llm` on the session's key; the transport
+   * reports it at start, as a failed STT or TTS open is reported, and fails
+   * the start. `llm` is then a stand-in that refuses with the same message.
+   */
+  llmOpenError?: string | undefined;
   /** STT audio input sample rate (PCM16, Hz). Defaults to DEFAULT_STT_SAMPLE_RATE. */
   sttSampleRate?: number | undefined;
   /** TTS audio output sample rate (PCM16, Hz). Defaults to DEFAULT_TTS_SAMPLE_RATE. */

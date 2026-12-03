@@ -463,6 +463,52 @@ describe("logout", () => {
       expect(setCookies(r)[0]).toMatch(/^aai_session=; /);
     }
   });
+
+  test("onSignOut is told who left — only for a sign-out it honours, never another site's", async () => {
+    const left: string[] = [];
+    const { kit, seen } = kitWith({ onSignOut: (user) => void left.push(user) });
+    const flow = await start(kit, seen);
+    const done = await call(kit, `/auth/callback?code=abc&state=${flow.state}`, {
+      cookie: flow.cookie,
+    });
+    const cookie = jar(done);
+    await call(kit, "/logout", {
+      method: "POST",
+      cookie,
+      headers: { origin: "https://evil.test" },
+    });
+    await call(kit, "/logout", { cookie, headers: { "sec-fetch-site": "cross-site" } });
+    await vi.waitFor(() => Promise.resolve());
+    expect(left).toEqual([]);
+    await call(kit, "/logout", {
+      method: "POST",
+      cookie,
+      headers: { origin: "http://agent.test" },
+    });
+    await vi.waitFor(() => expect(left).toEqual(["user-for-abc"]));
+    // Nobody signed in: nothing to tell.
+    await call(kit, "/logout", { method: "POST", headers: { origin: "http://agent.test" } });
+    expect(left).toEqual(["user-for-abc"]);
+  });
+
+  test("a failing onSignOut still signs the user out, and is reported", async () => {
+    const errors: unknown[] = [];
+    const { kit, seen } = kitWith({
+      onSignOut: () => Promise.reject(new Error("revoke failed")),
+      onError: (err) => void errors.push(err),
+    });
+    const flow = await start(kit, seen);
+    const done = await call(kit, `/auth/callback?code=abc&state=${flow.state}`, {
+      cookie: flow.cookie,
+    });
+    const r = await call(kit, "/logout", {
+      method: "POST",
+      cookie: jar(done),
+      headers: { origin: "http://agent.test" },
+    });
+    expect(setCookies(r)[0]).toMatch(/^aai_session=; .*Max-Age=0/);
+    await vi.waitFor(() => expect(errors).toHaveLength(1));
+  });
 });
 
 describe("devLogin", () => {

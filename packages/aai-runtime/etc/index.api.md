@@ -68,6 +68,7 @@ export type AgentServer = {
 export interface AgentServerOptions extends SharedServerOptions {
     agent: AgentDef;
     clientDir?: string;
+    credentials?: ServerCredentials | undefined;
     db?: Db | undefined;
     env: AgentEnv;
     journal?: WorkflowJournal | undefined;
@@ -160,6 +161,13 @@ export type CarrierOutbound =
     kind: "clear";
     streamId: string | null;
 };
+
+// @public
+export type ClientCredentials = {
+    readonly keys: Readonly<Record<string, string>>;
+} | {
+    readonly refuse: string;
+} | undefined;
 
 // @public @sealed
 export type CloseableDb = {
@@ -392,6 +400,7 @@ export const runtimeBrand: unique symbol;
 
 // @public @input
 export interface RuntimeOptions extends HostAgentOptions {
+    credentials?: ServerCredentials | undefined;
     db?: Db | undefined;
     env: AgentEnv;
     journal?: WorkflowJournal | undefined;
@@ -427,6 +436,9 @@ export type RuntimeServerOptions = {
 
 // @public
 export function salvageJson(input: string): Promise<string | null>;
+
+// @public
+export type ServerCredentials = (client: string) => ClientCredentials | Promise<ClientCredentials>;
 
 // @public @input
 export type ServerExposure = "all" | readonly ServerRouteFamily[];
@@ -505,6 +517,7 @@ export type SessionStartOptions = {
     resumeFrom?: string;
     clientLocation?: string;
     clientId?: string;
+    credentials?: ClientCredentials;
     clientPhone?: string;
     clientTimeZone?: string;
     call?: SessionCall;

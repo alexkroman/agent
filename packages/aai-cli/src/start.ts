@@ -54,6 +54,7 @@ import {
   ensureSessionStateSchema,
   ensureWorkflowJournalSchema,
   type Logger,
+  type ServerCredentials,
   type ServerExposure,
   type ServerGate,
 } from "@alexkroman1/aai-runtime";
@@ -130,6 +131,14 @@ export interface ProjectServerOptions {
    * id with no notion of a client). See `ServerRouteFamily`.
    */
   expose?: ServerExposure | undefined;
+  /**
+   * Each signed-in client's own provider keys, by the `gate`'s identity, for
+   * its sessions and the runs started for it — `{ keys }` in place of the
+   * project's, `{ refuse }` to turn the client away with a reason, `undefined`
+   * for the project's own. Never reaches `ctx.env`. Requires `gate`. See
+   * `RuntimeOptions.credentials` on `@alexkroman1/aai-runtime`.
+   */
+  credentials?: ServerCredentials | undefined;
 }
 
 /** The built worker's path, or a throw saying what to run. */
@@ -226,7 +235,7 @@ async function buildProjectServer(
   agent: AgentDef,
   env: Record<string, string>,
   logger: Logger,
-  access: Pick<ProjectServerOptions, "gate" | "expose">,
+  access: Pick<ProjectServerOptions, "gate" | "expose" | "credentials">,
 ): Promise<AgentServer> {
   if (env.DATABASE_URL) {
     // A project with a `DATABASE_URL` puts session state and durable runs in
@@ -281,6 +290,7 @@ async function buildProjectServer(
     // `gate`/`expose`: the access boundary, applied by the runtime's server
     // before any route — see `ProjectServerOptions.gate`.
     ...omitUndefined({ gate: access.gate, expose: access.expose }),
+    ...omitUndefined({ credentials: access.credentials }),
   });
 }
 

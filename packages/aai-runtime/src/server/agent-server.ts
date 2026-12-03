@@ -60,6 +60,7 @@ import { omitUndefined } from "@alexkroman1/aai/utils";
 import type { RunCodeExecutor } from "../host-agent-options.ts";
 import { consoleLogger } from "../logger.ts";
 import type { Db } from "../postgres-db.ts";
+import type { ServerCredentials } from "../providers/client-credentials.ts";
 import { createRuntime } from "../runtime/index.ts";
 import type { CarrierName } from "../telephony/carriers.ts";
 import { enabledCarriers } from "../telephony/telephony-server.ts";
@@ -169,6 +170,14 @@ export interface AgentServerOptions extends SharedServerOptions {
    */
   publicUrl?: string | undefined;
   /**
+   * Each signed-in client's OWN provider keys — see `RuntimeOptions.credentials`,
+   * which this sets. The server asks it before each session's handshake, so it
+   * requires a `gate` (construction throws otherwise). Declared HERE, not on
+   * {@link SharedServerOptions}: it belongs to the runtime this door builds,
+   * and `createServerForRuntime` reads it from the runtime it is handed.
+   */
+  credentials?: ServerCredentials | undefined;
+  /**
    * What this server's front door IS — see `RuntimeServerOptions.page`. Defaults to
    * what the agent's own `mode` implies (`"static"` for `mode: "workflow-app"`,
    * else `"voice"`), so declaring the mode on the agent is enough.
@@ -251,6 +260,7 @@ export function createAgentServer(options: AgentServerOptions): AgentServer {
     db,
     journal,
     publicUrl,
+    credentials,
     page,
     telephony,
     uploadBroker,
@@ -260,7 +270,15 @@ export function createAgentServer(options: AgentServerOptions): AgentServer {
   const runtime = createRuntime({
     agent,
     env,
-    ...omitUndefined({ providerEnv, db, journal, publicUrl, runCode, logger: hooks.logger }),
+    ...omitUndefined({
+      providerEnv,
+      db,
+      journal,
+      publicUrl,
+      runCode,
+      credentials,
+      logger: hooks.logger,
+    }),
   });
 
   /**

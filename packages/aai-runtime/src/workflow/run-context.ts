@@ -30,12 +30,25 @@
  */
 
 import { AsyncLocalStorage } from "node:async_hooks";
+import type { ProviderKeys } from "../providers/client-credentials.ts";
 
 /** What is in scope while a workflow body, or one of its steps, runs. */
 export type RunContext = {
   runId: string;
   /** The declared key the workflow was registered under. */
   workflow: string;
+  /**
+   * The signed-in client this run works for (`StartOptions.client`, journaled
+   * as `client!`), or undefined. A run started from inside this one inherits it.
+   */
+  client?: string | undefined;
+  /**
+   * The provider keys this walk's steps read IN PLACE of the published env's
+   * (`stepEnv`): every provider credential name, the client's key or absent.
+   * Resolved once per walk (`runProviderKeys`). Undefined when the host keeps
+   * no per-client credentials.
+   */
+  credentials?: ProviderKeys | undefined;
   /** Set only inside a step — a body itself is not one. */
   step?:
     | {

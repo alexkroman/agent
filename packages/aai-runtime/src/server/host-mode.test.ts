@@ -10,6 +10,7 @@ import { makeLogger, silentLogger } from "../_logger-test-utils.ts";
 import { MockWebSocket } from "../_mock-ws.ts";
 import { makeEmitter } from "../_session-test-utils.ts";
 import { flush } from "../_timing-test-utils.ts";
+import { unknownCredentialName } from "../providers/client-credentials.ts";
 import {
   type HostRuntimeOptions,
   type Runtime,
@@ -31,7 +32,6 @@ import {
   DEFAULT_HOST_MAX_STEPS,
   isHostAllowed,
   startHostSession,
-  unknownCredentialName,
   withHostCredentials,
 } from "./host-mode.ts";
 import { createRelayExecuteTool } from "./host-relay.ts";

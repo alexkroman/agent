@@ -181,6 +181,17 @@ describe("createProjectServer access options", () => {
     expect(await statusOf(server, "/health")).toBe(200);
   });
 
+  test("credentials reach the server, which refuses them without a gate", async ({
+    tmpDir: dir,
+  }) => {
+    await builtProject(dir, true);
+    vi.stubEnv("ASSEMBLYAI_API_KEY", "unit-test-key");
+    // The runtime's own check, reached only if the option was forwarded.
+    await expect(createProjectServer({ cwd: dir, credentials: () => undefined })).rejects.toThrow(
+      /requires a `gate`/,
+    );
+  });
+
   test("expose narrows what the project serves", async ({ tmpDir: dir }) => {
     await builtProject(dir, true);
     vi.stubEnv("ASSEMBLYAI_API_KEY", "unit-test-key");

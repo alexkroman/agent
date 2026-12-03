@@ -29,6 +29,7 @@ import {
   MAX_UPLOAD_BYTES_ENV,
   publishSpeechSynthesizer,
   publishStepDelegate,
+  publishStepEnvOverlay,
   publishStepFetch,
   publishStepInfoReader,
   publishStepMcp,
@@ -48,6 +49,7 @@ import { createStepMcp } from "../step-mcp.ts";
 import { speakOverWebSocket } from "../step-speak.ts";
 import { isPerProcessDataDir, localWorkflowDataDir } from "./data-dir.ts";
 import { createStepInfoReader, createStepReporter } from "./report.ts";
+import { currentRun } from "./run-context.ts";
 import { resolveStorageHome } from "./storage-home.ts";
 import {
   createUploadStore,
@@ -221,6 +223,11 @@ export function installWorkflowSupport(options: {
   // unpublished one answers `undefined`, which a body reads as "not retrying" —
   // see `sdk/step-attempt.ts`.
   publishStepInfoReader(createStepInfoReader());
+  // The run's client's own provider keys, read by `stepEnv` before the
+  // published env — the same `AsyncLocalStorage`, filled per walk by the
+  // engine (`RuntimeOptions.credentials`). Outside such a run it answers
+  // nothing and a step reads `.env` as it always did.
+  publishStepEnvOverlay(() => currentRun()?.credentials);
   // The speech slot. Nothing to close and nothing to pool: `stepSpeak` opens
   // one socket per utterance and drops it — see `host/step-speak.ts` for why a
   // step has nothing for a connection to be reused by.

@@ -110,6 +110,7 @@ export const BOUNDARY_KEYS = {
     speechSynthesizer: "@alexkroman1/aai.speechSynthesizer",
     stepDelegate: "@alexkroman1/aai.stepDelegate",
     stepEnv: "@alexkroman1/aai.stepEnv",
+    stepEnvOverlay: "@alexkroman1/aai.stepEnvOverlay",
     stepFetch: "@alexkroman1/aai.stepFetch",
     stepInfoReader: "@alexkroman1/aai.stepInfoReader",
     stepMcp: "@alexkroman1/aai.stepMcp",

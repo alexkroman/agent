@@ -64,7 +64,9 @@ export {
 } from "./session-ticket.ts";
 export type {
   AgentServer,
+  ClientCredentials,
   RuntimeServerOptions,
+  ServerCredentials,
   ServerRequestHook,
   ServerUpgradeHook,
   SessionRuntime,

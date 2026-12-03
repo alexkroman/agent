@@ -108,6 +108,13 @@ export type WdkStartOptions = {
    */
   key?: string | undefined;
   /**
+   * `StartOptions.client`, already defaulted by the scoped client that holds
+   * it (a session's, a route's). The engine defaults it once more to the
+   * client of the run this start is made FROM, so a child inherits it, and
+   * journals it as `client!` — `workflow/replay/run-client.ts`.
+   */
+  client?: string | undefined;
+  /**
    * The client's own write for the run's id — its key-index entry — run by
    * the engine CONCURRENTLY with its own journaling of the key, before the
    * first dispatch, so a keyed start costs one round trip of latency rather

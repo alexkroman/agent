@@ -21,12 +21,33 @@
  * @internal
  */
 
+import { sessionClientId } from "@alexkroman1/aai";
 import { SESSION_KEY } from "@alexkroman1/aai/host-internal";
 import type { WorkflowClient } from "@alexkroman1/aai/workflow-api";
 import { mapArgument, wrapStart } from "./_client-wrap.ts";
 
 /**
- * `workflows`, with `"session"` (and an absent start key) meaning `sessionId`.
+ * `workflows`, with a start that names no `client` working for `clientOf()` —
+ * `StartOptions.client`'s default where the caller knows who is signed in: a
+ * session (its `clientId`, read when the start is made, as the socket recorded
+ * it), a gated route (`req.clientId`). An explicit `client` wins; an answer of
+ * `undefined` leaves the start as it was.
+ *
+ * @internal
+ */
+export function forClient(
+  workflows: WorkflowClient,
+  clientOf: () => string | undefined,
+): WorkflowClient {
+  return wrapStart(workflows, (start, workflow, input, options) => {
+    const client = options?.client ?? clientOf();
+    return start(workflow, input, client === undefined ? options : { ...options, client });
+  });
+}
+
+/**
+ * `workflows`, with `"session"` (and an absent start key) meaning `sessionId`,
+ * and its starts working for the session's client.
  *
  * @internal
  */
@@ -38,8 +59,12 @@ export function forSession(workflows: WorkflowClient, sessionId: string): Workfl
   const keyed = <F extends (...args: never[]) => unknown>(method: F, at = 1): F =>
     mapArgument(method, at, keyOf);
   return {
-    ...wrapStart(workflows, (start, workflow, input, options) =>
-      start(workflow, input, { ...options, key: keyOf(options?.key) }),
+    // The session's client is the run's (`StartOptions.client`), read per
+    // start: the socket records it before the session is built.
+    ...wrapStart(
+      forClient(workflows, () => sessionClientId({ sessionId })),
+      (start, workflow, input, options) =>
+        start(workflow, input, { ...options, key: keyOf(options?.key) }),
     ),
     find: keyed(workflows.find),
     latest: keyed(workflows.latest),

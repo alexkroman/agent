@@ -58,7 +58,13 @@ function connect(port: number, opts: { host?: boolean; frame?: Frame } = {}): Pr
       if (opts.frame) ws.send(JSON.stringify(opts.frame));
     });
     ws.addEventListener("message", (e: MessageEvent) => {
-      if (typeof e.data === "string") frames.push(JSON.parse(e.data) as Frame);
+      if (typeof e.data !== "string") return;
+      const frame = JSON.parse(e.data) as Frame;
+      frames.push(frame);
+      // What a real client does with a fatal frame (aai-ui ends the call): a
+      // session whose provider failed to open is over, and the server leaves
+      // hanging up to the caller, as it does for a failed STT or TTS open.
+      if (frame.type === "error.reported" && frame.fatal === true) done();
     });
     ws.addEventListener("close", done);
     ws.addEventListener("error", done);
@@ -84,12 +90,15 @@ describe("createHostServer", () => {
     expect(frames).not.toContainEqual(
       expect.objectContaining({ message: expect.stringContaining(GATE_SHUT) }),
     );
-    // Past the gate and into session construction, which is as far as a
-    // credential-less caller can get on a server that holds no key either.
+    // Past the gate and into the session's start, which is as far as a
+    // credential-less caller can get on a server that holds no key either:
+    // the LLM is keyed at open, per session, and its refusal is reported as a
+    // missing STT or TTS key is — fatal, naming the variable.
     expect(frames).toContainEqual(
       expect.objectContaining({
         type: "error.reported",
-        code: "protocol",
+        code: "llm",
+        fatal: true,
         message: expect.stringContaining("ASSEMBLYAI_API_KEY"),
       }),
     );
