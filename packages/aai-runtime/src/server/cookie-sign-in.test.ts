@@ -8,12 +8,15 @@ import {
   cookieSignIn,
   pkceChallenge,
   readCookie,
+  readCookies,
   type SignInProvider,
   safeReturnPath,
 } from "./cookie-sign-in.ts";
 import { createSessionToken, verifySessionToken } from "./session-ticket.ts";
 
 const SECRET = "0123456789abcdef0123456789abcdef-cookie-test";
+/** What a browser sends on a request from this server's own page. */
+const SAME_ORIGIN = { "sec-fetch-site": "same-origin" };
 
 type Recorded = { status: number; headers: Record<string, string | string[]>; body: string };
 
@@ -165,7 +168,11 @@ describe("the session cookie", () => {
 
   test("a tampered or foreign cookie is no one", async () => {
     const { kit } = kitWith({ devLogin: { user: "dev" } });
-    const done = await call(kit, "/auth/dev", { method: "POST", remoteAddress: "127.0.0.1" });
+    const done = await call(kit, "/auth/dev", {
+      method: "POST",
+      remoteAddress: "127.0.0.1",
+      headers: SAME_ORIGIN,
+    });
     const value = readCookie(jar(done), "aai_session") ?? "";
     expect(kit.user(request("/", { cookie: `aai_session=${value}` }))).toBe("dev");
     const flipped = `${value.slice(0, -1)}${value.endsWith("A") ? "B" : "A"}`;
@@ -303,13 +310,100 @@ describe("open redirects", () => {
     const page = await call(kit, "/login?next=https://evil.test");
     expect(page.body).toContain('href="/auth/start"');
   });
+
+  test("a failed callback goes back to the login page still carrying next", async () => {
+    const { kit, seen } = kitWith();
+    let flow = await start(kit, seen, "?next=%2Fsettings");
+    let done = await call(kit, "/auth/callback?error=access_denied", { cookie: flow.cookie });
+    expect(done.headers.location).toBe("/login?error=denied&next=%2Fsettings");
+    const page = await call(kit, "/login?error=denied&next=%2Fsettings");
+    expect(page.body).toContain('href="/auth/start?next=%2Fsettings"');
+    flow = await start(kit, seen, "?next=%2Fsettings");
+    done = await call(kit, "/auth/callback?code=c&state=wrong", { cookie: flow.cookie });
+    expect(done.headers.location).toBe("/login?error=expired&next=%2Fsettings");
+    // No flow, nothing to carry.
+    done = await call(kit, "/auth/callback?code=c&state=x");
+    expect(done.headers.location).toBe("/login?error=expired");
+  });
+
+  test("a forged flow cookie ahead of the real one does not break the callback", async () => {
+    const { kit, seen } = kitWith();
+    const flow = await start(kit, seen);
+    const done = await call(kit, `/auth/callback?code=c&state=${flow.state}`, {
+      cookie: `aai_session_flow=forged; ${flow.cookie}`,
+    });
+    expect(done.status).toBe(302);
+    expect(done.headers.location).toBe("/");
+  });
+});
+
+describe("the flow cookie fits a browser", () => {
+  const bytes = (r: Recorded) => Buffer.byteLength(setCookies(r)[0] ?? "");
+
+  test("a long next is not kept, and the cookie stays under 4 KB", async () => {
+    const { kit, seen } = kitWith();
+    const long = `/reports?q=${"x".repeat(600)}`;
+    const flow = await start(kit, seen, `?${new URLSearchParams({ next: long })}`);
+    expect(bytes(flow.response)).toBeLessThanOrEqual(4096);
+    const done = await call(kit, `/auth/callback?code=c&state=${flow.state}`, {
+      cookie: flow.cookie,
+    });
+    expect(done.headers.location).toBe("/");
+  });
+
+  test("the longest next beside the largest carry still fits", async () => {
+    const onError = vi.fn();
+    const { provider, seen } = fakeProvider({
+      start: (_to, { state }) => {
+        seen.state = state;
+        return { url: "https://idp.test/authorize", carry: "c".repeat(1024) };
+      },
+    });
+    const kit = cookieSignIn({ secret: SECRET, provider, onError });
+    const r = await call(kit, `/auth/start?next=${encodeURIComponent(`/${"n".repeat(511)}`)}`);
+    expect(r.status).toBe(302);
+    expect(bytes(r)).toBeLessThanOrEqual(4096);
+    expect(onError).not.toHaveBeenCalled();
+  });
+
+  test("an oversized carry refuses the sign-in loudly", async () => {
+    const onError = vi.fn();
+    const { provider } = fakeProvider({
+      start: () => ({ url: "https://idp.test/authorize", carry: "c".repeat(1025) }),
+    });
+    const kit = cookieSignIn({ secret: SECRET, provider, onError });
+    const r = await call(kit, "/auth/start");
+    expect(r.status).toBe(500);
+    expect(setCookies(r)).toEqual([]);
+    expect(onError).toHaveBeenCalledWith(expect.objectContaining({ name: "RangeError" }));
+  });
+});
+
+describe("same-named cookies", () => {
+  test("a forged cookie ahead of a valid one does not hide it", async () => {
+    const { kit } = kitWith({ devLogin: { user: "dev" } });
+    const done = await call(kit, "/auth/dev", {
+      method: "POST",
+      remoteAddress: "127.0.0.1",
+      headers: SAME_ORIGIN,
+    });
+    const valid = readCookie(jar(done), "aai_session") ?? "";
+    expect(kit.user(request("/", { cookie: `aai_session=garbage; aai_session=${valid}` }))).toBe(
+      "dev",
+    );
+    expect(readCookies("a=1; b=2; a=%E0%A4%A; a=3", "a")).toEqual(["1", "3"]);
+  });
 });
 
 describe("Secure", () => {
   const secureFlag = async (opts: Partial<CookieSignInOptions>, headers = {}) => {
     const { kit } = kitWith(opts);
     const { res, out } = response();
-    await kit.handle(request("/logout", { headers }), res, new URL("http://agent.test/logout"));
+    await kit.handle(
+      request("/logout", { headers: { ...SAME_ORIGIN, ...headers } }),
+      res,
+      new URL("http://agent.test/logout"),
+    );
     return setCookies(out).every((c) => c.endsWith("; Secure"));
   };
 
@@ -335,7 +429,10 @@ describe("Secure", () => {
 describe("logout", () => {
   test("clears both cookies and the browser's storage", async () => {
     const { kit } = kitWith();
-    const r = await call(kit, "/logout", { method: "POST" });
+    const r = await call(kit, "/logout", {
+      method: "POST",
+      headers: { origin: "http://agent.test" },
+    });
     expect(r.status).toBe(200);
     const cookies = setCookies(r);
     expect(cookies[0]).toMatch(/^aai_session=; Path=\/; HttpOnly; SameSite=Lax; Max-Age=0/);
@@ -343,6 +440,28 @@ describe("logout", () => {
     expect(r.headers["clear-site-data"]).toBe('"storage"');
     expect(r.body).toContain("localStorage.clear()");
     expect(r.body).toContain('location.replace("/login")');
+  });
+
+  test("another site cannot sign the user out: it gets a button, and nothing is cleared", async () => {
+    const { kit } = kitWith();
+    const crossSite = [
+      await call(kit, "/logout", { headers: { "sec-fetch-site": "cross-site" } }),
+      await call(kit, "/logout"),
+      await call(kit, "/logout", { method: "POST", headers: { origin: "https://evil.test" } }),
+      await call(kit, "/logout", { method: "POST", headers: { "sec-fetch-site": "same-site" } }),
+      await call(kit, "/logout", { method: "POST" }),
+    ];
+    for (const r of crossSite) {
+      expect(r.status).toBe(200);
+      expect(setCookies(r)).toEqual([]);
+      expect(r.headers["clear-site-data"]).toBeUndefined();
+      expect(r.body).toContain('<form method="post" action="/logout">');
+    }
+    // A typed URL (no initiator) and this origin's own link both sign out.
+    for (const site of ["none", "same-origin"]) {
+      const r = await call(kit, "/logout", { headers: { "sec-fetch-site": site } });
+      expect(setCookies(r)[0]).toMatch(/^aai_session=; /);
+    }
   });
 });
 
@@ -356,19 +475,42 @@ describe("devLogin", () => {
 
   test("when enabled, signs in only a loopback POST that came through no proxy", async () => {
     const { kit } = kitWith({ devLogin: { user: "u_dev" } });
-    const remote = await call(kit, "/auth/dev", { method: "POST" });
+    const remote = await call(kit, "/auth/dev", { method: "POST", headers: SAME_ORIGIN });
     expect(remote.status).toBe(403);
     const proxied = await call(kit, "/auth/dev", {
       method: "POST",
       remoteAddress: "127.0.0.1",
-      headers: { "x-forwarded-for": "198.51.100.1" },
+      headers: { ...SAME_ORIGIN, "x-forwarded-for": "198.51.100.1" },
     });
     expect(proxied.status).toBe(403);
     expect((await call(kit, "/auth/dev", { remoteAddress: "127.0.0.1" })).status).toBe(405);
-    const ok = await call(kit, "/auth/dev", { method: "POST", remoteAddress: "::1" });
+    const ok = await call(kit, "/auth/dev", {
+      method: "POST",
+      remoteAddress: "::1",
+      headers: { origin: "http://agent.test" },
+    });
     expect(ok.status).toBe(303);
     expect(kit.user(request("/", { cookie: jar(ok) }))).toBe("u_dev");
     expect((await call(kit, "/login")).body).toContain('action="/auth/dev"');
+  });
+
+  test("a loopback POST from another site's page is refused (login CSRF)", async () => {
+    const { kit } = kitWith({ devLogin: { user: "u_dev" } });
+    const refused = [
+      { "sec-fetch-site": "cross-site" },
+      { origin: "https://evil.test" },
+      { origin: "null" },
+      {},
+    ];
+    for (const headers of refused) {
+      const r = await call(kit, "/auth/dev", {
+        method: "POST",
+        remoteAddress: "127.0.0.1",
+        headers,
+      });
+      expect(r.status).toBe(403);
+      expect(setCookies(r)).toEqual([]);
+    }
   });
 });
 

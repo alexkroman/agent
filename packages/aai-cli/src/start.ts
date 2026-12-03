@@ -115,8 +115,11 @@ export interface ProjectServerOptions {
    *
    * PROGRAMMATIC only: `aai start` on the command line takes none, so a gated
    * deployment is a `server.mjs` calling {@link executeStart} (or
-   * {@link createProjectServer}) with it. With `workers > 1`, every worker
-   * re-runs that script and so builds the same gate.
+   * {@link createProjectServer}) with it. Refused with `workers > 1`: the
+   * primary routes a request to a worker by the `?client=` the CALLER wrote,
+   * before any worker's gate replaces it with the identity, so one user's
+   * `/websocket`, `/inbox` and `/api` would land on different workers and the
+   * client-notify relay would deliver to none of them.
    */
   gate?: ServerGate | undefined;
   /**
@@ -300,6 +303,13 @@ export async function executeStart(options: ProjectServerOptions): Promise<Start
   const tagged = isWorker ? workerLogger(base, Number(process.env[SLOT_ENV])) : undefined;
   const logger = tagged?.logger ?? base;
   const workers = options.workers ?? 1;
+  if (options.gate !== undefined && workers > 1) {
+    throw new Error(
+      "`gate` cannot be combined with `workers > 1`: the primary routes by the caller's " +
+        "`?client=`, which the gate only replaces inside a worker, so one user's sockets " +
+        "would be split across workers. Run one worker per process behind your own balancer.",
+    );
+  }
   // Only a primary that will fork loads `node:cluster` (see `loadCluster`).
   const forking = !isWorker && workers > 1 ? await loadCluster() : undefined;
   return runStart(

@@ -491,6 +491,12 @@ export { SESSION_KEY } from "./sdk/workflow-options.ts";
 export { type PollHost, pollWorkflow } from "./sdk/workflow-poll.ts";
 // `ctx.report`'s one implementation, delegated to the same way.
 export { type ReportHost, reportWorkflow } from "./sdk/workflow-report.ts";
+// `StartOptions.label`'s one normalization (the client, the platform's guest
+// handler, the recording client).
+export {
+  MAX_WORKFLOW_RUN_LABEL_CHARS,
+  normalizeRunLabel,
+} from "./sdk/workflow-run-label.ts";
 // `StartOptions.meta`'s one check (the client, the platform's guest handler)
 // and the lenient read every journal's decode shares.
 export {

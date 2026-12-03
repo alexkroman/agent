@@ -294,7 +294,12 @@ export function createServerForRuntimeWithSeams(
   // configuration, so a bad gate fails here rather than on a request. Runs
   // BEFORE everything below, `/health` and both embedder hooks included: it is
   // the outermost boundary, and what it hands on is one canonical URL.
-  const accessGate = createAccessGate({ gate: options.gate, expose: options.expose, logger });
+  const accessGate = createAccessGate({
+    gate: options.gate,
+    expose: options.expose,
+    phoneVerified: phoneSignatures !== undefined,
+    logger,
+  });
 
   const httpServer = http.createServer((req, res) => {
     if (accessGate) accessGate.request(req, res, () => dispatchRequest(req, res));

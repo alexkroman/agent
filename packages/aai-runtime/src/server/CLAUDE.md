@@ -111,6 +111,12 @@ both embedder hooks, for HTTP and upgrades alike; `createAgentServer` and
 - **Gated default exposure excludes `workflows` and `sessionEvents`**: both read
   records by id (and a run's `clientId` comes from its body), which a query
   rewrite cannot scope.
+- **Families whose callers prove themselves are public behind a gate**:
+  `webhook` (the URL's token is the credential) always, `phone` only when the
+  server checks carrier signatures (`phoneVerified`); an unverified exposed
+  `/phone` warns at boot, since no carrier sends an identity.
+- **An anonymous page load is redirected with `next=`** (a local target only),
+  and a load OF the redirect path is a 401, never a loop.
 - **Every failure is one request's** (500, or a raw 500 on the socket), logged;
   a malformed config throws at construction. The decision table is
   `access-gate.test.ts` (no port, `node.emit`); the wire is
@@ -133,6 +139,14 @@ page markup stay the app's.
   `next`, the provider's `carry`); `state` is compared in constant time unless
   the provider sets `echoesState: false` (hosted auth that runs its own).
 - **The login page is told fixed messages** (`?error=` is a code), and `next`
-  passes `safeReturnPath` — no reflected text, no open redirect.
+  passes `safeReturnPath` — no reflected text, no open redirect. A failed
+  callback keeps the flow's `next` on its `/login?error=` redirect.
+- **The flow cookie fits a browser**: `next` is capped at 512, `carry` at 1024
+  (past it: 500, reported), and the cookie is checked against 4 KB.
+- **Every same-named cookie is tried** (`readCookies`): a forged one ahead of
+  the real one (sibling domain, narrower `Path`) must not hide it.
 - **`onSignIn` throwing REFUSES the sign-in** (fails closed).
-- **`/auth/dev` answers only a loopback POST with no forwarding header.**
+- **`/auth/dev` answers only a same-origin loopback POST with no forwarding
+  header**, and **`/logout` clears only for a same-origin POST or a GET whose
+  `Sec-Fetch-Site` is `same-origin`/`none`** — anything else is login/logout
+  CSRF and gets a sign-out button instead (`isSameOrigin`).

@@ -25,8 +25,15 @@
  * - **No open redirect**: `?next=` is kept only when it is a same-origin path.
  * - **No reflected text**: the login page is told one of a few fixed messages,
  *   never what an IdP or a URL said.
- * - **`devLogin` is off unless configured**, and even then answers only a POST
- *   from a loopback peer that came through no proxy.
+ * - **`devLogin` is off unless configured**, and even then answers only a
+ *   same-origin POST from a loopback peer that came through no proxy — so a page
+ *   on another site cannot sign the developer's browser in.
+ * - **Signing out takes a same-origin request**: a cross-site link or form to
+ *   `/logout` gets a page with a button, and clears nothing until it is pressed.
+ * - **The flow cookie fits a browser**: `next` past 512 characters is not kept,
+ *   and a provider `carry` past 1024 (or a cookie that would still exceed 4 KB)
+ *   refuses the sign-in with a 500 reported to `onError`, rather than sending a
+ *   cookie the browser drops and failing every callback as "expired".
  *
  * @module cookie-sign-in
  */
@@ -45,8 +52,12 @@ const MIN_SECRET_LENGTH = 32;
 const FLOW_TTL_SECONDS = 600;
 /** Longest user id a session cookie carries. */
 const MAX_USER_LENGTH = 256;
-/** Longest `?next=` kept. */
-const MAX_NEXT_LENGTH = 2048;
+/** Longest `?next=` kept — short enough that the flow cookie stays under a browser's 4 KB. */
+const MAX_NEXT_LENGTH = 512;
+/** Longest provider `carry` the flow cookie holds. */
+const MAX_CARRY_LENGTH = 1024;
+/** A browser stores a cookie of at most this many bytes (name, value and attributes). */
+const MAX_COOKIE_BYTES = 4096;
 const DEFAULT_COOKIE_NAME = "aai_session";
 const DEFAULT_TTL_DAYS = 30;
 const LOOPBACK = new Set(["127.0.0.1", "::1", "::ffff:127.0.0.1"]);
@@ -74,7 +85,8 @@ export type SignInStartResult =
       url: string;
       /**
        * Opaque state the provider needs back at `finish` (e.g. a library's own
-       * PKCE verifier). Carried in the signed flow cookie, so keep it small.
+       * PKCE verifier). Carried in the signed flow cookie, so keep it small: past
+       * 1024 characters the sign-in is refused (500, reported to `onError`).
        */
       carry?: string | undefined;
     };
@@ -233,18 +245,45 @@ export function pkceChallenge(verifier: string): string {
   return base64url(createHash("sha256").update(verifier).digest());
 }
 
-/** The value of cookie `name`, or `undefined`. A malformed escape is skipped, never thrown. */
-export function readCookie(header: string | undefined, name: string): string | undefined {
+/**
+ * Every value of cookie `name`, in header order. A malformed escape is skipped,
+ * never thrown. A browser sends one name several times when a sibling domain or
+ * a narrower `Path` set its own, so a reader that verifies must try them all.
+ */
+export function readCookies(header: string | undefined, name: string): string[] {
+  const values: string[] = [];
   for (const part of (header ?? "").split(";")) {
     const eq = part.indexOf("=");
     if (eq <= 0 || part.slice(0, eq).trim() !== name) continue;
     try {
-      return decodeURIComponent(part.slice(eq + 1).trim());
+      values.push(decodeURIComponent(part.slice(eq + 1).trim()));
     } catch {
       // Not a cookie this kit set; a later one of the same name may be.
     }
   }
-  return undefined;
+  return values;
+}
+
+/** The first value of cookie `name`, or `undefined` — see {@link readCookies}. */
+export function readCookie(header: string | undefined, name: string): string | undefined {
+  return readCookies(header, name)[0];
+}
+
+/**
+ * Is this request from a page on this server's own origin? `Sec-Fetch-Site`
+ * when the browser sends it, else an `Origin` whose host is the request's
+ * `Host`. A request with neither (an old browser, `curl`) is not.
+ */
+function isSameOrigin(req: http.IncomingMessage): boolean {
+  const site = req.headers["sec-fetch-site"];
+  if (site !== undefined) return site === "same-origin";
+  const origin = req.headers.origin;
+  if (origin === undefined || origin === "null") return false;
+  try {
+    return new URL(origin).host === req.headers.host;
+  } catch {
+    return false;
+  }
 }
 
 /** A backslash (browsers read `/\` as `//`) or a C0/DEL control character. */
@@ -312,6 +351,13 @@ ${error === undefined ? "" : `<p role="alert">${escapeHtml(error)}</p>`}
 <p><a href="${escapeHtml(page.startUrl)}">Sign in</a></p>
 ${dev}
 </main></body></html>`;
+}
+
+/** The page a cross-site `GET /logout` gets: a button that signs out, and nothing cleared yet. */
+function confirmLogoutPage(logoutPath: string): string {
+  return `<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Sign out</title></head>
+<body><main><form method="post" action="${escapeHtml(logoutPath)}"><button type="submit">Sign out</button></form></main></body></html>`;
 }
 
 /** The page `/logout` answers with: clear what the browser stored for the user leaving. */
@@ -449,8 +495,15 @@ export function cookieSignIn(options: CookieSignInOptions): CookieSignIn {
     return true;
   }
 
-  function toLogin(res: http.ServerResponse, error: ErrorCode, cookies: string[] = []): true {
-    return send(res, 302, { location: `${paths.login}?error=${error}`, "set-cookie": cookies });
+  /** Back to the login page with an error code, keeping `next` so a retry returns there. */
+  function toLogin(
+    res: http.ServerResponse,
+    error: ErrorCode,
+    cookies: string[] = [],
+    next?: string,
+  ): true {
+    const query = new URLSearchParams({ error, ...omitUndefined({ next }) });
+    return send(res, 302, { location: `${paths.login}?${query}`, "set-cookie": cookies });
   }
 
   const clearFlow = (secure: boolean) =>
@@ -508,36 +561,53 @@ export function cookieSignIn(options: CookieSignInOptions): CookieSignIn {
       return toLogin(res, "failed");
     }
     const { url: to, carry } = typeof started === "string" ? { url: started } : started;
-    const claims: FlowClaims = {
-      state,
-      verifier,
-      ...omitUndefined({ next: safeReturnPath(url.searchParams.get("next")), carry }),
-    };
+    if (carry !== undefined && carry.length > MAX_CARRY_LENGTH) {
+      return refuseOversized(res, `provider carry is ${carry.length} characters`);
+    }
+    const next = safeReturnPath(url.searchParams.get("next"));
+    // `next` and `carry` are capped so the cookie fits; the check is the backstop.
+    const cookie = flowCookieFor({ state, verifier, ...omitUndefined({ next, carry }) }, secure);
+    if (cookie === undefined) return refuseOversized(res, "flow cookie exceeds 4 KB");
+    return send(res, 302, { location: to, "set-cookie": [cookie] });
+  }
+
+  /** The serialized flow cookie, or `undefined` when a browser would not store it. */
+  function flowCookieFor(claims: FlowClaims, secure: boolean): string | undefined {
     const flow = createSessionToken({
       secret: flowKey,
       sub: "sign-in",
       ttlSeconds: FLOW_TTL_SECONDS,
       claims,
     });
-    return send(res, 302, {
-      location: to,
-      "set-cookie": [
-        serializeCookie(flowCookie, flow, { maxAge: FLOW_TTL_SECONDS, secure, path: flowPath }),
-      ],
+    const cookie = serializeCookie(flowCookie, flow, {
+      maxAge: FLOW_TTL_SECONDS,
+      secure,
+      path: flowPath,
     });
+    // Under 4 KB whole, the ticket is also under its own 4096-character cap.
+    return Buffer.byteLength(cookie) <= MAX_COOKIE_BYTES ? cookie : undefined;
+  }
+
+  function refuseOversized(res: http.ServerResponse, why: string): true {
+    reportError(new RangeError(`cookieSignIn: sign-in refused, ${why}`));
+    return send(res, 500, { "content-type": "text/plain" }, "sign-in state too large");
+  }
+
+  /** The first flow cookie that verifies, or `undefined`. */
+  function readFlow(req: http.IncomingMessage): FlowClaims | undefined {
+    for (const raw of readCookies(req.headers.cookie, flowCookie)) {
+      const flow = readFlowClaims(verifySessionToken(raw, { secret: flowKey })?.claims);
+      if (flow !== undefined) return flow;
+    }
+    return undefined;
   }
 
   /** The flow a callback completes and its code, or why it is refused. */
   function admitCallback(
-    req: http.IncomingMessage,
+    flow: FlowClaims | undefined,
     url: URL,
   ): { flow: FlowClaims; code: string; provider: SignInProvider } | ErrorCode {
     if (provider === undefined) return "unconfigured";
-    const raw = readCookie(req.headers.cookie, flowCookie);
-    const flow =
-      raw === undefined
-        ? undefined
-        : readFlowClaims(verifySessionToken(raw, { secret: flowKey })?.claims);
     if (flow === undefined) return "expired";
     if (url.searchParams.has("error")) return "denied";
     const code = url.searchParams.get("code");
@@ -571,10 +641,13 @@ export function cookieSignIn(options: CookieSignInOptions): CookieSignIn {
   async function serveCallback(req: http.IncomingMessage, res: http.ServerResponse, url: URL) {
     const secure = isSecure(req);
     const cleared = [clearFlow(secure)];
-    const admitted = admitCallback(req, url);
-    if (typeof admitted === "string") return toLogin(res, admitted, cleared);
+    const flow = readFlow(req);
+    // A failed sign-in keeps the page the user was headed for, so a retry lands there.
+    const next = flow?.next;
+    const admitted = admitCallback(flow, url);
+    if (typeof admitted === "string") return toLogin(res, admitted, cleared, next);
     const result = await finishSignIn(req, admitted);
-    if (result === undefined) return toLogin(res, "failed", cleared);
+    if (result === undefined) return toLogin(res, "failed", cleared, next);
     return send(res, 302, {
       location: admitted.flow.next ?? home,
       "set-cookie": [...cleared, sessionCookie(result.user, secure)],
@@ -588,6 +661,10 @@ export function cookieSignIn(options: CookieSignInOptions): CookieSignIn {
     if (peer === undefined || !LOOPBACK.has(peer) || proxied) {
       return send(res, 403, { "content-type": "text/plain" }, "dev sign-in is loopback-only");
     }
+    // Loopback is not enough: any site the developer visits can post here.
+    if (!isSameOrigin(req)) {
+      return send(res, 403, { "content-type": "text/plain" }, "dev sign-in is same-origin only");
+    }
     return send(res, 303, {
       location: home,
       "set-cookie": [sessionCookie(user, isSecure(req))],
@@ -595,6 +672,23 @@ export function cookieSignIn(options: CookieSignInOptions): CookieSignIn {
   }
 
   function serveLogout(req: http.IncomingMessage, res: http.ServerResponse): true {
+    // A sign-out another site can trigger is logout CSRF. A POST must come from
+    // this origin; a GET is honoured from this origin or a typed URL
+    // (`Sec-Fetch-Site: none`), and any other gets a button to press instead.
+    const site = req.headers["sec-fetch-site"];
+    const allowed =
+      req.method === "POST" ? isSameOrigin(req) : site === "same-origin" || site === "none";
+    if (!allowed) {
+      return send(
+        res,
+        200,
+        {
+          "content-type": "text/html; charset=utf-8",
+          "content-security-policy": "frame-ancestors 'none'",
+        },
+        confirmLogoutPage(paths.logout),
+      );
+    }
     const secure = isSecure(req);
     return send(
       res,
@@ -640,9 +734,13 @@ export function cookieSignIn(options: CookieSignInOptions): CookieSignIn {
   const kit = {
     loginPath: paths.login,
     user(req: http.IncomingMessage): string | undefined {
-      const raw = readCookie(req.headers.cookie, cookieName);
-      if (raw === undefined) return undefined;
-      return verifySessionToken(raw, { secret: sessionKey })?.sub;
+      // Every same-named cookie, not the first: a forged one ahead of the real
+      // one (a sibling domain's, a narrower Path's) must not sign the user out.
+      for (const raw of readCookies(req.headers.cookie, cookieName)) {
+        const sub = verifySessionToken(raw, { secret: sessionKey })?.sub;
+        if (sub !== undefined) return sub;
+      }
+      return undefined;
     },
     async handle(req: http.IncomingMessage, res: http.ServerResponse, url: URL): Promise<boolean> {
       const route = routes.get(url.pathname);

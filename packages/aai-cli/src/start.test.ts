@@ -201,4 +201,13 @@ describe("executeStart", () => {
     // wiring without forking, binding or exiting.
     await expect(executeStart({ cwd: dir, workers: 2 })).rejects.toThrow(/No built agent/);
   });
+
+  test("a gate with --workers is refused before anything starts", async ({ tmpDir: dir }) => {
+    // The primary routes by the caller's ?client=; the gate rewrites it only
+    // inside a worker, so the two cannot be combined yet.
+    const gate = { identify: () => ({ client: "u1" }) };
+    await expect(executeStart({ cwd: dir, workers: 2, gate })).rejects.toThrow(
+      /`gate` cannot be combined with `workers > 1`/,
+    );
+  });
 });

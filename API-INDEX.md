@@ -1514,7 +1514,7 @@ trace or a type error can be traced back to something.
 | `MAX_START_SPEAKING_FLOOR_MS` | const · `@internal` | `@alexkroman1/aai/internal` |  |  |
 | `MAX_TOOL_RESULT_CHARS` | const | `@alexkroman1/aai/internal` |  | Cap (characters) on a tool result's JSON serialization **as the CLIENT sees it** — the `tool.completed` frame, and the per-message `history` content — where a … |
 | `MAX_UPLOAD_BYTES_ENV` | const | `@alexkroman1/aai/host-internal` |  | Env key an agent raises or lowers `MAX_WORKFLOW_UPLOAD_BYTES` with. |
-| `MAX_WORKFLOW_RUN_LABEL_CHARS` | const | `@alexkroman1/aai-runtime/internal` |  | The longest `StartOptions.label` a run keeps, in code points; a longer one is cut. |
+| `MAX_WORKFLOW_RUN_LABEL_CHARS` | const | `@alexkroman1/aai-runtime/internal` (also `@alexkroman1/aai/host-internal`) |  | The longest `StartOptions.label` a run keeps, in code points; a longer one is cut. |
 | `MAX_WORKFLOW_RUN_META_BYTES` | const · `@internal` | `@alexkroman1/aai/host-internal` |  |  |
 | `MAX_WORKFLOW_RUN_META_KEYS` | const · `@internal` | `@alexkroman1/aai/host-internal` |  |  |
 | `MAX_WORKFLOW_UPLOAD_BYTES` | const | `@alexkroman1/aai/host-internal` |  | Largest file `POST /workflows/uploads` accepts, unless the agent says otherwise (`AAI_MAX_UPLOAD_BYTES` in its env). |
@@ -1790,7 +1790,7 @@ trace or a type error can be traced back to something.
 | `normalizeClientLocation` | function · `@internal` | `@alexkroman1/aai/host-internal` |  |  |
 | `normalizeE164` | function · `@internal` | `@alexkroman1/aai/host-internal` |  |  |
 | `normalizeLlm` | function | `@alexkroman1/aai/host-internal` |  | Normalize an `llm` field that may be a model-id string shorthand. |
-| `normalizeRunLabel` | function | `@alexkroman1/aai-runtime/internal` |  | The label a run is stored with, or `undefined` for none — see the module doc for each rule. |
+| `normalizeRunLabel` | function | `@alexkroman1/aai-runtime/internal` (also `@alexkroman1/aai/host-internal`) |  | The label a run is stored with, or `undefined` for none — see the module doc for each rule. |
 | `normalizeSpeechText` | function | `@alexkroman1/aai/internal` |  | Normalize text on its way to a TTS engine: typographic quotes and apostrophes become their ASCII equivalents. |
 | `normalizeTimeZone` | function · `@internal` | `@alexkroman1/aai/host-internal` |  |  |
 | `notifyClientHere` | const · `@internal` | `@alexkroman1/aai-runtime/internal` |  |  |

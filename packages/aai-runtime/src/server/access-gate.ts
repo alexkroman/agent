@@ -116,6 +116,14 @@ export type ServerGate = {
    * `/x` and everything under `/x/`. Any `client` query parameter is STRIPPED
    * from a public request, so a public route cannot be told whose it is.
    * `/health` is always public.
+   *
+   * Two families are public without being listed, because their callers are
+   * third parties that carry no identity and prove themselves another way:
+   * `webhook` (a workflow webhook URL's token IS its credential) and, when this
+   * server checks carrier signatures (`TWILIO_AUTH_TOKEN` /
+   * `TELNYX_PUBLIC_KEY` in the agent env), `phone`. Without a carrier secret,
+   * `/phone` behind a gate needs an identity no carrier sends — the server
+   * warns at boot; list it here, or configure the secret.
    */
   public?: readonly string[] | undefined;
   /**
@@ -135,7 +143,10 @@ export type ServerGate = {
    * `401` with a JSON body. `{ redirect }` sends a page load — a `GET` or
    * `HEAD` whose `Accept` names `text/html` — a `302` to that location (a path
    * on this server, or an absolute `http(s)` URL), and answers everything else
-   * `401`. An anonymous upgrade is always `401`.
+   * `401`. A local redirect gains `next=<the requested path and query>`, so a
+   * sign-in page such as `cookieSignIn`'s returns the user to where they were
+   * headed; a page load OF the redirect path itself is answered `401` rather
+   * than redirected to itself. An anonymous upgrade is always `401`.
    */
   anonymous?: { redirect: string } | 401 | undefined;
 };
@@ -340,8 +351,32 @@ function checkRedirect(location: string): string {
 export type AccessGateOptions = {
   gate?: ServerGate | undefined;
   expose?: ServerExposure | undefined;
+  /**
+   * Whether `/phone` verifies the carrier's signature on this server. Makes
+   * the `phone` family public behind a gate — see {@link ServerGate.public}.
+   */
+  phoneVerified?: boolean | undefined;
   logger: Logger;
 };
+
+/**
+ * The families a gate lets through with no identity, beyond `gate.public`:
+ * each one's callers authenticate themselves. See {@link ServerGate.public}.
+ */
+function selfAuthenticating(phoneVerified: boolean): ReadonlySet<ServerRouteFamily> {
+  return new Set<ServerRouteFamily>(phoneVerified ? ["webhook", "phone"] : ["webhook"]);
+}
+
+/**
+ * `location` with `next` set to the anonymous request's own target, when the
+ * location is a path on this server; an absolute URL is left as written.
+ */
+function redirectWithNext(location: string, target: string): string {
+  if (!location.startsWith("/")) return location;
+  const url = new URL(location, PARSE_BASE);
+  url.searchParams.set("next", target);
+  return `${url.pathname}${url.search}`;
+}
 
 /**
  * The compiled gate: one entry for each event the server raises. Each calls
@@ -388,6 +423,30 @@ function wantsPage(req: http.IncomingMessage): boolean {
   );
 }
 
+/** Behind a gate with no carrier check, `/phone` needs an identity no carrier sends: say so at boot. */
+function warnUnverifiedPhone(isPublic: readonly PublicMatcher[], logger: Logger): void {
+  if (isPublic.some((matches) => matches(SERVER_ROUTES.phone.path))) return;
+  logger.warn(
+    "Access gate: /phone is exposed but needs an identity no carrier sends — set " +
+      "TWILIO_AUTH_TOKEN or TELNYX_PUBLIC_KEY so it verifies the carrier instead, " +
+      'list "/phone" in gate.public, or leave "phone" out of expose',
+  );
+}
+
+/**
+ * `gate.anonymous` checked: `undefined` for a plain 401, else the redirect and,
+ * when it is local, its path — a page load OF that path gets a 401, not a
+ * redirect to itself.
+ */
+function compileAnonymous(
+  gate: ServerGate | undefined,
+): { redirect: string; path: string | undefined } | undefined {
+  const anonymous = gate?.anonymous ?? 401;
+  if (anonymous === 401) return;
+  const redirect = checkRedirect(anonymous.redirect);
+  return { redirect, path: redirect.startsWith("/") ? requestPath(redirect) : undefined };
+}
+
 /**
  * Compile `gate` and `expose` into an {@link AccessGate}, or `undefined` when
  * neither is set — the server then runs exactly as it did without one.
@@ -397,7 +456,7 @@ function wantsPage(req: http.IncomingMessage): boolean {
  * @internal
  */
 export function createAccessGate(options: AccessGateOptions): AccessGate | undefined {
-  const { gate, expose, logger } = options;
+  const { gate, expose, logger, phoneVerified = false } = options;
   if (gate === undefined && expose === undefined) return;
   if (gate !== undefined && typeof gate.identify !== "function") {
     throw new Error("gate.identify must be a function");
@@ -413,10 +472,13 @@ export function createAccessGate(options: AccessGateOptions): AccessGate | undef
   const exposed = (family: ServerRouteFamily | "health"): boolean =>
     family === "health" || exposure === "all" || exposure.includes(family);
   const isPublic = compilePublic(gate?.public ?? []);
+  const selfAuth = selfAuthenticating(phoneVerified);
   const publicPath = (path: string, family: ServerRouteFamily | "health"): boolean =>
-    family === "health" || isPublic.some((matches) => matches(path));
-  const anonymous = gate?.anonymous ?? 401;
-  if (anonymous !== 401) checkRedirect(anonymous.redirect);
+    family === "health" ||
+    (family !== "page" && selfAuth.has(family)) ||
+    isPublic.some((matches) => matches(path));
+  if (gate && !phoneVerified && exposed("phone")) warnUnverifiedPhone(isPublic, logger);
+  const anonymous = compileAnonymous(gate);
 
   /**
    * The identity for `req`, checked: `undefined` for anonymous, a throw for an
@@ -500,8 +562,9 @@ export function createAccessGate(options: AccessGateOptions): AccessGate | undef
       next();
     } else if (verdict === 404) {
       answer(res, 404, "Not found");
-    } else if (anonymous !== 401 && wantsPage(req)) {
-      res.writeHead(302, { Location: anonymous.redirect, "Cache-Control": "no-store" });
+    } else if (anonymous && wantsPage(req) && url.pathname !== anonymous.path) {
+      const location = redirectWithNext(anonymous.redirect, targetOf(url));
+      res.writeHead(302, { Location: location, "Cache-Control": "no-store" });
       res.end();
     } else {
       answer(res, 401, "Sign in required");

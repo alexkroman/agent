@@ -96,6 +96,9 @@ shape):
   the drain only. It never spills to another worker, which would split a
   client's call from its `/inbox` and `/api` traffic. `GET /workers` (loopback
   only) reports state.
+- **`gate` and `workers > 1` are refused together** (`executeStart`): the
+  primary routes by the caller's `?client=`, which the gate rewrites only inside
+  a worker, so one user's sockets would split across workers.
 - **Logging:** a worker's runtime logger (`_start-log.ts`) tags every line
   `[worker <slot>]` and drops slot ≠ 0's INFO until it is listening — the boot
   dump is identical per slot. JSON mode (any non-TTY) sends the runtime log to

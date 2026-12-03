@@ -30,6 +30,7 @@ import {
   type StartOptions,
 } from "./workflow-options.ts";
 import { isTerminal, type WorkflowRunSnapshot } from "./workflow-run.ts";
+import { normalizeRunLabel } from "./workflow-run-label.ts";
 import { checkRunMeta } from "./workflow-run-meta.ts";
 import { rejectingWorkflows } from "./workflow-unavailable.ts";
 
@@ -185,7 +186,13 @@ export function createRecordingWorkflows(
           runId,
           workflow: name,
           createdAt: Date.now(),
-          ...omitUndefined({ key: startOptions?.key, label: startOptions?.label, meta }),
+          // Normalized as the real client does, so a spec reads back the label a
+          // deployed agent would (trimmed, cut, blank meaning none).
+          ...omitUndefined({
+            key: startOptions?.key,
+            label: normalizeRunLabel(startOptions?.label),
+            meta,
+          }),
         }),
       );
       return runId;

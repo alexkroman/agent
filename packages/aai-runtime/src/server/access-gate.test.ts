@@ -314,7 +314,7 @@ describe("the gate over HTTP", () => {
     const gate = compile({ gate: { identify: nobody, anonymous: { redirect: "/login" } } });
     const page = await viaGate(gate, fakeReq("/", { headers: { accept: "text/html,*/*" } }));
     expect(page.status).toBe(302);
-    expect(page.headers.location).toBe("/login");
+    expect(page.headers.location).toBe("/login?next=%2F");
     expect(page.headers["cache-control"]).toBe("no-store");
 
     const head = await viaGate(
@@ -335,6 +335,61 @@ describe("the gate over HTTP", () => {
     expect(json.status).toBe(401);
     const none = await viaGate(gate, fakeReq("/"));
     expect(none.status).toBe(401);
+  });
+
+  test("a local redirect carries the requested path and query as next", async () => {
+    const page = { headers: { accept: "text/html" } };
+    const local = compile({
+      gate: { identify: nobody, anonymous: { redirect: "/login?from=gate" } },
+    });
+    const out = await viaGate(local, fakeReq("/reports?id=7", page));
+    expect(out.headers.location).toBe("/login?from=gate&next=%2Freports%3Fid%3D7");
+    const absolute = compile({
+      gate: { identify: nobody, anonymous: { redirect: "https://id.example/sign-in" } },
+    });
+    expect((await viaGate(absolute, fakeReq("/reports", page))).headers.location).toBe(
+      "https://id.example/sign-in",
+    );
+  });
+
+  test("a page load of the redirect target itself is a 401, not a redirect loop", async () => {
+    const gate = compile({ gate: { identify: nobody, anonymous: { redirect: "/signin" } } });
+    const out = await viaGate(gate, fakeReq("/signin?x=1", { headers: { accept: "text/html" } }));
+    expect(out.status).toBe(401);
+  });
+
+  test("a workflow webhook delivery is public behind a gate: its token is its credential", async () => {
+    const identify = vi.fn(nobody);
+    const gate = compile({ gate: { identify } });
+    const out = await viaGate(
+      gate,
+      fakeReq("/.well-known/workflow/v1/webhook/tok-1?client=x", { method: "POST" }),
+    );
+    expect(out.forwarded).toBe("/.well-known/workflow/v1/webhook/tok-1");
+    expect(identify).not.toHaveBeenCalled();
+  });
+
+  test("/phone is public behind a gate only when the server verifies the carrier", async () => {
+    const verified = compile({ gate: { identify: nobody }, phoneVerified: true });
+    expect((await viaGate(verified, fakeReq("/phone", { method: "POST" }))).forwarded).toBe(
+      "/phone",
+    );
+    expect((await upgradeVia(verified, fakeReq("/phone"))).forwarded).toBe("/phone");
+
+    const logger = makeLogger();
+    const unverified = compile({ gate: { identify: nobody }, logger });
+    expect((await viaGate(unverified, fakeReq("/phone", { method: "POST" }))).status).toBe(401);
+    expect(logger.warn).toHaveBeenCalledWith(expect.stringContaining("/phone is exposed"));
+
+    // Listing it, or not exposing it, says the operator decided: no warning.
+    for (const options of [
+      { gate: { identify: nobody, public: ["/phone"] } },
+      { gate: { identify: nobody }, expose: ["page"] as const },
+    ]) {
+      const quiet = makeLogger();
+      compile({ ...options, logger: quiet });
+      expect(quiet.warn).not.toHaveBeenCalled();
+    }
   });
 
   test("a public path is forwarded WITHOUT identify, with ?client= stripped", async () => {
@@ -756,7 +811,7 @@ describe("the front doors forward gate and expose", () => {
     });
     try {
       const page = await emitRequest(server, fakeReq("/", { headers: { accept: "text/html" } }));
-      expect(page).toMatchObject({ status: 302, headers: { location: "/login" } });
+      expect(page).toMatchObject({ status: 302, headers: { location: "/login?next=%2F" } });
       expect((await emitRequest(server, fakeReq("/client-config"))).status).toBe(401);
       expect((await emitRequest(server, fakeReq("/health"))).status).toBe(200);
     } finally {

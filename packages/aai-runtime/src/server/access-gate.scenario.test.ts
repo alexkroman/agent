@@ -113,7 +113,7 @@ describe("a gated server on a real port", () => {
     const { port } = await start();
     expect(await raw(port, "/", { accept: "text/html" })).toMatchObject({
       status: 302,
-      location: "/login",
+      location: "/login?next=%2F",
     });
     expect((await raw(port, "/api/whoami?client=alice")).status).toBe(401);
   });

@@ -22,8 +22,10 @@ import type http from 'node:http';
 import type { IncomingMessage } from 'node:http';
 import { isPathInside } from '@alexkroman1/aai/workspace-files';
 import type { LanguageModel } from 'ai';
+import { MAX_WORKFLOW_RUN_LABEL_CHARS } from '@alexkroman1/aai/host-internal';
 import type { Message } from '@alexkroman1/aai';
 import type { ModelMessage } from 'ai';
+import { normalizeRunLabel } from '@alexkroman1/aai/host-internal';
 import type { OpenUpload } from '@alexkroman1/aai/host-internal';
 import { parseBearer } from '@alexkroman1/aai/host-internal';
 import type { PrepareStepFunction } from 'ai';
@@ -436,14 +438,12 @@ interface Logger {
 // @internal
 export const MAX_PLATFORM_SOCKET_FRAME_BYTES = 16777216;
 
-// @public
-export const MAX_WORKFLOW_RUN_LABEL_CHARS = 200;
+export { MAX_WORKFLOW_RUN_LABEL_CHARS }
 
 // @internal
 export function mintPlatformSessionTicket(input: PlatformTicketInput): string;
 
-// @public
-export function normalizeRunLabel(value: unknown): string | undefined;
+export { normalizeRunLabel }
 
 // @internal
 export const notifyClientHere: ClientNotifier;

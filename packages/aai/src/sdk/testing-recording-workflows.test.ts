@@ -137,6 +137,16 @@ describe("createRecordingWorkflows: meta and statuses", () => {
     expect(await workflows.get(runId)).toMatchObject({ label: "L", meta });
   });
 
+  test("normalizes the label as the real client does", async () => {
+    const workflows = createRecordingWorkflows({ workflows: declared });
+    const blank = await workflows.start(remind, { text: "a" }, { label: "   " });
+    expect((await workflows.get(blank))?.label).toBeUndefined();
+    const spaced = await workflows.start(remind, { text: "b" }, { label: "  call\nme  " });
+    expect((await workflows.get(spaced))?.label).toBe("call me");
+    const long = await workflows.start(remind, { text: "c" }, { label: "x".repeat(250) });
+    expect((await workflows.get(long))?.label).toHaveLength(200);
+  });
+
   test("refuses an oversized meta as the real client does, and records nothing", async () => {
     const workflows = createRecordingWorkflows({ workflows: declared });
     const meta = { text: "x".repeat(3000) };

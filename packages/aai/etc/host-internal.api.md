@@ -1146,6 +1146,9 @@ export const MAX_SESSION_STATE_BYTES = 1048576;
 // @public
 export const MAX_UPLOAD_BYTES_ENV = "AAI_MAX_UPLOAD_BYTES";
 
+// @public
+export const MAX_WORKFLOW_RUN_LABEL_CHARS = 200;
+
 // @internal
 export const MAX_WORKFLOW_RUN_META_BYTES = 2048;
 
@@ -1212,6 +1215,9 @@ export function normalizeE164(raw: string): string | undefined;
 
 // @public
 export function normalizeLlm(value: LlmProvider | string | undefined): LlmProvider | undefined;
+
+// @public
+export function normalizeRunLabel(value: unknown): string | undefined;
 
 // @internal
 export function normalizeTimeZone(raw: string | null | undefined): string | undefined;
