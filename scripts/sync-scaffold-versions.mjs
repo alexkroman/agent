@@ -62,6 +62,7 @@ const pkgMap = {
  * already has it), write `{ source: "<path>", optional: true }` instead of the
  * bare path.
  */
+/** @type {Record<string, string | { source: string, optional?: boolean }>} */
 const sharedDepSources = {
   react: "packages/aai-ui/package.json",
   "react-dom": "packages/aai-ui/package.json",

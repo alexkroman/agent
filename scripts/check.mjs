@@ -501,6 +501,7 @@ function skipIfAlreadyPassed() {
     console.error("check: --skip-if-passed only applies with --local.");
     process.exit(USAGE_EXIT);
   }
+  /** @type {string | null} */
   let recorded = null;
   try {
     recorded = readFileSync(PASS_STAMP, "utf8");
