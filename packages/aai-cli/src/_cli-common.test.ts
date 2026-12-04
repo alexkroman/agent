@@ -184,7 +184,7 @@ describe("runCommand", () => {
     await runCommand(
       { json: false },
       async () => {
-        throw new CliError("bad_thing", "It broke", "Try the other thing");
+        throw new CliError("usage", "It broke", "Try the other thing");
       },
       ui,
     );
@@ -223,7 +223,7 @@ describe("runCommand", () => {
     // without `--force` — exited 1 with an EMPTY terminal.
     await runCommand(
       { json: false },
-      async () => fail("confirmation_required", "That would drop your data", "Re-run with --force"),
+      async () => fail("usage", "That would drop your data", "Re-run with --force"),
       ui,
     );
     expect(ui.said("error")).toContainEqual("That would drop your data");
@@ -241,7 +241,7 @@ describe("runCommand", () => {
   test("human mode: a returned failure is NOT written to stdout", async () => {
     // The other half of the contract: exactly one result line belongs to JSON
     // mode, and a human terminal must not get a JSON blob beside the sentence.
-    await runCommand({ json: false }, async () => fail("nope", "No"), ui);
+    await runCommand({ json: false }, async () => fail("usage", "No"), ui);
     expect(ui.stdout).toEqual([]);
   });
 
@@ -398,7 +398,7 @@ describe("defineExec", () => {
         meta: { name: "jsonful" },
         args: { json: sharedArgs.json },
         cwd: "none",
-        run: async ({ mode }) => fail("nope", `mode=${mode}`),
+        run: async ({ mode }) => fail("usage", `mode=${mode}`),
       },
       { ui },
     );

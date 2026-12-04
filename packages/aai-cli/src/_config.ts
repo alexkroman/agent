@@ -89,10 +89,11 @@ export async function readProjectConfig(agentDir: string): Promise<ProjectConfig
     // A corrupted project.json must not read as "never deployed": a deploy
     // with no slug generates a fresh one, orphaning the live deployment.
     const reason = errorMessage(err).replace(`Invalid JSON in ${file}: `, "");
-    throw new Error(
-      `project.json is corrupted at ${file}: ${reason}\n` +
-        "  Fix or delete the file — deploying without it would create a new agent under a fresh slug.",
-      { cause: err },
+    throw CliError.wrap(
+      err,
+      "invalid_project_config",
+      `project.json is corrupted at ${file}: ${reason}`,
+      "Fix or delete the file — deploying without it would create a new agent under a fresh slug.",
     );
   }
   if (data === null) return null;

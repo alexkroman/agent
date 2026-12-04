@@ -5,7 +5,14 @@ import { isRecord, plural } from "@alexkroman1/aai/utils";
 import pTimeout from "p-timeout";
 import { checkedResponse, isStringArray } from "./_api-client.ts";
 import { deleteLocalSecret, ENV_NAME_RE, putLocalSecret } from "./_dotenv-file.ts";
-import { CliError, type CommandResult, fail, type OutputMode, ok } from "./_output.ts";
+import {
+  CliError,
+  type CliErrorCode,
+  type CommandResult,
+  fail,
+  type OutputMode,
+  ok,
+} from "./_output.ts";
 import { type PlatformDeps, REAL_PLATFORM, secretRequest } from "./_slug-api.ts";
 import { defaultUi, type Ui, unwrapCancel } from "./_ui.ts";
 
@@ -21,7 +28,10 @@ import { defaultUi, type Ui, unwrapCancel } from "./_ui.ts";
  * scaffolded README (which said it prompts), and not in the failure itself,
  * which said only "Pipe secret value to stdin".
  */
-function noInput(name: string, detail: string): { code: string; message: string; hint: string } {
+function noInput(
+  name: string,
+  detail: string,
+): { code: CliErrorCode; message: string; hint: string } {
   return {
     code: "no_input",
     message: `No value provided for ${name} (${detail})`,

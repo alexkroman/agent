@@ -126,6 +126,8 @@ lines.
 - **A returned `fail(...)` and a thrown error converge on one emitter keyed on
   `result.ok`**, never on the code path (else a returned failure exits 1
   silently).
+- **Codes come from `CLI_ERROR_CODES`** (`_output.ts`); throw `CliError` with a
+  hint, never a bare `Error` (that is hint-less `command_failed`).
 - **A 2xx body is CHECKED, not cast** (`checkedResponse`, `_api-client.ts`):
   `apiRequest<T>` is a cast, and a proxy's 200 once wrote `slug: undefined` into
   `.aai/project.json`. The predicate is the caller's; the helper owns
