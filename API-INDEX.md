@@ -18,7 +18,7 @@ of it — and want the import.
 
 ## Contents
 
-- [Agent authoring](#agent-authoring) — 666 names
+- [Agent authoring](#agent-authoring) — 667 names
 - [Browser client](#browser-client) — 217 names
 - [Testing and evals](#testing-and-evals) — 290 names
 - [Hosting and tooling](#hosting-and-tooling) — 264 names
