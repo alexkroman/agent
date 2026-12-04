@@ -474,6 +474,35 @@ readonly \{
 
 ***
 
+### evalAgentEnv()
+
+```ts
+function evalAgentEnv(): Readonly<Record<string, string>> | undefined;
+```
+
+The agent env `aai eval` declared for this run — what `aai dev` would hand
+the same agent, resolved from the project's `.env` — or `undefined` when the
+run was not started by `aai eval` (a bare `vitest`, a CI job that sets its
+own).
+
+What `describeEval`, `openEvalSession`, `openEvalTextAgent` and
+`evalSimulation` default `env` to. Read it in a case that calls the agent's
+own helpers directly — a database client built from `{ env }` — rather than
+reading the variable `aai eval` passes it in, which is internal.
+
+```ts
+import { evalAgentEnv } from "@alexkroman1/aai-runtime/eval";
+
+const env = evalAgentEnv() ?? {};
+console.log(Object.keys(env));
+```
+
+#### Returns
+
+`Readonly`\<`Record`\<`string`, `string`\>\> \| `undefined`
+
+***
+
 ### evalCredentials()
 
 ```ts
@@ -2082,9 +2111,10 @@ runtime's own recorder on a non-authoring subpath to get past that.
 readonly env?: Record<string, string>;
 ```
 
-The agent's own env, i.e. what its tools read as `ctx.env`. Defaults to
-empty: a tool that needs a value gets it here, and nothing is inherited
-implicitly.
+The agent's own env, i.e. what its tools read as `ctx.env`. Under
+`aai eval` it defaults to the env `aai dev` would build for the project
+([evalAgentEnv](#evalagentenv)); anywhere else, to empty: a tool that needs a value
+gets it here, and nothing else is inherited implicitly.
 
 ##### fetch?
 
@@ -2331,9 +2361,10 @@ The agent to run — an ordinary `agent()` definition.
 readonly env?: Record<string, string>;
 ```
 
-The agent's own env, i.e. what its tools read as `ctx.env`. Defaults to
-empty: a tool that needs a value gets it here, and nothing is inherited
-implicitly.
+The agent's own env, i.e. what its tools read as `ctx.env`. Under
+`aai eval` it defaults to the env `aai dev` would build for the project
+([evalAgentEnv](#evalagentenv)); anywhere else, to empty: a tool that needs a value
+gets it here, and nothing else is inherited implicitly.
 
 ##### fetch?
 
@@ -4093,7 +4124,8 @@ The model that PLAYS the caller when live. Defaults to the agent's model.
 readonly env?: Record<string, string>;
 ```
 
-The agent env, for live credentials. Defaults to none.
+The agent env, for live credentials. Defaults to the env `aai eval`
+declared for this project ([evalAgentEnv](#evalagentenv)), else none.
 
 ##### judgeLlm?
 
@@ -4991,7 +5023,8 @@ The agent env a step reads with `stepEnv` / `requireStepEnv`.
 Defaults to what [evalWorkflowCredentials](#evalworkflowcredentials) found on this machine, which
 is the same trust decision `openEvalSession` makes for its provider env and
 right for the same reason: an eval runs on the developer's box against their
-own key. A value passed here always wins.
+own key. Under `aai eval`, the project's declared env ([evalAgentEnv](#evalagentenv))
+goes over it. A value passed here always wins.
 
 ##### logger?
 

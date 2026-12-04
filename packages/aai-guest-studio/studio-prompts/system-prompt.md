@@ -3963,6 +3963,13 @@ prompt, the session's own event stream. Before trusting a green run:
   case `{ live: true }` instead when no script could honestly stand in (a tool
   the model has to choose for itself, a refusal, a judgement).
 
+**Under `pnpm eval`, the agent gets your `.env`** — the env `pnpm dev` would
+build, as `ctx.env` in its tools and steps, unless the suite passes its own
+`env`. A case that calls the agent's own helpers directly (a database client
+built from `{ env }`) reads the same values with `evalAgentEnv()` from
+`@alexkroman1/aai-runtime/testing/vitest`; it is `undefined` outside
+`pnpm eval`.
+
 **Who is calling** is a suite or case option (a case's `null` clears it):
 `clientId`, `phone` and `call` are what `sessionClientId`, `sessionClientPhone`,
 `sessionCall` and `sessionContext` see; a refused call reads as

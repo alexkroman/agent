@@ -6,12 +6,15 @@
  * and `transcript.test.ts` never throws.
  */
 
-import { agent } from "@alexkroman1/aai";
+import { agent, tool, workflow } from "@alexkroman1/aai";
+import { withTools } from "@alexkroman1/aai/manifest";
 import { describe, expect, onTestFinished, test } from "vitest";
+import { z } from "zod";
 import { ALL_PROVIDER_ENV_VARS } from "../providers/resolve.ts";
 import { suiteNetwork } from "./_network-install.ts";
 import { runCase } from "./_run-case.ts";
 import { runRepeats, SuiteSpread } from "./_spread.ts";
+import type { DescribeEvalOptions } from "./describe.ts";
 import { evalNetwork } from "./network.ts";
 import { STUB_LLM_API_KEY_ENV } from "./stub-llm.ts";
 
@@ -97,4 +100,65 @@ describe("runCase", () => {
       }),
     ).rejects.toThrow(/`network` replaces `fetch` and `workflowOptions.stepFetch`/);
   });
+
+  test("`settleRuns.timeoutMs` that is not positive is refused before anything is installed", async () => {
+    const net = suiteNetwork("stub", []);
+    await expect(
+      runCase({
+        agent: agent({ name: "Desk" }),
+        mode: "stub",
+        options: { settleRuns: { timeoutMs: 0 } },
+        caseOptions: undefined,
+        net,
+        body: async () => undefined,
+      }),
+    ).rejects.toThrow(/`settleRuns.timeoutMs` must be a positive number/);
+  });
+
+  test("`settleRuns: { timeoutMs }` fails naming each run still in flight", async () => {
+    await expect(runStuckCase({ settleRuns: { timeoutMs: 50 } })).rejects.toThrow(
+      /settleRuns: 1 workflow run\(s\) still in flight after 50ms: stuck \S+ \(running\)/,
+    );
+  });
+
+  test("`settleRuns: { timeoutMs }` never stretches a run's own shorter bound", async () => {
+    await expect(
+      runStuckCase({ settleRuns: { timeoutMs: 60_000 }, workflowOptions: { timeoutMs: 50 } }),
+    ).rejects.toThrow(/did not settle within 50ms/);
+  });
 });
+
+/**
+ * A case whose one tool starts a run held on a gate nobody opens until the
+ * test finishes — so whatever settles it is the harness's bound.
+ */
+function runStuckCase(options: DescribeEvalOptions): Promise<void> {
+  let release: () => void = () => undefined;
+  const gate = new Promise<void>((resolve) => {
+    release = resolve;
+  });
+  onTestFinished(() => release());
+  const stuck = workflow({
+    description: "Wait for a gate nobody opens",
+    input: z.object({}),
+    run: async () => {
+      await gate;
+      return { done: true };
+    },
+  });
+  const startStuck = tool({
+    description: "Start the stuck run.",
+    inputSchema: z.object({}),
+    execute: async (_args, ctx) => ({ runId: await ctx.workflows.start(stuck, {}) }),
+  });
+  return runCase({
+    agent: withTools(agent({ name: "Desk", workflows: { stuck } }), { start_stuck: startStuck }),
+    mode: "stub",
+    options,
+    caseOptions: { stubReply: [{ tool: "start_stuck", args: {} }, "Started."] },
+    net: suiteNetwork("stub", []),
+    body: async ({ session }) => {
+      await session.say("start it");
+    },
+  });
+}

@@ -148,6 +148,7 @@ import { llmProviderEnvVar } from "../providers/_provider-env-var.ts";
 import { withHostCredentialFallback } from "../providers/host-env.ts";
 import { createHostTextAgent } from "../text-agent/index.ts";
 import { credentialVerdict } from "./_credential-verdict.ts";
+import { evalEnvs } from "./_env.ts";
 import { measuredToolCalls, measuredTurn } from "./_turn-faults.ts";
 import { type EvalToolCall, saidIn, TURN_ENDS } from "./events.ts";
 import type { EvalCredentials, EvalTurn } from "./session.ts";
@@ -204,9 +205,10 @@ export function evalTextCredentials(
  */
 export interface EvalTextAgentOptions extends HostAgentOptions {
   /**
-   * The agent's own env, i.e. what its tools read as `ctx.env`. Defaults to
-   * empty: a tool that needs a value gets it here, and nothing is inherited
-   * implicitly.
+   * The agent's own env, i.e. what its tools read as `ctx.env`. Under
+   * `aai eval` it defaults to the env `aai dev` would build for the project
+   * ({@link evalAgentEnv}); anywhere else, to empty: a tool that needs a value
+   * gets it here, and nothing else is inherited implicitly.
    */
   readonly env?: Record<string, string>;
   /**
@@ -330,7 +332,7 @@ export async function openEvalTextAgent(options: EvalTextAgentOptions): Promise<
 
   const events: SessionEvent[] = [];
   const turnTimeoutMs = options.turnTimeoutMs ?? DEFAULT_TURN_TIMEOUT_MS;
-  const providerEnv = options.providerEnv ?? withHostCredentialFallback({ ...options.env });
+  const { env: agentEnv, providerEnv } = evalEnvs(options);
   const id = `eval-text-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 8)}`;
 
   const chat = createHostTextAgent({
@@ -338,7 +340,7 @@ export async function openEvalTextAgent(options: EvalTextAgentOptions): Promise<
     // `ctx.generate` and `ctx.delegate` as well as to the turn's model. One
     // `omitUndefined` rather than a conditional spread: `guard-invariants` rule 2.
     agent: { ...def, ...omitUndefined({ llm: options.llm }) },
-    env: { ...options.env },
+    env: { ...agentEnv },
     providerEnv,
     sessionId: id,
     onEvent: (event) => {

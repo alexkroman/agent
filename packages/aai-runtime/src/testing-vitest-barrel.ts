@@ -131,6 +131,7 @@ export {
   type EvalWorkflowTest,
   type EvalWorkflowTestContext,
   errorsIn,
+  evalAgentEnv,
   evalCredentials,
   evalNetwork,
   evalRunOf,

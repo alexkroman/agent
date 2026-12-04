@@ -17280,6 +17280,9 @@ export const END_CALL_TOOL = "end_call";
 // @public
 export function errorsIn(events: readonly SessionEvent[]): readonly SessionEvent<"error.reported">[];
 
+// @public
+export function evalAgentEnv(): Readonly<Record<string, string>> | undefined;
+
 // @public @sealed
 export type EvalCredentials = {
     readonly env: ProviderEnv;
@@ -18021,7 +18024,9 @@ export type DescribeEvalOptions = Omit<EvalSessionOptions, "agent"> & {
     readonly workflowOptions?: Omit<EvalWorkflowsOptions, "agent">;
     readonly network?: EvalNetwork | (() => EvalNetwork);
     readonly steps?: EvalStepsOptions;
-    readonly settleRuns?: boolean;
+    readonly settleRuns?: boolean | {
+        readonly timeoutMs: number;
+    };
 };
 
 // @public
@@ -18051,8 +18056,11 @@ export const END_CALL_TOOL = "end_call";
 // @public
 export function errorsIn(events: readonly SessionEvent[]): readonly SessionEvent<"error.reported">[];
 
+// @public
+export function evalAgentEnv(): Readonly<Record<string, string>> | undefined;
+
 // @public @input
-export type EvalCaseOptions = {
+export type EvalCaseOptions<State = unknown> = {
     readonly stubReply?: StubScript;
     readonly stubGenerate?: StubScript;
     readonly live?: boolean;
@@ -18062,9 +18070,9 @@ export type EvalCaseOptions = {
     readonly location?: string | null;
     readonly timeZone?: string | null;
     readonly call?: SessionCall | null;
-    readonly network?: EvalNetwork | (() => EvalNetwork);
+    readonly network?: EvalNetwork<State> | (() => EvalNetwork<State>);
     readonly beforeSession?: (ctx: {
-        readonly network: EvalNetwork | undefined;
+        readonly network: EvalNetwork<State> | undefined;
     }) => void | Promise<void>;
 };
 
@@ -18217,9 +18225,7 @@ export type EvalTest<Network extends EvalNetwork = never, Client extends Workflo
     readonly network: Network;
 }) & ([Client] extends [never] ? unknown : {
     readonly workflowClient: Client;
-})) => Promise<void>, options?: [Network] extends [never] ? EvalCaseOptions : Omit<EvalCaseOptions, "network"> & {
-    readonly network?: Network | (() => Network);
-}) => void;
+})) => Promise<void>, options?: [Network] extends [never] ? EvalCaseOptions : EvalCaseOptions<Network extends EvalNetwork<infer State> ? State : unknown>) => void;
 
 // @public @sealed
 export type EvalTestContext = {
@@ -21668,7 +21674,9 @@ export type DescribeEvalOptions = Omit<EvalSessionOptions, "agent"> & {
     readonly workflowOptions?: Omit<EvalWorkflowsOptions, "agent">;
     readonly network?: EvalNetwork | (() => EvalNetwork);
     readonly steps?: EvalStepsOptions;
-    readonly settleRuns?: boolean;
+    readonly settleRuns?: boolean | {
+        readonly timeoutMs: number;
+    };
 };
 
 // @public
@@ -21698,8 +21706,11 @@ export const END_CALL_TOOL = "end_call";
 // @public
 export function errorsIn(events: readonly SessionEvent[]): readonly SessionEvent<"error.reported">[];
 
+// @public
+export function evalAgentEnv(): Readonly<Record<string, string>> | undefined;
+
 // @public @input
-export type EvalCaseOptions = {
+export type EvalCaseOptions<State = unknown> = {
     readonly stubReply?: StubScript;
     readonly stubGenerate?: StubScript;
     readonly live?: boolean;
@@ -21709,9 +21720,9 @@ export type EvalCaseOptions = {
     readonly location?: string | null;
     readonly timeZone?: string | null;
     readonly call?: SessionCall | null;
-    readonly network?: EvalNetwork | (() => EvalNetwork);
+    readonly network?: EvalNetwork<State> | (() => EvalNetwork<State>);
     readonly beforeSession?: (ctx: {
-        readonly network: EvalNetwork | undefined;
+        readonly network: EvalNetwork<State> | undefined;
     }) => void | Promise<void>;
 };
 
@@ -21864,9 +21875,7 @@ export type EvalTest<Network extends EvalNetwork = never, Client extends Workflo
     readonly network: Network;
 }) & ([Client] extends [never] ? unknown : {
     readonly workflowClient: Client;
-})) => Promise<void>, options?: [Network] extends [never] ? EvalCaseOptions : Omit<EvalCaseOptions, "network"> & {
-    readonly network?: Network | (() => Network);
-}) => void;
+})) => Promise<void>, options?: [Network] extends [never] ? EvalCaseOptions : EvalCaseOptions<Network extends EvalNetwork<infer State> ? State : unknown>) => void;
 
 // @public @sealed
 export type EvalTestContext = {

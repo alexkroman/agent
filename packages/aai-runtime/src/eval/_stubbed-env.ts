@@ -28,6 +28,7 @@ import type { AgentDef } from "@alexkroman1/aai";
 // `/eval/vitest` door), never from `/eval`'s runner-free barrel.
 import { vi } from "vitest";
 import type { EvalMode } from "./_announce.ts";
+import { declaredAgentEnv } from "./_env.ts";
 import { evalWorkflowCredentials } from "./workflows.ts";
 
 /** What a missing declared credential is worth in stub mode. */
@@ -35,7 +36,9 @@ export const STUB_ENV_VALUE = "aai-eval-stub-credential";
 
 /**
  * The agent env a suite runs on: what this machine has, plus a placeholder for
- * every declared key it does not, in stub mode only.
+ * every declared key it does not, in stub mode only — and over both, the env
+ * `aai eval` declared for the project ({@link declaredAgentEnv}), so a
+ * placeholder stands in only for what the project has no value for.
  *
  * In LIVE mode a missing key is not filled in — the mode was only chosen because
  * nothing was missing, and filling one would turn a real call into a 401 that
@@ -45,7 +48,7 @@ export function stubbedEnv(agent: AgentDef, mode: EvalMode): Record<string, stri
   const creds = evalWorkflowCredentials(agent);
   const env: Record<string, string> = { ...creds.env };
   if (mode === "stub") for (const name of creds.missing) env[name] = STUB_ENV_VALUE;
-  return env;
+  return { ...env, ...declaredAgentEnv() };
 }
 
 /**

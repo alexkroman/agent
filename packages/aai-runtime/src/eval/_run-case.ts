@@ -17,11 +17,11 @@ import type { AgentDef } from "@alexkroman1/aai";
 import type { StepFetch } from "@alexkroman1/aai/host-internal";
 import { omitUndefined } from "@alexkroman1/aai/utils";
 import type { WorkflowClient } from "@alexkroman1/aai/workflow-api";
+import pTimeout from "p-timeout";
 import { createGenerateFn, GenerateSchemaMismatchError, type HostGenerateFn } from "../generate.ts";
 import type { EvalMode } from "./_announce.ts";
 import { refuseStepsBeside, withCaseSteps } from "./_case-steps.ts";
 import { hasWorkflows } from "./_declared-tools.ts";
-import { declaredAgentEnv } from "./_env.ts";
 import { type SuiteNetwork, stepFetchOver } from "./_network-install.ts";
 import { noteTranscript } from "./_spread.ts";
 import { stubbedEnv, stubProcessEnv } from "./_stubbed-env.ts";
@@ -75,6 +75,7 @@ export async function runCase(run: CaseRun): Promise<void> {
   // them into the next case. The network is also per case AND per repeat, so
   // no repeat reads another's requests.
   assertStepsAlone(run);
+  assertSettleRuns(run);
   // Taken FIRST, so what this repeat's own `beforeSession` seeds is above it.
   const historySince = repeatHistoryFloor(run.repeat);
   const net = caseNetwork(run);
@@ -116,8 +117,8 @@ export async function runCase(run: CaseRun): Promise<void> {
     ...suite,
     agent,
     ...omitUndefined({
-      // The suite's own `env`, else the one `aai eval` declared (`declaredAgentEnv`).
-      env: suite.env ?? declaredAgentEnv(),
+      // Absent, `openEvalSession` defaults it to what `aai eval` declared.
+      env: suite.env,
       // The case's identity over the suite's, field by field: a case naming
       // only a `call` still runs as the suite's client.
       clientId: caseOrSuite(caseOptions?.clientId, clientId),
@@ -166,7 +167,8 @@ export async function runCase(run: CaseRun): Promise<void> {
       // After the close, so the runs `onSessionEnd` starts are waited for too.
       // In a `try` so the engine and the stubs are given back whatever it did.
       try {
-        if (run.options?.settleRuns === true) await settleCaseRuns(workflows, bodyFailed);
+        const settle = run.options?.settleRuns;
+        if (settle) await settleCaseRuns(workflows, bodyFailed, settle);
       } finally {
         await closeCase();
       }
@@ -193,13 +195,66 @@ export async function runCase(run: CaseRun): Promise<void> {
 async function settleCaseRuns(
   workflows: EvalWorkflows | undefined,
   bodyFailed: boolean,
+  settle: true | { readonly timeoutMs: number },
 ): Promise<void> {
   if (workflows === undefined) return;
+  const settling = settleWithin(workflows, settle === true ? undefined : settle.timeoutMs);
   if (bodyFailed) {
-    await workflows.settleAll().catch(() => undefined);
+    await settling.catch(() => undefined);
     return;
   }
-  await workflows.settleAll();
+  await settling;
+}
+
+/**
+ * `settleAll`, bounded as a WHOLE by `timeoutMs` when there is one. Past it,
+ * the failure names every run still in flight — workflow and run id — which is
+ * what a stuck case needs said, rather than the test runner's own timeout.
+ */
+async function settleWithin(
+  workflows: EvalWorkflows,
+  timeoutMs: number | undefined,
+): Promise<void> {
+  if (timeoutMs === undefined) {
+    await workflows.settleAll();
+    return;
+  }
+  const deadline = new Error(`settleRuns: deadline of ${timeoutMs}ms passed`);
+  try {
+    // `settleAll()` keeps each run's OWN bound (`workflowOptions.timeoutMs`):
+    // this deadline caps the whole wait and never stretches a shorter one.
+    await pTimeout(workflows.settleAll(), { milliseconds: timeoutMs, message: deadline });
+  } catch (err) {
+    // Only OUR deadline is rewritten, matched by identity: a run's own bound is
+    // a p-timeout `TimeoutError` too, and its message is already the finding.
+    if (err !== deadline) throw err;
+    // A run settles exactly when its `elapsedMs` is written; see `_workflow-drain.ts`.
+    const runs = await workflows.runs().catch(() => undefined);
+    const stuck = (runs ?? []).filter((r) => r.elapsedMs === undefined);
+    if (stuck.length === 0) throw err;
+    const each = stuck.map((r) => `${r.workflow} ${r.runId} (${r.status})`).join(", ");
+    throw new Error(
+      `describeEval settleRuns: ${stuck.length} workflow run(s) still in flight after ` +
+        `${timeoutMs}ms: ${each}`,
+      { cause: err },
+    );
+  }
+}
+
+/**
+ * @throws When `settleRuns.timeoutMs` is not a positive finite number — checked
+ *   at the top of `runCase`, before any install, so the typo fails the case up
+ *   front rather than after its body ran.
+ */
+function assertSettleRuns(run: CaseRun): void {
+  const settle = run.options?.settleRuns;
+  if (typeof settle !== "object") return;
+  if (!(Number.isFinite(settle.timeoutMs) && settle.timeoutMs > 0)) {
+    throw new Error(
+      "describeEval: `settleRuns.timeoutMs` must be a positive number of milliseconds, " +
+        `got ${String(settle.timeoutMs)}`,
+    );
+  }
 }
 
 /**
@@ -244,7 +299,7 @@ function caseWorkflows(
     // case was never going to use.
     // `aai eval`'s declared env goes OVER it: the placeholders stand in only
     // for what the project has no value for.
-    env: options?.env ?? { ...stubbedEnv(agent, mode), ...declaredAgentEnv() },
+    env: options?.env ?? stubbedEnv(agent, mode),
     ...(options?.workflowOptions ?? {}),
     // The engine publishes this and unpublishes the slot on close; handed the
     // network's, a step's HTTP is routed or refused like a tool's.

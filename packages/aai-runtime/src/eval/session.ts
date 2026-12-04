@@ -72,6 +72,7 @@ import { createRuntimeWithSeams } from "../runtime/index.ts";
 import { SessionRefusedError } from "../session/index.ts";
 import { wrapStart } from "../workflow/_client-wrap.ts";
 import { credentialVerdict } from "./_credential-verdict.ts";
+import { declaredAgentEnv, evalEnvs } from "./_env.ts";
 import { type EvalSessionEnd, watchSessionEnd, watchSessionEndHook } from "./_session-end.ts";
 import { checkedIdentity, observeSessionContext, recordIdentity } from "./_session-identity.ts";
 import { assertTurnMeasurable, measuredToolCalls, measuredTurn } from "./_turn-faults.ts";
@@ -119,6 +120,30 @@ export type EvalCredentials = {
   /** Why an eval would skip, phrased as the fix. `undefined` when ready. */
   readonly reason: string | undefined;
 };
+
+/**
+ * The agent env `aai eval` declared for this run — what `aai dev` would hand
+ * the same agent, resolved from the project's `.env` — or `undefined` when the
+ * run was not started by `aai eval` (a bare `vitest`, a CI job that sets its
+ * own).
+ *
+ * What `describeEval`, `openEvalSession`, `openEvalTextAgent` and
+ * `evalSimulation` default `env` to. Read it in a case that calls the agent's
+ * own helpers directly — a database client built from `{ env }` — rather than
+ * reading the variable `aai eval` passes it in, which is internal.
+ *
+ * ```ts
+ * import { evalAgentEnv } from "@alexkroman1/aai-runtime/eval";
+ *
+ * const env = evalAgentEnv() ?? {};
+ * console.log(Object.keys(env));
+ * ```
+ *
+ * @public
+ */
+export function evalAgentEnv(): Readonly<Record<string, string>> | undefined {
+  return declaredAgentEnv();
+}
 
 /**
  * Can this machine run evals against `agent` — a VOICE agent, through
@@ -225,7 +250,7 @@ async function openWithFakes(
   };
 
   const turnTimeoutMs = options.turnTimeoutMs ?? DEFAULT_TURN_TIMEOUT_MS;
-  const providerEnv = options.providerEnv ?? withHostCredentialFallback({ ...options.env });
+  const { env: agentEnv, providerEnv } = evalEnvs(options);
   // Every `ctx.workflows.start` a tool makes, so a turn can report the run it
   // started — read off the client the tools reach, like `pressed` below.
   const starts: EvalWorkflowStart[] = [];
@@ -249,7 +274,7 @@ async function openWithFakes(
       tts: fake.tts,
       ...omitUndefined({ llm: options.llm }),
     },
-    env: { ...options.env, ...fake.env },
+    env: { ...agentEnv, ...fake.env },
     providerEnv: { ...providerEnv, ...fake.env },
     // Absent, the runtime builds its own over the DevKit — which is right
     // everywhere but here. See `EvalSessionOptions.workflows`.

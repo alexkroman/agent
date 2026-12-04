@@ -20,7 +20,7 @@ of it — and want the import.
 
 - [Agent authoring](#agent-authoring) — 660 names
 - [Browser client](#browser-client) — 217 names
-- [Testing and evals](#testing-and-evals) — 286 names
+- [Testing and evals](#testing-and-evals) — 287 names
 - [Hosting and tooling](#hosting-and-tooling) — 264 names
 - [Framework internals](#framework-internals) — 557 names
 
@@ -1006,6 +1006,7 @@ What an agent's specs and evals import: stubs, harnesses, the eval runner.
 | `dialogResultSchema` | function | `@alexkroman1/aai/testing` (also `@alexkroman1/aai-runtime/eval/vitest`, `@alexkroman1/aai-runtime/testing`, `@alexkroman1/aai-runtime/testing/vitest`) | `aai:testing` | The envelope a gated tool answers with, as a schema around the tool's own. |
 | `endSessionCalls` | function | `@alexkroman1/aai/testing` (also `@alexkroman1/aai-runtime/testing`) | `aai:testing` | Every `endSession(ctx, …)` a tool made on a `createToolContext` context's session, in call order, with its options resolved (`afterReply` defaults to `true`). |
 | `errorsIn` | function | `@alexkroman1/aai-runtime/eval` (also `@alexkroman1/aai-runtime/eval/vitest`, `@alexkroman1/aai-runtime/testing/vitest`) | `aai-runtime:eval-assert` | Every `error.reported` in `events`, in order — what the RUNTIME reported, as opposed to what the agent said or called. |
+| `evalAgentEnv` | function | `@alexkroman1/aai-runtime/eval` (also `@alexkroman1/aai-runtime/eval/vitest`, `@alexkroman1/aai-runtime/testing/vitest`) | `aai-runtime:eval-env` | The agent env `aai eval` declared for this run — what `aai dev` would hand the same agent, resolved from the project's `.env` — or `undefined` when the run was … |
 | `evalCredentials` | function | `@alexkroman1/aai-runtime/eval` (also `@alexkroman1/aai-runtime/eval/vitest`, `@alexkroman1/aai-runtime/testing/vitest`) | `aai-runtime:eval` | Can this machine run evals against `agent` — a VOICE agent, through `openEvalSession` / `describeEval`? |
 | `evalNetwork` | function | `@alexkroman1/aai-runtime/eval` (also `@alexkroman1/aai-runtime/eval/vitest`, `@alexkroman1/aai-runtime/testing/vitest`) | `aai-runtime:eval-network` | Build a fake network: every request is answered by a route, passed through to a host named in `passthrough`, or refused and recorded. |
 | `evalRunOf` | function | `@alexkroman1/aai-runtime/eval` (also `@alexkroman1/aai-runtime/eval/vitest`, `@alexkroman1/aai-runtime/testing/vitest`) | `aai-runtime:eval-assert` | The id of the ONE run of `workflow` a tool started during `turn` — read off the session's recorded `ctx.workflows.start`, not off the tool's answer. |

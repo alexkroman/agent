@@ -354,6 +354,7 @@
     "createStubSttOpener",
     "createStubTtsOpener",
     "dialogResultSchema",
+    "evalAgentEnv",
     "evalCredentials",
     "evalNetwork",
     "evalTextCredentials",

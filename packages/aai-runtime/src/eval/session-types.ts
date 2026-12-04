@@ -237,9 +237,10 @@ export type EvalSession = {
  */
 export interface EvalSessionOptions extends HostAgentOptions {
   /**
-   * The agent's own env, i.e. what its tools read as `ctx.env`. Defaults to
-   * empty: a tool that needs a value gets it here, and nothing is inherited
-   * implicitly.
+   * The agent's own env, i.e. what its tools read as `ctx.env`. Under
+   * `aai eval` it defaults to the env `aai dev` would build for the project
+   * ({@link evalAgentEnv}); anywhere else, to empty: a tool that needs a value
+   * gets it here, and nothing else is inherited implicitly.
    */
   readonly env?: Record<string, string>;
   /** Override the LLM the case runs on. Defaults to the agent's own. */

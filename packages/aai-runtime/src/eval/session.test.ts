@@ -13,11 +13,12 @@
 import { agent, tool } from "@alexkroman1/aai";
 import { sendDtmf } from "@alexkroman1/aai/experimental";
 import { withTools } from "@alexkroman1/aai/manifest";
-import { describe, expect, test } from "vitest";
+import { describe, expect, test, vi } from "vitest";
 import { z } from "zod";
 import { createFakeLanguageModel } from "../_fake-llm.ts";
 import { registerLlmKind, requiredProviderEnvVars } from "../providers/resolve.ts";
-import { evalCredentials, openEvalSession } from "./session.ts";
+import { EVAL_AGENT_ENV_VAR } from "./_env.ts";
+import { evalAgentEnv, evalCredentials, openEvalSession } from "./session.ts";
 import { STUB_SPEECH_API_KEY_ENV } from "./stub-speech.ts";
 
 const SPEC_LLM_KIND = "eval-spec-llm";
@@ -409,6 +410,39 @@ describe("a scripted tool call", () => {
       expect(turn.completed).toBe(true);
       expect(turn.toolCalls).toHaveLength(1);
       expect(turn.text).not.toBe("");
+    } finally {
+      await session.close();
+      stub.release();
+    }
+  });
+});
+
+describe("evalAgentEnv", () => {
+  test("is undefined outside `aai eval`", () => {
+    vi.stubEnv(EVAL_AGENT_ENV_VAR, undefined);
+    expect(evalAgentEnv()).toBeUndefined();
+  });
+
+  test("is what `aai eval` declared, and a session's `ctx.env` defaults to it", async () => {
+    vi.stubEnv(EVAL_AGENT_ENV_VAR, "DB_URL");
+    vi.stubEnv("DB_URL", "postgres://eval.example/db");
+    expect(evalAgentEnv()).toEqual({ DB_URL: "postgres://eval.example/db" });
+
+    const readEnv = tool({
+      description: "Read the database URL.",
+      inputSchema: z.object({}),
+      execute: async (_args, ctx) => ({ url: ctx.env.DB_URL ?? "none" }),
+    });
+    const { installStubLlm } = await import("./stub-llm.ts");
+    const stub = installStubLlm([{ tool: "read_env", args: {} }, "Done."]);
+    const session = await openEvalSession({
+      agent: withTools(agent({ name: "Env Desk" }), { read_env: readEnv }),
+      llm: stub.llm,
+      providerEnv: stub.env,
+    });
+    try {
+      const turn = await session.say("which database?");
+      expect(turn.toolCalls[0]?.result).toContain("postgres://eval.example/db");
     } finally {
       await session.close();
       stub.release();

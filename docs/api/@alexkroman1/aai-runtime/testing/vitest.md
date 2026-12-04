@@ -1053,6 +1053,12 @@ Re-exports [errorsIn](../eval.md#errorsin)
 
 ***
 
+### evalAgentEnv
+
+Re-exports [evalAgentEnv](../eval.md#evalagentenv)
+
+***
+
 ### EvalCaseOptions
 
 Re-exports [EvalCaseOptions](../eval/vitest.md#evalcaseoptions)

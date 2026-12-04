@@ -82,6 +82,7 @@ import { requiredProviderEnvVars } from "../providers/resolve.ts";
 import { createWorkflowClient } from "../workflow/client.ts";
 import { createMemoryKeyStore } from "../workflow/keys.ts";
 import { credentialVerdict } from "./_credential-verdict.ts";
+import { declaredAgentEnv } from "./_env.ts";
 import { releaseQuietly, settleAllRuns, warnOnAbandonedRuns } from "./_workflow-drain.ts";
 import type { EvalCredentials } from "./session.ts";
 import {
@@ -209,7 +210,8 @@ export type EvalWorkflowsOptions = {
    * Defaults to what {@link evalWorkflowCredentials} found on this machine, which
    * is the same trust decision `openEvalSession` makes for its provider env and
    * right for the same reason: an eval runs on the developer's box against their
-   * own key. A value passed here always wins.
+   * own key. Under `aai eval`, the project's declared env ({@link evalAgentEnv})
+   * goes over it. A value passed here always wins.
    */
   readonly env?: Record<string, string> | undefined;
   /**
@@ -346,7 +348,11 @@ export function openEvalWorkflows(options: EvalWorkflowsOptions): EvalWorkflows 
     );
   }
   const logger = options.logger ?? silentLogger;
-  const env = options.env ?? { ...evalWorkflowCredentials(options.agent).env };
+  // Under `aai eval`, the project's declared env over the host's credentials.
+  const env = options.env ?? {
+    ...evalWorkflowCredentials(options.agent).env,
+    ...declaredAgentEnv(),
+  };
   const engine = createEvalWorkflowEngine({
     workflows: declared,
     env,
