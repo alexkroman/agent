@@ -82,9 +82,12 @@ import { type ToolBearingAgent, type ToolRunner, toolRunner } from "./testing-to
 import type { StubUpload, StubUploads, StubUploadsOptions } from "./testing-uploads.ts";
 import { stubUploads } from "./testing-uploads.ts";
 import { createStubWorkflows } from "./testing-workflows.ts";
+import type { AnyWorkflowDef } from "./workflow.ts";
 import type { WorkflowClient } from "./workflow-client.ts";
+import { declaredWorkflowName, workflowNameOf } from "./workflow-names.ts";
+import { type FindByKeyOptions, type FindOptions, SESSION_KEY } from "./workflow-options.ts";
 import type { WorkflowAppLike } from "./workflow-readings.ts";
-import type { WorkflowRunSnapshot } from "./workflow-run.ts";
+import { isTerminal, type WorkflowRunSnapshot } from "./workflow-run.ts";
 
 /**
  * The credential a step reads for the AssemblyAI gateway (`requireStepEnv` in
@@ -434,8 +437,13 @@ export function installStubTranscribe(options: StubTranscribeOptions = {}): Stub
  */
 export type StubWorkflowsOptions = {
   /**
-   * The runs `get`, `find` and `recent` answer from — `get` with the first,
-   * the other two with the whole list. One list rather than three, because a
+   * The runs every read answers from, NEWEST FIRST, filtered as the real
+   * client filters: `get(runId)` by id, `find`/`latest`/`live`/`cancelAll` by
+   * workflow and key (`live` and `cancelAll` to pending or running ones),
+   * `recent` by workflow, `findByKey` by key. A snapshot built without a `key`
+   * is under every key, and one without a workflow name (`createRunSnapshot()`'s
+   * `"workflow"`) is of every workflow, so a spec that does not care about
+   * either need not spell it. One list rather than three, because a
    * spec asserting what a tool REPORTS is describing one world, and three
    * fixtures that can disagree about it is a way to write a passing test for a
    * state the platform cannot produce. Build them with `createRunSnapshot`.
@@ -505,31 +513,72 @@ export type StubWorkflowsOptions = {
  *
  * @public
  */
-/** A run that is still going — what `live` answers and `cancelAll` counts. */
-function isLive(run: WorkflowRunSnapshot): boolean {
-  return run.status === "pending" || run.status === "running";
-}
-
 export function installStubWorkflows(options: StubWorkflowsOptions = {}): WorkflowClient {
   const runs = options.runs ?? [];
   const runId = options.runId ?? "wrun_stub";
-  const names = options.names ?? Object.keys(options.agent?.workflows ?? {});
+  const declared = options.agent?.workflows;
+  const names = options.names ?? Object.keys(declared ?? {});
   const lastLine = options.lastLine;
+  // The name a lookup is FOR: a string as given, a def by identity against the
+  // agent's map when one was passed, else the name its lowering recorded, else
+  // the placeholder `createRunSnapshot(def)` gives a def no agent declares — so
+  // a fixture and a lookup built from the same unlowered def still agree.
+  const nameOf = (workflow: unknown): string => {
+    if (typeof workflow === "string") return workflow;
+    const def = workflow as AnyWorkflowDef;
+    return (
+      (declared !== undefined ? declaredWorkflowName(declared, def) : workflowNameOf(def)) ??
+      UNNAMED_WORKFLOW
+    );
+  };
+  // A fixture that leaves a field unsaid matches any value of it: a snapshot
+  // with no `key` is under every key, one with the placeholder workflow name is
+  // of every workflow — so a spec that does not care need not spell either.
+  const ofWorkflow = (run: WorkflowRunSnapshot, workflow: unknown) =>
+    run.workflow === UNNAMED_WORKFLOW || run.workflow === nameOf(workflow);
+  const underKey = (run: WorkflowRunSnapshot, key: string) =>
+    run.key === undefined || run.key === key;
+  const inStatuses = (run: WorkflowRunSnapshot, statuses: readonly string[] | undefined) =>
+    statuses === undefined || statuses.includes(run.status);
+  // `runs` is newest first, as every read answers.
+  const under = (workflow: unknown, key: string) =>
+    runs.filter((run) => ofWorkflow(run, workflow) && underKey(run, key));
   return createStubWorkflows({
     start: vi.fn(async () => runId),
-    // The first of the same list the lookups answer from, so "the run this
-    // session started" and "this session's runs" cannot disagree.
-    get: vi.fn(async () => runs[0]),
-    find: vi.fn(async () => [...runs]),
-    findByKey: vi.fn(async () => [...runs]),
-    recent: vi.fn(async () => [...runs]),
-    // The same list read the way the client reads it: `latest` is the first
-    // (newest), `live` the first still going.
-    latest: vi.fn(async () => runs[0]),
-    live: vi.fn(async () => runs.find(isLive)),
+    // Every read answers from the same list, filtered the way the real client
+    // filters it, so "the run this session started" and "this session's runs"
+    // cannot disagree — and an unknown id, a run of another workflow or another
+    // key's run is `undefined`/absent here as it is there.
+    get: vi.fn(async (id: string, workflow?: unknown) =>
+      runs.find((run) => run.runId === id && (workflow === undefined || ofWorkflow(run, workflow))),
+    ),
+    find: vi.fn(async (workflow: unknown, key: string, find?: FindOptions) =>
+      under(workflow, key).filter((run) => inStatuses(run, find?.statuses)),
+    ),
+    findByKey: vi.fn(async (key: string, find?: FindByKeyOptions) => {
+      const since = find?.since === undefined ? undefined : Number(find.since);
+      return runs.filter(
+        (run) =>
+          underKey(run, key) &&
+          inStatuses(run, find?.statuses) &&
+          (since === undefined || run.createdAt >= since),
+      );
+    }),
+    recent: vi.fn(async (workflow: unknown, find?: FindOptions) =>
+      runs.filter((run) => ofWorkflow(run, workflow) && inStatuses(run, find?.statuses)),
+    ),
+    // `latest` is the newest under the key, `live` the newest still going.
+    latest: vi.fn(async (workflow: unknown, key: string = SESSION_KEY) => under(workflow, key)[0]),
+    live: vi.fn(async (workflow: unknown, key: string = SESSION_KEY) =>
+      under(workflow, key).find((run) => !isTerminal(run)),
+    ),
     cancel: vi.fn(async () => true),
-    // As many as `cancel` would have ended, one by one: the unfinished runs.
-    cancelAll: vi.fn(async () => runs.filter(isLive).length),
+    // As many as `cancel` would have ended, one by one: the unfinished runs
+    // of that workflow under that key.
+    cancelAll: vi.fn(
+      async (workflow: unknown, key: string) =>
+        under(workflow, key).filter((run) => !isTerminal(run)).length,
+    ),
     // Delivered, as a tool signalling the run it just started expects; a spec
     // asserting the token or payload reads the mock's calls.
     signalRun: vi.fn(async () => true),
@@ -538,8 +587,11 @@ export function installStubWorkflows(options: StubWorkflowsOptions = {}): Workfl
     wakeUp: vi.fn(async () => 0),
     lastLine: vi.fn(async () => lastLine),
     listing: vi.fn(() => names.map((name) => ({ name }))),
-  });
+  } as Partial<WorkflowClient>);
 }
+
+/** The name `createRunSnapshot` gives a run whose workflow it could not name. */
+const UNNAMED_WORKFLOW = "workflow";
 
 /**
  * What {@link installStubWorld} may be told: one entry per seam a step reaches

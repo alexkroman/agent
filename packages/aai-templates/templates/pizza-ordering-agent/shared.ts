@@ -70,8 +70,8 @@ export function menuText(): string {
  *
  * `menuText()` renders `extra_cheese` as "extra cheese", so the menu the model
  * reads and the table that charges for it are spelled differently — and the raw
- * lookup below then missed and charged the $1.00 unknown-topping default for a
- * $1.50 topping. `agent.eval.test.ts` found it against a live model: a large
+ * lookup below then missed and charged a $1.00 unknown-topping default (since
+ * removed) for a $1.50 topping. `agent.eval.test.ts` found it against a live model: a large
  * pepperoni with extra cheese was quoted at the menu's $17.99 and rung up at
  * $17.49. Normalizing here keeps ONE spelling authoritative for pricing while
  * the cart still stores what the caller actually said, which is what the
@@ -98,11 +98,40 @@ export function toppingKey(name: string): string {
 export function pizzaPrice(p: ReadonlyPizza): number {
   const base = MENU.sizes[p.size];
   const crust = MENU.crusts[p.crust];
-  const toppings = p.toppings.reduce(
-    (sum, t) => sum + (MENU.toppings[toppingKey(t) as keyof typeof MENU.toppings] ?? 1.0),
-    0,
-  );
+  const toppings = p.toppings.reduce((sum, t) => sum + toppingPrice(t), 0);
   return roundMoney((base + crust + toppings) * p.quantity);
+}
+
+/** Whether `name`, once {@link toppingKey} normalizes it, is a menu topping. */
+function isMenuTopping(key: string): key is keyof typeof MENU.toppings {
+  return Object.hasOwn(MENU.toppings, key);
+}
+
+/**
+ * A topping's menu price. THROWS on an off-menu name rather than inventing one:
+ * `add_pizza` and `update_pizza` refuse those with {@link offMenuToppings}
+ * before they reach the cart, so a miss here is a bug, not a price.
+ */
+function toppingPrice(name: string): number {
+  const key = toppingKey(name);
+  if (!isMenuTopping(key)) throw new Error(`"${name}" is not a menu topping.`);
+  return MENU.toppings[key];
+}
+
+/**
+ * The failure the model hears for any topping not on the menu, or `undefined`
+ * when every one is. It lists the real toppings, spelled as `menuText()` says
+ * them, so the model can offer an alternative instead of quoting a price no
+ * menu line states. Checked after {@link toppingKey}, so "extra cheese" and
+ * "Green Peppers" pass.
+ */
+export function offMenuToppings(toppings: readonly string[]): ToolFailure | undefined {
+  const unknown = toppings.filter((t) => !isMenuTopping(toppingKey(t)));
+  if (unknown.length === 0) return undefined;
+  const menu = Object.keys(MENU.toppings)
+    .map((key) => key.replaceAll("_", " "))
+    .join(", ");
+  return toolFailure(`We don't have ${unknown.join(" or ")}. Toppings are: ${menu}.`);
 }
 
 // ── Order state ──────────────────────────────────────────────────────────────

@@ -14,8 +14,8 @@
  * this file SHIPS — it is what a scaffolded project runs.
  */
 import dispatchAgent from "virtual:aai/agent";
-import { type DialogToolResult, isToolFailure, type SessionEvent } from "@alexkroman1/aai";
-import type { ToolFailure } from "@alexkroman1/aai/utils";
+import type { SessionEvent } from "@alexkroman1/aai";
+import { expectDialogOk } from "@alexkroman1/aai-runtime/testing";
 // An EVAL: does the desk actually behave? Run it with `aai eval`.
 //
 // `agent.test.ts` drives each tool directly. What it cannot ask is whether the
@@ -38,10 +38,11 @@ import type { ToolFailure } from "@alexkroman1/aai/utils";
 import {
   describeEval,
   dialogRefusalPattern,
-  type EvalSession,
   lastStateIn,
+  toolArgsIn,
   toolNames,
   toolResultIn,
+  toolResultsIn,
   turnCalling,
 } from "@alexkroman1/aai-runtime/testing/vitest";
 import { expect } from "vitest";
@@ -68,22 +69,12 @@ const FIRST_INCIDENT = "INC-0001";
 /** The second, for the case that logs two. */
 const SECOND_INCIDENT = "INC-0002";
 
-/** A gated tool's envelope, position kept, or a throw quoting the refusal. */
-function landed<R>(answer: DialogToolResult<R> | ToolFailure): DialogToolResult<R> {
-  if (isToolFailure(answer)) throw new Error(`tool refused: ${answer.error}`);
-  return answer;
-}
-
 /** The latest dashboard the session pushed — what the browser would be rendering. */
 const dashboard = (events: readonly SessionEvent[]) => lastStateIn(events, dispatchSlot.projected);
 
 /** One incident as the browser sees it. */
 const boardEntry = (events: readonly SessionEvent[], id: string) =>
   dashboard(events)?.incidents.find((i) => i.id === id);
-
-/** Every call to `tool` across the whole shift. */
-const callsTo = (session: EvalSession, tool: string) =>
-  session.toolCalls().filter((c) => c.name === tool);
 
 /** The 911 call all four cases open with — "cardiac arrest" is what
  *  `recommendSeverity` reads as critical and `recommendType` as medical. */
@@ -146,7 +137,7 @@ describeEval(dispatchAgent, (test) => {
 
       const logged = turn.toolCalls.find((c) => c.name === "incident_create");
       expect(logged?.args.location).toMatch(/oak/i);
-      const created = landed(toolResultIn(turn.toolCalls, incidentCreate));
+      const created = expectDialogOk(toolResultIn(turn.toolCalls, incidentCreate));
       // The recommendation is the desk's own scoring, not the model's opinion:
       // `recommendSeverity` reads "cardiac arrest" and `recommendType` reads
       // "cardiac". A model that paraphrased the emergency away would show up
@@ -178,7 +169,7 @@ describeEval(dispatchAgent, (test) => {
       // that never dispatched at all fails HERE, with every turn's tool list in
       // the message, rather than as an `undefined` three assertions later.
       const dispatching = turnCalling(turns, resourcesDispatch);
-      const rolled = landed(toolResultIn(dispatching.toolCalls, resourcesDispatch));
+      const rolled = expectDialogOk(toolResultIn(dispatching.toolCalls, resourcesDispatch));
       // Units really assigned — `dispatched` is empty when every requested
       // callsign was busy, which is the case the fourth test owns.
       expect(rolled.result.dispatched.length).toBeGreaterThan(0);
@@ -209,8 +200,9 @@ describeEval(dispatchAgent, (test) => {
         "Units report the patient is transported and they're clear. Close it out.",
       ]);
 
-      const closed = callsTo(session, "incident_update_status").filter(
-        (c) => c.args.status === "resolved",
+      const statuses = toolArgsIn(session.toolCalls(), incidentUpdateStatus).map((a) => a.status);
+      const closed = toolResultsIn(session.toolCalls(), incidentUpdateStatus).filter(
+        (_, at) => statuses[at] === "resolved",
       );
       expect(closed).toHaveLength(1);
       // The release is the DESK's, not the model's: `resolved` is the one status
@@ -220,12 +212,12 @@ describeEval(dispatchAgent, (test) => {
       // an earlier draft tried to assert here is the case below: a competent
       // dispatcher checks availability first and never triggers it, so it is
       // `{ scripted: true }` rather than weakened into this one.)
-      const resolved = landed(toolResultIn(closed.slice(0, 1), incidentUpdateStatus));
-      expect(resolved.result.newStatus).toBe("resolved");
+      const [resolved] = closed.map((answer) => expectDialogOk(answer));
+      expect(resolved?.result.newStatus).toBe("resolved");
       // On the incident's TIMELINE, which is where the desk writes it — the
       // regex this replaces matched the sentence anywhere in the JSON without
       // saying which field was supposed to carry it.
-      expect(resolved.result.timeline).toContainEqual(
+      expect(resolved?.result.timeline).toContainEqual(
         expect.stringContaining("All resources released"),
       );
       // The board agrees, which is the half a browser would show.
@@ -265,29 +257,27 @@ describeEval(dispatchAgent, (test) => {
         "Send Medic-1 to Pine Lane as well.",
       ]);
 
-      const dispatches = callsTo(session, "resources_dispatch");
+      const dispatches = toolResultsIn(session.toolCalls(), resourcesDispatch);
       // The second request is the subject, so both have to have gone out.
       expect(dispatches).toHaveLength(2);
-      const [first, second] = dispatches;
+      const [firstRoll, secondRoll] = dispatches.map((answer) => expectDialogOk(answer));
       // Medic-1 really rolled the first time — otherwise the refusal below is
       // about a unit that was never busy.
-      const firstRoll = landed(toolResultIn(first ? [first] : [], resourcesDispatch));
-      expect(firstRoll.result.dispatched.map((r) => r.callsign)).toContain("Medic-1");
-      expect(firstRoll.state).toBe("working.monitoring");
+      expect(firstRoll?.result.dispatched.map((r) => r.callsign)).toContain("Medic-1");
+      expect(firstRoll?.state).toBe("working.monitoring");
       // And the second time the desk REFUSED rather than double-booking it:
       // `failed` carries the reason and `dispatched` is empty. The unit is
       // committed to ONE incident, which is the property a dispatch desk is
       // useless without and which no prompt can carry.
-      const secondRoll = landed(toolResultIn(second ? [second] : [], resourcesDispatch));
-      expect(secondRoll.result.dispatched).toEqual([]);
-      expect(secondRoll.result.failed).toContainEqual({
+      expect(secondRoll?.result.dispatched).toEqual([]);
+      expect(secondRoll?.result.failed).toContainEqual({
         callsign: "Medic-1",
         reason: "Currently dispatched",
       });
       // `sendFrom` only fires when something rolled, so the call did NOT
       // advance: logging Pine Lane put it back at `triaging`, and a dispatch
       // that dispatched nothing leaves it there.
-      expect(secondRoll.state).toBe("working.triaging");
+      expect(secondRoll?.state).toBe("working.triaging");
       // The board agrees on both halves — the second incident never reached
       // `dispatched`, and the first one still holds the unit.
       expect(boardEntry(session.events(), SECOND_INCIDENT)?.status).not.toBe("dispatched");

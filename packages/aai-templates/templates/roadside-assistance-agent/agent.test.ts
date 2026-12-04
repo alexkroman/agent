@@ -4,19 +4,18 @@ import type {
   DialogSessionEventName,
   DialogStateSpec,
   DialogTimeout,
-  DialogToolResult,
   DialogVoiceConfig,
   PipelineTuning,
   SessionEvent,
   SlotHolder,
   TelephonyCarrier,
   ToolContext,
-  ToolFailure,
 } from "@alexkroman1/aai";
 import { isToolFailure } from "@alexkroman1/aai";
 import {
   createToolContext,
   dialogRefusalPattern,
+  expectDialogOk,
   expectDialogRefused,
   expectSlotContract,
   fireEvent,
@@ -131,22 +130,18 @@ const A_LOCATION = {
   color: "silver",
 } as const;
 
-/** A gated tool's envelope, position kept, or a throw quoting the refusal. */
-function landed<R>(answer: DialogToolResult<R> | ToolFailure): DialogToolResult<R> {
-  if (isToolFailure(answer)) throw new Error(`tool refused: ${answer.error}`);
-  return answer;
-}
-
 describeAgent(agentDef, (run) => {
   /** Walk the call to `onCall.verifying`. */
   async function locate(ctx: ToolContext): Promise<void> {
-    landed(await run(reportLocation, A_LOCATION, ctx));
+    expectDialogOk(await run(reportLocation, A_LOCATION, ctx));
   }
 
   /** Walk it on to `onCall.disclosure`, on the plan `policyNumber` names. */
   async function verify(ctx: ToolContext, policyNumber?: string): Promise<void> {
     await locate(ctx);
-    landed(await run(lookupCoverage, policyNumber === undefined ? {} : { policyNumber }, ctx));
+    expectDialogOk(
+      await run(lookupCoverage, policyNumber === undefined ? {} : { policyNumber }, ctx),
+    );
   }
 
   /** And on to `onCall.dispatching`, with the fee READ and then accepted. */
@@ -154,13 +149,13 @@ describeAgent(agentDef, (run) => {
     await verify(ctx, policyNumber);
     // The read is not optional: `acknowledge_disclosure` refuses without it, so
     // every spike through this helper goes the way a real call has to.
-    landed(await run(serviceDisclosure, ctx));
-    landed(await run(acknowledgeDisclosure, { accepted: true }, ctx));
+    expectDialogOk(await run(serviceDisclosure, ctx));
+    expectDialogOk(await run(acknowledgeDisclosure, { accepted: true }, ctx));
   }
 
   /** Send the truck, and hand back the WHOLE envelope a gated tool answers with. */
   const sendTruck = async (ctx: ToolContext, destination = "Millfield Auto", towMiles = 31) =>
-    landed(await run(dispatchTruck, { destination, towMiles }, ctx));
+    expectDialogOk(await run(dispatchTruck, { destination, towMiles }, ctx));
 
   test("the slot keeps its contract", () => {
     expectSlotContract(roadsideSlot, {
@@ -197,7 +192,7 @@ describeAgent(agentDef, (run) => {
 
     test("reporting the location moves the call to verifying and latches the vehicle", async () => {
       const ctx = createToolContext();
-      const result = landed(await run(reportLocation, A_LOCATION, ctx));
+      const result = expectDialogOk(await run(reportLocation, A_LOCATION, ctx));
 
       expect(result.state).toBe("onCall.verifying");
       expect(result.result.vehicle).toBe("silver Toyota Corolla");
@@ -224,7 +219,7 @@ describeAgent(agentDef, (run) => {
     test("a policy number read out with noise in it still matches", async () => {
       const ctx = createToolContext();
       await locate(ctx);
-      const result = landed(await run(lookupCoverage, { policyNumber: "rs 4417" }, ctx));
+      const result = expectDialogOk(await run(lookupCoverage, { policyNumber: "rs 4417" }, ctx));
       expect(result.result.plan).toBe(PLANS.plus.name);
       expect(result.result.holder).toBe("Dana Whitfield");
     });
@@ -233,7 +228,7 @@ describeAgent(agentDef, (run) => {
       const ctx = createToolContext();
       await locate(ctx);
 
-      const result = landed(await run(lookupCoverage, {}, ctx));
+      const result = expectDialogOk(await run(lookupCoverage, {}, ctx));
       expect(result.state).toBe("onCall.disclosure");
       expect(result.result.status).toBe("unverified");
       expect(result.result.callOut).toBe(NON_MEMBER.callOut);
@@ -254,16 +249,16 @@ describeAgent(agentDef, (run) => {
       expect(at(ctx).state).toBe("onCall.disclosure");
       // Read it first: the answer to a disclosure nobody handed over is refused,
       // which the case below this one pins on its own.
-      landed(await run(serviceDisclosure, ctx));
+      expectDialogOk(await run(serviceDisclosure, ctx));
 
       // `sendFrom` returning `undefined` is "that worked and it moved nothing" —
       // not a failure, because declining a fee is not an error.
-      const declined = landed(await run(acknowledgeDisclosure, { accepted: false }, ctx));
+      const declined = expectDialogOk(await run(acknowledgeDisclosure, { accepted: false }, ctx));
       expect(declined.result.accepted).toBe(false);
       expect(declined.state).toBe("onCall.disclosure");
       expect(roadsideSlot.get(ctx).disclosureAcceptedAt).toBeNull();
 
-      const agreed = landed(await run(acknowledgeDisclosure, { accepted: true }, ctx));
+      const agreed = expectDialogOk(await run(acknowledgeDisclosure, { accepted: true }, ctx));
       expect(agreed.state).toBe("onCall.dispatching");
     });
 
@@ -283,9 +278,9 @@ describeAgent(agentDef, (run) => {
       expect(at(ctx).state).toBe("onCall.disclosure");
 
       // And it is the READ that unblocks it, not the passage of time.
-      landed(await run(serviceDisclosure, ctx));
+      expectDialogOk(await run(serviceDisclosure, ctx));
       expect(roadsideSlot.get(ctx).disclosureReadAt).not.toBeNull();
-      const agreed = landed(await run(acknowledgeDisclosure, { accepted: true }, ctx));
+      const agreed = expectDialogOk(await run(acknowledgeDisclosure, { accepted: true }, ctx));
       expect(agreed.state).toBe("onCall.dispatching");
     });
 
@@ -293,7 +288,7 @@ describeAgent(agentDef, (run) => {
       const ctx = createToolContext();
       await verify(ctx, "RS-8802");
 
-      const read = landed(await run(serviceDisclosure, ctx));
+      const read = expectDialogOk(await run(serviceDisclosure, ctx));
       expect(read.result.readThisVerbatim).toBe(disclosureFor(roadsideSlot.get(ctx).coverage));
       expect(read.result.readThisVerbatim).toContain(PLANS.basic.name);
       expect(read.result.wordCount).toBeGreaterThan(40);
@@ -338,12 +333,12 @@ describeAgent(agentDef, (run) => {
 
     test("an unsafe caller is moved up the queue, and no ETA is ever below the floor", async () => {
       const ctx = createToolContext();
-      landed(
+      expectDialogOk(
         await run(reportLocation, { ...A_LOCATION, safeToWait: false, situation: "battery" }, ctx),
       );
-      landed(await run(lookupCoverage, {}, ctx));
-      landed(await run(serviceDisclosure, ctx));
-      landed(await run(acknowledgeDisclosure, { accepted: true }, ctx));
+      expectDialogOk(await run(lookupCoverage, {}, ctx));
+      expectDialogOk(await run(serviceDisclosure, ctx));
+      expectDialogOk(await run(acknowledgeDisclosure, { accepted: true }, ctx));
       const job = await sendTruck(ctx, "roadside", 0);
       expect(job.result.etaMinutes).toBe(10);
     });
@@ -395,7 +390,7 @@ describeAgent(agentDef, (run) => {
       await locate(ctx);
 
       expect(roadsideCall.send(ctx, { type: "UNVERIFIED" }).state).toBe("onCall.disclosure");
-      const read = landed(await run(serviceDisclosure, ctx));
+      const read = expectDialogOk(await run(serviceDisclosure, ctx));
       // A caller we could not confirm is still stranded. What they lost is the
       // discount, not the truck.
       expect(read.result.readThisVerbatim).toContain("non-member");
@@ -449,10 +444,10 @@ describeAgent(agentDef, (run) => {
 
       // Reading the disclosure does not move the call, so the knob is unchanged
       // across it — which is the property this case is about.
-      landed(await run(serviceDisclosure, ctx));
+      expectDialogOk(await run(serviceDisclosure, ctx));
       expect(bargeInAt(ctx)).toBe("off");
 
-      landed(await run(acknowledgeDisclosure, { accepted: true }, ctx));
+      expectDialogOk(await run(acknowledgeDisclosure, { accepted: true }, ctx));
       expect(bargeInAt(ctx)).toBeUndefined();
     });
 
@@ -567,7 +562,7 @@ describeAgent(agentDef, (run) => {
       await accept(ctx, "RS-4417");
       await sendTruck(ctx);
 
-      const status = landed(await run(jobStatus, ctx));
+      const status = expectDialogOk(await run(jobStatus, ctx));
 
       expect(status.result.plan).toBe(PLANS.plus.name);
       expect(status.result.feeDisclosureAccepted).toBe(true);
@@ -592,7 +587,7 @@ describeAgent(agentDef, (run) => {
 
       // And run the def the pin resolved to, through the agent's own table and
       // its schema — the path the model takes, which `.execute` directly skips.
-      const ran = landed(
+      const ran = expectDialogOk(
         await run(dispatchTruck, { destination: "Millfield Auto", towMiles: 31 }, ctx),
       );
       expect(ran.result.alreadyDispatched).toBe(false);

@@ -181,14 +181,15 @@ detail; the rules:
 - **`stubSpeech` needs no credential** — it marks its synthesizer
   `keylessSynthesizer` (`step-speak.ts`), so `stepSpeak` hands it `""` rather
   than refusing; `requireApiKey: true` restores the refusal.
-- **`stubFetchRoutes`** — ONE table (or ordered handler list, which is how step
-  fakes COMPOSE) for the global fetch AND the step fetch (`stepFetch: false` /
-  `globalFetch: false` drop one), keys matched by `_route-keys.ts` — the one
-  matcher `evalNetwork` imports too (via `/host-internal`), METHOD prefix
-  included; unmatched THROWS by default, because a 404 nobody set up sends the
-  flow down its error path and the spec passes green. A vitest spec pairs it
-  with `onTestFinished(net.restore)`. `toStepResponse` drops the body of a
-  null-body status (`{ status: 204 }` threw in the `Response` constructor).
+- **`stubFetchRoutes`** — ONE table (or ordered handler list: how step fakes
+  COMPOSE) for the global, step AND builtin fetch (`fetchJson`'s: the
+  `builtinFetch` slot, SSRF-screened; `stepFetch: false` / `globalFetch: false`
+  drop one), keys matched by `_route-keys.ts` — the one matcher `evalNetwork`
+  imports (via `/host-internal`), METHOD prefix included; unmatched THROWS by
+  default, because an unplanned 404 sends the flow down its error path and the
+  spec passes green. A vitest spec pairs it with `onTestFinished(net.restore)`.
+  `toStepResponse` drops the body of a null-body status (`{ status: 204 }` threw
+  in the `Response` constructor).
 - **`createRecordingWorkflows`** records starts and runs nothing; a start is
   readable back as `running`, seeded runs answer `find`/`get`/`recent`. The
   eval's recording client:
@@ -615,8 +616,8 @@ The store and why record and bytes pair off one `DATABASE_URL` are in
   `PUT …&stored=1` claim tells the agent; the store asks the BUCKET for the
   size, never the caller. The claim (`directParts`) picks the path. Batched
   receipts: `UPLOAD_CLAIM_BATCH` / `UploadCreated.claimBatch`.
-- **`UploadInfo.ranges`** (unfinished parts uploads only): coverage is ONE rule
-  in `upload-coverage.ts` (`uploadCovers` & co., `/step`, and the read clamp).
+- **`UploadInfo.ranges` coverage is ONE rule**, `upload-coverage.ts`:
+  `uploadCovers` & co. and the read clamp.
 - **Width 8 × 8 MiB** — `UPLOAD_PART_CONCURRENCY`'s doc owns why; read it and
   `scripts/upload-sweep.mjs` (`pnpm bench:uploads`) before moving either.
 - **An outage-shaped failure RE-ENTERS the upload with `resume: true`**

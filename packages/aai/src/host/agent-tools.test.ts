@@ -1,6 +1,7 @@
 // Copyright 2026 the AAI authors. MIT license.
 
-import { describe, expect, expectTypeOf, test, vi } from "vitest";
+import { describe, expect, expectTypeOf, onTestFinished, test, vi } from "vitest";
+import { stubFetchRoutes } from "../sdk/testing-fetch-routes.ts";
 import type { DefaultToolResult } from "../sdk/types.ts";
 import { isToolFailure, type ToolFailure } from "../sdk/utils.ts";
 import { fetchJson, visitWebpage, webSearch } from "./agent-tools.ts";
@@ -297,5 +298,47 @@ describe("callable builtins", () => {
     const seen = fetch.mock.calls.map(([, init]) => init?.signal);
     expect(seen.length).toBeGreaterThanOrEqual(3);
     expect(seen).toEqual(seen.map(() => expect.any(AbortSignal)));
+  });
+});
+
+describe("a test's fetch fake reaches fetchJson", () => {
+  // `fetchJson` dials undici directly, never the global `fetch`, so a fake that
+  // replaced only the global left a tool's `fetchJson` on the REAL network —
+  // DNS lookup included. `stubFetchRoutes` publishes its router as the
+  // builtins' fetch too (`sdk/_builtin-fetch-slot.ts`).
+  test("stubFetchRoutes answers a fetchJson call and logs it, and restore lets go", async () => {
+    const net = stubFetchRoutes({ "wttr.example": { body: { tempF: "54" } } });
+    onTestFinished(net.restore);
+
+    expect(await fetchJson("https://wttr.example/Denver?format=j1")).toEqual({ tempF: "54" });
+    expect(net.to("wttr.example")).toHaveLength(1);
+    // Unmatched is refused, and `fetchJson` answers that as the ToolFailure it
+    // answers every failed request with — naming the missing route.
+    expect(await fetchJson("https://elsewhere.example/")).toMatchObject({
+      error: expect.stringContaining("no fetch route"),
+    });
+
+    net.restore();
+    const { publishedBuiltinFetch } = await import("../sdk/_builtin-fetch-slot.ts");
+    expect(publishedBuiltinFetch()).toBeUndefined();
+  });
+
+  test("the SSRF screen's name check still runs BEFORE the fake", async () => {
+    // A fake is a transport, not an opt-out: a private address is refused by
+    // the screen, as `aai dev` would refuse it, and never reaches a route.
+    const net = stubFetchRoutes({ "127.0.0.1": { body: { leaked: true } } });
+    onTestFinished(net.restore);
+
+    expect(await fetchJson("http://127.0.0.1:9/")).toMatchObject({
+      error: expect.stringContaining("private address"),
+    });
+    expect(net.hits).toEqual([]);
+  });
+
+  test("globalFetch: false leaves the builtins' fetch alone too", async () => {
+    const net = stubFetchRoutes({}, { globalFetch: false });
+    onTestFinished(net.restore);
+    const { publishedBuiltinFetch } = await import("../sdk/_builtin-fetch-slot.ts");
+    expect(publishedBuiltinFetch()).toBeUndefined();
   });
 });

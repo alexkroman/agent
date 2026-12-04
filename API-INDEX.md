@@ -18,11 +18,11 @@ of it — and want the import.
 
 ## Contents
 
-- [Agent authoring](#agent-authoring) — 668 names
+- [Agent authoring](#agent-authoring) — 669 names
 - [Browser client](#browser-client) — 217 names
 - [Testing and evals](#testing-and-evals) — 290 names
 - [Hosting and tooling](#hosting-and-tooling) — 264 names
-- [Framework internals](#framework-internals) — 557 names
+- [Framework internals](#framework-internals) — 558 names
 
 ## Agent authoring
 
@@ -499,6 +499,7 @@ What an `agent.ts`, its tools, its steps and its workflows import.
 | `isFfmpegError` | function | `@alexkroman1/aai/ffmpeg` | `aai:ffmpeg` | Narrow an unknown catch to a failed ffmpeg run. |
 | `isIsoDate` | function | `@alexkroman1/aai` | `aai:calendar` | `YYYY-MM-DD`, and a real calendar date — `2026-02-30` is refused. |
 | `isRecord` | function | `@alexkroman1/aai/utils` (also `@alexkroman1/aai`) | `aai:utils` | Whether a value is a non-null, non-array object, narrowed to `Record<string, unknown>` so its fields can be read without a second cast. |
+| `isRunOf` | function | `@alexkroman1/aai/workflow-api` |  | Is `run` a run of `workflow`? |
 | `isSlackWebhookUrl` | function | `@alexkroman1/aai/channels` | `aai:channels` | Whether a string is a Slack webhook URL at all — an incoming webhook or a workflow trigger, on one of Slack's two webhook hosts. |
 | `isSlackWorkflowTriggerUrl` | function | `@alexkroman1/aai/channels` | `aai:channels` | A workflow trigger, which takes flat variables and not Block Kit. |
 | `isTimeZone` | function | `@alexkroman1/aai/experimental` |  | Whether `tz` is an IANA time zone this runtime knows (`"America/Los_Angeles"`). |
@@ -1046,7 +1047,7 @@ What an agent's specs and evals import: stubs, harnesses, the eval runner.
 | `installStubStepFetch` | function | `@alexkroman1/aai/testing/vitest` (also `@alexkroman1/aai-runtime/eval/vitest`, `@alexkroman1/aai-runtime/testing/vitest`) | `aai:testing-network` | Publish a fake `stepFetch`, restored when this test finishes. |
 | `installStubTranscribe` | function | `@alexkroman1/aai/testing/vitest` (also `@alexkroman1/aai-runtime/eval/vitest`, `@alexkroman1/aai-runtime/testing/vitest`) | `aai:testing-steps` | Answer AssemblyAI's transcription endpoints in memory, restored when this test finishes. |
 | `installStubUploads` | function | `@alexkroman1/aai/testing/vitest` (also `@alexkroman1/aai-runtime/eval/vitest`, `@alexkroman1/aai-runtime/testing/vitest`) | `aai:testing-steps` | Publish an in-memory upload store, restored when this test finishes. |
-| `installStubWorkflows` | function | `@alexkroman1/aai/testing/vitest` (also `@alexkroman1/aai-runtime/testing/vitest`) | `aai:testing-workflow` |  |
+| `installStubWorkflows` | function | `@alexkroman1/aai/testing/vitest` (also `@alexkroman1/aai-runtime/testing/vitest`) | `aai:testing-workflow` | A `ctx.workflows` whose reads answer from one fixture and whose every method is a `vi.fn`. |
 | `installStubWorld` | function | `@alexkroman1/aai/testing/vitest` (also `@alexkroman1/aai-runtime/testing/vitest`) | `aai:testing-steps` | Install every seam a workflow step reaches through, composed in the one order that works, and seed the credential — restored when this test finishes. |
 | `isEvent` | function | `@alexkroman1/aai/testing` (also `@alexkroman1/aai-runtime/eval/vitest`, `@alexkroman1/aai-runtime/testing`, `@alexkroman1/aai-runtime/testing/vitest`) | `aai:testing-events` | Whether `event` is the one named `type` — a type guard, so the branch it guards reads that member's fields without a cast. |
 | `judgeCall`, `JudgeCallOptions` | function | `@alexkroman1/aai-runtime/eval` (also `@alexkroman1/aai-runtime/eval/vitest`, `@alexkroman1/aai-runtime/testing/vitest`) | `aai-runtime:eval-simulate` | Have a model rule on `criteria` over `input`, and hand back the verdict. |
@@ -1841,6 +1842,7 @@ trace or a type error can be traced back to something.
 | `platformSessionSecret` | function · `@internal` | `@alexkroman1/aai-runtime/internal` |  |  |
 | `platformSocketUrl` | function | `@alexkroman1/aai-runtime/internal` |  | `<base>/platform-socket` with a WebSocket scheme. |
 | `pollWorkflow` | function · `@internal` | `@alexkroman1/aai/host-internal` |  |  |
+| `publishBuiltinFetch` | function · `@internal` | `@alexkroman1/aai/host-internal` |  |  |
 | `publishChannelOutbox` | function · `@internal` | `@alexkroman1/aai/host-internal` |  |  |
 | `publishClientInboxDefaults` | function · `@internal` | `@alexkroman1/aai-runtime/internal` (also `@alexkroman1/aai/host-internal`) |  |  |
 | `publishClientNotifier` | function · `@internal` | `@alexkroman1/aai/host-internal` |  |  |
