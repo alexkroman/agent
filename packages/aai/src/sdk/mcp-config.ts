@@ -112,6 +112,21 @@ export type McpResolveContext = {
 export type McpResolvable<T> = T | ((context: McpResolveContext) => T | Promise<T>);
 
 /**
+ * A server's `url`: a literal, or a resolver that may answer `undefined` —
+ * "this server is not configured for this deployment".
+ *
+ * `undefined` is how an OPT-IN server is written: the resolver reads its
+ * endpoint from `env`, and when the deployer has not set it the server is
+ * skipped with one info line — no connect attempt, no `unavailable` warning,
+ * and its `tokenEnv` is never read. Decide it from `env`, never from
+ * `process.env`: a deployed guest's agent env is its boot file and is never
+ * merged into `process.env`.
+ */
+export type McpServerUrl =
+  | string
+  | ((context: McpResolveContext) => string | undefined | Promise<string | undefined>);
+
+/**
  * One MCP server an agent may take tools from.
  *
  * @input
@@ -127,8 +142,14 @@ export type McpServerConfig = {
    * host-only: `toAgentConfig` drops it from the serialized config, the way it
    * drops a `systemPrompt` resolver, so the wire records only that the server
    * exists.
+   *
+   * A resolver that answers `undefined` marks the server NOT CONFIGURED for
+   * this connection: it is skipped quietly rather than reported unavailable,
+   * and its `tokenEnv` is not checked. Pair that with a `headers` resolver
+   * rather than `tokenEnv` for an opt-in server's credential, because a
+   * declared `tokenEnv` is always one a deploy asks for.
    */
-  url: McpResolvable<string>;
+  url: McpServerUrl;
   /**
    * Extra request headers for this server, e.g. an `x-api-key` a vendor wants
    * instead of a bearer token.
@@ -145,6 +166,10 @@ export type McpServerConfig = {
   /**
    * Name of the environment variable holding a bearer token for this server —
    * the NAME, never the token. Omit it for a server that needs no credential.
+   *
+   * The deploy preflight requires every declared `tokenEnv`, so an OPT-IN
+   * server (a `url` resolver that may answer `undefined`) reads its credential
+   * in a `headers` resolver instead.
    */
   tokenEnv?: string;
   /**

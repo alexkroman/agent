@@ -321,6 +321,7 @@ export type McpServerStatus = {
     fingerprints: Readonly<Record<string, string>>;
     drift?: McpDrift;
     unavailable?: string;
+    notConfigured?: true;
 };
 
 // @public @input

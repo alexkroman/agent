@@ -117,8 +117,14 @@ export type McpServerStatus = {
   fingerprints: Readonly<Record<string, string>>;
   /** The diff against the pin, when the agent declared one. */
   drift?: McpDrift;
-  /** Present exactly when the server contributed nothing, saying why. */
+  /** Present when the server was declared and tried, but contributed nothing, saying why. */
   unavailable?: string;
+  /**
+   * `true` when the server's `url` resolver answered `undefined`: an opt-in
+   * server this deployment's agent env did not configure. It was never dialled,
+   * contributed no tools, and is not a failure — so `unavailable` is absent.
+   */
+  notConfigured?: true;
 };
 
 /**
@@ -172,10 +178,11 @@ export type McpToolsOptions = McpConnectOptions & {
  *
  * A discriminated result rather than a throw, because the CALLER decides what a
  * dead server costs — and here the answer is always "its own tools, and nothing
- * else". The two arms are told apart by `unavailable`.
+ * else". The arms are told apart by `unavailable` and `notConfigured`.
  */
 type OpenedServer =
   | { key: string; url: string; unavailable: string }
+  | { key: string; url: string; notConfigured: true }
   | {
       key: string;
       url: string;
@@ -218,6 +225,7 @@ async function openDeclared(
         message: `MCP server "${key}"'s url/headers resolvers did not finish within ${deps.budget}ms`,
       },
     );
+    if ("notConfigured" in resolved) return { key, url, notConfigured: true };
     if ("unavailable" in resolved) return { key, url, unavailable: resolved.unavailable };
     url = displayUrl(config, resolved.server.url);
     const session = await deps.open(resolved.server);
@@ -404,6 +412,19 @@ export async function connectMcpServers(
   );
 
   for (const entry of opened) {
+    if ("notConfigured" in entry) {
+      logger?.info(
+        `MCP server "${entry.key}" is not configured for this deployment (its url resolver answered undefined), so it is skipped.`,
+      );
+      statuses.push({
+        key: entry.key,
+        url: entry.url,
+        tools: [],
+        fingerprints: {},
+        notConfigured: true,
+      });
+      continue;
+    }
     if ("unavailable" in entry) {
       logger?.warn(
         `MCP server "${entry.key}" is unavailable, so its tools are not offered this run: ${entry.unavailable}`,

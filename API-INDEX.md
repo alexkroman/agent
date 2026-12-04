@@ -18,7 +18,7 @@ of it — and want the import.
 
 ## Contents
 
-- [Agent authoring](#agent-authoring) — 665 names
+- [Agent authoring](#agent-authoring) — 666 names
 - [Browser client](#browser-client) — 217 names
 - [Testing and evals](#testing-and-evals) — 290 names
 - [Hosting and tooling](#hosting-and-tooling) — 264 names
@@ -212,6 +212,7 @@ What an `agent.ts`, its tools, its steps and its workflows import.
 | `McpResolvable` | type | `@alexkroman1/aai` | `aai:agent-mcp` | A value an author may write literally, or compute per connection from `McpResolveContext`. |
 | `McpResolveContext` | type | `@alexkroman1/aai` | `aai:agent-mcp` | What a RESOLVER is handed when a server's `url` or `headers` is a function. |
 | `McpServerConfig` | type | `@alexkroman1/aai` | `aai:agent-mcp` | One MCP server an agent may take tools from. |
+| `McpServerUrl` | type | `@alexkroman1/aai` | `aai:agent-mcp` | A server's `url`: a literal, or a resolver that may answer `undefined` — "this server is not configured for this deployment". |
 | `McpServers` | type | `@alexkroman1/aai` | `aai:agent-mcp` | The servers an agent declares, keyed by the name that prefixes their tools. |
 | `MediaInfo` | type | `@alexkroman1/aai/ffmpeg` | `aai:ffmpeg` | What `parseProbeJson` makes of one media file — see `@alexkroman1/aai/ffmpeg`. |
 | `MediaStreamInfo` | type | `@alexkroman1/aai/ffmpeg` | `aai:ffmpeg` | One elementary stream inside a container. |

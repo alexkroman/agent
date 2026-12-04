@@ -8,7 +8,7 @@
 
 import type { McpServerConfig } from "@alexkroman1/aai";
 import { tool as aiTool, jsonSchema } from "ai";
-import { describe, expect, test } from "vitest";
+import { describe, expect, test, vi } from "vitest";
 import { makeLogger } from "../_logger-test-utils.ts";
 import { allowTools, displayUrl, resolveServer } from "./resolve.ts";
 
@@ -70,6 +70,19 @@ describe("resolveServer", () => {
       { env: {}, clientId: undefined, signal },
     );
     expect(resolved).toEqual({ unavailable: expect.stringContaining("DOCS_TOKEN is not set") });
+  });
+
+  test("a url resolver answering undefined is not configured, and nothing else is read", async () => {
+    const headers = vi.fn(() => ({ authorization: "Bearer x" }));
+    const resolved = await resolveServer(
+      "archive",
+      { url: ({ env }) => env.ARCHIVE_URL, headers, tokenEnv: "ARCHIVE_TOKEN" },
+      { env: {}, clientId: undefined, signal },
+    );
+    // Not `unavailable`: an opt-in server the env left off is not a failure,
+    // and its credential is not missing — it was never asked for.
+    expect(resolved).toEqual({ notConfigured: true });
+    expect(headers).not.toHaveBeenCalled();
   });
 });
 

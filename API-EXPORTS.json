@@ -565,6 +565,7 @@
     "McpResolvable",
     "McpResolveContext",
     "McpServerConfig",
+    "McpServerUrl",
     "McpServers",
     "Message",
     "MetricStat",

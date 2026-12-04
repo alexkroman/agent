@@ -10,7 +10,12 @@
  * or literal, in `connect.ts`.
  */
 
-import type { McpResolvable, McpResolveContext, McpServerConfig } from "@alexkroman1/aai";
+import type {
+  McpResolvable,
+  McpResolveContext,
+  McpServerConfig,
+  McpServerUrl,
+} from "@alexkroman1/aai";
 import type { ToolSet } from "ai";
 import type { Logger } from "../logger.ts";
 import type { ResolvedMcpServer } from "./connect.ts";
@@ -36,6 +41,14 @@ async function resolveValue<T>(value: McpResolvable<T>, context: McpResolveConte
     : value;
 }
 
+/** A literal url, or what its resolver answered — `undefined` meaning "not configured". */
+async function resolveUrl(
+  url: McpServerUrl,
+  context: McpResolveContext,
+): Promise<string | undefined> {
+  return typeof url === "function" ? await url(context) : url;
+}
+
 /**
  * Read one declared server's endpoint, headers and credential — calling the
  * author's resolvers, when they wrote functions, with the client this
@@ -46,6 +59,11 @@ async function resolveValue<T>(value: McpResolvable<T>, context: McpResolveConte
  * author said the server needs a credential, so the absence is a
  * misconfiguration and the message is the only useful thing to produce.
  *
+ * A url resolver answering `undefined` is NOT an error: it is an opt-in server
+ * the agent env did not configure, so it is reported as `notConfigured` before
+ * the headers resolver or `tokenEnv` is read — the credential of a server that
+ * is not there is not missing.
+ *
  * A resolved URL is re-checked as `http(s)` here, because the config schema
  * only ever saw the literal spelling: a resolver answering `file:` or
  * `stdio:` must meet the same refusal a literal would. (The SSRF screen then
@@ -55,8 +73,9 @@ export async function resolveServer(
   key: string,
   config: McpServerConfig,
   context: McpResolveContext,
-): Promise<{ server: ResolvedMcpServer } | { unavailable: string }> {
-  const url = await resolveValue(config.url, context);
+): Promise<{ server: ResolvedMcpServer } | { unavailable: string } | { notConfigured: true }> {
+  const url = await resolveUrl(config.url, context);
+  if (url === undefined) return { notConfigured: true };
   const protocol = typeof url === "string" ? URL.parse(url)?.protocol : undefined;
   if (protocol !== "http:" && protocol !== "https:") {
     return {
@@ -65,7 +84,9 @@ export async function resolveServer(
   }
   const server: ResolvedMcpServer = { key, url };
   if (config.headers !== undefined) {
-    server.headers = { ...(await resolveValue(config.headers, context)) };
+    server.headers = {
+      ...(await resolveValue(config.headers, context)),
+    };
   }
   if (config.tokenEnv === undefined) return { server };
   const token = context.env[config.tokenEnv];
