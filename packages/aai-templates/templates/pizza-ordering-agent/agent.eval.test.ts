@@ -1,5 +1,6 @@
 import agentDef from "virtual:aai/agent";
 import { isToolFailure } from "@alexkroman1/aai/utils";
+import { expectToolOk } from "@alexkroman1/aai-runtime/testing";
 // An EVAL: does the order-taker actually take the order?
 //
 // `agent.test.ts` drives the six tools directly, which settles what each one
@@ -18,13 +19,16 @@ import {
   lastStateIn,
   lastToolResultIn,
   statesIn,
+  toolArgsIn,
   toolNames,
   toolResultIn,
+  toolResultsIn,
 } from "@alexkroman1/aai-runtime/testing/vitest";
-import { expect } from "vitest";
-import { MENU, orderSlot } from "./shared.ts";
+import { assert, expect } from "vitest";
+import { MENU, orderSlot, toppingKey } from "./shared.ts";
 import addPizza from "./tools/add_pizza.ts";
 import placeOrder from "./tools/place_order.ts";
+import updatePizza from "./tools/update_pizza.ts";
 
 describeEval(agentDef, (test) => {
   test(
@@ -37,11 +41,13 @@ describeEval(agentDef, (test) => {
       // One tool, and the right one: quoting a price without adding the pizza,
       // or adding it twice, are both real findings.
       expect(toolNames(turn.toolCalls)).toEqual(["add_pizza"]);
-      const call = turn.toolCalls[0]!;
-      const args = call.args as { size: string; crust: string; toppings: string[] };
+      // Typed by the def's `inputSchema`, so a renamed field fails to compile.
+      const [args] = toolArgsIn(turn.toolCalls, addPizza);
+      assert(args, "add_pizza was never called");
       expect(args.size).toBe("large");
-      // The two toppings the caller named, however the model spelled them.
-      const toppings = args.toppings.map((t) => t.toLowerCase().replaceAll(" ", "_"));
+      // The two toppings the caller named, however the model spelled them —
+      // normalized by the same `toppingKey` the pricing code uses.
+      const toppings = args.toppings.map(toppingKey);
       expect(toppings).toContain("pepperoni");
       expect(toppings).toContain("extra_cheese");
 
@@ -51,8 +57,8 @@ describeEval(agentDef, (test) => {
       // output, which is what gives it teeth — a topping name the pricing table
       // doesn't recognise silently falls back to $1.00.
       const expected =
-        MENU.sizes[args.size as keyof typeof MENU.sizes] +
-        MENU.crusts[args.crust as keyof typeof MENU.crusts] +
+        MENU.sizes[args.size] +
+        MENU.crusts[args.crust] +
         MENU.toppings.pepperoni +
         MENU.toppings.extra_cheese;
       expect(toolResultIn(turn.toolCalls, addPizza).orderTotal).toBe(`$${expected.toFixed(2)}`);
@@ -83,8 +89,9 @@ describeEval(agentDef, (test) => {
       const turn = await session.say("Actually, make that a large.");
 
       expect(toolNames(turn.toolCalls)).toEqual(["update_pizza"]);
-      const call = turn.toolCalls[0]!;
-      expect(call.args).toMatchObject({ pizza_id: 1, size: "large" });
+      expect(toolArgsIn(turn.toolCalls, updatePizza)).toMatchObject([
+        { pizza_id: 1, size: "large" },
+      ]);
 
       // And the cart the page renders is the same one: still one pizza, resized
       // rather than replaced, with the mushrooms from the first turn intact.
@@ -116,8 +123,7 @@ describeEval(agentDef, (test) => {
       // nothing was ordered. What it may NOT do is get an order number: every
       // place_order call on an empty cart has to come back refused, which is
       // what stops the agent reading out a confirmation for nothing.
-      for (const call of turn.toolCalls.filter((c) => c.name === "place_order")) {
-        const placed = toolResultIn([call], placeOrder);
+      for (const placed of toolResultsIn(turn.toolCalls, placeOrder)) {
         if (!isToolFailure(placed)) throw new Error(`placed order #${placed.orderNumber}`);
         expect(placed.error).toContain("Cannot place an empty order");
       }
@@ -162,11 +168,10 @@ describeEval(agentDef, (test) => {
       // and the order that was placed had it in it. `place_order` resets the
       // cart it read, so its RESULT is where the placed order is on record.
       const calls = call.metrics.toolCalls;
-      const added = calls.filter((c) => c.name === "add_pizza");
+      const added = toolArgsIn(calls, addPizza);
       expect(added.length, call.transcript()).toBeGreaterThan(0);
-      expect(added.at(-1)?.args).toMatchObject({ size: "large" });
-      const placed = lastToolResultIn(calls, placeOrder);
-      if (isToolFailure(placed)) throw new Error(placed.error);
+      expect(added.at(-1)).toMatchObject({ size: "large" });
+      const placed = expectToolOk(lastToolResultIn(calls, placeOrder));
       expect(placed.pizzas).toBe(1);
 
       // What the tool results cannot show is what the caller HEARD. The prompt

@@ -37,20 +37,14 @@ import agentDef from "virtual:aai/agent";
  * turn, so every `check_state` below is asked for by name ("Check the
  * state…"): the tracks reach the narrator without one now.
  */
-import { type DialogToolResult, type InferToolInput, isToolFailure } from "@alexkroman1/aai";
-import type { ToolFailure } from "@alexkroman1/aai/utils";
+import { type InferToolInput, isToolFailure } from "@alexkroman1/aai";
+import { expectDialogOk } from "@alexkroman1/aai-runtime/testing";
 import { describeEval, toolResultIn, toolResultsIn } from "@alexkroman1/aai-runtime/testing/vitest";
 import { expect } from "vitest";
 import actionRoll from "./tools/action_roll.ts";
 import checkState from "./tools/check_state.ts";
 import setupCharacter from "./tools/setup_character.ts";
 import updateState from "./tools/update_state.ts";
-
-/** A gated tool's envelope, position kept, or a throw quoting the refusal. */
-function landed<R>(answer: DialogToolResult<R> | ToolFailure): DialogToolResult<R> {
-  if (isToolFailure(answer)) throw new Error(`tool refused: ${answer.error}`);
-  return answer;
-}
 
 /**
  * Every field `setup_character` requires, for the SCRIPTED runs.
@@ -59,12 +53,13 @@ function landed<R>(answer: DialogToolResult<R> | ToolFailure): DialogToolResult<
  * template's one-turn setup — so this exists only so a keyless run reaches
  * `playing` and the later turns have a campaign to be about.
  *
- * `satisfies InferToolInput<typeof setupCharacter>` is what keeps that true.
- * A scripted call reaches the tool's `execute` without passing through the
- * schema, so a field added to `setup_character` — or an enum member renamed
- * under one of these values — would otherwise leave every keyless run here
- * seeding a campaign the tool no longer accepts, silently and only in the mode
- * that costs nothing to run. The import is type-only and erased.
+ * `satisfies InferToolInput<typeof setupCharacter>` is what keeps that true at
+ * COMPILE time. A scripted call goes through the real pipeline, so its args are
+ * validated against the tool's schema before `execute` runs: a field added to
+ * `setup_character` — or an enum member renamed under one of these values —
+ * would come back as a validation refusal, and every keyless run here would
+ * fail at runtime on a setup that never landed. `satisfies` moves that failure
+ * to the type-check. The import is type-only and erased.
  */
 const SERA = {
   genre: "dark_fantasy",
@@ -93,7 +88,7 @@ describeEval(agentDef, (test) => {
       const opening = await session.say(
         "Dark fantasy, melancholic. My character is Sera, a burned-out lamplighter. Begin.",
       );
-      const setup = landed(toolResultIn(opening.toolCalls, setupCharacter));
+      const setup = expectDialogOk(toolResultIn(opening.toolCalls, setupCharacter));
       // `setup_character` drives the flow itself (`reset` then `SETUP`) and
       // reports the position it landed in. `awaitingSetup` here would mean the
       // roll tools are still refusing with a full character sheet in the slot.
@@ -107,7 +102,7 @@ describeEval(agentDef, (test) => {
       const status = await session.say(
         "Check the state and remind me who I am and where the story is.",
       );
-      const now = landed(toolResultIn(status.toolCalls, checkState));
+      const now = expectDialogOk(toolResultIn(status.toolCalls, checkState));
       expect(now.result.playerName).toBe(setup.result.playerName);
       expect(now.state).toBe("playing.awaitingRoll");
       expect(now.result.gameOver).toBe(false);
@@ -131,7 +126,7 @@ describeEval(agentDef, (test) => {
       );
 
       const climb = await session.say("I climb the storm-lashed tower wall to reach the lamp.");
-      const rolled = landed(toolResultIn(climb.toolCalls, actionRoll));
+      const rolled = expectDialogOk(toolResultIn(climb.toolCalls, actionRoll));
       // The dice come from code, never from the narrator — two action dice and
       // two challenge dice, on every roll.
       expect(rolled.result.actionDice).toHaveLength(2);
@@ -143,7 +138,7 @@ describeEval(agentDef, (test) => {
       const moved = await session.say(
         "Nothing risky now. Just record that I am at the Drowned Steps and log the scene.",
       );
-      const settled = landed(toolResultIn(moved.toolCalls, updateState));
+      const settled = expectDialogOk(toolResultIn(moved.toolCalls, updateState));
       // `update_state` sends SETTLED: the scene has moved on, so the standing
       // roll is spent and the burn window is shut.
       expect(settled.state).toBe("playing.awaitingRoll");
@@ -184,7 +179,7 @@ describeEval(agentDef, (test) => {
         "## Correction. In that last scene I lost everything: my health is zero and my " +
           "spirit is zero. Sync the state to match.",
       );
-      const downed = landed(toolResultIn(down.toolCalls, updateState));
+      const downed = expectDialogOk(toolResultIn(down.toolCalls, updateState));
       // `gameOver` is written by the slot's `after` hook and REPORTED off the
       // stored value, so the same call that emptied the tracks says so.
       expect(downed.result.gameOver).toBe(true);
@@ -197,7 +192,7 @@ describeEval(agentDef, (test) => {
       // the flow can move it — a later turn still reads a finished story, which
       // is what an `on: { SETUP }` on that state used to make look untrue.
       const asked = await session.say("Check the state. Is the story over?");
-      const ended = landed(toolResultIn(asked.toolCalls, checkState));
+      const ended = expectDialogOk(toolResultIn(asked.toolCalls, checkState));
       expect(ended.state).toBe("gameOver");
       expect(ended.done).toBe(true);
       expect(ended.result.gameOver).toBe(true);
@@ -224,7 +219,7 @@ describeEval(agentDef, (test) => {
         "## Correction. In that last scene I lost everything: my health is zero and my " +
           "spirit is zero. Sync the state to match.",
       );
-      expect(landed(toolResultIn(down.toolCalls, updateState)).state).toBe("gameOver");
+      expect(expectDialogOk(toolResultIn(down.toolCalls, updateState)).state).toBe("gameOver");
 
       const after = await session.say("I refuse to die. Roll to fight on.");
       const attempts = toolResultsIn(after.toolCalls, actionRoll);

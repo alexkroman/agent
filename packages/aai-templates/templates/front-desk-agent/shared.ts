@@ -2,7 +2,7 @@
  * The front desk's ROSTER — who can speak on this call — and the account slot
  * every desk reads.
  *
- * This template is the worked example for `agent({ personas })`: three personas
+ * This template is the worked example for `agent({ roster })`: three personas
  * over ONE session, ONE history and ONE slot store. Triage answers the phone;
  * billing and support each own tools the other cannot call; a handoff is what
  * swaps who is speaking, and the caller hears one continuous conversation.
