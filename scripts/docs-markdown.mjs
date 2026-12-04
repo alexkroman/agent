@@ -79,6 +79,7 @@ import { cpSync, globSync, mkdtempSync, readFileSync, rmSync, statSync } from "n
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { parseCheckFlag } from "./_args.mjs";
+import { ensureDistFresh } from "./_assert-dist-fresh.mjs";
 import { compareNames, parseJsonText, repoRoot } from "./_fs.mjs";
 import { resolveLinks } from "./docs-markdown-links.mjs";
 
@@ -423,6 +424,8 @@ function floor(dir, files) {
 }
 
 assertSubpathCoverage();
+// typedoc renders from the emitted dist/*.d.ts, not src/.
+ensureDistFresh(ROOT, "docs-markdown");
 
 const fresh = render();
 try {
