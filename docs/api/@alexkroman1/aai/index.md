@@ -573,24 +573,26 @@ The two handlers, keyed `"GET <path>"` and `"DELETE <path>/:runId"`.
 
 **A speaker's running jobs, without the appEvent runs that told nobody**
 
+Each workflow is matched by its DEF with `isRunOf`, which also types its
+`output` — so a renamed key or a changed return is a compile error rather
+than a check that silently stops matching.
+
 ```ts
 import { agent, clientRunsRoutes } from "@alexkroman1/aai";
+import { isRunOf } from "@alexkroman1/aai/workflow-api";
+import appEvent from "./workflows/app-event.ts";
+import call from "./workflows/call.ts";
+import research from "./workflows/research.ts";
 
 export default agent({
   name: "Kitchen speaker",
   routes: {
     ...clientRunsRoutes({
       include: (r) =>
-        !(r.workflow === "appEvent" && r.status === "completed" &&
-          (r.output as { told?: unknown } | undefined)?.told !== true),
-      progressFor: (r) => r.workflow === "research",
+        !(isRunOf(r, appEvent) && r.status === "completed" && !r.output.told),
+      progressFor: (r) => isRunOf(r, research),
       // A call completes whether or not anyone answered: what it said is the result.
-      detail: (r) => {
-        const said = r.status === "completed" && r.workflow === "call"
-          ? (r.output as { said?: unknown } | undefined)?.said
-          : undefined;
-        return typeof said === "string" ? said : undefined;
-      },
+      detail: (r) => (isRunOf(r, call) && r.status === "completed" ? r.output.said : undefined),
     }),
   },
 });

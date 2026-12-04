@@ -12661,10 +12661,10 @@ export type RecordedSleep = {
 };
 
 // @public @sealed
-export type RecordedStart = {
+export type RecordedStart<I = unknown> = {
     readonly workflow: string;
     readonly def: AnyWorkflowDef | undefined;
-    readonly input: unknown;
+    readonly input: I;
     readonly options: StartOptions | undefined;
     readonly runId: string;
 };
@@ -12687,7 +12687,9 @@ export interface RecordingSpeech extends SessionSpeech {
 export type RecordingWorkflows = WorkflowClient & {
     readonly starts: RecordedStart[];
     readonly signals: RecordedSignal[];
+    started<P extends ToolInputSchema, R>(workflow: WorkflowDef<P, R>): RecordedStart<InferSchemaOutput<P>>[];
     started(workflow?: string | AnyWorkflowDef): RecordedStart[];
+    startedInput<P extends ToolInputSchema, R>(workflow: WorkflowDef<P, R>): InferSchemaOutput<P>;
     readonly cancelled: string[];
     seed(...runs: WorkflowRunSnapshot[]): void;
 };
@@ -14401,7 +14403,7 @@ export function installStubTranscribe(options?: StubTranscribeOptions): StubTran
 // @public
 export function installStubUploads(files: Readonly<Record<string, StubUpload>>, options?: StubUploadsOptions): StubUploads;
 
-// @public (undocumented)
+// @public
 export function installStubWorkflows(options?: StubWorkflowsOptions): WorkflowClient;
 
 // @public
@@ -16455,6 +16457,9 @@ export type FindOptions = {
 
 // @public
 type InferSchemaOutput<S> = S extends StandardSchemaV1<unknown, infer O> ? O : S extends undefined ? Record<string, never> : never;
+
+// @public
+export function isRunOf<D extends AnyWorkflowDef>(run: WorkflowRunSnapshot | undefined, workflow: D): run is WorkflowRunOf<D>;
 
 // @public
 export function isTerminal<R>(run: WorkflowRunSnapshot<R> | undefined): run is TerminalWorkflowRun<R>;
