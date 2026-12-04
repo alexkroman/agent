@@ -483,6 +483,33 @@ test("the step reads the recording it was given", async () => {
 function installStubWorkflows(options?: StubWorkflowsOptions): WorkflowClient;
 ```
 
+A `ctx.workflows` whose reads answer from one fixture and whose every method
+is a `vi.fn`.
+
+`createStubWorkflows` (`@alexkroman1/aai/testing`) is the framework-agnostic
+base: it REJECTS every method, so a tool reaching for one the spec did not
+stub says so. That is the right default and it is not the shape a spec of a
+workflow-driving agent wants, because such a tool reads two or three methods
+per call and asserts on `start`. Both shipped workflow templates therefore
+opened with the same fifteen lines — a `vi.fn` per method, answering from one
+`runs` array — byte-identical apart from the workflow name in `listing`.
+
+**It is on this subpath because `vi.fn` is the content.** The methods have to
+be spies: a spec asserts `expect(workflows.start).toHaveBeenCalledWith(def,
+input)` and re-points one per test with
+`vi.mocked(workflows.lastLine).mockResolvedValue("…")`. A plain-function
+version would be a different helper that neither template could use.
+
+**What it does NOT answer is deliberate.** `stream`, `streamTail`, `signal`
+and `publicWebhookUrl` fall through to the rejecting base, because a tool
+reading a progress channel by hand is the hazard `lastLine` exists to remove
+— see `WorkflowClient.lastLine`, where composing `streamTail` + `stream` in
+the wrong order waits forever with no error — and `signal` spells a raw
+token where `signalRun` (answered, `true`) derives it. A spec that really is
+testing one of those overrides it, which reads as the deliberate act it is.
+
+Spread it to replace a method for one test: `{ ...installStubWorkflows(), signal }`.
+
 #### Parameters
 
 ##### options?
@@ -492,6 +519,19 @@ function installStubWorkflows(options?: StubWorkflowsOptions): WorkflowClient;
 #### Returns
 
 [`WorkflowClient`](../index.md#workflowclient)
+
+#### Example
+
+```ts
+import { createRunSnapshot, createToolContext } from "@alexkroman1/aai/testing";
+import { installStubWorkflows } from "@alexkroman1/aai/testing/vitest";
+
+const workflows = installStubWorkflows({
+  names: ["recap"],
+  runs: [createRunSnapshot({ workflow: "recap", status: "running" })],
+});
+const ctx = createToolContext({ workflows });
+```
 
 ***
 
@@ -663,8 +703,13 @@ What `start` resolves with. Defaults to `"wrun_stub"`.
 runs?: readonly WorkflowRunSnapshot[];
 ```
 
-The runs `get`, `find` and `recent` answer from — `get` with the first,
-the other two with the whole list. One list rather than three, because a
+The runs every read answers from, NEWEST FIRST, filtered as the real
+client filters: `get(runId)` by id, `find`/`latest`/`live`/`cancelAll` by
+workflow and key (`live` and `cancelAll` to pending or running ones),
+`recent` by workflow, `findByKey` by key. A snapshot built without a `key`
+is under every key, and one without a workflow name (`createRunSnapshot()`'s
+`"workflow"`) is of every workflow, so a spec that does not care about
+either need not spell it. One list rather than three, because a
 spec asserting what a tool REPORTS is describing one world, and three
 fixtures that can disagree about it is a way to write a passing test for a
 state the platform cannot produce. Build them with `createRunSnapshot`.

@@ -3,6 +3,8 @@ import {
   createToolContext,
   expectDeployable,
   expectSlotContract,
+  parseToolInput,
+  toolInputIssues,
 } from "@alexkroman1/aai-runtime/testing";
 import { describeAgent } from "@alexkroman1/aai-runtime/testing/vitest";
 import { expect, test } from "vitest";
@@ -37,7 +39,12 @@ describeAgent(agentDef, (run) => {
     // One context is one session: the two calls share a notebook.
     const ctx = createToolContext();
     await run(saveNote, { text: "Unit four: window seal cracked." }, ctx);
-    await run(saveNote, { text: "  Boiler pressure reads one point two.  " }, ctx);
+    // Parsed first, as the runtime does: the SCHEMA trims, so `run` (which
+    // calls `execute` unvalidated) must be handed what the model's call becomes.
+    const padded = await parseToolInput(saveNote, {
+      text: "  Boiler pressure reads one point two.  ",
+    });
+    await run(saveNote, padded, ctx);
     const { notes } = await run(listNotes, ctx);
     expect(notes).toEqual([
       { id: 1, text: "Unit four: window seal cracked." },
@@ -48,6 +55,15 @@ describeAgent(agentDef, (run) => {
     expect(notebookSlot.projected(notebookSlot.get(ctx)).notes.map((note) => note.id)).toEqual([
       2, 1,
     ]);
+  });
+
+  test("a blank save_note is refused by the schema, so no note is saved", async () => {
+    // The schema trims before it counts. The runtime parses a call before
+    // `execute` runs, so a refused call never takes an id, a slot under the
+    // cap, or shows up as an empty "Note n" card.
+    expect(await toolInputIssues(saveNote, { text: "   " })).toBeDefined();
+    expect(await toolInputIssues(saveNote, { text: "\n" })).toBeDefined();
+    expect(await toolInputIssues(saveNote, { text: " ok " })).toBeUndefined();
   });
 
   test("the notebook is per session, and a full one keeps the newest notes", () => {
