@@ -38,7 +38,8 @@
  *
  * The shapes `claude-md-limit.test.ts` measures, minus two: the root
  * AGENTS.md (it holds the index's entry point) and `scaffold/CLAUDE.md`, which is a product
- * artifact shipped to users as the SDK's `AGENT_GUIDE.md`, not repo docs.
+ * artifact shipped to users as the SDK's `AGENT_GUIDE.md`, not repo docs — plus
+ * one: `.github/CONTRIBUTING.md`, the human quickstart.
  * Directory guides (`packages/<pkg>/src/**\/CLAUDE.md`) are matched under
  * `src/` only, which keeps the scaffold and template trees (package root, not
  * `src/`) out by construction.
@@ -69,7 +70,10 @@ const KEYS = ["summary", "read_when"];
 /**
  * The four tables, each with the file that holds it. `docs/CLAUDE.md` is a
  * guide the lister reports but no table holds: `.agents/index.md` introduces it
- * in prose, because it owns three artifacts rather than one package.
+ * in prose, because it owns three artifacts rather than one package. The same
+ * holds for `.github/CONTRIBUTING.md`, the human quickstart the README links:
+ * listed here so its header is checked and `pnpm docs:list` finds it, and its
+ * stated facts are pinned by `aai-gates`' `contributing-guide-gate.test.ts`.
  */
 const GROUPS = [
   {
@@ -108,6 +112,11 @@ const GROUPS = [
     id: "docs",
     title: "Docs workspace",
     match: /^docs\/CLAUDE\.md$/,
+  },
+  {
+    id: "contributing",
+    title: "Contributor quickstart",
+    match: /^\.github\/CONTRIBUTING\.md$/,
   },
 ];
 /** Measured 2026-09: 37. A broken discovery must not index nothing, green. */

@@ -1,3 +1,13 @@
+---
+summary: >-
+  The human contributor quickstart linked from the README: prerequisites, the
+  test/check/changeset/PR loop, the package table, code style and running the
+  platform locally.
+read_when: >-
+  onboarding as a new contributor, or changing a fact it states (a script name,
+  the file-length caps, the hook that runs `check:local`).
+---
+
 # Contributing to AAI
 
 Thanks for contributing! This is the human quickstart. The full rules for the
@@ -22,11 +32,17 @@ pnpm install                              # also installs the lefthook git hooks
 
 pnpm test:aai-core                        # one package's unit tests (see AGENTS.md for the rest)
 pnpm --filter @alexkroman1/aai test       # the same, through the package's own script
-pnpm vitest run packages/aai/src/sdk/protocol.test.ts                       # one file
-pnpm vitest run packages/aai/src/sdk/protocol.test.ts -t "protocol constants" # one test by name
+pnpm --filter @alexkroman1/aai build     # once: a root `vitest` run loads every package config
+pnpm vitest run packages/aai/src/sdk/protocol.test.ts                     # one file
+pnpm vitest run packages/aai/src/sdk/protocol.test.ts -t "buildReadyConfig" # tests by name
 
-pnpm check:local                          # the fast pre-commit gate: lint, typecheck, unit tests, ratchets
+pnpm check:local                          # the pre-PUSH gate: lint, typecheck, unit tests, ratchets
 ```
+
+`-t` filters by test NAME, and a filter that matches nothing still exits 0 with
+every test reported as skipped — check the summary says `passed`, not only
+`skipped`. `pnpm check:local` is what the pre-push hook runs; it takes minutes,
+not seconds, and prints what it skipped.
 
 1. **Branch from `main`** and make your change. Tests are co-located: `foo.ts` →
    `foo.test.ts` (unit). The tier is the suffix — `foo.integration.test.ts`,
@@ -94,10 +110,11 @@ pnpm changeset add --empty
 - **Biome** lints and formats TS/JS/JSON/CSS/HTML (`pnpm lint`,
   `pnpm lint:fix`); **Prettier** formats Markdown, YAML, shell and Dockerfiles.
   `pnpm format` runs every fixer. Filenames are kebab-case.
-- **File length**: source files are capped at 500 lines and tests at 700,
-  counted like `wc -l` (comments and blank lines included);
-  `pnpm check:file-length` reports headroom. Templates are exempt, and
-  `scripts/file-length-allowlist.json` holds the grandfathered files.
+- **File length**: source files are capped at 900 code lines and tests at 1200;
+  blank lines and lines wholly inside comments do not count, so documentation
+  never forces a split. `pnpm check:file-length` reports headroom. Templates are
+  exempt, and `scripts/file-length-allowlist.json` holds the grandfathered
+  files.
 - No focused or skipped tests (`.only` / `.skip`), and no test tier retries.
 - Use `import type` for type-only imports, `p-timeout` for timeouts and
   `AbortSignal.any` to combine signals.

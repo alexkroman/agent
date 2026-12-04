@@ -30,6 +30,9 @@
     // sources `check:defaults` compares — the SDK's constants and their
     // `@defaultValue` tags, the docs site's tuning table, and the scaffold guide.
     //
+    // `contributing-guide-gate.test.ts` reads `.github/CONTRIBUTING.md`
+    // against the scripts, manifests, `lefthook.yml` and unit tests it names.
+    //
     // `authoring-guide-gate.test.ts` and `agent-guide-gate.test.ts` read the
     // scaffold's authoring guide, its SDK copies, the shipped skill and the
     // SDK manifest's `exports`.
@@ -74,6 +77,7 @@
         "$TURBO_ROOT$/scripts/**",
         "$TURBO_ROOT$/supabase/migrations/*.sql",
         "$TURBO_ROOT$/.github/workflows/*.yml",
+        "$TURBO_ROOT$/.github/CONTRIBUTING.md",
         "$TURBO_ROOT$/packages/aai/src/sdk/**",
         "$TURBO_ROOT$/docs/src/content/docs/more/voices-and-models.md",
         "$TURBO_ROOT$/packages/aai-templates/scaffold/**",
@@ -103,6 +107,7 @@
         "$TURBO_ROOT$/scripts/**",
         "$TURBO_ROOT$/supabase/migrations/*.sql",
         "$TURBO_ROOT$/.github/workflows/*.yml",
+        "$TURBO_ROOT$/.github/CONTRIBUTING.md",
         "$TURBO_ROOT$/packages/aai/src/sdk/**",
         "$TURBO_ROOT$/docs/src/content/docs/more/voices-and-models.md",
         "$TURBO_ROOT$/packages/aai-templates/scaffold/**",
