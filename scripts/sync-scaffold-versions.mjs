@@ -19,6 +19,11 @@
  *   `version` script after `changeset version`, so the first sign would have
  *   been `aai init` failing at its own install step for every user.
  * - `packageManager` is copied from the root package.json.
+ * - Every key of `pkgMap` and `sharedDepSources` is REQUIRED in the scaffold:
+ *   a key the scaffold lacks is added (and `--check` fails naming it) rather
+ *   than skipped, because a skipped key means the dependency silently does not
+ *   ship. A key that is deliberately optional says so with
+ *   `{ source, optional: true }`, and is then only synced when present.
  *
  * Run automatically after `changeset version` in the release workflow.
  * Pass `--check` to report drift and exit 1 without writing.
@@ -47,7 +52,11 @@ const pkgMap = {
 /**
  * Shared third-party deps: dep name → workspace package.json that declares
  * the authoritative range (searched across dependencies, devDependencies,
- * and peerDependencies).
+ * and peerDependencies). A missing key is ADDED to the scaffold — in
+ * `devDependencies` when the source declares it ONLY there, otherwise
+ * `dependencies`. To make a key optional (synced only when the scaffold
+ * already has it), write `{ source: "<path>", optional: true }` instead of the
+ * bare path.
  */
 const sharedDepSources = {
   react: "packages/aai-ui/package.json",
@@ -147,15 +156,31 @@ function resolveSpecifier(spec, dep, source) {
 const scaffold = readManifest(scaffoldPath);
 let changed = false;
 
-/** Set scaffold's range for `dep` in whichever section already declares it. */
-function syncDep(dep, range, source) {
+/**
+ * Set scaffold's range for `dep` in whichever section already declares it.
+ * When no section does, add it to `addTo` — unless `optional`, in which case
+ * an absent dep is left absent.
+ */
+function syncDep(dep, range, source, { addTo = "dependencies", optional = false } = {}) {
+  let present = false;
   for (const section of ["dependencies", "devDependencies"]) {
-    if (scaffold[section]?.[dep] && scaffold[section][dep] !== range) {
+    if (scaffold[section]?.[dep] === undefined) continue;
+    present = true;
+    if (scaffold[section][dep] !== range) {
       console.log(`${section}.${dep}: ${scaffold[section][dep]} → ${range} (from ${source})`);
       scaffold[section][dep] = range;
       changed = true;
     }
   }
+  if (present || optional) return;
+  console.log(`${addTo}.${dep}: missing → ${range} (from ${source})`);
+  scaffold[addTo] = sortedKeys({ ...scaffold[addTo], [dep]: range });
+  changed = true;
+}
+
+/** `record` with its keys in the order package managers write them. */
+function sortedKeys(record) {
+  return Object.fromEntries(Object.entries(record).sort(([a], [b]) => a.localeCompare(b)));
 }
 
 for (const [dep, pkgPath] of Object.entries(pkgMap)) {
@@ -170,7 +195,9 @@ for (const [dep, pkgPath] of Object.entries(pkgMap)) {
   syncDep(dep, `^${version}`, pkgPath);
 }
 
-for (const [dep, pkgPath] of Object.entries(sharedDepSources)) {
+for (const [dep, entry] of Object.entries(sharedDepSources)) {
+  const { source: pkgPath, optional = false } =
+    typeof entry === "string" ? { source: entry } : entry;
   const pkg = readManifest(join(root, pkgPath));
   const range =
     pkg.dependencies?.[dep] ?? pkg.devDependencies?.[dep] ?? pkg.peerDependencies?.[dep];
@@ -180,7 +207,11 @@ for (const [dep, pkgPath] of Object.entries(sharedDepSources)) {
     );
     process.exit(1);
   }
-  syncDep(dep, resolveSpecifier(range, dep, pkgPath), pkgPath);
+  // A peer of the source is something a project needs at runtime, like a dependency;
+  // only a dep the source keeps in devDependencies alone is a dev dependency here.
+  const runtime = pkg.dependencies?.[dep] ?? pkg.peerDependencies?.[dep];
+  const addTo = runtime === undefined ? "devDependencies" : "dependencies";
+  syncDep(dep, resolveSpecifier(range, dep, pkgPath), pkgPath, { addTo, optional });
 }
 
 // Independently of the map above: NO specifier in the shipped manifest may be a
