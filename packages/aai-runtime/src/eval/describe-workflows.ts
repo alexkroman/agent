@@ -40,6 +40,12 @@
  * });
  * ```
  *
+ * **The VOICE is the one provider a LIVE suite gets by default.** `stepSpeak`
+ * reads a published synthesizer and a template author has no real one to pass,
+ * so a live suite given no `speech` publishes the real AssemblyAI synthesizer
+ * ({@link liveSpeech}); a case's `installStubSpeech` still replaces it, and a
+ * SCRIPTED suite keeps the engine's fail-by-name default.
+ *
  * **A run here is not durable.** `eval/workflow-engine.ts` says exactly what
  * that costs; nothing declared with this may be reported as covering replay,
  * resume or retry.
@@ -61,6 +67,17 @@ import { runRepeats, SuiteSpread } from "./_spread.ts";
 import { stubbedEnv, stubProcessEnv } from "./_stubbed-env.ts";
 import { resolveWorkflowEvalMode } from "./eval-mode.ts";
 import { type EvalWorkflows, type EvalWorkflowsOptions, openEvalWorkflows } from "./workflows.ts";
+
+/**
+ * The real AssemblyAI synthesizer, loaded on its first call.
+ *
+ * LAZY on purpose: `step-speak.ts` imports `ws`, and naming it statically
+ * would put the socket code into the module graph of every program whose eval
+ * file imports `/eval/vitest` — the same graph reason `stepFetch` is taken as a
+ * value. A scripted suite never calls this, so it never loads it.
+ */
+const liveSpeech: NonNullable<EvalWorkflowsOptions["speech"]> = async (request) =>
+  (await import("../step-speak.ts")).speakOverWebSocket(request);
 
 /**
  * What a workflow case gets to say about how it should be run.
@@ -147,6 +164,11 @@ export function describeWorkflowEval(
       : `eval: ${agent.name} — SCRIPTED workflow run (${reason}). Each case fakes its own providers.`,
   );
   const env = options?.env ?? stubbedEnv(agent, mode);
+  // LIVE means the steps really call out, and the voice is one of them: without
+  // this a live suite faked the audio whether it meant to or not, because no
+  // real synthesizer was exported to pass. A suite's own `speech` wins, and a
+  // case's `installStubSpeech` publishes over this one for that case.
+  const speech = appOptions.speech ?? (mode === "live" ? liveSpeech : undefined);
 
   // The same two settings the session door reads, for the same reason: a
   // workflow suite is at least as noisy as a session one — its steps really
@@ -170,7 +192,7 @@ export function describeWorkflowEval(
       // process-global slots, so two live at once would share them.
       const once = async () => {
         stubProcessEnv(agent, mode);
-        const app = openEvalWorkflows({ ...appOptions, agent, env });
+        const app = openEvalWorkflows({ ...appOptions, speech, agent, env });
         // The steps after the app, which publishes a step fetch only when
         // handed one; drained, then closed, in `withCaseSteps`' one order.
         await withCaseSteps(

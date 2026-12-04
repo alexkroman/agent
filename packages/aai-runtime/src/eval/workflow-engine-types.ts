@@ -172,9 +172,9 @@ export type EvalWorkflowEngineOptions = {
    * Nothing by default, so an unpublished slot fails by name — which is the
    * SDK's own behaviour and the right one: there is no global synthesizer to
    * fall back to. A case supplies `installStubSpeech`
-   * (`@alexkroman1/aai/testing/vitest`); a host wanting the real socket passes
-   * `speakOverWebSocket`, which is not named here for the same graph reason as
-   * {@link EvalWorkflowEngineOptions.stepFetch}.
+   * (`@alexkroman1/aai/testing/vitest`). The real socket is not named here, for
+   * the same graph reason as {@link EvalWorkflowEngineOptions.stepFetch}:
+   * `describeWorkflowEval` publishes it by default in a LIVE run, loaded lazily.
    */
   readonly speech?: SpeechSynthesizer | undefined;
 };

@@ -179,10 +179,11 @@ function recording(spans: readonly Span[]): Uint8Array {
  *
  * Two reasons, and the second is a measurement:
  *
- *   * `stepSpeak` reads a PUBLISHED synthesizer, the eval engine publishes none
- *     by default, and `@alexkroman1/aai-runtime` exports no real one to pass —
- *     so there is no arrangement in which the voice is real. The live case
- *     therefore claims nothing about audible audio.
+ *   * the scripted cases run in BOTH modes, so the voice is set for the whole
+ *     suite. A suite-level `speech` replaces the real synthesizer a LIVE
+ *     `describeWorkflowEval` would otherwise publish, so the live case speaks
+ *     this tone too and claims nothing about the real voice — what it measures
+ *     is the transcript, the audit and the mastering pass.
  *   * it may not answer with SILENCE, which is what `installStubSpeech` does.
  *     `libmp3lame` ABORTS on pure digital silence — `Assertion failed:
  *     (el >= 0), psymodel.c:576`, exit 134 on ffmpeg 7.1.5 — so the mastering
