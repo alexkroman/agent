@@ -227,8 +227,6 @@ describe("API-EXPORTS.json", () => {
     // content. See `sdk/testing-vitest.ts`.
     expect(surface["@alexkroman1/aai/testing/vitest"]).toEqual([
       "InstallStubGatewayOptions",
-      "StepMcpOptions",
-      "StubStepMcp",
       "StubWorkflowsOptions",
       "StubWorld",
       "StubWorldOptions",
@@ -241,7 +239,6 @@ describe("API-EXPORTS.json", () => {
       "installStubSpeech",
       "installStubStepDelegate",
       "installStubStepFetch",
-      "installStubStepMcp",
       "installStubTranscribe",
       "installStubUploads",
       "installStubWorkflows",

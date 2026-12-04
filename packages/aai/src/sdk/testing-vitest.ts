@@ -52,7 +52,6 @@ import type {
 } from "./_testing-transcribe.ts";
 import { stubTranscribe } from "./_testing-transcribe.ts";
 import { ASSEMBLYAI_API_KEY_ENV } from "./constants.ts";
-import { type StubStepMcp, stubStepMcp } from "./step-mcp.ts";
 import { hasStepReporter } from "./step-report.ts";
 import type { StubReporter } from "./testing.ts";
 import { stubReporter } from "./testing.ts";
@@ -83,7 +82,6 @@ import { type ToolBearingAgent, type ToolRunner, toolRunner } from "./testing-to
 import type { StubUpload, StubUploads, StubUploadsOptions } from "./testing-uploads.ts";
 import { stubUploads } from "./testing-uploads.ts";
 import { createStubWorkflows } from "./testing-workflows.ts";
-import type { ToolMap } from "./tool-def.ts";
 import type { WorkflowClient } from "./workflow-client.ts";
 import type { WorkflowAppLike } from "./workflow-readings.ts";
 import type { WorkflowRunSnapshot } from "./workflow-run.ts";
@@ -406,33 +404,6 @@ export function installStubClientTranscript(
   const transcript = stubClientTranscript(answer);
   onTestFinished(transcript.restore);
   return transcript;
-}
-
-/**
- * Answer every `stepMcp` call with `tools` (default none), restored when this
- * test finishes.
- *
- * `stubStepMcp` (from `@alexkroman1/aai/experimental`) with the bookkeeping
- * done: what a step whose subagent reaches MCP tools is handed in a spec or an
- * eval, where no host has published a connector.
- *
- * @example
- * In a test body or a `beforeEach`:
- * ```ts
- * import { stepMcp } from "@alexkroman1/aai/experimental";
- * import { installStubStepMcp } from "@alexkroman1/aai/testing/vitest";
- *
- * const mcp = installStubStepMcp();
- * await stepMcp({ linear: { url: "https://mcp.linear.app/sse" } });
- * console.log(mcp.calls[0]?.keys); // ["linear"]
- * ```
- *
- * @public
- */
-export function installStubStepMcp(tools?: ToolMap): StubStepMcp {
-  const mcp = stubStepMcp(tools);
-  onTestFinished(mcp.restore);
-  return mcp;
 }
 
 /**

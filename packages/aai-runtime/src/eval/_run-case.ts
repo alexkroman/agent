@@ -227,12 +227,18 @@ async function settleWithin(
     await workflows.settleAll();
     return;
   }
+  const deadline = new Error(`settleRuns: deadline of ${timeoutMs}ms passed`);
   try {
-    // Each run bounded too, so the drain behind a fired deadline ends.
-    await pTimeout(workflows.settleAll({ timeoutMs }), { milliseconds: timeoutMs });
+    // `settleAll()` keeps each run's OWN bound (`workflowOptions.timeoutMs`):
+    // this deadline caps the whole wait and never stretches a shorter one.
+    await pTimeout(workflows.settleAll(), { milliseconds: timeoutMs, message: deadline });
   } catch (err) {
+    // Only OUR deadline is rewritten, matched by identity: a run's own bound is
+    // a p-timeout `TimeoutError` too, and its message is already the finding.
+    if (err !== deadline) throw err;
     // A run settles exactly when its `elapsedMs` is written; see `_workflow-drain.ts`.
-    const stuck = (await workflows.runs()).filter((r) => r.elapsedMs === undefined);
+    const runs = await workflows.runs().catch(() => undefined);
+    const stuck = (runs ?? []).filter((r) => r.elapsedMs === undefined);
     if (stuck.length === 0) throw err;
     const each = stuck.map((r) => `${r.workflow} ${r.runId} (${r.status})`).join(", ");
     throw new Error(

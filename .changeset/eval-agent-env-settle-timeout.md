@@ -1,6 +1,5 @@
 ---
 "@alexkroman1/aai-runtime": minor
-"@alexkroman1/aai": minor
 ---
 
 Eval and testing helpers:
@@ -15,6 +14,3 @@ Eval and testing helpers:
 - `EvalCaseOptions<State = unknown>` is generic over the suite's network state,
   and a networked suite's `test` takes `EvalCaseOptions<State>`. A wrapper
   around a suite's `test` can now name its options without a cast.
-- `installStubStepMcp(tools?)` on `@alexkroman1/aai/testing/vitest` (and
-  `@alexkroman1/aai-runtime/testing/vitest`) is `stubStepMcp` that restores
-  itself when the test finishes. The `StubStepMcp` handle type is now named.

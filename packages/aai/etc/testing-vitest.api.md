@@ -324,9 +324,6 @@ export function installStubStepDelegate(script: StubDelegateScript): StubStepDel
 export function installStubStepFetch(answer?: (request: StubStepRequest) => StubStepAnswer | Promise<StubStepAnswer>): StubStepFetch;
 
 // @public
-export function installStubStepMcp(tools?: ToolMap): StubStepMcp;
-
-// @public
 export function installStubTranscribe(options?: StubTranscribeOptions): StubTranscribe;
 
 // @public
@@ -767,11 +764,6 @@ type StepClientTranscriptOptions = {
     } | undefined;
 };
 
-// @public
-export type StepMcpOptions = {
-    readonly clientId?: string | undefined;
-};
-
 // @public @input
 type StepOptions<S extends StandardSchemaV1 = StandardSchemaV1> = {
     maxAttempts?: number;
@@ -925,15 +917,6 @@ interface StubStepDelegate {
 type StubStepFetch = {
     calls: StubStepRequest[];
     restore: () => void;
-};
-
-// @public
-export type StubStepMcp = {
-    readonly calls: readonly {
-        readonly keys: readonly string[];
-        readonly options: StepMcpOptions;
-    }[];
-    restore(): void;
 };
 
 // @public @sealed

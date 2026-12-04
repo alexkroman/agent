@@ -4,7 +4,6 @@ import { agent } from "./define.ts";
 import { stepClientTranscript } from "./step-client-transcript.ts";
 import { stepFetch } from "./step-fetch.ts";
 import { stepGenerate } from "./step-generate.ts";
-import { stepMcp } from "./step-mcp.ts";
 import { stepNotifyClient } from "./step-notify-client.ts";
 import { publishStepReporter, stepReport } from "./step-report.ts";
 import { stepSpeak } from "./step-speak.ts";
@@ -21,7 +20,6 @@ import {
   installStubReporter,
   installStubSpeech,
   installStubStepFetch,
-  installStubStepMcp,
   installStubTranscribe,
   installStubUploads,
   installStubWorkflows,
@@ -134,21 +132,6 @@ describe("installStubClientTranscript", () => {
 
   test("and the reader is gone by the next test", async () => {
     await expect(stepClientTranscript("kitchen")).rejects.toThrow();
-  });
-});
-
-describe("installStubStepMcp", () => {
-  test("answers every stepMcp call with its tools and records it", async () => {
-    const mcp = installStubStepMcp();
-    const handle = await stepMcp({ linear: { url: "https://mcp.example.com" } });
-    expect(handle.servers).toEqual([{ key: "linear", tools: [] }]);
-    expect(mcp.calls).toMatchObject([{ keys: ["linear"] }]);
-  });
-
-  test("and the connector is gone by the next test", async () => {
-    await expect(stepMcp({ linear: { url: "https://mcp.example.com" } })).rejects.toThrow(
-      /no MCP connector is published/,
-    );
   });
 });
 

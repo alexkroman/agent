@@ -929,16 +929,13 @@ export function stubClientTranscriptEraser(answer?: {
 };
 
 // @public
-export type StubStepMcp = {
+export function stubStepMcp(tools?: ToolMap): {
     readonly calls: readonly {
         readonly keys: readonly string[];
         readonly options: StepMcpOptions;
     }[];
     restore(): void;
 };
-
-// @public
-export function stubStepMcp(tools?: ToolMap): StubStepMcp;
 
 // @public
 type ToolChoice = "auto" | "required" | "none" | {
