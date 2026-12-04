@@ -20,7 +20,7 @@ of it — and want the import.
 
 - [Agent authoring](#agent-authoring) — 662 names
 - [Browser client](#browser-client) — 217 names
-- [Testing and evals](#testing-and-evals) — 286 names
+- [Testing and evals](#testing-and-evals) — 289 names
 - [Hosting and tooling](#hosting-and-tooling) — 264 names
 - [Framework internals](#framework-internals) — 553 names
 
@@ -897,6 +897,8 @@ What an agent's specs and evals import: stubs, harnesses, the eval runner.
 | `STUB_SPEECH_API_KEY_ENV` | const | `@alexkroman1/aai-runtime/eval` (also `@alexkroman1/aai-runtime/eval/vitest`, `@alexkroman1/aai-runtime/testing/vitest`) | `aai-runtime:eval` | The env var the fake stages resolve their (unused) credential from. |
 | `STUB_SPEECH_PCM_BYTES` | const | `@alexkroman1/aai/testing` (also `@alexkroman1/aai-runtime/testing`) | `aai:testing-steps` | PCM bytes `stubSpeech` answers with when no size is named — ~0.25s at 24 kHz. |
 | `SaidLine` | interface | `@alexkroman1/aai/testing` (also `@alexkroman1/aai-runtime/testing`) | `aai:testing` | One `ctx.speech.say` a `createToolContext` context recorded. |
+| `ScriptedDraw` | type | `@alexkroman1/aai/testing` (also `@alexkroman1/aai-runtime/testing`) | `aai:testing-random` | One scripted draw: a whole-number outcome of a `randomInt(of)` (or a `pickOne` over `of` items) — `is` counts from `0`, so a d6 landing 1 is `{ of: 6, is: 0 }` … |
+| `ScriptedRandom` | type | `@alexkroman1/aai/testing` (also `@alexkroman1/aai-runtime/testing`) | `aai:testing-random` | The source `scriptedRandom` returns: a `RandomSource` that also reports how many scripted draws are left. |
 | `ScriptedTextStep` | type | `@alexkroman1/aai-runtime/testing` | `aai-runtime:testing` | One step of a scripted turn: what the model says, and what it calls. |
 | `ScriptedToolCall` | type | `@alexkroman1/aai-runtime/testing` | `aai-runtime:testing` | One tool call in a `ScriptedTextStep`. |
 | `SentEvent` | interface | `@alexkroman1/aai/testing` (also `@alexkroman1/aai-runtime/testing`) | `aai:testing` | One `ctx.send(event, data)` call that would REACH the client, as recorded by `createToolContext` — see the `send` default for what is left out. |
@@ -1063,6 +1065,7 @@ What an agent's specs and evals import: stubs, harnesses, the eval runner.
 | `runWorkflow`, `RunWorkflowOptions` | function | `@alexkroman1/aai-runtime/testing` | `aai-runtime:testing` | Start `def` with `input` and drive it until it finishes or parks. |
 | `saidIn` | function | `@alexkroman1/aai-runtime/eval` (also `@alexkroman1/aai-runtime/eval/vitest`, `@alexkroman1/aai-runtime/testing/vitest`) | `aai-runtime:eval-assert` | The committed agent replies in `events`, in order — what the caller was told. |
 | `schemaInputIssues` | function | `@alexkroman1/aai/testing` (also `@alexkroman1/aai-runtime/testing`) | `aai:testing` | The issues `schema` found in `value`, or `undefined` when it accepted it. |
+| `scriptedRandom` | function | `@alexkroman1/aai/testing` (also `@alexkroman1/aai-runtime/testing`) | `aai:testing-random` | A `RandomSource` that yields the given outcomes, in order, and FAILS rather than inventing one. |
 | `scriptedTextModel` | function | `@alexkroman1/aai-runtime/testing` | `aai-runtime:testing` | A `LanguageModel` that answers one scripted step per model call. |
 | `sessionEvent` | function | `@alexkroman1/aai/testing` (also `@alexkroman1/aai-runtime/testing`) | `aai:testing-events` | Build a well-formed session event of `type`, envelope included. |
 | `simulateCall`, `SimulateCallOptions` | function | `@alexkroman1/aai-runtime/eval` (also `@alexkroman1/aai-runtime/eval/vitest`, `@alexkroman1/aai-runtime/testing/vitest`) | `aai-runtime:eval-simulate` | Run a simulated call against `target` and hand back every turn, the way it ended, and what was measured. |

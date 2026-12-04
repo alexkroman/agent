@@ -1,0 +1,9 @@
+{
+  "kind": "aai-authoring-capability-contract",
+  "capability": "testing-random",
+  "epoch": 1,
+  "rule": 3,
+  "sha256": "36ea36502e914ff95fe87c7f299c49b0702f952697e4e329541926ed7910e1ff",
+  "exports": ["ScriptedDraw", "ScriptedRandom", "scriptedRandom"],
+  "rollup": "98067a0d339226ee4641dd2ef181e0279771119c20a3623db46376f334a17e56"
+}

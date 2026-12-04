@@ -30,6 +30,8 @@
  * @module
  */
 
+import { readBrand } from "./_boundary.ts";
+
 /**
  * A source of uniform floats in `[0, 1)` — `Math.random`'s contract, and the
  * one a caller substitutes.
@@ -105,6 +107,10 @@ export function createSeededRandom(seed: number): RandomSource {
  */
 export function randomInt(maxExclusive: number, random: RandomSource = Math.random): number {
   if (!Number.isFinite(maxExclusive) || maxExclusive <= 0) return 0;
+  // A test source (`scriptedRandom`) checks the range here, before the draw,
+  // so a die of the wrong size fails at the draw that asked for it.
+  const expectRange = readBrand(random, "randomDrawRange");
+  if (typeof expectRange === "function") expectRange(maxExclusive);
   const n = Math.floor(random() * maxExclusive);
   return Math.min(Math.max(n, 0), Math.floor(maxExclusive) - 1);
 }

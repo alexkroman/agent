@@ -7007,6 +7007,7 @@ export const BOUNDARY_KEYS: {
         readonly routeError: "@alexkroman1/aai.routeError";
         readonly stepError: "@alexkroman1/aai.stepError";
         readonly keylessSynthesizer: "@alexkroman1/aai.speechSynthesizer.keyless";
+        readonly randomDrawRange: "@alexkroman1/aai.random.drawRange";
         readonly workflowDef: "@alexkroman1/aai.workflowDef";
     };
     readonly slots: {
@@ -12797,6 +12798,20 @@ type SayOptions = {
 
 // @public
 export function schemaInputIssues(schema: StandardSchemaV1 | undefined, value: unknown, what?: string): Promise<readonly StandardSchemaIssue[] | undefined>;
+
+// @public @input
+export type ScriptedDraw = number | {
+    readonly of: number;
+    readonly is: number;
+};
+
+// @public @sealed
+export type ScriptedRandom = RandomSource & {
+    readonly remaining: number;
+};
+
+// @public
+export function scriptedRandom(draws: readonly ScriptedDraw[]): ScriptedRandom;
 
 // @public @sealed
 export interface SentEvent {
@@ -21032,6 +21047,9 @@ import { RunSnapshotOverrides } from '@alexkroman1/aai/testing';
 import { runTool } from '@alexkroman1/aai/testing';
 import { SaidLine } from '@alexkroman1/aai/testing';
 import { schemaInputIssues } from '@alexkroman1/aai/testing';
+import { ScriptedDraw } from '@alexkroman1/aai/testing';
+import { ScriptedRandom } from '@alexkroman1/aai/testing';
+import { scriptedRandom } from '@alexkroman1/aai/testing';
 import { SentEvent } from '@alexkroman1/aai/testing';
 import { SessionContextOverrides } from '@alexkroman1/aai/testing';
 import { SessionEndOverrides } from '@alexkroman1/aai/testing';
@@ -21305,6 +21323,12 @@ export type RunWorkflowOptions = {
 export { SaidLine }
 
 export { schemaInputIssues }
+
+export { ScriptedDraw }
+
+export { ScriptedRandom }
+
+export { scriptedRandom }
 
 // @public
 export function scriptedTextModel(steps: readonly ScriptedTextStep[]): LanguageModel;

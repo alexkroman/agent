@@ -182,6 +182,11 @@
     "supported": [1],
     "dropped": {}
   },
+  "testing-random": {
+    "current": 1,
+    "supported": [1],
+    "dropped": {}
+  },
   "testing-steps": {
     "current": 1,
     "supported": [1],

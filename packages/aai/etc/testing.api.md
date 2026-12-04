@@ -723,6 +723,20 @@ type SayOptions = {
 // @public
 export function schemaInputIssues(schema: StandardSchemaV1 | undefined, value: unknown, what?: string): Promise<readonly StandardSchemaIssue[] | undefined>;
 
+// @public @input
+export type ScriptedDraw = number | {
+    readonly of: number;
+    readonly is: number;
+};
+
+// @public @sealed
+export type ScriptedRandom = RandomSource & {
+    readonly remaining: number;
+};
+
+// @public
+export function scriptedRandom(draws: readonly ScriptedDraw[]): ScriptedRandom;
+
 // @public @sealed
 export interface SentEvent {
     // (undocumented)

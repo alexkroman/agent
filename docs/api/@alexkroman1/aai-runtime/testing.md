@@ -2226,6 +2226,59 @@ test("an unknown voice is refused", async () => {
 
 ***
 
+### scriptedRandom()
+
+```ts
+function scriptedRandom(draws: readonly ScriptedDraw[]): ScriptedRandom;
+```
+
+A [RandomSource](../aai/index.md#randomsource) that yields the given outcomes, in order, and FAILS
+rather than inventing one.
+
+Each `{ of, is }` draw produces the midpoint float `(is + 0.5) / of`, which
+`randomInt(of)` floors back to `is` — the inversion stays in the SDK, beside
+the floor it inverts. Three things throw, each naming the draw:
+
+- **the script running out** — a draw the spec did not script (the chaos
+  check after the four dice) is a failure, not a quietly defaulted value;
+- **an outcome out of range** for its `of`, or a float outside `[0, 1)`,
+  checked when the source is made;
+- **a `randomInt(n)` that consumes an `{ of }` draw with `n !== of`** — a
+  reordered or resized draw fails AT the draw rather than producing a
+  plausible wrong scene. A float draw, or a raw `random()` call, is not
+  size-checked.
+
+`.remaining` is the count still unconsumed, so a spec can assert the code
+drew exactly what was scripted (`expect(random.remaining).toBe(0)`).
+
+#### Parameters
+
+##### draws
+
+readonly [`ScriptedDraw`](#scripteddraw)[]
+
+#### Returns
+
+[`ScriptedRandom`](#scriptedrandom)
+
+#### Example
+
+```ts
+import { createToolContext, scriptedRandom } from "@alexkroman1/aai-runtime/testing";
+
+// Action dice 1, 1 (d6); challenge dice 10, 10 (d10); then a raw 0.99.
+const random = scriptedRandom([
+  { of: 6, is: 0 },
+  { of: 6, is: 0 },
+  { of: 10, is: 9 },
+  { of: 10, is: 9 },
+  0.99,
+]);
+const ctx = createToolContext({ random });
+```
+
+***
+
 ### scriptedTextModel()
 
 ```ts
@@ -5077,6 +5130,51 @@ How many deliveries the driver may make before it gives up.
 A bound rather than a timeout: a body that suspends and is woken in a loop
 would otherwise spin, and a spec that hangs reports the runner's timeout
 instead of the loop. Defaults to [DEFAULT\_MAX\_DELIVERIES](#default_max_deliveries).
+
+***
+
+### ScriptedDraw
+
+```ts
+type ScriptedDraw = 
+  | number
+  | {
+  is: number;
+  of: number;
+};
+```
+
+**`Input`**
+
+One scripted draw: a whole-number outcome of a `randomInt(of)` (or a
+`pickOne` over `of` items) — `is` counts from `0`, so a d6 landing 1 is
+`{ of: 6, is: 0 }` — or a plain float in `[0, 1)` for a draw the code
+compares directly (`ctx.random() < chance`).
+
+***
+
+### ScriptedRandom
+
+```ts
+type ScriptedRandom = RandomSource & {
+  remaining: number;
+};
+```
+
+**`Sealed`**
+
+The source [scriptedRandom](#scriptedrandom-1) returns: a [RandomSource](../aai/index.md#randomsource) that also
+reports how many scripted draws are left.
+
+#### Type Declaration
+
+##### remaining
+
+```ts
+readonly remaining: number;
+```
+
+Scripted draws not yet consumed — `0` once the code drew every one.
 
 ***
 

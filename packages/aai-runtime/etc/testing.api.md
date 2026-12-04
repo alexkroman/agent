@@ -61,6 +61,9 @@ import { RunSnapshotOverrides } from '@alexkroman1/aai/testing';
 import { runTool } from '@alexkroman1/aai/testing';
 import { SaidLine } from '@alexkroman1/aai/testing';
 import { schemaInputIssues } from '@alexkroman1/aai/testing';
+import { ScriptedDraw } from '@alexkroman1/aai/testing';
+import { ScriptedRandom } from '@alexkroman1/aai/testing';
+import { scriptedRandom } from '@alexkroman1/aai/testing';
 import { SentEvent } from '@alexkroman1/aai/testing';
 import { SessionContextOverrides } from '@alexkroman1/aai/testing';
 import { SessionEndOverrides } from '@alexkroman1/aai/testing';
@@ -334,6 +337,12 @@ export type RunWorkflowOptions = {
 export { SaidLine }
 
 export { schemaInputIssues }
+
+export { ScriptedDraw }
+
+export { ScriptedRandom }
+
+export { scriptedRandom }
 
 // @public
 export function scriptedTextModel(steps: readonly ScriptedTextStep[]): LanguageModel;

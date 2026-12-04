@@ -62,6 +62,7 @@ export const BOUNDARY_KEYS: {
         readonly routeError: "@alexkroman1/aai.routeError";
         readonly stepError: "@alexkroman1/aai.stepError";
         readonly keylessSynthesizer: "@alexkroman1/aai.speechSynthesizer.keyless";
+        readonly randomDrawRange: "@alexkroman1/aai.random.drawRange";
         readonly workflowDef: "@alexkroman1/aai.workflowDef";
     };
     readonly slots: {
