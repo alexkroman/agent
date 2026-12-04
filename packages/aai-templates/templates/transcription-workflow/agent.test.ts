@@ -1061,6 +1061,45 @@ describe("the streaming flow", () => {
     });
   }
 
+  /**
+   * The store holding `stored` bytes of a `declared`-byte recording, and the sync
+   * endpoint answering every segment with the same line.
+   */
+  function streamWorld(stored: number, declared: number, complete: boolean) {
+    const bytes = new Uint8Array(44 + stored);
+    bytes.set(wavFile(MONO_16K, declared), 0);
+    return installStubWorld({
+      uploads: {
+        files: { [UPLOAD_ID]: { bytes, name: "standup.wav", type: "audio/wav", complete } },
+      },
+      transcribe: { text: "hello there" },
+    }).provider;
+  }
+
+  test("a run over a finished upload transcribes every segment and stops", async () => {
+    // The body end to end: probe, plan from the header, every segment ready on
+    // the first poll (`uploadCovers` over a complete record), one batch, then a
+    // second probe that finds nothing left and breaks out with the transcript.
+    const calls = streamWorld(96_000, 96_000, true);
+    const run = await runWorkflow(agentDef, "transcribeStream", { recording: UPLOAD_ID });
+
+    expect(run.status).toBe("completed");
+    const segments = calls.filter((call) => call.leg === "sync");
+    expect(segments.length).toBeGreaterThan(0);
+    expect(JSON.stringify(run.output)).toContain("hello there");
+  });
+
+  test("a run over an upload still arriving parks on the poll instead of reading a hole", async () => {
+    // Only the header has landed, so nothing is ready: the body must sleep and
+    // send NOTHING for transcription — a segment read now would come back short.
+    const calls = streamWorld(1000, 96_000, false);
+    const run = await runWorkflow(agentDef, "transcribeStream", { recording: UPLOAD_ID });
+
+    expect(run.status).toBe("running");
+    expect(run.wakeAt).toBeDefined();
+    expect(calls.filter((call) => call.leg === "sync")).toHaveLength(0);
+  });
+
   test("probeUpload reports what has ARRIVED and whether that is all", async () => {
     publishPartial(1000, 320_000);
     // The poll the body runs. `complete` is separate from `size` because a size that
