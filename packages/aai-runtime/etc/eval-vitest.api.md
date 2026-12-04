@@ -37,6 +37,7 @@ import type { StateProjection } from '@alexkroman1/aai';
 import type { SttProvider } from '@alexkroman1/aai/stt';
 import { StubGatewayRoute } from '@alexkroman1/aai/testing';
 import { stubGatewayRoute } from '@alexkroman1/aai/testing';
+import type { StubGenerateScript } from '@alexkroman1/aai/testing';
 import { StubSpeech } from '@alexkroman1/aai/testing';
 import { StubSpeechOptions } from '@alexkroman1/aai/testing';
 import { StubStepDelegate } from '@alexkroman1/aai/testing';
@@ -154,7 +155,7 @@ export function evalAgentEnv(): Readonly<Record<string, string>> | undefined;
 // @public @input
 export type EvalCaseOptions<State = unknown> = {
     readonly stubReply?: StubScript;
-    readonly stubGenerate?: StubScript;
+    readonly stubGenerate?: StubScript | StubGenerateScript;
     readonly live?: boolean;
     readonly scripted?: boolean;
     readonly clientId?: string | null;

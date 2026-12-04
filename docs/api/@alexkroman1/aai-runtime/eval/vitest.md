@@ -1058,7 +1058,8 @@ type EvalCaseOptions<State = unknown> = {
      | (() => EvalNetwork<State>);
   phone?: string | null;
   scripted?: boolean;
-  stubGenerate?: StubScript;
+  stubGenerate?:   | StubScript
+     | StubGenerateScript;
   stubReply?: StubScript;
   timeZone?: string | null;
 };
@@ -1200,7 +1201,9 @@ try). Without this marker each cost a red live run and got weakened.
 ##### stubGenerate?
 
 ```ts
-readonly stubGenerate?: StubScript;
+readonly stubGenerate?: 
+  | StubScript
+  | StubGenerateScript;
 ```
 
 What a SCRIPTED `ctx.generate` answers with — its OWN script, walked by its
@@ -1213,6 +1216,18 @@ script would need element 0 to be the turn's first move and the first
 grader, a planner, a rewriter — is the shape this exists for, and two
 shipped templates' central tools are exactly that. For the schema overload,
 write the object as the JSON string the model would have returned.
+
+**Or ROUTE it by system prompt** — `{ reply }` or `{ routes }`, the
+`StubGenerateScript` the testing package's `stubGenerate()` takes, function
+routes receiving a `StubGenerateCall`. A tool that is several model ROLES
+(a grader asked once per retrieved document, a rewriter, an answerer) is
+scripted positionally only by predicting the exact call count and order,
+and a change to either silently moves every later reply onto the wrong
+role. Keyed by the call's `system`, each route answers its own role
+whatever the count or order — so a unit spec's routes are reusable here
+verbatim. A schema call's reply is checked against the call's schema
+either way; an unrouted system prompt rejects, naming it. A case writes,
+say, `stubGenerate: { routes: { [GRADER_SYSTEM]: { object: { score: "yes" } } } }`.
 
 ##### stubReply?
 

@@ -9,17 +9,15 @@
 // answer it could not ground was WITHHELD.
 //
 // **A SCRIPTED run reaches the corrective loop through `stubGenerate`.** Every
-// node in it is a `ctx.generate` call — the graders with a `schema`
-// (`binaryScore`), the rewriter and the answer as text — and a case's
-// `stubGenerate` answers them in order, each verdict written as the JSON string
-// the model would have returned. So the two keyless cases below run the real
-// graph: one is graded and answered, the other is graded "no", rewritten,
-// graded "no" again and WITHHELD, and the ticket path runs off that trace. The
-// script is positional, so it holds one grader reply per document `retrieve()`
-// returns for each query — built from the template's own retriever below, so a
-// change to the knowledge base cannot leave it a reply short. What a script
-// cannot settle is the grader's JUDGEMENT, so the two cases that read a real
-// verdict are `{ live: true }`.
+// node in it is a `ctx.generate` call told apart by its SYSTEM PROMPT, and how
+// many calls there are depends on what the retriever returned — so the cases
+// script it with `stubGenerate: { routes }`, keyed by the node's system prompt
+// exactly as `agent.test.ts` does. Each route answers its own node whatever the
+// count or order, so a change to the knowledge base or `RETRIEVE_K` cannot shift
+// a reply onto the wrong node. Without a key the four cases run the real graph
+// down the grounded and the withheld paths — the real tool executor, the slot,
+// the synced frames — and the ticket path runs off that trace; against a live
+// model the same assertions measure the graders' JUDGEMENT.
 //
 // **`system-prompt.md` is applied HERE, not by `agent.ts`.** The build discovers
 // the file, so an eval driving the raw default export would run this agent with
@@ -39,42 +37,38 @@ import {
   toolResultIn,
 } from "@alexkroman1/aai-runtime/testing/vitest";
 import { expect } from "vitest";
-import { retrieve } from "./knowledge.ts";
+import {
+  ANSWER_SYSTEM,
+  ANSWERS_SYSTEM,
+  DOC_GRADER_SYSTEM,
+  GROUNDED_SYSTEM,
+  REWRITE_SYSTEM,
+} from "./prompts.ts";
 import { supportSlot } from "./shared.ts";
 import answerQuestion from "./tools/answer_question.ts";
 
-/** A grader's verdict as `binaryScore` parses it, written as the model would return it. */
-const verdict = (score: "yes" | "no") =>
-  JSON.stringify({ score, reason: score === "yes" ? "It answers this." : "Not about this." });
-
-/** One grader reply per document `retrieve` hands the graders for `query`. */
-const gradeAll = (query: string, score: "yes" | "no") => retrieve(query).map(() => verdict(score));
+/** A grader's verdict as `binaryScore` parses it. */
+const verdict = (score: "yes" | "no") => ({
+  object: { score, reason: score === "yes" ? "It answers this." : "Not about this." },
+});
 
 /**
- * `ctx.generate`'s script for a question the knowledge base COVERS: every
- * document graded relevant, the answer, then the hallucination and usefulness
- * graders both passing it.
+ * The corrective loop's model, one route per NODE. `relevant` names the
+ * documents the document grader passes (by id, read off the `[D5]` its prompt
+ * carries); the generation graders pass whatever is answered. Passing nothing
+ * is the WITHHELD path: graded "no", rewritten, graded "no" again until
+ * `MAX_ATTEMPTS` is spent.
  */
-const answeredScript = (question: string, answer: string) => [
-  ...gradeAll(question, "yes"),
-  answer,
-  verdict("yes"),
-  verdict("yes"),
-];
-
-/**
- * And for one it does NOT: every document graded irrelevant, the query
- * rewritten, the rewrite's documents graded irrelevant too — at which point
- * `MAX_ATTEMPTS` is spent and the answer is withheld.
- */
-const withheldScript = (question: string, rewrite: string) => [
-  ...gradeAll(question, "no"),
-  rewrite,
-  ...gradeAll(rewrite, "no"),
-  // The last line repeats, so the script ends on a verdict whatever the
-  // rewrite retrieved.
-  verdict("no"),
-];
+const scriptedGraph = (relevant: readonly string[], answer: string, rewrite = "rewritten") => ({
+  routes: {
+    [DOC_GRADER_SYSTEM]: (call: { prompt: string }) =>
+      verdict(relevant.includes(/\[(D\d+)\]/.exec(call.prompt)?.[1] ?? "") ? "yes" : "no"),
+    [REWRITE_SYSTEM]: rewrite,
+    [ANSWER_SYSTEM]: answer,
+    [GROUNDED_SYSTEM]: verdict("yes"),
+    [ANSWERS_SYSTEM]: verdict("yes"),
+  },
+});
 
 /** Every frame the page was sent, in stream order, as `client.tsx` renders them. */
 function frames(session: EvalSession) {
@@ -134,7 +128,7 @@ describeEval(agentDef, (test) => {
     },
     {
       stubReply: [{ tool: "answer_question", args: { question: "notice to cancel" } }, "One sec."],
-      stubGenerate: answeredScript("notice to cancel", "You need to give thirty days' notice."),
+      stubGenerate: scriptedGraph(["D5"], "You need to give thirty days' notice."),
     },
   );
 
@@ -186,7 +180,7 @@ describeEval(agentDef, (test) => {
         },
         "That's logged — the reference is T C K four thousand and one.",
       ],
-      stubGenerate: withheldScript("add a mobile SIM to my account", "mobile SIM card plan"),
+      stubGenerate: scriptedGraph([], "unused: nothing is graded relevant", "mobile SIM card plan"),
     },
   );
 
@@ -231,7 +225,8 @@ describeEval(agentDef, (test) => {
       expect(payload.answer).not.toMatch(/sixty pound|abortive/i);
       expect(turn.text).not.toMatch(/sixty|abortive/i);
     },
-    // Live only: the grader's verdict IS the measurement.
+    // Scripted, the graders pass D5 alone, so this proves the GROUNDED path's
+    // wiring; live, the grader's verdict IS the measurement.
     //
     // THE CLOCK, and it is no longer the limit it was recorded as here.
     // `answer_question` is up to eleven sequential model calls and the tool
@@ -245,7 +240,16 @@ describeEval(agentDef, (test) => {
     // budget and this case keeps a question that settles on one attempt; if the
     // gateway slows down again the failure says which, because a spent budget
     // comes back as the graph's own exit sentence rather than as a timeout.
-    { live: true },
+    {
+      stubReply: [
+        {
+          tool: "answer_question",
+          args: { question: "How much notice do I have to give to cancel my contract?" },
+        },
+        "You need to give thirty days' notice.",
+      ],
+      stubGenerate: scriptedGraph(["D5"], "You need to give thirty days' notice to cancel."),
+    },
   );
 
   test(
@@ -276,6 +280,20 @@ describeEval(agentDef, (test) => {
       expect(trace?.docs.every((doc) => !doc.relevant)).toBe(true);
       expect(trace?.steps.map((step) => step.node)).toContain("transform_query");
     },
-    { live: true },
+    // Scripted, the document grader passes nothing, which is the WITHHELD path.
+    {
+      stubReply: [
+        {
+          tool: "answer_question",
+          args: { question: "Can I add a pay-monthly mobile SIM with unlimited data?" },
+        },
+        "I don't have that documented. Shall I log a ticket for a callback?",
+      ],
+      stubGenerate: scriptedGraph(
+        [],
+        "unused: nothing is graded relevant",
+        "mobile SIM unlimited data",
+      ),
+    },
   );
 });
