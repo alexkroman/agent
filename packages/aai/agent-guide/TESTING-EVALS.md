@@ -210,6 +210,12 @@ with `session.update({ state: "listening" })` (a custom event is
 `update({ customEvents: [{ id, event, data }] })`), and read what the page
 called from `session.calls`.
 
+Importing `client.tsx` itself runs `mountClient()`, so put the component under
+test in its own module (`order-sidebar.tsx`), import it from both `client.tsx`
+and the spec, and open the spec (`order-sidebar.test.tsx`) with
+`// @vitest-environment jsdom`. `jsdom` and `@testing-library/react` are in the
+scaffold's devDependencies; the `pizza-ordering-agent` template ships this spec.
+
 ```ts
 import { createTestSession } from "@alexkroman1/aai-ui/testing";
 
