@@ -2,13 +2,13 @@
 /**
  * The one transcription request, and its classification.
  *
- * No directive, so it sits under `workflows/` untransformed and is called FROM a
- * step, inheriting its environment. It is its own module for the same reason
- * `transcription-workflow` has one: `stepTranscribeSync` is the SDK's — the URL,
+ * A helper under `workflows/` (no default def, so it registers no workflow),
+ * called FROM a step and inheriting its environment. It is its own module for
+ * the same reason `transcription-workflow` has one: `stepTranscribeSync` is the SDK's — the URL,
  * the raw-key auth (no `Bearer`, which is a 401 that reads like a wrong key), the
  * multipart shape, the deadline and the three-way failure verdict all live there —
  * so what is left at the call site is the classification that hands the verdict to
- * the DevKit, and that belongs somewhere a spec can reach it.
+ * the engine, and that belongs somewhere a spec can reach it.
  */
 
 import type { TranscribeSyncOptions } from "@alexkroman1/aai/step";
@@ -25,7 +25,7 @@ import { orFail } from "@alexkroman1/aai/step-errors";
  *
  * `orFail(stepTranscribeSync)` — the SDK's own `stepTranscribeSync` plus
  * `throwStepError`, and nothing else — is the whole of what this adds, and it is
- * where the three-way call is made: a `FatalError` stops the DevKit retrying something that
+ * where the three-way call is made: a `FatalError` stops the engine retrying something that
  * will answer the same way, a bare `RetryableError` retries in ONE SECOND (that
  * class's own default), and a `RetryableError` carrying `retryAfter` waits exactly
  * as long as the far side asked. The last matters here because a whole fan-out

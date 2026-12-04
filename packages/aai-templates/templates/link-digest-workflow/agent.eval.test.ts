@@ -17,12 +17,12 @@
 //   * without one — a SCRIPTED run. Every step still executes; the far side of
 //     each one is answered in memory. It proves the wiring, not the summary.
 //
-// WHAT NO EVAL HERE COVERS: durability. Imported through vitest with no bundler
-// in the path, a workflow body is an ordinary async function — no
-// journal, no replay, no retry, and the `sleep` is RECORDED rather than taken.
-// `run.slept` below is that admission written as an assertion. The tier that
-// really suspends and resumes a run is `aai-cli`'s
-// `dev-workflow.scenario.test.ts`.
+// WHAT NO EVAL HERE COVERS: durability. An eval runs the body straight through
+// — no journal, no replay, no retry, and the `sleep` is RECORDED rather than
+// taken; `run.slept` below is that admission written as an assertion. The
+// suspension, the replay and the crash-and-resume are `agent.test.ts`'s "the
+// run is DURABLE" block (`runWorkflow` on the real replay engine), and
+// `aai-cli`'s `dev-workflow.scenario.test.ts` is the end-to-end tier.
 
 import { createServer, type Server } from "node:http";
 import type { AddressInfo } from "node:net";
@@ -152,6 +152,13 @@ describeWorkflowEval(agentDef, (test) => {
     // Both steps narrated, in order — which is what a page watching the run sees.
     expect(run.reported[0]).toMatch(/^Reading /);
     expect(run.reported).toContain("Filing the digest.");
+    // WHICH prompt was graded. The eval engine answers every step as attempt 1
+    // of 1, so `summarize` always takes its LAST-ATTEMPT branch here (the
+    // blunter system prompt and `FALLBACK_MODEL`): this eval measures the
+    // last-attempt prompt until the eval engine reports real attempts. When it
+    // does, flip this so the primary prompt is the one graded.
+    expect(run.reported).toContainEqual(expect.stringMatching(/^Last attempt /));
+    expect(run.reported).not.toContain("Pulling out the claims worth keeping.");
     // The one thing this harness cannot do, stated as an assertion rather than
     // left implied: the durable wait was ASKED FOR and not taken.
     expect(run.slept).toEqual([{ label: "settle", duration: SETTLE_MS }]);
@@ -165,8 +172,8 @@ describeWorkflowEval(agentDef, (test) => {
     const run = await app.run(digest, { url });
 
     expect(run.status).toBe("failed");
-    // The step's own `FatalError`, which is what stops the DevKit retrying a page
-    // that will answer the same way four more times.
+    // The step's own `FatalError`, which is what stops the engine retrying a page
+    // that will answer the same way on every attempt.
     expect(run.error).toMatch(/no readable text/i);
     expect(run.output).toBeUndefined();
     // It got as far as the fetch and no further.

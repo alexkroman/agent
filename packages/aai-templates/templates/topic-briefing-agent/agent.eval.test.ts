@@ -45,7 +45,7 @@ import verifyClaim from "./tools/verify_claim.ts";
  * the assertion that goes quietly true when a tool is renamed. Every call the
  * desk makes must be one of these four names.
  *
- * `delegate` is on the list rather than derived from `agent({ subagents })`,
+ * `delegate` is on the list rather than derived from `agent({ roster })`,
  * for the same reason the other three are typed out: the point of the list is
  * to be a second, independent statement of what this agent may call.
  */

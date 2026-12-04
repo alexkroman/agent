@@ -23,8 +23,8 @@ import { reviewFlow } from "./shared.ts";
  * answers.** `accept`, `edit`, `ignore` and `respond` are tools gated on the
  * dialog's `awaitingDecision` state, and nothing is sent until `accept` has run —
  * which is the difference between an assistant that can send email in your name
- * and one that can do it by mistake. `dialogs` is declared so a hang-up moves
- * that gate to a final state with a draft still waiting in it.
+ * and one that can do it by mistake. `dialogs` is declared so a call that goes
+ * idle moves that gate to a final state with a draft still waiting in it.
  *
  * **And their reflection graphs are what make this more than a mail reader.**
  * Every correction — a redraft, a dictated replacement, an answer to a question
@@ -40,8 +40,10 @@ export default agent({
   // from the one place `inbox.ts` declares them so the prompt cannot name a
   // different executive than the triage does.
   promptContext: principalBrief(EXECUTIVE),
-  // Declared so the CALL can move the gate: a caller who hangs up with a draft
-  // waiting leaves `accept` legal for the rest of the session otherwise.
+  // Declared so the CALL can move the gate: an idle timeout with a draft
+  // waiting would otherwise leave `accept` legal for the rest of the session.
+  // A disconnect sends no event, so a `?sessionId=` resume finds the draft
+  // still waiting and `accept` still needs the caller's yes.
   dialogs: [reviewFlow],
   greeting: `Morning, ${EXECUTIVE.name}. I have your inbox up — shall I run through what came in?`,
 });

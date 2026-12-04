@@ -2,16 +2,13 @@
  * The def a DEPLOYED agent runs: authored, plus what `tools/` declares, plus
  * what `system-prompt.md` says.
  *
- * BOTH wrappers are load-bearing and neither is applied by `agent()` — they are
- * applied by the BUILD (`aai build` enumerates `tools/` and resolves the prompt
- * file), so an eval driving the raw default export would measure a twelve-tool
- * desk with no tools and the FRAMEWORK DEFAULT prompt. For this template that
- * is the whole subject: "location is always the first priority", the radio
- * style and "never leave a critical incident without a resource" are all in
- * that file.
- *
- * The glob is written here rather than reached for from a shared helper because
- * this file SHIPS — it is what a scaffolded project runs.
+ * `agent()` applies neither of the last two — `aai build` enumerates `tools/`
+ * and resolves the prompt file — so an eval driving the raw default export
+ * would measure a twelve-tool desk with no tools and the FRAMEWORK DEFAULT
+ * prompt. Importing `virtual:aai/agent` gets the built def instead. For this
+ * template the prompt is the whole subject: "location is always the first
+ * priority", the radio style and "never leave a critical incident without a
+ * resource" are all in that file.
  */
 import dispatchAgent from "virtual:aai/agent";
 import type { SessionEvent } from "@alexkroman1/aai";

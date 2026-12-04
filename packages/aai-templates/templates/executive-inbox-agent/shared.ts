@@ -355,7 +355,10 @@ export const DRAFTING = "onCall.drafting";
 export const AWAITING = "onCall.awaitingDecision";
 
 /**
- * The hang-up, as the runtime delivers it.
+ * The call going idle, as the runtime delivers it: the idle watchdog's
+ * `session.timedOut`. A disconnect (tab closed, network drop) sends no event,
+ * and slot state is kept for a `?sessionId=` resume, so a resumed call is
+ * still in `awaitingDecision` and `accept` still waits on the caller's yes.
  *
  * An `@`-prefixed key is a SESSION event rather than one a tool sends, and it
  * is a plain string in the spec — so a misspelling declares a transition
@@ -364,13 +367,13 @@ export const AWAITING = "onCall.awaitingDecision";
  * compile error: `SessionEventType` is the union of what the runtime actually
  * delivers, and the literal type survives it, which the `as const` below needs.
  */
-const HUNG_UP = "@session.timedOut" satisfies `@${SessionEventType}`;
+const IDLED_OUT = "@session.timedOut" satisfies `@${SessionEventType}`;
 
 /**
  * `as const` is load-bearing: the event union is synthesized from the `on` keys.
  *
- * The hang-up is declared ONCE, on the parent (see `roadside-assistance-agent`), and it
- * matters more here than in most templates: an executive who hangs up with a
+ * The idle timeout is declared ONCE, on the parent (see `roadside-assistance-agent`),
+ * and it matters more here than in most templates: a call that goes idle with a
  * draft waiting would otherwise leave `accept` legal for the rest of the
  * session, and `accept` is the one tool that sends email in their name.
  */
@@ -379,7 +382,7 @@ const reviewSpec = {
   states: {
     onCall: {
       initial: "inbox",
-      on: { [HUNG_UP]: "abandoned" },
+      on: { [IDLED_OUT]: "abandoned" },
       states: {
         inbox: {
           instruction:

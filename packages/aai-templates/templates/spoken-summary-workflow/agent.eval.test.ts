@@ -2,8 +2,8 @@
 // An EVAL for a WORKFLOW APP: does the run actually do the work? Run it with
 // `aai eval`.
 //
-// `agent.test.ts` asserts about the declaration and drives the four legs one at
-// a time. This drives the WHOLE BODY — `spokenSummaryFlow` from the top — and
+// `agent.test.ts` asserts about the declaration and drives the three legs one
+// at a time. This drives the WHOLE BODY — `spokenSummaryFlow` from the top — and
 // what it is here to check is the thing that is this template's whole reason to
 // exist and that no per-step spec can see: the AUDIO ROUND TRIP. A recording
 // goes in, and what comes out is a run whose OUTPUT NAMES A FILE that is really
@@ -14,10 +14,10 @@
 //   * with `ASSEMBLYAI_API_KEY` — a LIVE run. The `{ live: true }` case below
 //     downloads a real four-minute news clip, really transcribes it and really
 //     summarizes it. That spends money and about a minute.
-//   * without one — a SCRIPTED run: the same body, the same four legs, with the
+//   * without one — a SCRIPTED run: the same body, the same three legs, with the
 //     provider answered in memory.
 //
-// Three of the four cases are SCRIPTED IN BOTH MODES, deliberately. Their claims
+// Four of the five cases are SCRIPTED IN BOTH MODES, deliberately. Their claims
 // are about WIRING — that the id in the output is the id of the file that was
 // written, that the voice was handed the script and not the bullet list, that
 // the poll loop asks for its wait — and a live provider can neither confirm nor
@@ -31,10 +31,6 @@
 // write — opt-in precisely so a step that stored a file nobody meant it to
 // still fails.
 //
-// ONE PROVIDER LEG IS NOT REACHABLE LIVE from an eval without help, and it is
-// named where it is worked around rather than left as a surprise: the
-// streaming UPLOAD leg needs a `stepFetch` — see `liveStepFetch` below.
-//
 // The VOICE needs nothing: a LIVE `describeWorkflowEval` publishes the real
 // AssemblyAI synthesizer, so the live case below really speaks the script, and
 // each scripted case fakes it with `installStubSpeech`.
@@ -47,7 +43,14 @@
 // exercised. `run.slept` below is the other half of that admission written as
 // an assertion. `aai-cli`'s `dev-workflow.scenario.test.ts` is the tier that
 // really suspends and resumes a run.
-import { TRANSCRIBE_DURABLY_STEPS, TRANSCRIBE_POLL_EVERY_MS } from "@alexkroman1/aai/step";
+import {
+  parseWav,
+  pcmDurationMs,
+  STEP_SPEAK_SAMPLE_RATE,
+  TRANSCRIBE_DURABLY_STEPS,
+  TRANSCRIBE_POLL_EVERY_MS,
+  WAV_HEADER_BYTES,
+} from "@alexkroman1/aai/step";
 import {
   describeWorkflowEval,
   installStubSpeech,
@@ -85,24 +88,6 @@ const REPLY = {
     "Marketing needs the write-up at the start of the week.",
 };
 
-/**
- * A `stepFetch` for the LIVE legs, and it exists to work around a gap rather
- * than to add anything.
- *
- * The eval engine publishes no `stepFetch`, so a step's HTTP falls back to
- * `globalThis.fetch` — which cannot send this app's UPLOAD leg at all.
- * `stepTranscribeUpload` streams a stored recording window by window, and an
- * iterable body requires `duplex: "half"`; the published fetch adds it (see
- * `sdk/step-fetch.ts`, which says so) and the fallback does not, so a live run
- * dies on `RequestInit: duplex option is required when sending a body` before
- * the provider is ever reached. `EvalWorkflowsOptions.stepFetch` is the
- * documented seam for a host to supply its own, and this is the smallest one
- * that works. Every scripted case below REPLACES it, publishing being a
- * replacement.
- */
-const liveStepFetch = (url: string, init: Record<string, unknown> = {}): Promise<Response> =>
-  globalThis.fetch(url, { ...init, duplex: "half" } as RequestInit);
-
 /** Publish this app's own store, writable because the last step writes to it. */
 function publish(bytes: Uint8Array, name: string, type: string) {
   return installStubUploads({ [UPLOAD_ID]: { bytes, name, type } }, { writable: true });
@@ -138,212 +123,210 @@ function scriptProvider(options: { text?: string; pendingPolls?: number } = {}) 
   return { provider: world.provider, model: world.model };
 }
 
-describeWorkflowEval(
-  agentDef,
-  (test) => {
-    test("the run's output NAMES a file that one step spoke and stored", async ({ app }) => {
-      // Scripted in both modes: the claim is that the id in the output is the id
-      // of the file in the store, and no provider can be asked to make that true.
-      // This is the case that catches speak-and-store coming apart — a run that
-      // returned bytes, or an id nothing wrote, or two ids because the synthesis
-      // and the store became two steps.
-      const uploads = publish(new Uint8Array(64), "standup.wav", "audio/wav");
-      const { provider } = scriptProvider();
-      const speech = installStubSpeech({ pcmBytes: 96_000 });
+describeWorkflowEval(agentDef, (test) => {
+  test("the run's output NAMES a file that one step spoke and stored", async ({ app }) => {
+    // Scripted in both modes: the claim is that the id in the output is the id
+    // of the file in the store, and no provider can be asked to make that true.
+    // This is the case that catches speak-and-store coming apart — a run that
+    // returned bytes, or an id nothing wrote, or two ids because the synthesis
+    // and the store became two steps.
+    const uploads = publish(new Uint8Array(64), "standup.wav", "audio/wav");
+    const { provider } = scriptProvider();
+    const PCM_BYTES = 96_000;
+    const speech = installStubSpeech({ pcmBytes: PCM_BYTES });
+
+    const run = await app.run(spokenSummary, { recording: UPLOAD_ID });
+
+    // The error FIRST, so a failed run names its own reason instead of
+    // reporting "expected 'failed' to be 'completed'".
+    expect(run.error).toBeUndefined();
+    expect(run.status).toBe("completed");
+    const output = run.output;
+    assert(output !== undefined, "a completed run must carry an output");
+
+    // EXACTLY one write. Two would mean the synthesis and the store had come
+    // apart into two steps, which is the mistake this template exists to argue
+    // against — a step is journaled by its return value, so an id replays and
+    // bytes do not.
+    expect(uploads.writes).toHaveLength(1);
+    const written = uploads.writes[0];
+    assert(written !== undefined, "the speaking step must have stored a file");
+    // The output carries the ID of that write, and an id is a string — not the
+    // audio. A run's output is read back as JSON.
+    expect(output.audio).toBe(written.id);
+    expect(typeof output.audio).toBe("string");
+
+    // And the bytes are really there, and are really a WAV: named and typed for
+    // a browser, because the byte route serves what it was given and nothing
+    // plays a file handed to it as octet-stream.
+    expect(written.name).toBe("summary.wav");
+    expect(written.type).toBe("audio/wav");
+    expect(parseWav(written.bytes, written.bytes.byteLength)).toMatchObject({
+      sampleRate: STEP_SPEAK_SAMPLE_RATE,
+      dataStart: WAV_HEADER_BYTES,
+      dataEnd: WAV_HEADER_BYTES + PCM_BYTES,
+    });
+    // The duration the page prints next to the player.
+    expect(output.audioDurationMs).toBe(
+      pcmDurationMs(PCM_BYTES, { sampleRate: STEP_SPEAK_SAMPLE_RATE }),
+    );
+
+    // The rest of the round trip, so a run that stored audio for the wrong text
+    // is not mistaken for a working one.
+    expect(output.source).toBe("standup.wav");
+    expect(output.durationMs).toBe(42_000);
+    expect(output.transcript).toBe(TRANSCRIPT);
+    expect(output.points).toHaveLength(3);
+    expect(speech.calls).toHaveLength(1);
+
+    // Three narrated lines, in order — which is what a page watching the
+    // run renders.
+    expect(run.reported[0]).toMatch(/^Transcribed standup\.wav: /);
+    expect(run.reported).toContain("Summarizing the transcript.");
+    expect(run.reported.at(-1)).toMatch(/^Recorded a 2s summary with voice [\w-]+\.$/);
+    // The job finished on its first poll, so no durable wait was asked for.
+    expect(run.slept).toEqual([]);
+    // One upload of the recording, and one submit — the split that exists so a
+    // fault in the submit does not re-upload the file.
+    expect(provider.filter((call) => call.leg === "upload")).toHaveLength(1);
+    expect(provider.filter((call) => call.leg === "submit")).toHaveLength(1);
+  });
+
+  test("the voice reads the SCRIPT the model was asked for, not the points", async ({ app }) => {
+    // Scripted in both modes: what a live voice says is not evidence about
+    // which string it was handed. This is the case that catches the template's
+    // central prompt decision regressing — synthesize the bullet list and you
+    // get a voice reading "one. two. three." with no connective tissue.
+    publish(new Uint8Array(64), "standup.wav", "audio/wav");
+    const { model } = scriptProvider();
+    const speech = installStubSpeech();
+
+    const run = await app.run(spokenSummary, { recording: UPLOAD_ID, voice: "aai-peter" });
+
+    expect(run.error).toBeUndefined();
+    const spokenText = speech.calls[0]?.text;
+    expect(spokenText).toBe(REPLY.spoken);
+    // The script and the points share no wording, so this is the assertion:
+    // whatever was spoken, it was not the list.
+    for (const point of REPLY.points) expect(spokenText).not.toContain(point);
+    // The form's choice really reaches the synthesizer.
+    expect(speech.calls[0]?.voice).toBe("aai-peter");
+    // Both shapes survive to the output — one to read, one that was heard.
+    expect(run.output?.points).toEqual(REPLY.points);
+    expect(run.output?.spoken).toBe(REPLY.spoken);
+
+    // And the model was ASKED for both, over the transcript it was given: the
+    // schema the SDK appends to the system prompt is where the script is
+    // asked for, and a field dropped from it is how the field goes missing.
+    const asked = model[0];
+    assert(asked !== undefined, "the run must have asked the model for a summary");
+    expect(asked.system).toContain("READ ALOUD");
+    expect(asked.prompt).toContain("The launch is on for Tuesday the fourth");
+  });
+
+  test("a recording with no speech stops before the model and the voice", async ({ app }) => {
+    // Scripted in both modes, and it costs nothing live either way: silence
+    // transcribes SUCCESSFULLY to nothing, so without a terminal failure here
+    // the run would go on to summarize no words and store half a second of
+    // audio — a green run with an empty product.
+    const uploads = publish(new Uint8Array(64), "silence.wav", "audio/wav");
+    const { model } = scriptProvider({ text: "   " });
+    const speech = installStubSpeech();
+
+    const run = await app.run(spokenSummary, { recording: UPLOAD_ID });
+
+    expect(run.status).toBe("failed");
+    expect(run.error).toMatch(/no speech in that recording/i);
+    expect(run.output).toBeUndefined();
+    // Nothing was summarized and nothing was spoken, which is the half that
+    // makes this more than an error-message assertion.
+    expect(model).toEqual([]);
+    expect(speech.calls).toEqual([]);
+    expect(uploads.writes).toEqual([]);
+    expect(run.reported).not.toContain("Summarizing the transcript.");
+  });
+
+  test("an unfinished job is waited out with a DURABLE sleep, not a busy loop", async ({ app }) => {
+    // Scripted in both modes: a live job cannot be asked to stay queued for
+    // exactly two polls, and this is the one place the poll loop's shape is
+    // visible — one submit, one poll per round, and a recorded wait between
+    // them. A loop that re-submitted, or one that spun with no wait, both
+    // produce a correct transcript and a wrong bill.
+    publish(new Uint8Array(64), "standup.wav", "audio/wav");
+    const { provider } = scriptProvider({ pendingPolls: 2 });
+    installStubSpeech();
+
+    const run = await app.run(spokenSummary, { recording: UPLOAD_ID });
+
+    expect(run.error).toBeUndefined();
+    expect(run.output?.transcript).toBe(TRANSCRIPT);
+    // Two waits for three polls: asked for and — this being an eval rather
+    // than a deployment — recorded rather than taken.
+    expect(run.slept).toEqual([
+      { label: TRANSCRIBE_DURABLY_STEPS.poll, duration: TRANSCRIBE_POLL_EVERY_MS },
+      { label: TRANSCRIBE_DURABLY_STEPS.poll, duration: TRANSCRIBE_POLL_EVERY_MS },
+    ]);
+    expect(provider.filter((call) => call.leg === "poll")).toHaveLength(3);
+    // The expensive half happened ONCE, which is the whole reason the upload
+    // and the submit are separate steps.
+    expect(provider.filter((call) => call.leg === "upload")).toHaveLength(1);
+    expect(provider.filter((call) => call.leg === "submit")).toHaveLength(1);
+  });
+
+  test(
+    "really transcribes and summarizes a real recording",
+    async ({ app }) => {
+      // LIVE ONLY, and the one case here that measures rather than checks
+      // wiring. Three things have to be real for it to pass: the file has to
+      // stream to the provider, the transcript has to be of THAT recording, and
+      // the model has to write a script from that transcript.
+      //
+      // The VOICE is real too: a live suite publishes the real synthesizer, so
+      // a wrong voice id fails here, where the socket opens, and the stored
+      // file is speech a person could play.
+      const response = await fetch(LIVE_RECORDING);
+      expect(response.ok).toBe(true);
+      const mp3 = new Uint8Array(await response.arrayBuffer());
+      const uploads = publish(mp3, "wildfires.mp3", "audio/mpeg");
 
       const run = await app.run(spokenSummary, { recording: UPLOAD_ID });
 
-      // The error FIRST, so a failed run names its own reason instead of
-      // reporting "expected 'failed' to be 'completed'".
       expect(run.error).toBeUndefined();
       expect(run.status).toBe("completed");
       const output = run.output;
       assert(output !== undefined, "a completed run must carry an output");
 
-      // EXACTLY one write. Two would mean the synthesis and the store had come
-      // apart into two steps, which is the mistake this template exists to argue
-      // against — a step is journaled by its return value, so an id replays and
-      // bytes do not.
+      // The transcript is of THIS recording — a news segment about smoke from
+      // Canadian wildfires reaching the US east coast.
+      expect(output.transcript).toMatch(/wildfire/i);
+      expect(output.transcript).toMatch(/canada/i);
+      expect(output.words).toBeGreaterThan(400);
+      // The FILENAME a reader sees is the one they uploaded, not the opaque id.
+      expect(output.source).toBe("wildfires.mp3");
+      expect(output.durationMs).toBeGreaterThan(250_000);
+
+      // The summary is of the transcript, not of summarizing in general.
+      const written = `${output.headline} ${output.points.join(" ")} ${output.spoken}`;
+      expect(written).toMatch(/smoke|wildfire|air/i);
+      expect(output.points.length).toBeGreaterThan(0);
+      expect(output.points.length).toBeLessThanOrEqual(4);
+      // A SCRIPT rather than a list: sentences, no bullet markers, and long
+      // enough that a voice reading it has something to say. This is the
+      // template's central prompt decision, measured against a real model.
+      expect(output.spoken).toMatch(/[.!?]/);
+      expect(output.spoken).not.toMatch(/^\s*[-*\u2022]/m);
+      expect(output.spoken.length).toBeGreaterThan(80);
+
+      // The store really holds what the output names.
       expect(uploads.writes).toHaveLength(1);
-      const written = uploads.writes[0];
-      assert(written !== undefined, "the speaking step must have stored a file");
-      // The output carries the ID of that write, and an id is a string — not the
-      // audio. A run's output is read back as JSON.
-      expect(output.audio).toBe(written.id);
-      expect(typeof output.audio).toBe("string");
-
-      // And the bytes are really there, and are really a WAV: named and typed for
-      // a browser, because the byte route serves what it was given and nothing
-      // plays a file handed to it as octet-stream.
-      expect(written.name).toBe("summary.wav");
-      expect(written.type).toBe("audio/wav");
-      expect(written.bytes.byteLength).toBe(44 + 96_000);
-      expect(String.fromCharCode(...written.bytes.subarray(0, 4))).toBe("RIFF");
-      expect(String.fromCharCode(...written.bytes.subarray(8, 12))).toBe("WAVE");
-      // 96,000 bytes at 24 kHz mono 16-bit is two seconds, which is what the
-      // page prints next to the player.
-      expect(output.audioDurationMs).toBe(2000);
-
-      // The rest of the round trip, so a run that stored audio for the wrong text
-      // is not mistaken for a working one.
-      expect(output.source).toBe("standup.wav");
-      expect(output.durationMs).toBe(42_000);
-      expect(output.transcript).toBe(TRANSCRIPT);
-      expect(output.points).toHaveLength(3);
-      expect(speech.calls).toHaveLength(1);
-
-      // Three narrated lines, in order — which is what a page watching the
-      // run renders.
-      expect(run.reported[0]).toMatch(/^Transcribed standup\.wav: /);
-      expect(run.reported).toContain("Summarizing the transcript.");
-      expect(run.reported.at(-1)).toMatch(/^Recorded a 2s summary with voice [\w-]+\.$/);
-      // The job finished on its first poll, so no durable wait was asked for.
-      expect(run.slept).toEqual([]);
-      // One upload of the recording, and one submit — the split that exists so a
-      // fault in the submit does not re-upload the file.
-      expect(provider.filter((call) => call.leg === "upload")).toHaveLength(1);
-      expect(provider.filter((call) => call.leg === "submit")).toHaveLength(1);
-    });
-
-    test("the voice reads the SCRIPT the model was asked for, not the points", async ({ app }) => {
-      // Scripted in both modes: what a live voice says is not evidence about
-      // which string it was handed. This is the case that catches the template's
-      // central prompt decision regressing — synthesize the bullet list and you
-      // get a voice reading "one. two. three." with no connective tissue.
-      publish(new Uint8Array(64), "standup.wav", "audio/wav");
-      const { model } = scriptProvider();
-      const speech = installStubSpeech();
-
-      const run = await app.run(spokenSummary, { recording: UPLOAD_ID, voice: "aai-peter" });
-
-      expect(run.error).toBeUndefined();
-      const spokenText = speech.calls[0]?.text;
-      expect(spokenText).toBe(REPLY.spoken);
-      // The script and the points share no wording, so this is the assertion:
-      // whatever was spoken, it was not the list.
-      for (const point of REPLY.points) expect(spokenText).not.toContain(point);
-      // The form's choice really reaches the synthesizer.
-      expect(speech.calls[0]?.voice).toBe("aai-peter");
-      // Both shapes survive to the output — one to read, one that was heard.
-      expect(run.output?.points).toEqual(REPLY.points);
-      expect(run.output?.spoken).toBe(REPLY.spoken);
-
-      // And the model was ASKED for both, over the transcript it was given: the
-      // schema the SDK appends to the system prompt is where the script is
-      // asked for, and a field dropped from it is how the field goes missing.
-      const asked = model[0];
-      assert(asked !== undefined, "the run must have asked the model for a summary");
-      expect(asked.system).toContain("READ ALOUD");
-      expect(asked.prompt).toContain("The launch is on for Tuesday the fourth");
-    });
-
-    test("a recording with no speech stops before the model and the voice", async ({ app }) => {
-      // Scripted in both modes, and it costs nothing live either way: silence
-      // transcribes SUCCESSFULLY to nothing, so without a terminal failure here
-      // the run would go on to summarize no words and store half a second of
-      // audio — a green run with an empty product.
-      const uploads = publish(new Uint8Array(64), "silence.wav", "audio/wav");
-      const { model } = scriptProvider({ text: "   " });
-      const speech = installStubSpeech();
-
-      const run = await app.run(spokenSummary, { recording: UPLOAD_ID });
-
-      expect(run.status).toBe("failed");
-      expect(run.error).toMatch(/no speech in that recording/i);
-      expect(run.output).toBeUndefined();
-      // Nothing was summarized and nothing was spoken, which is the half that
-      // makes this more than an error-message assertion.
-      expect(model).toEqual([]);
-      expect(speech.calls).toEqual([]);
-      expect(uploads.writes).toEqual([]);
-      expect(run.reported).not.toContain("Summarizing the transcript.");
-    });
-
-    test("an unfinished job is waited out with a DURABLE sleep, not a busy loop", async ({
-      app,
-    }) => {
-      // Scripted in both modes: a live job cannot be asked to stay queued for
-      // exactly two polls, and this is the one place the poll loop's shape is
-      // visible — one submit, one poll per round, and a recorded wait between
-      // them. A loop that re-submitted, or one that spun with no wait, both
-      // produce a correct transcript and a wrong bill.
-      publish(new Uint8Array(64), "standup.wav", "audio/wav");
-      const { provider } = scriptProvider({ pendingPolls: 2 });
-      installStubSpeech();
-
-      const run = await app.run(spokenSummary, { recording: UPLOAD_ID });
-
-      expect(run.error).toBeUndefined();
-      expect(run.output?.transcript).toBe(TRANSCRIPT);
-      // Two waits for three polls: asked for and — this being an eval rather
-      // than a deployment — recorded rather than taken.
-      expect(run.slept).toEqual([
-        { label: TRANSCRIBE_DURABLY_STEPS.poll, duration: TRANSCRIBE_POLL_EVERY_MS },
-        { label: TRANSCRIBE_DURABLY_STEPS.poll, duration: TRANSCRIBE_POLL_EVERY_MS },
-      ]);
-      expect(provider.filter((call) => call.leg === "poll")).toHaveLength(3);
-      // The expensive half happened ONCE, which is the whole reason the upload
-      // and the submit are separate steps.
-      expect(provider.filter((call) => call.leg === "upload")).toHaveLength(1);
-      expect(provider.filter((call) => call.leg === "submit")).toHaveLength(1);
-    });
-
-    test(
-      "really transcribes and summarizes a real recording",
-      async ({ app }) => {
-        // LIVE ONLY, and the one case here that measures rather than checks
-        // wiring. Three things have to be real for it to pass: the file has to
-        // stream to the provider, the transcript has to be of THAT recording, and
-        // the model has to write a script from that transcript.
-        //
-        // The VOICE is real too: a live suite publishes the real synthesizer, so
-        // a wrong voice id fails here, where the socket opens, and the stored
-        // file is speech a person could play.
-        const response = await fetch(LIVE_RECORDING);
-        expect(response.ok).toBe(true);
-        const mp3 = new Uint8Array(await response.arrayBuffer());
-        const uploads = publish(mp3, "wildfires.mp3", "audio/mpeg");
-
-        const run = await app.run(spokenSummary, { recording: UPLOAD_ID });
-
-        expect(run.error).toBeUndefined();
-        expect(run.status).toBe("completed");
-        const output = run.output;
-        assert(output !== undefined, "a completed run must carry an output");
-
-        // The transcript is of THIS recording — a news segment about smoke from
-        // Canadian wildfires reaching the US east coast.
-        expect(output.transcript).toMatch(/wildfire/i);
-        expect(output.transcript).toMatch(/canada/i);
-        expect(output.words).toBeGreaterThan(400);
-        // The FILENAME a reader sees is the one they uploaded, not the opaque id.
-        expect(output.source).toBe("wildfires.mp3");
-        expect(output.durationMs).toBeGreaterThan(250_000);
-
-        // The summary is of the transcript, not of summarizing in general.
-        const written = `${output.headline} ${output.points.join(" ")} ${output.spoken}`;
-        expect(written).toMatch(/smoke|wildfire|air/i);
-        expect(output.points.length).toBeGreaterThan(0);
-        expect(output.points.length).toBeLessThanOrEqual(4);
-        // A SCRIPT rather than a list: sentences, no bullet markers, and long
-        // enough that a voice reading it has something to say. This is the
-        // template's central prompt decision, measured against a real model.
-        expect(output.spoken).toMatch(/[.!?]/);
-        expect(output.spoken).not.toMatch(/^\s*[-*\u2022]/m);
-        expect(output.spoken.length).toBeGreaterThan(80);
-
-        // The store really holds what the output names.
-        expect(uploads.writes).toHaveLength(1);
-        const stored = uploads.read(output.audio);
-        assert(stored !== undefined, "the run's `audio` id must name a stored file");
-        expect(String.fromCharCode(...stored.bytes.subarray(0, 4))).toBe("RIFF");
-        // AUDIBLE: a script of eighty-plus characters takes seconds to say, and
-        // a real voice is not the stub's digital silence.
-        expect(output.audioDurationMs).toBeGreaterThan(2000);
-        expect(stored.bytes.subarray(44).some((byte) => byte !== 0)).toBe(true);
-      },
-      { live: true },
-    );
-  },
-  { stepFetch: liveStepFetch },
-);
+      const stored = uploads.read(output.audio);
+      assert(stored !== undefined, "the run's `audio` id must name a stored file");
+      expect(parseWav(stored.bytes, stored.bytes.byteLength).dataStart).toBe(WAV_HEADER_BYTES);
+      // AUDIBLE: a script of eighty-plus characters takes seconds to say, and
+      // a real voice is not the stub's digital silence.
+      expect(output.audioDurationMs).toBeGreaterThan(2000);
+      expect(stored.bytes.subarray(WAV_HEADER_BYTES).some((byte) => byte !== 0)).toBe(true);
+    },
+    { live: true },
+  );
+});

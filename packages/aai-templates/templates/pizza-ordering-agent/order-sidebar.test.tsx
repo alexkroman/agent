@@ -6,7 +6,7 @@
  * mounted sidebar re-renders as it would on the agent's next push.
  *
  * The pushed frame is built with `orderSlot.projected(order)`, the very
- * projection the agent's `syncState` sends, so the spec cannot hand the page a
+ * projection the agent's `sync: true` slot sends, so the spec cannot hand the page a
  * shape the agent never would.
  */
 

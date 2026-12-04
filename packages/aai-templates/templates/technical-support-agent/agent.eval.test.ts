@@ -191,13 +191,9 @@ describeEval(agentDef, (test) => {
       // grader passed, so the question is phrased to measure that and not the
       // loop's pacing.
       //
-      // It used to say the corrective path could not fit the runtime's 30s
-      // per-tool deadline. Re-measured against the live gateway, that is no
-      // longer true by an order of magnitude — the two-attempt path runs in
-      // 2.8s of nine model calls — so the phrasing above is a choice about what
-      // this case measures rather than a way around a clock. The budget the
-      // loop runs under is `ctx.deadlineAt` less `WRAP_UP_MS`, in
-      // `tools/answer_question.ts`.
+      // The phrasing is a choice about what this case measures, not a way
+      // around a clock: the loop runs on a budget under `ctx.deadlineAt`, less
+      // `WRAP_UP_MS`, in `tools/answer_question.ts`.
       const turn = await session.say("How much notice do I have to give to cancel my contract?");
 
       const [payload] = lookups(session);

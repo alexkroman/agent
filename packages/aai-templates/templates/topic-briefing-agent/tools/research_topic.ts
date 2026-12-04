@@ -18,7 +18,7 @@ import { briefingSlot, MAX_ANGLES, researchAngle } from "../shared.ts";
  * other three came back — a caller on the phone would rather hear three answers
  * and one apology than an error. `mapSettled` keeps each angle beside its
  * outcome, so the failures are reported BY ANGLE and the desk can say which one
- * is missing and offer to retry it. `Infinity` is the width `allSettled` had:
+ * is missing and offer to retry it. The width is unbounded because
  * `MAX_ANGLES` already bounds the fan-out at the schema.
  *
  * `prepare` is the fan-out; `execute` is the window that writes the board,

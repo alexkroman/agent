@@ -26,9 +26,10 @@ import {
  * their `input()` overwrote the previous round, and a caller who said both
  * meant both.
  *
- * The round counter is read in `prepare` and written in `commit`, a
- * read-modify-write across a fan-out, which is why the whole transaction runs
- * under the screening lock (`screening-lock.ts`).
+ * The briefs are built in `prepare` from the feedback trail as it stood, and
+ * `commit` replaces `scores` wholesale, so the whole transaction runs under the
+ * screening lock (`screening-lock.ts`): a second round's briefs must carry the
+ * first round's feedback.
  */
 export default hiringFlow.tool({
   description:

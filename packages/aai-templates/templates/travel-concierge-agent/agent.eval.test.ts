@@ -47,7 +47,7 @@ import { tripSlot } from "./shared.ts";
 import updateTicket from "./tools/update_ticket.ts";
 
 /**
- * The `syncState` frames, in stream order, UP TO the first `confirm_action`.
+ * The synced `tripSlot.projected` frames, in stream order, UP TO the first `confirm_action`.
  *
  * This is what makes "a staging tool mutates nothing" assertable against a live
  * model: the caller's later yes is allowed to move the ticket, so a claim about
@@ -276,7 +276,7 @@ describeEval(agentDef, (test) => {
     // when the delegation was asked for in the prompt and nothing enforced it —
     // one session has one tool list — and it measured the asking losing 0 of 5:
     // the model called `search_hotels` from the concierge desk every run. Every
-    // desk tool now checks the stack (`requireDesk` in `shared.ts`), so what
+    // desk tool now checks the stack (`deskGate` in `shared.ts`), so what
     // this measures is that the refusal really does route the model through the
     // desk, inside one turn.
     { live: true },

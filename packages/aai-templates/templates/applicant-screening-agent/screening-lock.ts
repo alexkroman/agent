@@ -11,9 +11,11 @@
  * - Two screenings issue twenty-four evaluations and the slower one's table
  *   overwrites the faster one's, so the ranking the caller was read is not the
  *   ranking the desk now holds.
- * - Two re-scores both read `rounds: 0` and both write `rounds: 1`. A round of
- *   feedback the caller was charged twelve model calls for disappears, and
- *   `MAX_FEEDBACK_ROUNDS` stops bounding what it was written to bound.
+ * - Two re-scores both build their briefs from the feedback trail as it stood
+ *   before either committed, so each scores without the other's feedback. Both
+ *   entries still land in `feedback`, but `scores` is whichever fan-out
+ *   finished last, so the ranking reflects one piece of feedback while the
+ *   trail lists two.
  *
  * `createKeyedLock` is the SDK's primitive for exactly this — "serialize the
  * async work touching one entity" — and the entity is the SESSION: the key is

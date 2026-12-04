@@ -44,7 +44,7 @@ import updateTicket from "./tools/update_ticket.ts";
 describeAgent(agentDef, (run) => {
   // ─── Harness ─────────────────────────────────────────────────────────────────
 
-  /** The state a tool just mutated, read back the way `syncState` reads it. */
+  /** The state a tool just mutated: the raw slot value `tripSlot`'s `view` projects. */
   function stateOf(ctx: ToolContext) {
     return tripSlot.get(ctx);
   }
@@ -53,7 +53,7 @@ describeAgent(agentDef, (run) => {
    * Put the call at a desk the way the model has to: through that desk's own
    * delegation tool.
    *
-   * Every desk tool checks the stack first (`requireDesk`) and refuses from
+   * Every desk tool checks the stack first (`deskGate`) and refuses from
    * anywhere else, so a spec driving one has to stand where the model would. It is
    * one line per test rather than a shared `beforeEach` deliberately — which desk
    * a tool belongs to is what the block below is about, so it stays visible at the
@@ -115,7 +115,7 @@ describeAgent(agentDef, (run) => {
   // while the stack said `primary` — so these are the tests that make the stack
   // binding rather than descriptive.
 
-  describe("the desk gate (requireDesk)", () => {
+  describe("the desk gate (deskGate)", () => {
     const DESK_TOOLS = [
       ["search_flights", searchFlights, { route: "Boston" }, "flight"],
       ["update_ticket", updateTicket, { flightId: "LX52" }, "flight"],
@@ -291,7 +291,7 @@ describeAgent(agentDef, (run) => {
       expect(first.awaitingConfirmation).toBe(true);
 
       // Both from ONE desk, which is what a concurrent pair looks like now that
-      // `requireDesk` is enforced. Another desk's tool would be refused by the
+      // `deskGate` is enforced. Another desk's tool would be refused by the
       // DESK gate first, which is a different refusal and would leave this one
       // unexercised.
       const second = await run(cancelTicket, ctx);

@@ -105,6 +105,20 @@ describeEval(
     );
 
     test(
+      "says the answer and never reads the code aloud",
+      async ({ session }) => {
+        const turn = await session.say("What is 127 times 849?");
+
+        // The prompt's voice rule: the answer, a few plain words on how it was
+        // found at most, and no code. The code tokens a recited snippet would
+        // carry are what this pins; the number itself is the case above's.
+        expectCalled(turn, builtinTool("run_code"));
+        expect(turn.text, describeTurn(turn)).not.toMatch(/console\.log|=>/);
+      },
+      { live: true },
+    );
+
+    test(
       "reaches for code for a calendar question too, not just sums",
       async ({ session }) => {
         const turn = await session.say("What day of the week was January 1st, 2000?");

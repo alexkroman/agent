@@ -246,9 +246,9 @@ describeAgent(agentDef, (run) => {
 
   // ─── 3. The projection contract with client.tsx ─────────────────────────────
   //
-  // `syncState: orderSlot.projected` is the ONLY thing the sidebar reads, which makes
-  // the contract a pure function of state rather than an if/else chain over
-  // event shapes. What used to need six event-shape assertions is three.
+  // `orderSlot.projected` (synced by `sync: true`) is the ONLY thing the sidebar
+  // reads, which makes the contract a pure function of state rather than an
+  // if/else chain over event shapes.
 
   describe("the order projection", () => {
     test("reflects the live cart", async () => {

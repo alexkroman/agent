@@ -3,13 +3,12 @@
  * The pure half of the audit desk: the ffmpeg argv it runs, the two analyses it
  * reads back out, and where it decides to cut.
  *
- * No directive in this file, which is what lets it sit under `workflows/`: the
- * Workflow DevKit's builder scans this directory and transforms only what carries
- * a workflow body or a step. Everything here is a pure function of a
- * journaled value, and that is deliberate rather than tidy — **an ffmpeg pipeline
- * is untestable exactly where it spawns**, so every decision this desk makes is
- * pushed out of the steps and into this module, where a spec drives it with no
- * subprocess, no temp file and no recording.
+ * A helper under `workflows/` (no default def, so it registers no workflow) that
+ * the steps import like any module. Everything here is a pure function of a
+ * journaled value, and that is deliberate rather than tidy — **an ffmpeg
+ * pipeline is untestable exactly where it spawns**, so every decision this desk
+ * makes is pushed out of the steps and into this module, where a spec drives it
+ * with no subprocess, no temp file and no recording.
  *
  * What is left in the steps is materialize, spawn, store.
  *
@@ -547,7 +546,7 @@ export function durationSeconds(totalBytes: number): number {
  *
  * Pure, and a pure function of journaled values — the silence list and the byte
  * count both come out of a step result. That is the ordinary determinism rule: a
- * replay must re-derive the same list in the same order, or the DevKit hands the
+ * replay must re-derive the same list in the same order, or the engine hands the
  * Nth journal entry to a different call.
  *
  * @param totalBytes - Size of the stored PCM, which is what the segments are byte

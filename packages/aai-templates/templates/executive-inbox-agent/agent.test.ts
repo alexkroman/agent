@@ -652,7 +652,7 @@ describeAgent(agentDef, (run) => {
       expect(at(second.ctx)).toBe(AT_INBOX);
     });
 
-    test("a hang-up ends the review with a draft still waiting, and accept can never run", async () => {
+    test("an idle timeout ends the review with a draft still waiting, and accept can never run", async () => {
       const { ctx } = scriptedDesk();
       await openById("m2", ctx);
       await run(draftReply, { content: "Yes." }, ctx);
