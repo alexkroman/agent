@@ -31,8 +31,8 @@
 
 import { promisify } from "node:util";
 import { gunzip } from "node:zlib";
+import { readStreamCapped } from "@alexkroman1/aai/host-internal";
 import { createMiddleware } from "hono/factory";
-import { readStreamCapped } from "./_read-capped.ts";
 import { MAX_WORKER_SIZE } from "./constants.ts";
 import type { HonoEnv } from "./context.ts";
 

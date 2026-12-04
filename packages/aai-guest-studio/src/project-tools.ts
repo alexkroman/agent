@@ -20,7 +20,7 @@
  */
 
 import { errorMessage, type ToolDef, tool } from "@alexkroman1/aai";
-import { safeFetch } from "@alexkroman1/aai/host-internal";
+import { readStreamCapped, safeFetch } from "@alexkroman1/aai/host-internal";
 import { isRecord } from "@alexkroman1/aai/utils";
 import { MAX_STUDIO_FILE_BYTES } from "aai-guest-core/limits";
 import { z } from "zod";
@@ -245,29 +245,6 @@ async function updateDependencies(io: ProjectIo, requested?: string[]): Promise<
   }
 }
 
-/**
- * The response body, or null once it passes `maxBytes` — read chunk by chunk
- * and CANCELLED at the cap, never buffered whole and measured after.
- *
- * Bound the read, not the kept value (the rule `fetchCappedText` follows for
- * the web builtins, which this package cannot import): `arrayBuffer()` then a
- * size check let a model-chosen URL that streams forever fill guest memory
- * until V8 refused the allocation, and `content-length` is no guard — a
- * chunked response does not send one.
- */
-async function readBodyCapped(response: Response, maxBytes: number): Promise<Uint8Array | null> {
-  const chunks: Uint8Array[] = [];
-  let total = 0;
-  // Leaving a `for await` over a web stream early cancels it, which is what
-  // releases the connection at the cap.
-  for await (const chunk of response.body ?? []) {
-    total += chunk.byteLength;
-    if (total > maxBytes) return null;
-    chunks.push(chunk);
-  }
-  return Buffer.concat(chunks, total);
-}
-
 async function downloadToWorkspace(io: ProjectIo, url: string, rel: string): Promise<string> {
   let abs: string;
   try {
@@ -285,7 +262,10 @@ async function downloadToWorkspace(io: ProjectIo, url: string, rel: string): Pro
     await response.body?.cancel().catch(() => undefined);
     return `Error: ${url} answered ${response.status} ${response.statusText}`;
   }
-  const bytes = await readBodyCapped(response, MAX_STUDIO_FILE_BYTES);
+  // Bounded at the READ and cancelled at the cap, never `arrayBuffer()` then a
+  // size check: a model-chosen URL that streams forever would fill guest
+  // memory first, and `content-length` is no guard on a chunked response.
+  const bytes = await readStreamCapped(response.body, MAX_STUDIO_FILE_BYTES);
   if (bytes === null) {
     return `Error: response is over ${MAX_STUDIO_FILE_BYTES} bytes — too large to sync to the project`;
   }

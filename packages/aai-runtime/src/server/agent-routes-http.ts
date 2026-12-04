@@ -31,12 +31,12 @@
  */
 
 import type http from "node:http";
-import { CLIENT_ID_RE } from "@alexkroman1/aai/host-internal";
+import { BodyTooLargeError, CLIENT_ID_RE, readBody } from "@alexkroman1/aai/host-internal";
 import { requestQuery } from "@alexkroman1/aai/internal";
 import { omitUndefined } from "@alexkroman1/aai/utils";
 import type { Logger } from "../logger.ts";
 import type { AgentRuntime } from "../runtime/index.ts";
-import { BodyTooLargeError, claimUnder, readBody, sendJson } from "../workflow/api/http.ts";
+import { claimUnder, sendJson } from "../workflow/api/http.ts";
 
 /**
  * Where the routes are mounted. A request's path is matched against a route with

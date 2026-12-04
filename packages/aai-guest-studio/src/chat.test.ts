@@ -261,12 +261,13 @@ describe("handleStudioRequest dispatch", () => {
       expect(JSON.parse(body)).toEqual({ error: "messages must be an array" });
     });
 
-    test("a body over the cap is refused rather than buffered", async () => {
-      // MAX_CHAT_BODY_BYTES is 4 MB; `readBody` rejects on the chunk that
-      // crosses it and destroys the request rather than accumulating.
+    test("a body over the cap is a 413, not a dropped connection", async () => {
+      // MAX_CHAT_BODY_BYTES is 4 MB; `readBody` drops chunks past it rather
+      // than accumulating, and refuses at `end` — the request is NOT destroyed,
+      // so the client reads a 413 instead of a socket error.
       const { status, body } = await postBody("x".repeat(4_000_001));
-      expect(status).toBe(400);
-      expect(JSON.parse(body)).toEqual({ error: "Request body too large" });
+      expect(status).toBe(413);
+      expect(JSON.parse(body)).toEqual({ error: "body exceeds 4000000 bytes" });
     });
 
     test("the turn claim is RELEASED by a rejected body, not held", async () => {

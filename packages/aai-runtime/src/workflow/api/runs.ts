@@ -13,6 +13,7 @@
  */
 
 import type http from "node:http";
+import { readBody } from "@alexkroman1/aai/host-internal";
 import { clampWorkflowWait, requestQuery } from "@alexkroman1/aai/internal";
 import { isRecord, omitUndefined } from "@alexkroman1/aai/utils";
 import { isTerminal } from "@alexkroman1/aai/workflow-api";
@@ -21,7 +22,7 @@ import { isWorkflowRequestError } from "../_request-error.ts";
 import { MAX_WORKFLOW_FIND_LIMIT } from "../keys.ts";
 import { readRunOnce } from "../run-reads.ts";
 import type { UploadStore } from "../uploads.ts";
-import { MAX_WORKFLOW_INPUT_BYTES, numberParam, readBody, sendJson } from "./http.ts";
+import { MAX_WORKFLOW_INPUT_BYTES, numberParam, sendJson } from "./http.ts";
 import { waitForRun } from "./wait.ts";
 
 /**

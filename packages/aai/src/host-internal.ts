@@ -28,6 +28,15 @@ export { asDispatcher, type PinnedRequestInit, pinnedFetch } from "./host/_undic
 // the harness holds no copy of `aai-runtime` — it drives the agent through the
 // runtime its bundle carries — so what it uses on its own lives here.
 export { constantTimeEquals, isBlankSecret, parseBearer } from "./host/bearer.ts";
+// The size-capped body readers, for the same reason: the workflow API, the
+// guest studio's surfaces and the platform each carried a copy, and the
+// studio's could not import the runtime's.
+export {
+  BODY_CLOSED_MESSAGE,
+  BodyTooLargeError,
+  readBody,
+  readStreamCapped,
+} from "./host/body-readers.ts";
 export { RUN_CODE_REFUSAL, type RunCodeExecutor } from "./host/builtin-run-code.ts";
 export {
   type BuiltinToolOptions,

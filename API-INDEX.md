@@ -22,7 +22,7 @@ of it — and want the import.
 - [Browser client](#browser-client) — 217 names
 - [Testing and evals](#testing-and-evals) — 286 names
 - [Hosting and tooling](#hosting-and-tooling) — 264 names
-- [Framework internals](#framework-internals) — 553 names
+- [Framework internals](#framework-internals) — 557 names
 
 ## Agent authoring
 
@@ -1388,9 +1388,11 @@ trace or a type error can be traced back to something.
 | `AttachSessionOptions` | type | `@alexkroman1/aai-runtime/internal` |  | Options for `attachSession`. |
 | `BASH_TIMEOUT_MAX_MS` | const | `@alexkroman1/aai/host-internal` |  |  |
 | `BASH_TIMEOUT_MS` | const | `@alexkroman1/aai/host-internal` |  | Default and maximum wall-clock for one `bash` command. |
+| `BODY_CLOSED_MESSAGE` | const | `@alexkroman1/aai/host-internal` |  | The message `readBody` rejects with when the request closes before `end`. |
 | `BOUNDARY_KEYS` | const · `@internal` | `@alexkroman1/aai/internal` |  |  |
 | `BUILTIN_TOOL_ENV` | const · `@internal` | `@alexkroman1/aai/internal` |  |  |
 | `BackoffLoop`, `BackoffLoopOptions` | interface · `@internal` | `@alexkroman1/aai/internal` |  |  |
+| `BodyTooLargeError` | class | `@alexkroman1/aai/host-internal` |  | Raised by `readBody` when the stream ran past its cap. |
 | `BuiltinToolOptions` | type | `@alexkroman1/aai/host-internal` |  | Options for creating built-in tool definitions. |
 | `CALL_PARAMETER_PREFIX` | const | `@alexkroman1/aai/internal` |  | The query-key prefix a call parameter travels under on the webhook URL. |
 | `CAPTURE_STOP_ACK_TIMEOUT_MS` | const · `@internal` | `@alexkroman1/aai/internal` |  |  |
@@ -1848,9 +1850,11 @@ trace or a type error can be traced back to something.
 | `publishedClientTranscriptReader` | function · `@internal` | `@alexkroman1/aai/host-internal` |  |  |
 | `queueNameKind` | function · `@internal` | `@alexkroman1/aai-runtime/internal` |  |  |
 | `readAssemblyAILlmProviderOptions` | function · `@internal` | `@alexkroman1/aai/host-internal` |  |  |
+| `readBody` | function | `@alexkroman1/aai/host-internal` |  | Read a request body, refusing anything past `limit` with a `BodyTooLargeError` — which every caller maps to a 413. |
 | `readRouteError` | function · `@internal` | `@alexkroman1/aai/host-internal` |  |  |
 | `readRouteResponse` | function · `@internal` | `@alexkroman1/aai/host-internal` |  |  |
 | `readStoredRunMeta` | function · `@internal` | `@alexkroman1/aai/host-internal` |  |  |
+| `readStreamCapped` | function | `@alexkroman1/aai/host-internal` |  | Buffer a web stream, or answer `null` the moment the running total passes `maxBytes`. |
 | `recordFetchRequest` | function | `@alexkroman1/aai/host-internal` |  | Record `request` without consuming its body. |
 | `recordSessionIdentity` | function · `@internal` | `@alexkroman1/aai/host-internal` |  |  |
 | `recordWorkflowNames` | function · `@internal` | `@alexkroman1/aai/host-internal` |  |  |
