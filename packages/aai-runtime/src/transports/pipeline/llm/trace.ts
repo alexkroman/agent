@@ -42,6 +42,8 @@ export interface TracePart {
   readonly toolName?: string | undefined;
   readonly finishReason?: string | undefined;
   readonly rawFinishReason?: string | undefined;
+  /** A `finish-step` part's usage: what THAT one request cost. */
+  readonly usage?: { readonly inputTokens?: number | undefined } | undefined;
 }
 
 /** Per-turn timing recorder — see {@link createTurnTrace}. */
@@ -148,13 +150,23 @@ export function createTurnTrace(deps: {
   // Counted off the stream rather than taken from the caller, whose `steps` is
   // a MESSAGE count (a tool step contributes two).
   let finishedSteps = 0;
+  // The largest single request of the turn. The reply's `inputTokens` is a SUM
+  // over its steps, so a one-tool turn reads as twice its prompt; this is the
+  // number to compare against a context window.
+  let maxStepInputTokens: number | undefined;
   let finished = false;
   const tools = createToolLedger();
 
   return {
     onPart(kind: string, part?: TracePart): void {
       tools.onPart(kind, part);
-      if (kind === "finish-step") finishedSteps++;
+      if (kind === "finish-step") {
+        finishedSteps++;
+        const input = part?.usage?.inputTokens;
+        if (input !== undefined && Number.isFinite(input)) {
+          maxStepInputTokens = Math.max(maxStepInputTokens ?? 0, input);
+        }
+      }
       if (!isModelPart(kind)) return;
       firstPartMs ??= now() - startedAt;
       if (kind === "tool-call") firstToolMs ??= now() - startedAt;
@@ -163,7 +175,7 @@ export function createTurnTrace(deps: {
       if (finished) return;
       finished = true;
       const totalMs = now() - startedAt;
-      deps.onDone?.({ firstPartMs, totalMs, steps: finishedSteps });
+      deps.onDone?.({ firstPartMs, totalMs, steps: finishedSteps, maxStepInputTokens });
       deps.log.info("LLM turn", {
         sid: deps.sid,
         adopted: deps.adopted,

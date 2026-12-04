@@ -186,7 +186,9 @@ producers already take (`transports/pipeline/llm/trace.ts`,
 - **A stage that did not happen is ABSENT, never zero.**
 - **STT marks are QUEUED per committed text and CLAIMED by the turn answering
   it**; a partial is forgotten when its utterance closes.
-- **Tokens are the meter's DELTA across the reply**, so `ctx.generate` counts.
+- **Tokens are the meter's DELTA across the reply**, so `ctx.generate` counts
+  and `inputTokens` SUMS every step; `maxStepInputTokens` (from each
+  `finish-step`'s usage, `llm/trace.ts`) is the largest single request.
 - Readers: the client, `agent({ events })`, and process-wide sinks in
   `metrics-sink.ts` (`registerMetricsSink`, `/metrics`), on the registered
   `metricsSinks` slot because an agent's own code may register one from the

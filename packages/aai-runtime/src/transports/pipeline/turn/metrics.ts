@@ -50,6 +50,8 @@ export interface LlmTiming {
   firstPartMs?: number | undefined;
   totalMs: number;
   steps: number;
+  /** The largest one step's input tokens; absent when no step reported usage. */
+  maxStepInputTokens?: number | undefined;
 }
 
 /** The recorder — see this module's header. */
@@ -108,6 +110,8 @@ function llmStage(
   return {
     ...omitUndefined({
       ttftMs: llm.firstPartMs === undefined ? undefined : whole(llm.firstPartMs),
+      maxStepInputTokens:
+        llm.maxStepInputTokens === undefined ? undefined : whole(llm.maxStepInputTokens),
     }),
     durationMs: whole(llm.totalMs),
     steps: llm.steps,
