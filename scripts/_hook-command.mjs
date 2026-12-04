@@ -23,10 +23,11 @@
  * removed. Leading `VAR=value` assignments are dropped, so a word list starts
  * with its program.
  *
- * @param {string} command
+ * @param {string} rawCommand
  * @returns {string[][]}
  */
-export function simpleCommands(command) {
+export function simpleCommands(rawCommand) {
+  const command = withoutHeredocBodies(rawCommand);
   /** @type {string[][]} */
   const commands = [];
   const state = { words: /** @type {string[]} */ ([]), word: "", inWord: false };
@@ -53,6 +54,35 @@ export function simpleCommands(command) {
   }
   endCommand();
   return commands;
+}
+
+/**
+ * `command` with every heredoc BODY removed (the `<<EOF` operator line stays).
+ * A body is text, not commands, and an apostrophe in it (`it's`) otherwise
+ * opens a quote that swallows every command after the heredoc — which hid
+ * the very `gh api …/pulls` call that opened this module's PR.
+ *
+ * @param {string} command
+ * @returns {string}
+ */
+function withoutHeredocBodies(command) {
+  const lines = command.split("\n");
+  /** @type {string[]} */
+  const kept = [];
+  /** @type {{ word: string, strip: boolean }[]} */
+  let pending = [];
+  for (const line of lines) {
+    const open = pending[0];
+    if (open !== undefined) {
+      if ((open.strip ? line.replace(/^\t+/, "") : line) === open.word) pending = pending.slice(1);
+      continue;
+    }
+    kept.push(line);
+    for (const m of line.matchAll(/<<(-?)\s*(['"]?)([A-Za-z_][\w-]*)\2/g)) {
+      pending.push({ word: m[3] ?? "", strip: m[1] === "-" });
+    }
+  }
+  return kept.join("\n");
 }
 
 /**

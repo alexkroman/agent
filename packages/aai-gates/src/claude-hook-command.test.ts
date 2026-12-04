@@ -62,6 +62,20 @@ describe("classifyCommand", () => {
     });
   });
 
+  test("a heredoc body is text: an apostrophe in it hides no later command", () => {
+    // The shape that opened this matcher's own PR and fired no reminder.
+    const heredoc = "cat > /tmp/b.md <<'EOF'\nit's a body; git commit\nEOF\n";
+    expect(kinds(`${heredoc}gh api repos/o/r/pulls -f title=t -F body=@/tmp/b.md`)).toEqual({
+      ...none,
+      createsPr: true,
+    });
+    expect(kinds(heredoc)).toEqual(none);
+    expect(kinds("cat <<-EOF\n\tgit push\n\tEOF\ngit commit -m x")).toEqual({
+      ...none,
+      commit: true,
+    });
+  });
+
   test("a read, a deeper path, or an echo of the call does not", () => {
     expect(kinds("gh api repos/o/r/pulls")).toEqual(none);
     expect(kinds("gh api -X GET repos/o/r/pulls -f state=open")).toEqual(none);
