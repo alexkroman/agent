@@ -53,7 +53,7 @@ function harness(reads: (WorkflowRunSnapshot | undefined)[], opts: { spoke?: boo
     announcer: {
       announce: (sessionId, instruction) => {
         spoken.push({ sessionId, instruction });
-        return (opts.spoke ?? true) ? { done: Promise.resolve("told" as const) } : false;
+        return opts.spoke ?? true;
       },
     },
     logger,
@@ -130,7 +130,7 @@ describe("createRunNotifier", () => {
       announcer: {
         announce: (_sid, instruction) => {
           spoken.push(instruction);
-          return { done: Promise.resolve("told" as const) };
+          return true;
         },
       },
       logger: makeLogger(),

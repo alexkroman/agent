@@ -11,7 +11,7 @@ import type { SessionSpeech, SpeechHandle } from "./session-speech.ts";
 
 /**
  * The speech of a context with no live session behind it: every line settles
- * `"dropped"`, and `announce()` and `interrupt()` answer `false`, the answers an ended session
+ * `"dropped"` and `interrupt()` answers `false`, the answers an ended session
  * gives.
  *
  * @internal

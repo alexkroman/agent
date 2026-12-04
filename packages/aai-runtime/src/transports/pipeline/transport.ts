@@ -49,7 +49,7 @@ import {
   turnCrashLogger,
   withSttMarks,
 } from "./turn/index.ts";
-import { type ChainedTurnKind, createTurnBody } from "./turn-body.ts";
+import { createTurnBody } from "./turn-body.ts";
 import { createTurnOutcome } from "./turn-outcome.ts";
 
 export type { PipelineTransportOptions } from "./options.ts";
@@ -384,28 +384,23 @@ export function createPipelineTransport(opts: PipelineTransportOptions): Transpo
     guards: new ToolCallGuards({ rememberFailures: true }),
   });
 
-  function runChainedTurn(text: string, crashLabel: string, kind?: ChainedTurnKind): void {
+  function runChainedTurn(
+    text: string,
+    crashLabel: string,
+    kind?: { isResume?: boolean; synthetic?: boolean; note?: string },
+  ): void {
     if (kind?.synthetic === true || kind?.isResume === true) {
-      const settle = kind?.announcement;
-      turnChain.chain(
-        async () => {
-          turns.setResumeScope(kind?.isResume === true);
-          try {
-            const ending = await runTurn(text, {
-              synthetic: kind?.synthetic === true,
-              quietFailure: settle !== undefined,
-              ...omitUndefined({ note: kind?.note }),
-            }).catch((err: unknown) => {
-              logTurnCrash(crashLabel)(err);
-              return "failed" as const;
-            });
-            settle?.(ending);
-          } finally {
-            turns.setResumeScope(false);
-          }
-        },
-        settle === undefined ? undefined : () => settle("dropped"),
-      );
+      turnChain.chain(async () => {
+        turns.setResumeScope(kind?.isResume === true);
+        try {
+          await runTurn(text, {
+            synthetic: kind?.synthetic === true,
+            ...omitUndefined({ note: kind?.note }),
+          }).catch(logTurnCrash(crashLabel));
+        } finally {
+          turns.setResumeScope(false);
+        }
+      });
       return;
     }
     // Something the CALLER said: it joins a caller turn still waiting to start,

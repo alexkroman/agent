@@ -70,7 +70,7 @@ describe("speakLine", () => {
     await t.start();
 
     await t.speakLine?.(LINE, line());
-    void t.injectTurn?.("Ask whether the caller needs anything else.");
+    t.injectTurn?.("Ask whether the caller needs anything else.");
     await vi.waitFor(() => expect(llm.calls).toHaveLength(1));
 
     expect(JSON.stringify(llm.calls[0]?.prompt)).toContain(LINE);
@@ -229,7 +229,7 @@ describe("speakLine", () => {
       recorded: false,
     });
 
-    void t.injectTurn?.("Ask whether the caller needs anything else.");
+    t.injectTurn?.("Ask whether the caller needs anything else.");
     await vi.waitFor(() => expect(llm.calls).toHaveLength(1));
     expect(JSON.stringify(llm.calls[0]?.prompt)).not.toContain(LINE);
     await t.stop();

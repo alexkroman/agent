@@ -3,7 +3,6 @@
 // reaches the transport, what `done` settles when it cannot, and that
 // `interrupt()` is the client's cancel and nothing else.
 
-import type { AnnouncementHandle } from "@alexkroman1/aai";
 import { describe, expect, test, vi } from "vitest";
 import { ASSEMBLYAI_S2S_CAPABILITIES } from "../transports/capabilities.ts";
 import type { SpokenLine, SpokenLineOutcome, Transport } from "../transports/types.ts";
@@ -182,9 +181,7 @@ describe("speechDirectory", () => {
     return {
       say: vi.fn(() => ({ done: Promise.resolve("played" as const), interrupt: vi.fn() })),
       interrupt: vi.fn(() => true),
-      announce: vi.fn((): AnnouncementHandle | false => ({
-        done: Promise.resolve("told" as const),
-      })),
+      announce: vi.fn(() => true),
     };
   }
 
@@ -225,7 +222,7 @@ describe("speechDirectory", () => {
     const resumed = session();
 
     sessions.set("s-1", first);
-    expect(speech.announce("  Their report is ready.  ")).not.toBe(false);
+    expect(speech.announce("  Their report is ready.  ")).toBe(true);
     sessions.set("s-1", resumed);
     speech.announce("Their alert fired.");
 
@@ -234,7 +231,7 @@ describe("speechDirectory", () => {
   });
 
   test("announce answers the session's own false (S2S, stopped)", () => {
-    const refusing = { ...session(), announce: vi.fn((): AnnouncementHandle | false => false) };
+    const refusing = { ...session(), announce: vi.fn(() => false) };
     const speech = speechDirectory(new Map([["s-1", refusing]])).of("s-1");
     expect(speech.announce("Tell them.")).toBe(false);
   });

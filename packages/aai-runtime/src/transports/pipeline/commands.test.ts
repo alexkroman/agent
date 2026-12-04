@@ -210,7 +210,7 @@ describe("createPipelineCommands", () => {
     // rather than talking over one, and `synthetic` keeps the instruction out
     // of the user transcript while leaving it in the LLM's history.
     const { verbs, calls } = harness();
-    void verbs.injectTurn("the caller has been waiting");
+    verbs.injectTurn("the caller has been waiting");
     expect(calls).toEqual([
       'runChainedTurn(the caller has been waiting|Pipeline injected turn crashed|{"synthetic":true})',
     ]);
@@ -279,7 +279,7 @@ describe("after teardown", () => {
     const { transport, verbs, calls, sendAudio } = harness({ terminated: true });
     transport.sendUserAudio(new Uint8Array([0, 1]));
     transport.cancelReply();
-    void verbs.injectTurn("hello?");
+    verbs.injectTurn("hello?");
     verbs.sendUserText("anyone there?");
     verbs.onPlaybackProgress(50);
     expect(sendAudio).not.toHaveBeenCalled();

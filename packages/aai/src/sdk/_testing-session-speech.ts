@@ -8,12 +8,7 @@
  * handler's context (a `ToolContext` is a superset of `SessionEventContext`).
  */
 
-import type {
-  AnnouncementHandle,
-  SayOptions,
-  SessionSpeech,
-  SpeechHandle,
-} from "./session-speech.ts";
+import type { SayOptions, SessionSpeech, SpeechHandle } from "./session-speech.ts";
 
 /**
  * One `ctx.speech.say` a {@link createToolContext} context recorded.
@@ -50,8 +45,7 @@ export interface RecordingSpeech extends SessionSpeech {
 
 /**
  * A live session's `speech` handle for a spec: records every `say` into
- * `said`, every `announce` into `announced`, and counts `interrupt()`. Every
- * line settles `"played"` and every announcement `"told"`.
+ * `said` and counts `interrupt()`. Every line settles `"played"`.
  *
  * The same recorder behind `createToolContext()`'s `ctx.said`, for the
  * contexts that take a `SessionSpeech` without being a tool's: a route's
@@ -89,13 +83,11 @@ export function createRecordingSpeech(): RecordingSpeech {
       });
       return { done: Promise.resolve("played"), interrupt: () => undefined };
     },
-    // Queued, as a live pipeline session would; a blank one is refused there
-    // too. Every announcement settles `"told"`, as every line settles
-    // `"played"`.
-    announce(instruction: string): AnnouncementHandle | false {
+    // Queued, as a live pipeline session would; a blank one is refused there too.
+    announce(instruction: string): boolean {
       if (instruction.trim() === "") return false;
       announced.push(instruction);
-      return { done: Promise.resolve("told") };
+      return true;
     },
     interrupt(): boolean {
       interrupts += 1;

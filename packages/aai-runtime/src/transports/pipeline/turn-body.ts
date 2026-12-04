@@ -26,48 +26,11 @@ import type { SpeculationController } from "./speech/index.ts";
 import type { TurnGate, TurnMetrics } from "./turn/index.ts";
 import type { TurnOutcome } from "./turn-outcome.ts";
 
-/**
- * How one turn ended, for a caller that owes somebody the answer — the
- * announcement's `done` (`ServerSession.announce`):
- *
- * - `"told"`: the turn spoke its reply whole (the model's, or a guardrail's in
- *   its place).
- * - `"failed"`: it ran and said nothing whole — the model call failed, a budget
- *   refused it, or the model answered with nothing.
- * - `"interrupted"`: it was aborted (a barge-in, a cancel, the session ending).
- */
-export type TurnEnding = "told" | "failed" | "interrupted";
-
-/**
- * What `runChainedTurn` (`transport.ts`) is asked to queue, beyond the text.
- * Everything but a caller's own words is `synthetic` or `isResume`.
- */
-export type ChainedTurnKind = {
-  isResume?: boolean;
-  synthetic?: boolean;
-  note?: string;
-  /**
-   * Set for an ANNOUNCEMENT (`Transport.injectTurn`): told how the turn ended,
-   * or `"dropped"` when it never started, and its failure is quiet — see
-   * `quietFailure`. Never set on a caller's turn.
-   */
-  announcement?: (outcome: TurnEnding | "dropped") => void;
-};
-
 /** Run one ordinary (non-greeting) turn for `userText`. */
 export type TurnBody = (
   userText: string,
   kind?: {
     synthetic?: boolean;
-    /**
-     * A failed turn says NOTHING in place of its reply: no `errorPhrase`. For
-     * an announcement, which nobody on the call asked for, so an apology for
-     * failing to answer would answer nothing they said. The failure reaches
-     * whoever injected the turn through the {@link TurnEnding} instead, and an
-     * injected prompt the turn left no trace of is rolled back, so a retry does
-     * not stack a second copy behind it.
-     */
-    quietFailure?: boolean;
     /**
      * Appended to the MODEL's copy of the user message only — the conversation
      * record and the client transcript stay what the caller said. Set for a
@@ -82,7 +45,7 @@ export type TurnBody = (
      */
     claims?: readonly string[];
   },
-) => Promise<TurnEnding>;
+) => Promise<void>;
 
 /** Compose the turn body from the transport's already-built collaborators. */
 export function createTurnBody(deps: {
@@ -212,10 +175,6 @@ export function createTurnBody(deps: {
     failed: boolean,
     /** A FAILED turn's calls no completed step carries — see `history/executed-calls.ts`. */
     executed: readonly ExecutedToolCall[],
-    /** The injected prompt to roll back when a QUIET failure left no trace — see `quietFailure`. */
-    quiet: { syntheticPrompt: string | undefined } | undefined,
-    /** Told how the turn ended, before it returns whether it spoke. */
-    end: (ending: TurnEnding) => void,
   ): Promise<boolean> {
     const blocked =
       accumulated.length === 0 ? undefined : await guardrails.checkOutput(accumulated);
@@ -227,7 +186,6 @@ export function createTurnBody(deps: {
       speech.discard();
       if (signal.aborted) return false;
       speakInstead(blocked, historyEpoch);
-      end("told");
       return true;
     }
     speech.release();
@@ -238,8 +196,7 @@ export function createTurnBody(deps: {
     // ran are kept by the same rules — as one pair, after the completed steps.
     const persisted = [...responseMessages, ...interruptedStepMessages(executed, undefined)];
     const llm = persisted.length > 0 ? history.pushLlm(...persisted) : [];
-    end(endingOf(failed, accumulated));
-    if (recoverOrStayQuiet(failed, quiet, persisted.length, accumulated)) return true;
+    if (outcome.speakRecovery(failed)) return true;
     if (accumulated.length === 0) return false;
     // Committed WHOLE, while most of it is still to be synthesized and played:
     // registered so a cut in that window records only what was heard.
@@ -247,33 +204,6 @@ export function createTurnBody(deps: {
     trackPersisted({ text: accumulated, conversation, llm }, historyEpoch);
     return true;
   }
-  /** A turn that reached the model told its news only if it finished with words. */
-  function endingOf(failed: boolean, accumulated: string): TurnEnding {
-    return failed || accumulated.length === 0 ? "failed" : "told";
-  }
-
-  /**
-   * The `errorPhrase` for a failed turn — or, for a QUIET one, nothing in its
-   * place (`quietFailure`). Answers whether anything was spoken.
-   *
-   * A quiet turn's injected prompt that nothing answers is rolled back, as a
-   * barge-in's is (`TurnOutcome.persistBargeIn`), so a retry of the same news
-   * is the only copy the model sees.
-   */
-  function recoverOrStayQuiet(
-    failed: boolean,
-    quiet: { syntheticPrompt: string | undefined } | undefined,
-    persistedCount: number,
-    accumulated: string,
-  ): boolean {
-    if (quiet === undefined) return outcome.speakRecovery(failed);
-    const unanswered = persistedCount === 0 && accumulated.length === 0;
-    if (unanswered && quiet.syntheticPrompt !== undefined) {
-      history.dropTrailingUser(quiet.syntheticPrompt);
-    }
-    return false;
-  }
-
   return function runTurn(userText, kind) {
     // An injected prompt (resume / silence nudge) this turn never got to use is
     // rolled back rather than left standing as something the user said — see
@@ -286,16 +216,7 @@ export function createTurnBody(deps: {
     // A speculation ran without the note, so it is a different request from
     // this one and cannot be adopted.
     const claimed = kind?.note === undefined ? speculation.take(userText) : null;
-    const quiet = kind?.quietFailure === true ? { syntheticPrompt } : undefined;
-    // Read once the reply is over: an abort anywhere in it, the drain included,
-    // is the ending whatever the body decided.
-    let ending: TurnEnding = "failed";
-    let turnSignal: AbortSignal | undefined;
-    const end = (e: TurnEnding): void => {
-      ending = e;
-    };
-    const reply = runReply("pipeline", async (signal) => {
-      turnSignal = signal;
+    return runReply("pipeline", async (signal) => {
       for (const claim of kind?.claims ?? [userText]) deps.metrics?.claimTurn(claim);
       // A fresh signal for this turn's tools to abort, and no error carried
       // over from the last one.
@@ -311,10 +232,7 @@ export function createTurnBody(deps: {
       });
 
       const stopped = await beforeModel(userText, signal, historyEpoch);
-      if (stopped !== undefined) {
-        end(stopped ? "told" : "failed");
-        return stopped;
-      }
+      if (stopped !== undefined) return stopped;
 
       // Hold every recordable send until the reply can be judged whole. A
       // no-op unless this session declares an output guardrail; filler still
@@ -381,11 +299,8 @@ export function createTurnBody(deps: {
           failed,
           // Read only for a failure: a turn that finished has every step.
           failed ? calls.unanswered(responseMessages) : [],
-          quiet,
-          end,
         );
       });
     });
-    return reply.then((): TurnEnding => (turnSignal?.aborted === true ? "interrupted" : ending));
   };
 }

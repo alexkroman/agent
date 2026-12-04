@@ -7,14 +7,6 @@
 // @public
 type AgentTranscriptRecovery = "turn-failed" | "session-failed" | (string & {});
 
-// @public @sealed
-interface AnnouncementHandle {
-    readonly done: Promise<AnnouncementOutcome>;
-}
-
-// @public
-type AnnouncementOutcome = "told" | "failed" | "interrupted" | "dropped" | (string & {});
-
 // @public
 type AnyDialog = Dialog<unknown>;
 
@@ -633,7 +625,7 @@ type SessionEventType = Extract<keyof SessionEventMap, string>;
 
 // @public @sealed
 interface SessionSpeech {
-    announce(instruction: string): AnnouncementHandle | false;
+    announce(instruction: string): boolean;
     interrupt(): boolean;
     say(text: string, options?: SayOptions): SpeechHandle;
 }

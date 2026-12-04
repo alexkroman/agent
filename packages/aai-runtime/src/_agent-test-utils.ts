@@ -113,7 +113,7 @@ export function makeSpeech(): SessionSpeech & { said: string[]; announced: strin
     },
     announce(instruction: string) {
       speech.announced.push(instruction);
-      return { done: Promise.resolve("told" as const) };
+      return true;
     },
     interrupt() {
       return true;

@@ -480,8 +480,6 @@
     "AgentSystemPrompt",
     "AgentTranscriptRecovery",
     "AgentVoicePresets",
-    "AnnouncementHandle",
-    "AnnouncementOutcome",
     "AnyDialog",
     "AnySessionEvent",
     "ApiKeyRouteOptions",

@@ -146,14 +146,6 @@ export interface AgentVoicePresets {
     voicePresets?: readonly VoicePresetName[];
 }
 
-// @public @sealed
-export interface AnnouncementHandle {
-    readonly done: Promise<AnnouncementOutcome>;
-}
-
-// @public
-export type AnnouncementOutcome = "told" | "failed" | "interrupted" | "dropped" | (string & {});
-
 // @public
 export type AnyDialog = Dialog<unknown>;
 
@@ -1436,7 +1428,7 @@ export interface SessionSlotOptions<T, After = void, V = DeepReadonly<T>> {
 
 // @public @sealed
 export interface SessionSpeech {
-    announce(instruction: string): AnnouncementHandle | false;
+    announce(instruction: string): boolean;
     interrupt(): boolean;
     say(text: string, options?: SayOptions): SpeechHandle;
 }

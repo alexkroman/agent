@@ -23,7 +23,7 @@
  * The runtime's callbacks are a flat forward into `report`.
  */
 
-import type { AnnouncementOutcome, Message } from "@alexkroman1/aai";
+import type { Message } from "@alexkroman1/aai";
 import { DEFAULT_IDLE_TIMEOUT_MS } from "@alexkroman1/aai/internal";
 import { omitUndefined } from "@alexkroman1/aai/utils";
 import { consoleLogger } from "../logger.ts";
@@ -246,21 +246,10 @@ export function createSessionCore(opts: ServerSessionOptions): ServerSession {
       // the check is the session's own flag rather than the transport's.
       // The flag decides (`capabilities.test.ts` holds it to the verb); `?.`
       // only narrows the optional member.
-      if (stopped || !opts.transport.capabilities.announce || !opts.transport.injectTurn) {
-        return false;
-      }
+      if (stopped || !opts.transport.capabilities.announce) return false;
       log.info("Session announcement", { sid: opts.id });
-      const done = opts.transport
-        .injectTurn(instruction)
-        // `injectTurn` never rejects by contract; one that breaks it must still
-        // not leave `done` to reject into a handler nobody awaits.
-        .catch((): AnnouncementOutcome => "failed")
-        .then((outcome: AnnouncementOutcome) => {
-          if (outcome !== "told")
-            log.warn("Session announcement not told", { sid: opts.id, outcome });
-          return outcome;
-        });
-      return { done };
+      opts.transport.injectTurn?.(instruction);
+      return true;
     },
     restoreHistory(messages, toolCalls = []) {
       pushMessages(...messages);

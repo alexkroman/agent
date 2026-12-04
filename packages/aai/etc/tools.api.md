@@ -4,14 +4,6 @@
 
 ```ts
 
-// @public @sealed
-interface AnnouncementHandle {
-    readonly done: Promise<AnnouncementOutcome>;
-}
-
-// @public
-type AnnouncementOutcome = "told" | "failed" | "interrupted" | "dropped" | (string & {});
-
 // @public @input
 type AnyWorkflowDef<R = unknown> = {
     description?: string;
@@ -256,7 +248,7 @@ type SayOptions = {
 
 // @public @sealed
 interface SessionSpeech {
-    announce(instruction: string): AnnouncementHandle | false;
+    announce(instruction: string): boolean;
     interrupt(): boolean;
     say(text: string, options?: SayOptions): SpeechHandle;
 }

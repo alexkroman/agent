@@ -7,7 +7,7 @@
  * context types), the twin contexts a resolver or guardrail
  * (`AgentSessionContext`) and an event handler (`SessionEventContext`) read,
  * the `speech` both carry (`SessionSpeech`, `SayOptions`, `SpeechHandle`,
- * `SpeechOutcome`, `AnnouncementHandle`, `AnnouncementOutcome`), and the session readings a tool makes (`sessionCall`,
+ * `SpeechOutcome`), and the session readings a tool makes (`sessionCall`,
  * `sessionClientLocation`, `sessionClientTimeZone`, `endSession`).
  *
  * Split off `agent` when it reached 77 names: these are the shapes an author
@@ -25,8 +25,6 @@
 export {
   type AgentSessionContext,
   type AgentSessionLifecycle,
-  type AnnouncementHandle,
-  type AnnouncementOutcome,
   // The call BRIEF: what `stepPlaceCall({ brief })` signs onto a call and
   // `readCallBrief(call, secret)` reads back off `SessionCall`. Here rather
   // than on `step` because the reader is the session the call becomes.

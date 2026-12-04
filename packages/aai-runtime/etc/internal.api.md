@@ -6,7 +6,6 @@
 
 import type { AgentDef } from '@alexkroman1/aai';
 import type { AgentEnv } from '@alexkroman1/aai/host-internal';
-import type { AnnouncementHandle } from '@alexkroman1/aai';
 import type { ClientNotifier } from '@alexkroman1/aai/host-internal';
 import { ClientSink } from '@alexkroman1/aai/protocol';
 import { ClientToolCall } from '@alexkroman1/aai/internal';
@@ -763,7 +762,7 @@ export type ServerSession = {
     readonly faultCode: string | undefined;
     command(command: SessionCommand): void;
     onAudio(bytes: Uint8Array): void;
-    announce(instruction: string): AnnouncementHandle | false;
+    announce(instruction: string): boolean;
     say(text: string, options?: SayOptions): SpeechHandle;
     interrupt(): boolean;
     restoreHistory(messages: readonly Message[], toolCalls?: readonly RestoredToolCall[]): void;
@@ -983,7 +982,7 @@ export type SleepRecord = {
 export type SpeechDirectory = {
     of(sessionId: string): SessionSpeech;
     live(sessionId: string): SessionSpeech | undefined;
-    announce(sessionId: string, instruction: string): AnnouncementHandle | false;
+    announce(sessionId: string, instruction: string): boolean;
 };
 
 // @internal

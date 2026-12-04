@@ -49,7 +49,7 @@ function makeStubCore(
     faultCode: undefined,
     start: vi.fn(() => Promise.resolve()),
     stop: vi.fn(() => Promise.resolve()),
-    announce: vi.fn(() => ({ done: Promise.resolve("told" as const) })),
+    announce: vi.fn(() => true),
     say: vi.fn(() => ({ done: Promise.resolve("played" as const), interrupt: vi.fn() })),
     interrupt: vi.fn(() => true),
     configure: vi.fn((config: ReadyConfig) => {
