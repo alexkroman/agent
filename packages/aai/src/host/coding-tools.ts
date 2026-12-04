@@ -57,7 +57,7 @@ import { tool } from "../sdk/define.ts";
 import { omitUndefined } from "../sdk/omit-undefined.ts";
 import type { ToolDef } from "../sdk/tool-def.ts";
 import { errorMessage } from "../sdk/utils.ts";
-import { applyEdit, CodingEditError, clearEditMisses, rewriteHint } from "./coding-edit.ts";
+import { applyEdit, CodingEditError, createEditMisses } from "./coding-edit.ts";
 import { CodingGrepError, globMatcher, grepWorkspaceBounded } from "./coding-grep.ts";
 import { outputWithKillNote, runCapped } from "./coding-spawn.ts";
 import {
@@ -204,6 +204,17 @@ export function createCodingTools<const N extends CodingToolName = CodingToolNam
   const describe = { ...CODING_TOOL_DESCRIPTIONS, ...options.descriptions };
   /** The suffix a write result carries, or "" — one spelling for both writers. */
   const written = async (rel: string): Promise<string> => (await afterWrite?.(rel)) ?? "";
+  /** This set's own `edit_file` miss counts, keyed by absolute path. */
+  const editMisses = createEditMisses();
+  /** The file's on-disk version, so a miss after an outside change starts over. */
+  const fileStamp = async (abs: string): Promise<string> => {
+    try {
+      const { ino, size, mtimeMs } = await stat(abs);
+      return `${ino}:${size}:${mtimeMs}`;
+    } catch {
+      return "";
+    }
+  };
 
   const all: Record<CodingToolName, ToolDef> = {
     list_files: tool({
@@ -305,7 +316,7 @@ export function createCodingTools<const N extends CodingToolName = CodingToolNam
         const rejection = await validate?.(rel, content);
         if (rejection !== undefined) return rejection;
         await writeFileWithParents(abs, content);
-        clearEditMisses(rel);
+        editMisses.clear(abs);
         return `Wrote ${rel} (${content.length} bytes)${await written(rel)}`;
       },
     }),
@@ -333,11 +344,13 @@ export function createCodingTools<const N extends CodingToolName = CodingToolNam
           const rejection = await validate?.(rel, content);
           if (rejection !== undefined) return rejection;
           await writeFile(abs, content, "utf-8");
-          clearEditMisses(rel);
+          editMisses.clear(abs);
           const label = replacements === 1 ? "" : ` (${replacements} replacements)`;
           return `Edited ${rel}${label}\n\n${diff}${await written(rel)}`;
         } catch (err) {
-          if (err instanceof CodingEditError) return `Error: ${err.message}${rewriteHint(rel)}`;
+          if (err instanceof CodingEditError) {
+            return `Error: ${err.message}${editMisses.miss(abs, rel, await fileStamp(abs))}`;
+          }
           throw err;
         }
       },
@@ -372,6 +385,7 @@ export function createCodingTools<const N extends CodingToolName = CodingToolNam
         } catch (err) {
           return `Error: could not delete ${rel}: ${errorMessage(err)}`;
         }
+        editMisses.clear(abs);
         return `Deleted ${rel}`;
       },
     }),
