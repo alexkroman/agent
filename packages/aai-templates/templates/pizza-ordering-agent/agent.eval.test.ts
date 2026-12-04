@@ -48,14 +48,16 @@ describeEval(agentDef, (test) => {
       // The claim the template's own comment makes: the menu is generated from
       // MENU, so the agent can never quote a price the ordering code doesn't
       // charge. Computed from the menu here rather than from the tool's own
-      // output, which is what gives it teeth — a topping name the pricing table
-      // doesn't recognise silently falls back to $1.00.
+      // output, which is what gives it teeth — before `toppingKey`, a topping
+      // spelled as the menu prose says it was charged an invented $1.00.
       const expected =
         MENU.sizes[args.size as keyof typeof MENU.sizes] +
         MENU.crusts[args.crust as keyof typeof MENU.crusts] +
         MENU.toppings.pepperoni +
         MENU.toppings.extra_cheese;
-      expect(toolResultIn(turn.toolCalls, addPizza).orderTotal).toBe(`$${expected.toFixed(2)}`);
+      const added = toolResultIn(turn.toolCalls, addPizza);
+      if (isToolFailure(added)) throw new Error(added.error);
+      expect(added.orderTotal).toBe(`$${expected.toFixed(2)}`);
     },
     {
       stubReply: [
