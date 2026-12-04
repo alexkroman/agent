@@ -585,10 +585,10 @@ export type RecordedSleep = {
 };
 
 // @public @sealed
-export type RecordedStart = {
+export type RecordedStart<I = unknown> = {
     readonly workflow: string;
     readonly def: AnyWorkflowDef | undefined;
-    readonly input: unknown;
+    readonly input: I;
     readonly options: StartOptions | undefined;
     readonly runId: string;
 };
@@ -611,7 +611,9 @@ export interface RecordingSpeech extends SessionSpeech {
 export type RecordingWorkflows = WorkflowClient & {
     readonly starts: RecordedStart[];
     readonly signals: RecordedSignal[];
+    started<P extends ToolInputSchema, R>(workflow: WorkflowDef<P, R>): RecordedStart<InferSchemaOutput<P>>[];
     started(workflow?: string | AnyWorkflowDef): RecordedStart[];
+    startedInput<P extends ToolInputSchema, R>(workflow: WorkflowDef<P, R>): InferSchemaOutput<P>;
     readonly cancelled: string[];
     seed(...runs: WorkflowRunSnapshot[]): void;
 };

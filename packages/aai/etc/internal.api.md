@@ -65,6 +65,7 @@ export const BOUNDARY_KEYS: {
         readonly workflowDef: "@alexkroman1/aai.workflowDef";
     };
     readonly slots: {
+        readonly builtinFetch: "@alexkroman1/aai.builtinFetch";
         readonly channelOutbox: "@alexkroman1/aai.channelOutbox";
         readonly clientEventFeed: "@alexkroman1/aai-runtime.clientEventFeed";
         readonly clientInboxDefaults: "@alexkroman1/aai.clientInboxDefaults";

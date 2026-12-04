@@ -132,7 +132,7 @@ describe("runCase", () => {
  * A case whose one tool starts a run held on a gate nobody opens until the
  * test finishes — so whatever settles it is the harness's bound.
  */
-function runStuckCase(options: DescribeEvalOptions): Promise<void> {
+function runStuckCase(options: Omit<DescribeEvalOptions, "network">): Promise<void> {
   let release: () => void = () => undefined;
   const gate = new Promise<void>((resolve) => {
     release = resolve;

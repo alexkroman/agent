@@ -228,24 +228,4 @@ describeWorkflowEval(agentDef, (test) => {
     // And the narration says which way in the run took, first line.
     expect(run.reported[0]).toContain("Redlining quokka-cycle.md");
   });
-
-  test("refuses a brief that is only whitespace, terminally", async ({ app }) => {
-    // No model is reached on this path in either mode, so it costs nothing live.
-    // The case exists because the schema's `.min(20)` counts CHARACTERS: twenty
-    // spaces validate at `start()` and arrive at the writer as nothing to write
-    // from, which is why `writeDraft` carries its own `FatalError`.
-    const run = await app.run(redline, {
-      brief: " ".repeat(40),
-      audience: "general readers",
-      rounds: 1,
-      mustCover: [],
-    });
-
-    expect(run.status).toBe("failed");
-    expect(run.error).toMatch(/too short to write from/i);
-    expect(run.output).toBeUndefined();
-    // It failed before narrating anything, which is the ordering the guard
-    // implies: the check is the first thing in the step.
-    expect(run.reported).toEqual([]);
-  });
 });

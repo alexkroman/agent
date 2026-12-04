@@ -330,7 +330,7 @@ export function installStubTranscribe(options?: StubTranscribeOptions): StubTran
 // @public
 export function installStubUploads(files: Readonly<Record<string, StubUpload>>, options?: StubUploadsOptions): StubUploads;
 
-// @public (undocumented)
+// @public
 export function installStubWorkflows(options?: StubWorkflowsOptions): WorkflowClient;
 
 // @public

@@ -12,6 +12,7 @@ import {
   toolResultIn,
 } from "@alexkroman1/aai-runtime/testing/vitest";
 import { expect } from "vitest";
+import { remind, research } from "./shared.ts";
 import cancelReminders from "./tools/cancel_reminders.ts";
 import remindMe from "./tools/remind_me.ts";
 
@@ -39,22 +40,8 @@ const SPEAKER = "kitchen";
  * A workflow client that RECORDS starts rather than running any body, fresh for every
  * case. cancel_reminders' `cancelAll` is answered from the recorded runs.
  */
-function workflows(): RecordingWorkflows {
-  const recording = createRecordingWorkflows({ workflows: agentDef.workflows });
-  const cancelAll = (async (workflow: string, key: string) => {
-    let cancelled = 0;
-    for (const run of await recording.find(workflow, key)) {
-      if (run.status !== "pending" && run.status !== "running") continue;
-      if (await recording.cancel(run.runId)) cancelled++;
-    }
-    return cancelled;
-  }) as RecordingWorkflows["cancelAll"];
-  return { ...recording, cancelAll };
-}
-
-/** A recorded start's input, as the tool passed it. */
-const input = (start: ReturnType<RecordingWorkflows["started"]>[number] | undefined) =>
-  start?.input as Record<string, unknown> | undefined;
+const workflows = (): RecordingWorkflows =>
+  createRecordingWorkflows({ workflows: agentDef.workflows });
 
 const names = (turn: EvalTurn) => toolNames(turn.toolCalls);
 
@@ -71,10 +58,10 @@ describeEval(
 
         expect(names(turn)).toEqual(["remind_me"]);
         expect(toolArgsIn(turn.toolCalls, remindMe)[0]).toMatchObject({ in_seconds: 600 });
-        const run = input(workflowClient.started("remind")[0]);
-        expect(run?.clientId).toBe(SPEAKER);
-        expect(Number(run?.dueAt) - before).toBeGreaterThanOrEqual(595_000);
-        expect(Number(run?.dueAt) - before).toBeLessThanOrEqual(660_000);
+        const run = workflowClient.startedInput(remind);
+        expect(run.clientId).toBe(SPEAKER);
+        expect(run.dueAt - before).toBeGreaterThanOrEqual(595_000);
+        expect(run.dueAt - before).toBeLessThanOrEqual(660_000);
         // LIVE ONLY: "Ten minutes, starting now."
         if (mode === "live") expect(turn.text).toMatch(/ten minutes|10 minutes/i);
       },
@@ -135,8 +122,8 @@ describeEval(
         );
 
         expect(names(turn)).toEqual(["deep_research"]);
-        const run = input(workflowClient.started("research")[0]);
-        expect(String(run?.topic)).toMatch(/heat pump/i);
+        const run = workflowClient.startedInput(research);
+        expect(run.topic).toMatch(/heat pump/i);
         // Nothing is texted unasked.
         expect(run).toMatchObject({ clientId: SPEAKER, text: false });
         // LIVE ONLY: one sentence, and no promise of a text they didn't ask for.

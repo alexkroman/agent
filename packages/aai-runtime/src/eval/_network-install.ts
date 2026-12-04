@@ -19,7 +19,10 @@
  * ## The three fetches
  *
  * - the global `fetch`, which custom tools call and which `stepFetch` falls
- *   back to;
+ *   back to — and, beside it, the published BUILTIN fetch that
+ *   `@alexkroman1/aai/tools`' `fetchJson` and friends dial instead of the
+ *   global (they go to undici directly, so a swapped global alone left a
+ *   tool's `fetchJson` on the real network);
  * - the session's `fetch` option, which the builtins take;
  * - the published step fetch, re-published per case because an eval workflow
  *   engine unpublishes the slot when it closes.
@@ -30,14 +33,64 @@
  * @module
  */
 
-import { publishStepFetch, routeKeyMatches, type StepFetch } from "@alexkroman1/aai/host-internal";
+import {
+  publishBuiltinFetch,
+  publishStepFetch,
+  routeKeyMatches,
+  type StepFetch,
+} from "@alexkroman1/aai/host-internal";
 import type { EvalMode } from "./_announce.ts";
 import { modelHosts } from "./_model-hosts.ts";
 import type { EvalCaseOptions } from "./describe.ts";
-import { type EvalNetwork, evalPassthroughFetch, setEvalPassthroughFetch } from "./network.ts";
+import {
+  type EvalNetwork,
+  evalNetwork,
+  evalPassthroughFetch,
+  setEvalPassthroughFetch,
+} from "./network.ts";
 
 /** What `describeEval` and each case may pass as `network`. */
 export type EvalNetworkSource = EvalNetwork | (() => EvalNetwork);
+
+/** The suite-level options {@link suiteNetworkSource} reads. */
+type SuiteNetworkOptions = {
+  readonly network?: EvalNetworkSource | "real" | undefined;
+  readonly fetch?: unknown;
+  readonly steps?: unknown;
+  readonly workflowOptions?: { readonly stepFetch?: unknown } | undefined;
+};
+
+/**
+ * The network every case of a suite gets unless it names its own, and whether
+ * the harness chose it.
+ *
+ * A SCRIPTED run that declared no network gets an empty, fail-closed
+ * `evalNetwork()`: its model makes no request (`suiteNetwork` passes no host
+ * through in stub mode), so the only traffic left is the agent's own tools,
+ * and a keyless CI run that reached a third party for real was slow or flaky
+ * whenever that party was, with nothing pointing at why. Each refusal is
+ * announced against its case (`announceRefusedByDefault`), and `ctx.network`
+ * is that network, so a case can read `refused()`.
+ *
+ * Left alone: a LIVE run (today's behaviour), a suite that wrote
+ * `network: "real"` (the reviewable escape hatch), and one that already fakes
+ * the traffic another way — `fetch`, `steps` or `workflowOptions.stepFetch`,
+ * each of which a network refuses to stand beside.
+ */
+export function suiteNetworkSource(
+  mode: EvalMode,
+  options: SuiteNetworkOptions | undefined,
+): { readonly source: EvalNetworkSource | undefined; readonly byDefault: boolean } {
+  const declared = options?.network;
+  if (declared === "real") return { source: undefined, byDefault: false };
+  if (declared !== undefined) return { source: declared, byDefault: false };
+  const fakedElsewhere =
+    options?.fetch !== undefined ||
+    options?.steps !== undefined ||
+    options?.workflowOptions?.stepFetch !== undefined;
+  if (mode !== "stub" || fakedElsewhere) return { source: undefined, byDefault: false };
+  return { source: () => evalNetwork(), byDefault: true };
+}
 
 /** The suite's dispatcher: installed once, aimed at one case at a time. */
 export type SuiteNetwork = {
@@ -91,11 +144,13 @@ export function suiteNetwork(
       replaced = evalPassthroughFetch();
       setEvalPassthroughFetch(replaced);
       globalThis.fetch = fetchFn;
+      publishBuiltinFetch(fetchFn);
     },
     restore() {
       if (replaced !== undefined) globalThis.fetch = replaced;
       setEvalPassthroughFetch(undefined);
       publishStepFetch(undefined);
+      publishBuiltinFetch(undefined);
       replaced = undefined;
     },
     begin(source) {

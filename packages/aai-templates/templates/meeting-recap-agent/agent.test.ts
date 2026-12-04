@@ -26,20 +26,18 @@ import {
   createStubWorkflows,
   createToolContext,
   createWorkflowContext,
+  type FetchRouteRequest,
   parseSchemaInput,
   runWorkflow,
   schemaInputIssues,
-  stubGatewayRoute,
   type WorkflowContextRecorder,
 } from "@alexkroman1/aai-runtime/testing";
 import {
   describeAgent,
-  installStubGateway,
-  installStubStepFetch,
-  installStubTranscribe,
   installStubWorkflows,
+  installStubWorld,
 } from "@alexkroman1/aai-runtime/testing/vitest";
-import { beforeEach, describe, expect, test, vi } from "vitest";
+import { describe, expect, test, vi } from "vitest";
 import keepTranscript from "./tools/keep_transcript.ts";
 import requestRecap from "./tools/request_recap.ts";
 import recap, {
@@ -203,17 +201,33 @@ describe("what the status builtin says per run — the QUERY port", () => {
 
 // ---- The steps --------------------------------------------------------------
 
-/** A provider answering `body` with `status`, into `stepFetch`'s own slot. */
+/** AssemblyAI's transcript endpoint — every provider route below is under it. */
+const TRANSCRIPT = "https://api.assemblyai.com/v2/transcript";
+/** The key the world seeds, named so a spec can assert it went out RAW. */
+const API_KEY = "sk-test";
+
+/**
+ * A provider answering `body` with `status` on every transcript route (submit,
+ * read, delete), recorded in order. A request anywhere else is a finding.
+ */
 function stubProvider(body: unknown, status = 200) {
-  return installStubStepFetch(() => ({ status, body })).calls;
+  const calls: FetchRouteRequest[] = [];
+  const answer = (request: FetchRouteRequest) => {
+    calls.push(request);
+    return { status, body };
+  };
+  installStubWorld({
+    apiKey: API_KEY,
+    pages: {
+      [`POST ${TRANSCRIPT}`]: answer,
+      [`GET ${TRANSCRIPT}/`]: answer,
+      [`DELETE ${TRANSCRIPT}/`]: answer,
+    },
+  });
+  return calls;
 }
 
 describe("the steps", () => {
-  beforeEach(() => {
-    // `stepEnv` falls back to the process env when no host has published one.
-    vi.stubEnv("ASSEMBLYAI_API_KEY", "sk-test");
-  });
-
   describe("submitRecording", () => {
     test("posts the recording with the desk's own request, on the raw key", async () => {
       const calls = stubProvider({ id: "t_1", status: "queued" });
@@ -221,7 +235,7 @@ describe("the steps", () => {
 
       const call = calls[0];
       expect(call?.method).toBe("POST");
-      expect(JSON.parse(String(call?.body))).toMatchObject({
+      expect(call?.json).toMatchObject({
         audio_url: "https://example.com/a.mp3",
         speaker_labels: true,
       });
@@ -229,7 +243,7 @@ describe("the steps", () => {
       const auth = Object.entries(call?.headers ?? {}).find(
         ([name]) => name.toLowerCase() === "authorization",
       );
-      expect(auth?.[1]).toBe("sk-test");
+      expect(auth?.[1]).toBe(API_KEY);
     });
 
     test("fails FATALLY on a bad key and plainly on a rate limit", async () => {
@@ -252,13 +266,13 @@ describe("the steps", () => {
         "https://example.com/a.mp3",
         "https://desk.example/hook/transcript:s_1",
       );
-      expect(JSON.parse(String(calls[0]?.body))).toMatchObject({
+      expect(calls[0]?.json).toMatchObject({
         webhook_url: "https://desk.example/hook/transcript:s_1",
       });
       // Absent on the wire, never a null: a provider handed a null for a URL is
       // entitled to refuse the whole submission.
       await submitRecording("https://example.com/a.mp3");
-      expect(Object.keys(JSON.parse(String(calls[1]?.body)))).not.toContain("webhook_url");
+      expect(Object.keys(calls[1]?.json ?? {})).not.toContain("webhook_url");
     });
   });
 
@@ -276,7 +290,7 @@ describe("the steps", () => {
       const calls = stubProvider({ status: "processing" });
       await checkTranscript("t_1");
       expect(calls[0]?.headers).toMatchObject({
-        authorization: "sk-test",
+        authorization: API_KEY,
         "content-type": "application/json",
       });
     });
@@ -318,13 +332,13 @@ describe("the steps", () => {
     // desk's is that the undo deletes THIS run's job, and that replaying it
     // against a world where it already ran does not fail the unwind.
     test("deletes the transcript this run created, and a replay is harmless", async () => {
-      const provider = installStubTranscribe();
+      const world = installStubWorld({ transcribe: {} });
       await expect(discardTranscript("t_1")).resolves.toBeUndefined();
-      expect(provider.calls.map((call) => [call.leg, call.url])).toEqual([
-        ["delete", "https://api.assemblyai.com/v2/transcript/t_1"],
+      expect(world.provider.map((call) => [call.leg, call.url])).toEqual([
+        ["delete", `${TRANSCRIPT}/t_1`],
       ]);
 
-      installStubTranscribe({ failure: { leg: "delete", status: 404 } });
+      installStubWorld({ transcribe: { failure: { leg: "delete", status: 404 } } });
       await expect(discardTranscript("t_1")).resolves.toBeUndefined();
     });
   });
@@ -335,9 +349,9 @@ describe("the steps", () => {
     }
 
     test("returns the recap the model produced, with the recording's length in minutes", async () => {
-      installStubGateway(
-        '{"headline":"Smoke","points":["a","b","c","d"],"spoken":"Smoke drifted east."}',
-      );
+      installStubWorld({
+        model: '{"headline":"Smoke","points":["a","b","c","d"],"spoken":"Smoke drifted east."}',
+      });
       expect(await summarize("https://example.com/a.mp3", transcript())).toEqual({
         url: "https://example.com/a.mp3",
         headline: "Smoke",
@@ -351,25 +365,26 @@ describe("the steps", () => {
     test("throws PLAINLY when the model answered with prose, so the step retries", async () => {
       // A model that ignored the format may well obey on the next attempt,
       // where a 401 will not.
-      installStubGateway("Here is a recap of the recording.");
+      installStubWorld({ model: "Here is a recap of the recording." });
       await expect(summarize("https://x/a.mp3", transcript())).rejects.toThrow(/Expected JSON/);
     });
 
     test("rejects a reply missing the spoken sentence as firmly as no JSON at all", async () => {
-      installStubGateway('{"headline":"H","points":["a"]}');
+      installStubWorld({ model: '{"headline":"H","points":["a"]}' });
       await expect(summarize("https://x/a.mp3", transcript())).rejects.toThrow(/did not match/);
     });
 
     test("fails FATALLY on a transcript with no speech in it", async () => {
-      installStubGateway('{"headline":"H","points":["a"],"spoken":"S."}');
+      installStubWorld({ model: '{"headline":"H","points":["a"],"spoken":"S."}' });
       await expect(summarize("https://x/a.mp3", transcript({ text: "   " }))).rejects.toThrow(
         /no speech/,
       );
     });
 
     test("fails FATALLY with no API key rather than retrying", async () => {
-      vi.stubEnv("ASSEMBLYAI_API_KEY", "");
-      installStubGateway('{"headline":"H","points":["a"],"spoken":"S."}', { apiKey: false });
+      // `apiKey: false`: the world seeds the key by default, and this is the
+      // one case whose subject is its absence.
+      installStubWorld({ model: '{"headline":"H","points":["a"],"spoken":"S."}', apiKey: false });
       await expect(summarize("https://x/a.mp3", transcript())).rejects.toThrow(
         /ASSEMBLYAI_API_KEY/,
       );
@@ -389,16 +404,17 @@ const recapCtx = (options: Parameters<typeof createWorkflowContext>[0] = {}) =>
   createWorkflowContext({ workflow: "recap", key: "s_1", ...options });
 
 describe("awaitTranscript — the polling port, and the callback over it", () => {
-  beforeEach(() => {
-    vi.stubEnv("ASSEMBLYAI_API_KEY", "sk-test");
-  });
-
   /** A provider whose status endpoint answers `statuses` in order, the last repeating. */
   function stubStatuses(statuses: readonly Record<string, unknown>[]) {
-    const stub = installStubStepFetch(() => ({
-      body: statuses[Math.min(stub.calls.length - 1, statuses.length - 1)],
-    }));
-    return () => stub.calls.length;
+    let polls = 0;
+    installStubWorld({
+      pages: {
+        [`GET ${TRANSCRIPT}/`]: () => ({
+          body: statuses[Math.min(polls++, statuses.length - 1)],
+        }),
+      },
+    });
+    return () => polls;
   }
 
   /** A job still `processing` for `polls` reads, then completed. */
@@ -475,10 +491,6 @@ describe("awaitTranscript — the polling port, and the callback over it", () =>
 });
 
 describe("askWhetherToKeep — the expense port", () => {
-  beforeEach(() => {
-    vi.stubEnv("ASSEMBLYAI_API_KEY", "sk-test");
-  });
-
   /** The run's own retention token, derived the way the body derives it. */
   const RETENTION = recapCtx().signalToken("retention");
   /** The gate, driven with or without an answer: a `hooks` entry, or its absence. */
@@ -486,13 +498,13 @@ describe("askWhetherToKeep — the expense port", () => {
     recapCtx(answer === undefined ? {} : { hooks: { [RETENTION]: answer } });
 
   test("keeps the transcript when the caller says to, and deletes nothing", async () => {
-    const provider = installStubStepFetch();
+    const calls = stubProvider({});
     const compensations = [{ label: "transcript t_1", undo: async () => undefined }];
     expect(await askWhetherToKeep("t_1", compensations, gateCtx({ keep: true }))).toEqual({
       kept: true,
       answered: true,
     });
-    expect(provider.calls).toEqual([]);
+    expect(calls).toEqual([]);
     // The undo stays on the stack: a later failure still has something to reverse.
     expect(compensations).toHaveLength(1);
   });
@@ -519,7 +531,7 @@ describe("askWhetherToKeep — the expense port", () => {
 
   test("asks BEFORE it waits, so the caller knows what they are answering", async () => {
     const ctx = gateCtx({ keep: true });
-    installStubStepFetch();
+    stubProvider({});
     await askWhetherToKeep("t_1", [], ctx);
     expect(ctx.steps[0]?.name).toBe("noteGate");
     expect(ctx.waited).toEqual([RETENTION]);
@@ -589,25 +601,31 @@ describe("the run is DURABLE", () => {
   const NUDGE = { transcript_id: "t_1", status: "completed" };
 
   /**
-   * The provider and the model, behind ONE published `stepFetch`. `transcript`
-   * is a list of successive `GET` answers, the last repeating.
+   * The provider and the model, behind ONE published `stepFetch` — the
+   * gateway routed first, then the transcript routes. `transcript` is a list
+   * of successive `GET` answers, the last repeating.
    */
   function stubWorld(transcript: readonly Record<string, unknown>[], recapReply = RECAP) {
-    const model = stubGatewayRoute(recapReply);
+    const submits: string[] = [];
     const deletes: string[] = [];
     let polls = 0;
-    const provider = installStubStepFetch((request) => {
-      const routed = model.route(request);
-      if (routed) return routed;
-      if (request.method === "DELETE") {
-        deletes.push(request.url);
-        return { status: 200, body: {} };
-      }
-      if (request.method === "POST") return { status: 200, body: { id: "t_1", status: "queued" } };
-      const at = Math.min(polls++, transcript.length - 1);
-      return { status: 200, body: transcript[at] ?? {} };
+    const { model } = installStubWorld({
+      model: recapReply,
+      pages: {
+        [`POST ${TRANSCRIPT}`]: (request) => {
+          submits.push(request.url);
+          return { body: { id: "t_1", status: "queued" } };
+        },
+        [`GET ${TRANSCRIPT}/`]: () => ({
+          body: transcript[Math.min(polls++, transcript.length - 1)] ?? {},
+        }),
+        [`DELETE ${TRANSCRIPT}/`]: (request) => {
+          deletes.push(request.url);
+          return { body: {} };
+        },
+      },
     });
-    return { model, deletes, provider };
+    return { model, submits, deletes };
   }
 
   const stepKeys = (run: WorkflowTestRun<unknown>) => run.steps.map((step) => step.key);
@@ -627,10 +645,6 @@ describe("the run is DURABLE", () => {
     await run.advanceSleep(); // the poll cadence
     return run;
   }
-
-  beforeEach(() => {
-    vi.stubEnv("ASSEMBLYAI_API_KEY", "sk-test");
-  });
 
   test("submits once, then parks on the callback window before any read", async () => {
     stubWorld([PROCESSING, DONE]);
@@ -658,10 +672,8 @@ describe("the run is DURABLE", () => {
     ]);
     expect(run.deliveries).toBe(3);
     // ONE submit across three walks, and one model call.
-    expect(
-      world.provider.calls.filter((call) => call.method === "POST" && !call.url.includes("chat")),
-    ).toHaveLength(1);
-    expect(world.model.calls).toHaveLength(1);
+    expect(world.submits).toHaveLength(1);
+    expect(world.model).toHaveLength(1);
     // Two windows and a sleep, read off the journal the run really lives in:
     // `wakeUp` reaches only the sleep, which is why "send it now" can never
     // answer an approval window.
@@ -689,7 +701,7 @@ describe("the run is DURABLE", () => {
     // decline, they said nothing, and the desk deleted anyway.
     expect(run.output).toMatchObject({ kept: false, answered: false });
     expect(journaledStep(run, "discardOnDecline")).toBeDefined();
-    expect(world.deletes).toEqual(["https://api.assemblyai.com/v2/transcript/t_1"]);
+    expect(world.deletes).toEqual([`${TRANSCRIPT}/t_1`]);
 
     // And a signal that arrives after the window closed cannot reopen it.
     await run.signalRun("retention", { keep: true });

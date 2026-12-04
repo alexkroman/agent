@@ -3643,6 +3643,9 @@ export type ProviderStage = "stt" | "llm" | "tts" | "s2s";
 export const PUBLIC_URL_UNCONFIGURED_MESSAGE: string;
 
 // @internal
+export function publishBuiltinFetch(fetchFn: typeof globalThis.fetch | undefined): void;
+
+// @internal
 export function publishChannelOutbox(sink: ChannelOutbox | undefined): void;
 
 // @internal
@@ -7008,6 +7011,7 @@ export const BOUNDARY_KEYS: {
         readonly workflowDef: "@alexkroman1/aai.workflowDef";
     };
     readonly slots: {
+        readonly builtinFetch: "@alexkroman1/aai.builtinFetch";
         readonly channelOutbox: "@alexkroman1/aai.channelOutbox";
         readonly clientEventFeed: "@alexkroman1/aai-runtime.clientEventFeed";
         readonly clientInboxDefaults: "@alexkroman1/aai.clientInboxDefaults";
@@ -12657,10 +12661,10 @@ export type RecordedSleep = {
 };
 
 // @public @sealed
-export type RecordedStart = {
+export type RecordedStart<I = unknown> = {
     readonly workflow: string;
     readonly def: AnyWorkflowDef | undefined;
-    readonly input: unknown;
+    readonly input: I;
     readonly options: StartOptions | undefined;
     readonly runId: string;
 };
@@ -12683,7 +12687,9 @@ export interface RecordingSpeech extends SessionSpeech {
 export type RecordingWorkflows = WorkflowClient & {
     readonly starts: RecordedStart[];
     readonly signals: RecordedSignal[];
+    started<P extends ToolInputSchema, R>(workflow: WorkflowDef<P, R>): RecordedStart<InferSchemaOutput<P>>[];
     started(workflow?: string | AnyWorkflowDef): RecordedStart[];
+    startedInput<P extends ToolInputSchema, R>(workflow: WorkflowDef<P, R>): InferSchemaOutput<P>;
     readonly cancelled: string[];
     seed(...runs: WorkflowRunSnapshot[]): void;
 };
@@ -14396,7 +14402,7 @@ export function installStubTranscribe(options?: StubTranscribeOptions): StubTran
 // @public
 export function installStubUploads(files: Readonly<Record<string, StubUpload>>, options?: StubUploadsOptions): StubUploads;
 
-// @public (undocumented)
+// @public
 export function installStubWorkflows(options?: StubWorkflowsOptions): WorkflowClient;
 
 // @public
@@ -16452,6 +16458,9 @@ export type FindOptions = {
 type InferSchemaOutput<S> = S extends StandardSchemaV1<unknown, infer O> ? O : S extends undefined ? Record<string, never> : never;
 
 // @public
+export function isRunOf<D extends AnyWorkflowDef>(run: WorkflowRunSnapshot | undefined, workflow: D): run is WorkflowRunOf<D>;
+
+// @public
 export function isTerminal<R>(run: WorkflowRunSnapshot<R> | undefined): run is TerminalWorkflowRun<R>;
 
 // @internal
@@ -18073,14 +18082,14 @@ export const DEFAULT_RUN_TIMEOUT_MS = 300000;
 
 // @public
 export function describeEval<Network extends EvalNetwork = never, Client extends WorkflowClient = never>(agent: AgentDef, define: (test: EvalTest<Network, Client>) => void, options?: Omit<DescribeEvalOptions, "network" | "workflows"> & {
-    readonly network?: Network | (() => Network);
+    readonly network?: Network | (() => Network) | "real";
     readonly workflows?: Client | (() => Client) | undefined;
 }): void;
 
 // @public @input
 export type DescribeEvalOptions = Omit<EvalSessionOptions, "agent"> & {
     readonly workflowOptions?: Omit<EvalWorkflowsOptions, "agent">;
-    readonly network?: EvalNetwork | (() => EvalNetwork);
+    readonly network?: EvalNetwork | (() => EvalNetwork) | "real";
     readonly steps?: EvalStepsOptions;
     readonly settleRuns?: boolean | {
         readonly timeoutMs: number;
@@ -21732,14 +21741,14 @@ export { describeAgent }
 
 // @public
 export function describeEval<Network extends EvalNetwork = never, Client extends WorkflowClient = never>(agent: AgentDef, define: (test: EvalTest<Network, Client>) => void, options?: Omit<DescribeEvalOptions, "network" | "workflows"> & {
-    readonly network?: Network | (() => Network);
+    readonly network?: Network | (() => Network) | "real";
     readonly workflows?: Client | (() => Client) | undefined;
 }): void;
 
 // @public @input
 export type DescribeEvalOptions = Omit<EvalSessionOptions, "agent"> & {
     readonly workflowOptions?: Omit<EvalWorkflowsOptions, "agent">;
-    readonly network?: EvalNetwork | (() => EvalNetwork);
+    readonly network?: EvalNetwork | (() => EvalNetwork) | "real";
     readonly steps?: EvalStepsOptions;
     readonly settleRuns?: boolean | {
         readonly timeoutMs: number;
