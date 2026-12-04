@@ -32,6 +32,10 @@
     // sources `check:defaults` compares — the SDK's constants and their
     // `@defaultValue` tags, the docs site's tuning table, and the scaffold guide.
     //
+    // `ci-gate-job.test.ts` and `runtime-pins-gate.test.ts` also read every
+    // `*.scenario.test.ts`: which packages hold a `describeWithStack` suite,
+    // and which `AAI_REQUIRE_*` flags the suites consult.
+    //
     // `contributing-guide-gate.test.ts` reads `.github/CONTRIBUTING.md`
     // against the scripts, manifests, `lefthook.yml` and unit tests it names.
     //
@@ -86,7 +90,8 @@
         "$TURBO_ROOT$/packages/aai/AGENT_GUIDE.md",
         "$TURBO_ROOT$/packages/aai/agent-guide/*.md",
         "$TURBO_ROOT$/packages/aai/skills/**",
-        "$TURBO_ROOT$/packages/aai/package.json"
+        "$TURBO_ROOT$/packages/aai/package.json",
+        "$TURBO_ROOT$/packages/*/src/**/*.scenario.test.ts"
       ]
     },
     "test:coverage": {
@@ -116,7 +121,8 @@
         "$TURBO_ROOT$/packages/aai/AGENT_GUIDE.md",
         "$TURBO_ROOT$/packages/aai/agent-guide/*.md",
         "$TURBO_ROOT$/packages/aai/skills/**",
-        "$TURBO_ROOT$/packages/aai/package.json"
+        "$TURBO_ROOT$/packages/aai/package.json",
+        "$TURBO_ROOT$/packages/*/src/**/*.scenario.test.ts"
       ]
     }
   }
