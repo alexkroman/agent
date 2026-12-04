@@ -247,6 +247,28 @@ export type SpokenLine = LineFlags & {
 export type SpokenLineOutcome = "played" | "interrupted" | "dropped";
 
 /**
+ * How one {@link Transport.injectTurn} ended — the closed set the SDK's open
+ * `AnnounceOutcome` reports: `"told"` (spoken and played out), `"interrupted"`
+ * (cut), `"failed"` (the model call failed or said nothing, SILENTLY: an
+ * injected turn never speaks `errorPhrase`) or `"dropped"` (never ran).
+ *
+ * @internal
+ */
+export type InjectedTurnOutcome = "told" | "interrupted" | "failed" | "dropped";
+
+/** How a turn queued on the pipeline's turn chain is marked. @internal */
+export type ChainedTurnKind = {
+  /** A false-interruption resume. */
+  isResume?: boolean;
+  /** INJECTED rather than said: a silence nudge, an announcement. */
+  synthetic?: boolean;
+  /** Appended to the model's copy of the user message only. */
+  note?: string;
+  /** Called once with how a synthetic or resume turn ended. */
+  reportOutcome?: (outcome: InjectedTurnOutcome) => void;
+};
+
+/**
  * A session's greeting: the text, or a THUNK that knows it later.
  *
  * The thunk exists for the reason {@link SkipGreetingOption}'s does: the
@@ -334,8 +356,12 @@ export interface Transport {
    * without the service's conversation ever holding the instruction. A caller
    * therefore has to treat "not supported" as an answer — see
    * `ServerSession.announce`, which reports it rather than pretending.
+   *
+   * Resolves with how the turn ENDED, never rejects: queueing is not telling,
+   * and a caller that hands over something it must not lose needs to know
+   * whether the caller heard it (`announce`'s `onOutcome`).
    */
-  injectTurn?(instruction: string): void;
+  injectTurn?(instruction: string): Promise<InjectedTurnOutcome>;
   /**
    * Speak `text` VERBATIM as a reply of its own: the SDK's `speech.say`.
    *

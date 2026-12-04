@@ -28,6 +28,7 @@
     "agent-mcp: McpServerConfig — reached as input AND output",
     "agent-routes: AgentRoutes — reached as input AND output",
     "agent-session: AgentSessionLifecycle — reached as input AND output",
+    "agent-session: AnnounceOptions — reached as input AND output",
     "agent-session: SayOptions — reached as input AND output",
     "agent: AgentClientInbox — reached as input AND output",
     "agent: AgentDeclaration — reached as input AND output",

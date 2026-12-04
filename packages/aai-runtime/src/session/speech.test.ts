@@ -224,10 +224,12 @@ describe("speechDirectory", () => {
     sessions.set("s-1", first);
     expect(speech.announce("  Their report is ready.  ")).toBe(true);
     sessions.set("s-1", resumed);
-    speech.announce("Their alert fired.");
+    const onOutcome = (): void => undefined;
+    speech.announce("Their alert fired.", { onOutcome });
 
-    expect(first.announce).toHaveBeenCalledWith("Their report is ready.");
-    expect(resumed.announce).toHaveBeenCalledWith("Their alert fired.");
+    expect(first.announce).toHaveBeenCalledWith("Their report is ready.", undefined);
+    // The options ride along, so the caller hears how the turn ended.
+    expect(resumed.announce).toHaveBeenCalledWith("Their alert fired.", { onOutcome });
   });
 
   test("announce answers the session's own false (S2S, stopped)", () => {

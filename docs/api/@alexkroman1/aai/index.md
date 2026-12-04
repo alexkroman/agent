@@ -12797,7 +12797,7 @@ export default agent({
 ##### announce()
 
 ```ts
-announce(instruction: string): boolean;
+announce(instruction: string, options?: AnnounceOptions): boolean;
 ```
 
 Have the MODEL take a turn nobody asked for, about `instruction`: what
@@ -12809,11 +12809,19 @@ Queued like a `say`, never talked over. Returns `true` once the turn is
 queued, `false` when the session has ended, `instruction` is blank, or the
 transport cannot take an unprompted turn (S2S). Never throws.
 
+`true` does not mean the caller heard it: pass `options.onOutcome` to learn
+whether they did ([AnnounceOutcome](#announceoutcome)). A turn whose model call fails is
+silent rather than apologizing with `errorPhrase`.
+
 ###### Parameters
 
 ###### instruction
 
 `string`
+
+###### options?
+
+[`AnnounceOptions`](#announceoptions)
 
 ###### Returns
 
@@ -15984,6 +15992,71 @@ type AgentTranscriptRecovery =
 Why the transport spoke a reply ITSELF — `agentTranscript.committed`'s
 `recovery`: `"turn-failed"` (one turn failed and the session lives on) or
 `"session-failed"` (the last thing said before the session ends).
+
+***
+
+### AnnounceOptions
+
+```ts
+type AnnounceOptions = {
+  onOutcome?: (outcome: AnnounceOutcome) => void;
+};
+```
+
+**`Input`**
+
+Options for [SessionSpeech.announce](#announce).
+
+#### Properties
+
+##### onOutcome?
+
+```ts
+onOutcome?: (outcome: AnnounceOutcome) => void;
+```
+
+Called exactly once with how the announcement ended, when `announce`
+returned `true`. Not called when it returned `false` (the announcement was
+never queued, which the return value already says). A throw from it is
+swallowed.
+
+###### Parameters
+
+###### outcome
+
+[`AnnounceOutcome`](#announceoutcome)
+
+###### Returns
+
+`void`
+
+***
+
+### AnnounceOutcome
+
+```ts
+type AnnounceOutcome = 
+  | "told"
+  | "interrupted"
+  | "failed"
+  | "dropped"
+  | string & {
+};
+```
+
+How one [SessionSpeech.announce](#announce) ended, reported through
+[AnnounceOptions.onOutcome](#onoutcome).
+
+- `"told"`: the model's reply was spoken and played out to the end.
+- `"interrupted"`: the reply started and was cut off (a barge-in, an
+  `interrupt()`, the session ending mid-reply). The caller heard part of it.
+- `"failed"`: the model call failed (a provider error after its retries), or
+  the turn produced nothing to say. Nothing was spoken: no `errorPhrase`.
+- `"dropped"`: the turn never ran. An interrupt discarded it while it was
+  queued, or the session ended first.
+
+Anything but `"told"` means the caller may not have heard the news, so code
+that claimed something to announce should release it and try again later.
 
 ***
 

@@ -8,7 +8,7 @@
  * `aai-ui/session-core-types.ts`, which made the same cut for the same reason.
  */
 
-import type { Message, SayOptions, SpeechHandle } from "@alexkroman1/aai";
+import type { AnnounceOptions, Message, SayOptions, SpeechHandle } from "@alexkroman1/aai";
 import type { ExecuteTool } from "@alexkroman1/aai/host-internal";
 import type { AgentConfig, ToolSchema } from "@alexkroman1/aai/manifest";
 import type {
@@ -142,8 +142,11 @@ export type ServerSession = {
    * `announce` capability (S2S) or the session is stopped, because the caller is a run
    * completing in the background: there is nobody to raise to, and the answer
    * "this session cannot be spoken to" is what a notifier needs to stop trying.
+   *
+   * `true` is QUEUED, not told: `options.onOutcome` hears once how the turn
+   * ended, so a caller can keep what it handed over until it was `"told"`.
    */
-  announce(instruction: string): boolean;
+  announce(instruction: string, options?: AnnounceOptions): boolean;
   /**
    * Speak `text` VERBATIM as a reply of its own, and hand back a handle to
    * await its playout or take it back: the SDK's `speech.say`. See

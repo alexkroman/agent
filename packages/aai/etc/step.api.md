@@ -5,6 +5,14 @@
 ```ts
 
 // @public @input
+type AnnounceOptions = {
+    onOutcome?: ((outcome: AnnounceOutcome) => void) | undefined;
+};
+
+// @public
+type AnnounceOutcome = "told" | "interrupted" | "failed" | "dropped" | (string & {});
+
+// @public @input
 type AnyWorkflowDef<R = unknown> = {
     description?: string;
     input?: ToolInputSchema;
@@ -460,7 +468,7 @@ type SayOptions = {
 
 // @public @sealed
 interface SessionSpeech {
-    announce(instruction: string): boolean;
+    announce(instruction: string, options?: AnnounceOptions): boolean;
     interrupt(): boolean;
     say(text: string, options?: SayOptions): SpeechHandle;
 }

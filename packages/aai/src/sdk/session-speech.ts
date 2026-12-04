@@ -84,6 +84,14 @@
  * the instruction is blank, or the transport cannot take an unprompted turn
  * (S2S, said once at session start).
  *
+ * **`true` means QUEUED, not told.** The model call behind the turn can still
+ * fail (a provider outage), the caller can barge in before a word of it, or
+ * the session can end first. Code that hands over something it must not lose
+ * (a run's result it marks as told) passes `onOutcome` and keeps the item
+ * until the outcome is `"told"`. A failed announcement is SILENT: the runtime
+ * does not speak `errorPhrase` for a turn the caller never asked for, so
+ * retrying later costs the caller nothing.
+ *
  * @module
  */
 
@@ -103,6 +111,41 @@
  * @public
  */
 export type SpeechOutcome = "played" | "interrupted" | "dropped" | (string & {});
+
+/**
+ * How one {@link SessionSpeech.announce} ended, reported through
+ * {@link AnnounceOptions.onOutcome}.
+ *
+ * - `"told"`: the model's reply was spoken and played out to the end.
+ * - `"interrupted"`: the reply started and was cut off (a barge-in, an
+ *   `interrupt()`, the session ending mid-reply). The caller heard part of it.
+ * - `"failed"`: the model call failed (a provider error after its retries), or
+ *   the turn produced nothing to say. Nothing was spoken: no `errorPhrase`.
+ * - `"dropped"`: the turn never ran. An interrupt discarded it while it was
+ *   queued, or the session ended first.
+ *
+ * Anything but `"told"` means the caller may not have heard the news, so code
+ * that claimed something to announce should release it and try again later.
+ *
+ * @public
+ */
+export type AnnounceOutcome = "told" | "interrupted" | "failed" | "dropped" | (string & {});
+
+/**
+ * Options for {@link SessionSpeech.announce}.
+ *
+ * @input
+ * @public
+ */
+export type AnnounceOptions = {
+  /**
+   * Called exactly once with how the announcement ended, when `announce`
+   * returned `true`. Not called when it returned `false` (the announcement was
+   * never queued, which the return value already says). A throw from it is
+   * swallowed.
+   */
+  onOutcome?: ((outcome: AnnounceOutcome) => void) | undefined;
+};
 
 /**
  * Options for {@link SessionSpeech.say}.
@@ -215,8 +258,12 @@ export interface SessionSpeech {
    * Queued like a `say`, never talked over. Returns `true` once the turn is
    * queued, `false` when the session has ended, `instruction` is blank, or the
    * transport cannot take an unprompted turn (S2S). Never throws.
+   *
+   * `true` does not mean the caller heard it: pass `options.onOutcome` to learn
+   * whether they did ({@link AnnounceOutcome}). A turn whose model call fails is
+   * silent rather than apologizing with `errorPhrase`.
    */
-  announce(instruction: string): boolean;
+  announce(instruction: string, options?: AnnounceOptions): boolean;
   /**
    * Stop the agent: cut off the reply in flight or still playing, abort its
    * tools, and drop every reply queued behind it, exactly as the client's
