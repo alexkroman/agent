@@ -171,14 +171,16 @@ async function defaultDetail(
  * than a check that silently stops matching.
  *
  * ```ts
- * import { agent, clientRunsRoutes } from "@alexkroman1/aai";
+ * import { agent, clientRunsRoutes, workflow } from "@alexkroman1/aai";
  * import { isRunOf } from "@alexkroman1/aai/workflow-api";
- * import appEvent from "./workflows/app-event.ts";
- * import call from "./workflows/call.ts";
- * import research from "./workflows/research.ts";
+ *
+ * const appEvent = workflow({ run: async () => ({ told: false }) });
+ * const call = workflow({ run: async () => ({ said: "Left a message" }) });
+ * const research = workflow({ run: async () => "a report" });
  *
  * export default agent({
  *   name: "Kitchen speaker",
+ *   workflows: { appEvent, call, research },
  *   routes: {
  *     ...clientRunsRoutes({
  *       include: (r) =>
