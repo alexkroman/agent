@@ -17,6 +17,7 @@ import { isIP } from "node:net";
 import bogon from "bogon";
 import pTimeout from "p-timeout";
 import { Agent } from "undici";
+import { publishedBuiltinFetch } from "../sdk/_builtin-fetch-slot.ts";
 import {
   asDispatcher,
   type FetchDispatcher,
@@ -198,10 +199,13 @@ export type DnsLookup = (hostname: string) => Promise<{ address: string }>;
  *
  * @internal
  */
-export async function resolveAndAssertPublic(
-  url: string,
-  lookupFn: DnsLookup = lookup,
-): Promise<string | null> {
+/**
+ * The half of {@link resolveAndAssertPublic} that needs no DNS: the protocol,
+ * the reserved names, and an address written into the URL itself. Throws
+ * {@link SsrfBlockedError}; answers the bare hostname and whether it IS an
+ * address (so there is nothing left to resolve).
+ */
+function assertNameIsPublic(url: string): { hostname: string; literal: boolean } {
   const parsed = new URL(url);
   const hostname = parsed.hostname.replace(/^\[|\]$/g, "");
 
@@ -211,12 +215,19 @@ export async function resolveAndAssertPublic(
   if (BLOCKED_HOSTS.has(hostname) || BLOCKED_TLDS.some((tld) => hostname.endsWith(tld))) {
     throw new SsrfBlockedError(`Blocked request to reserved hostname: ${hostname}`);
   }
-  if (isLiteralIp(hostname)) {
-    if (isPrivateIp(hostname)) {
-      throw new SsrfBlockedError(`Blocked request to private address: ${hostname}`);
-    }
-    return null;
+  const literal = isLiteralIp(hostname);
+  if (literal && isPrivateIp(hostname)) {
+    throw new SsrfBlockedError(`Blocked request to private address: ${hostname}`);
   }
+  return { hostname, literal };
+}
+
+export async function resolveAndAssertPublic(
+  url: string,
+  lookupFn: DnsLookup = lookup,
+): Promise<string | null> {
+  const { hostname, literal } = assertNameIsPublic(url);
+  if (literal) return null;
   // Hostname is not a literal IP — resolve DNS and validate the result
   try {
     const { address } = await pTimeout(lookupFn(hostname), {
@@ -464,8 +475,31 @@ export const CONTAINED_ENV = "AAI_SANDBOX_CONTAINED";
  * reach localhost, the LAN, or cloud metadata. That is where the screen earns
  * its keep, so that is where it stays.
  *
+ * A TEST harness's published fetch (`publishBuiltinFetch` —
+ * `stubFetchRoutes`, an eval's `evalNetwork`) wins over both, so a fake can
+ * answer what a tool's `fetchJson` asks; nothing publishes one in production
+ * (`sdk/_builtin-fetch-slot.ts` says why that is not an opt-out).
+ *
  * @internal
  */
 export function builtinFetch(env: NodeJS.ProcessEnv = process.env): typeof globalThis.fetch {
-  return env[CONTAINED_ENV] === "1" ? redirectSafeFetch : safeFetch;
+  const contained = env[CONTAINED_ENV] === "1";
+  const published = publishedBuiltinFetch();
+  if (published !== undefined) return contained ? published : nameScreened(published);
+  return contained ? redirectSafeFetch : safeFetch;
+}
+
+/**
+ * A published TEST fetch behind the screen's DNS-free half: a test still sees
+ * `127.0.0.1` or `metadata.google.internal` refused by THIS module, the way
+ * `aai dev` would refuse it, and the fake only ever receives a URL that would
+ * have been allowed to leave. The DNS half is what a fake exists to skip — it
+ * is a real lookup of a real name — so a hostname that resolves privately is
+ * the one case only the real screen catches (`ssrf.test.ts` owns it).
+ */
+function nameScreened(fetchFn: typeof globalThis.fetch): typeof globalThis.fetch {
+  return async (input, init) => {
+    assertNameIsPublic(requestUrl(input));
+    return await fetchFn(input, init);
+  };
 }

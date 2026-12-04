@@ -149,6 +149,10 @@ describeAgent(agentDef, (run) => {
         value: 10,
       });
       await expect(parseToolInput(gameStateScore, { value: "ten" })).rejects.toThrow();
+      // And an AWARD: a whole, positive number of points.
+      for (const value of [-5, 0, 2.5]) {
+        await expect(parseToolInput(gameStateScore, { value })).rejects.toThrow();
+      }
       // And the read takes nothing at all, which is what makes `run(gameStateGet, ctx)` legal.
       expect(toolOf(agentDef, "game_state_get").inputSchema).toBeUndefined();
     });

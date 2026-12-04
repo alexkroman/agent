@@ -17,6 +17,7 @@ import {
   MAX_SERVINGS,
   MAX_TIMERS,
   spokenAmount,
+  spokenQuantity,
   startTimer,
   type Timer,
   timeLeft,
@@ -117,10 +118,29 @@ describeAgent(agentDef, (run) => {
     test("scales from the recipe's servings to the cook's, and says it as a cook would", async () => {
       expect(
         await run(scaleAmount, { amount: 0.75, unit: "cup", from_servings: 4, to_servings: 6 }),
-      ).toEqual({ amount: 1.13, unit: "cup", say: "1 and a quarter cup" });
+      ).toEqual({ amount: 1.13, unit: "cup", say: "1 and a quarter cups" });
       expect(
         await run(scaleAmount, { amount: 300, unit: "g", from_servings: 4, to_servings: 6 }),
       ).toEqual({ amount: 450, unit: "g", say: "450 g" });
+    });
+
+    test("spokenQuantity makes the unit agree with the amount said", () => {
+      // Over one: plural. Exactly one: singular.
+      expect(spokenQuantity(1.25, "cup")).toBe("1 and a quarter cups");
+      expect(spokenQuantity(2, "egg")).toBe("2 eggs");
+      expect(spokenQuantity(1, "egg")).toBe("1 egg");
+      expect(spokenQuantity(3, "pinch")).toBe("3 pinches");
+      // Under one: said the way a cook measures it.
+      expect(spokenQuantity(0.5, "cup")).toBe("half a cup");
+      expect(spokenQuantity(0.75, "cup")).toBe("three quarters of a cup");
+      expect(spokenQuantity(0.25, "teaspoon")).toBe("a quarter of a teaspoon");
+      expect(spokenQuantity(0.5, "ounce")).toBe("half an ounce");
+      expect(spokenQuantity(0.1, "teaspoon")).toBe("a pinch");
+      // Abbreviated units are said as written.
+      expect(spokenQuantity(450, "g")).toBe("450 g");
+      expect(spokenQuantity(2, "tbsp")).toBe("2 tbsp");
+      // A plural the model passed anyway is not doubled.
+      expect(spokenQuantity(2, "eggs")).toBe("2 eggs");
     });
 
     test("spokenAmount rounds to quarters", () => {

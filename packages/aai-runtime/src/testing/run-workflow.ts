@@ -274,7 +274,7 @@ async function runDef<P extends ToolInputSchema, R>(
     ...store,
     claimAttempt: async (runId, key, holder, leaseMs) => {
       const attempt = await store.claimAttempt(runId, key, holder, leaseMs);
-      if (armed !== undefined && key.startsWith(`${armed}#`)) {
+      if (armed !== undefined && crashPointMatches(armed, key)) {
         armed = undefined;
         crash?.abort(new Error(`runWorkflow: the worker died at ${key}`));
       }
@@ -448,6 +448,30 @@ async function runDef<P extends ToolInputSchema, R>(
       await deliver(next.runId);
     }
     await refresh();
+    refuseUnfiredCrash();
+  }
+
+  /**
+   * A run that FINISHED with its crash still armed never reached the crash
+   * point — a typo, or an occurrence the body never got to. Thrown rather than
+   * left to `run.crashed`, because a spec that does not assert `crashed`
+   * would otherwise pass having tested nothing, and one that does would fail
+   * naming the flag rather than the option it got wrong. A PARKED run is not
+   * refused: the point may still be ahead of its wait.
+   */
+  function refuseUnfiredCrash(): void {
+    if (armed === undefined || !isTerminalStatus(state.status)) return;
+    const point = armed;
+    armed = undefined;
+    state.engine.stop();
+    dropHolds();
+    const reached = state.steps.map((step) => step.key);
+    throw new Error(
+      `runWorkflow: crashAt ${JSON.stringify(point)} never fired — run ${runId} ended ` +
+        `${state.status} without claiming that step. Steps it reached: ${
+          reached.length > 0 ? reached.join(", ") : "none"
+        }. Pass a step name (its first occurrence) or a journal key such as "name#1".`,
+    );
   }
 
   /** One delivery, with a crash reported rather than thrown. */
@@ -564,6 +588,18 @@ function byCallSite(a: { key: string }, b: { key: string }): number {
   const right = splitKey(b.key);
   if (left.name !== right.name) return left.name < right.name ? -1 : 1;
   return left.occurrence - right.occurrence;
+}
+
+/**
+ * Does `crashAt` name the step claiming `key`?
+ *
+ * A bare step NAME matches its first claim, whichever occurrence that is
+ * (`"reviseDraft"` → `reviseDraft#0`); a full journal KEY matches that
+ * occurrence exactly (`"reviseDraft#1"` → `reviseDraft#1` only). Both are
+ * tried, so a step name that itself contains a `#` still matches as a name.
+ */
+function crashPointMatches(crashAt: string, key: string): boolean {
+  return key === crashAt || key.startsWith(`${crashAt}#`);
 }
 
 /**

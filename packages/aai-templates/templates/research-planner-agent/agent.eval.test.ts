@@ -7,13 +7,17 @@
 // one step rather than running the plan to completion down a silent line. Both
 // of those are read off the event stream here.
 //
-// **One thing a SCRIPTED run cannot reach: `ctx.generate`.** The stub model
-// registers as an LLM provider, so `ctx.generate` resolves it — and the fake
-// answers `doStream` only, so any tool that calls a model comes back
-// `{"error":"The planner failed: fake LLM: doGenerate not implemented"}`. That
-// is three of this template's four tools. So the two cases that run without a
-// key are the ones about the GATE, which refuses before the body runs, and
-// everything about the plan itself is `{ live: true }`.
+// **A SCRIPTED run reaches `ctx.generate` through `stubGenerate`.** The case's
+// own script, walked by its own cursor beside the turn's `stubReply`, answers
+// the planner and the replanner — each a schema call, scripted as the JSON
+// string the model would have returned. So the plan → revise loop runs without
+// a key, and what it asserts is the template's own code: the slot it writes,
+// the trail it keeps, the flow it moves.
+//
+// **What still needs a key is `work_next_step`**, whose executor is a
+// `ctx.delegate` subagent with its own tool loop and no eval script yet. The
+// case that works a step stays `{ live: true }`, and so does the replanning
+// case that lets a live model decide to call `revise_plan` at all.
 //
 // **`system-prompt.md` is applied HERE, not by `agent.ts`.** The build discovers
 // the file, so an eval driving the raw default export would run this agent with
@@ -37,6 +41,8 @@ import {
 import { expect } from "vitest";
 import { planSlot } from "./shared.ts";
 import planStatus from "./tools/plan_status.ts";
+import revisePlan from "./tools/revise_plan.ts";
+import startPlan from "./tools/start_plan.ts";
 
 /**
  * The latest frame — what the browser would be rendering, read through the
@@ -102,6 +108,58 @@ describeEval(agentDef, (test) => {
         { tool: "work_next_step" },
         "There's no plan yet — tell me what you're trying to get done.",
       ],
+    },
+  );
+
+  test(
+    "the planner writes the plan, and the caller's change goes through the replanner",
+    async ({ session }) => {
+      const planned = await session.say(
+        "Work out whether the train or a flight is cheaper from London to Edinburgh next month.",
+      );
+      const started = toolResultIn(planned.toolCalls, startPlan);
+      if (isToolFailure(started)) throw new Error(started.error);
+      // The flow moved with the plan, in the same call: `work_next_step` gates
+      // on `working`, so a plan written while the flow said `idle` would be
+      // refused by its own next step.
+      expect(started.state).toBe("working");
+      const before = planState(session);
+      expect(before?.objective).toMatch(/edinburgh/i);
+      expect(before?.plan).toEqual(["Compare train fares", "Compare flight fares"]);
+
+      const turn = await session.say("Actually, forget the train — I only want to fly.");
+      const revised = toolResultIn(turn.toolCalls, revisePlan);
+      if (isToolFailure(revised)) throw new Error(revised.error);
+      // `REOPENED` keeps the flow in `working`: the plan is open, not answered.
+      expect(revised.state).toBe("working");
+      expect(revised.result).toMatchObject({ finished: false, next: "REOPENED" });
+
+      const after = planState(session);
+      // Recorded as the CALLER's revision, which is what the sidebar shows.
+      expect(after?.revisions.at(-1)).toBe("Caller: forget the train, only fly");
+      expect(after?.plan).toEqual(["Compare flight fares", "Pick the cheapest flight"]);
+      // Nothing was worked, so nothing is done and nothing was answered.
+      expect(after?.done).toHaveLength(0);
+      expect(after?.response ?? null).toBeNull();
+    },
+    {
+      // The turn's script: plan on the first utterance, revise on the second.
+      stubReply: [
+        {
+          tool: "start_plan",
+          args: { objective: "Train or flight, London to Edinburgh next month, cheapest" },
+        },
+        "Two steps: compare train fares, then flight fares. Shall I start?",
+        { tool: "revise_plan", args: { instruction: "forget the train, only fly" } },
+        "Revised: compare flight fares, then pick the cheapest. Right?",
+      ],
+      // `ctx.generate`'s: the planner's `planSchema`, then the replanner's
+      // `actSchema` — positional, one answer per call.
+      stubGenerate: [
+        '{"steps":["Compare train fares","Compare flight fares"]}',
+        '{"kind":"plan","response":null,"steps":["Compare flight fares","Pick the cheapest flight"]}',
+      ],
+      scripted: true,
     },
   );
 
