@@ -91,6 +91,39 @@ describe("createSessionCore — announce", () => {
     expect(injectTurn).toHaveBeenCalledWith("The research you started has finished.");
   });
 
+  test("reports how the turn ENDED to onOutcome, once", async () => {
+    // `true` is QUEUED, not told (#1704): an app that marks news as told on
+    // `true` loses it when the model call then fails. The outcome is how it
+    // learns to keep the news for a retry.
+    const { core, transport } = makeCore();
+    Object.assign(transport, {
+      injectTurn: vi.fn(() => Promise.resolve("failed")),
+      capabilities: { ...transport.capabilities, announce: true },
+    });
+    const onOutcome = vi.fn();
+
+    expect(core.announce("finished", { onOutcome })).toBe(true);
+    await vi.waitFor(() => expect(onOutcome).toHaveBeenCalledWith("failed"));
+    expect(onOutcome).toHaveBeenCalledTimes(1);
+  });
+
+  test("a transport that rejects reads as dropped, and a throwing onOutcome is contained", async () => {
+    const { core, transport } = makeCore();
+    Object.assign(transport, {
+      injectTurn: vi.fn(() => Promise.reject(new Error("broken"))),
+      capabilities: { ...transport.capabilities, announce: true },
+    });
+    const outcomes: string[] = [];
+
+    core.announce("finished", {
+      onOutcome: (outcome) => {
+        outcomes.push(outcome);
+        throw new Error("handler bug");
+      },
+    });
+    await vi.waitFor(() => expect(outcomes).toEqual(["dropped"]));
+  });
+
   test("reports FALSE for a transport with no such verb", () => {
     // S2S: the service dispatches replies from its own session config and
     // there is nothing to inject. The caller is a run completing in the

@@ -27,7 +27,8 @@ function createRecordingSpeech(): RecordingSpeech;
 ```
 
 A live session's `speech` handle for a spec: records every `say` into
-`said` and counts `interrupt()`. Every line settles `"played"`.
+`said` and counts `interrupt()`. Every line settles `"played"`, and every
+announcement reports `"told"` to its `onOutcome`.
 
 The same recorder behind `createToolContext()`'s `ctx.said`, for the
 contexts that take a `SessionSpeech` without being a tool's: a route's
@@ -3294,7 +3295,7 @@ A [SessionSpeech](index.md#sessionspeech) that records what was said — what
 ##### announce()
 
 ```ts
-announce(instruction: string): boolean;
+announce(instruction: string, options?: AnnounceOptions): boolean;
 ```
 
 Have the MODEL take a turn nobody asked for, about `instruction`: what
@@ -3306,11 +3307,19 @@ Queued like a `say`, never talked over. Returns `true` once the turn is
 queued, `false` when the session has ended, `instruction` is blank, or the
 transport cannot take an unprompted turn (S2S). Never throws.
 
+`true` does not mean the caller heard it: pass `options.onOutcome` to learn
+whether they did ([AnnounceOutcome](index.md#announceoutcome)). A turn whose model call fails is
+silent rather than apologizing with `errorPhrase`.
+
 ###### Parameters
 
 ###### instruction
 
 `string`
+
+###### options?
+
+[`AnnounceOptions`](index.md#announceoptions)
 
 ###### Returns
 

@@ -8,7 +8,7 @@
  * handler's context (a `ToolContext` is a superset of `SessionEventContext`).
  */
 
-import type { SayOptions, SessionSpeech, SpeechHandle } from "./session-speech.ts";
+import type { AnnounceOptions, SayOptions, SessionSpeech, SpeechHandle } from "./session-speech.ts";
 
 /**
  * One `ctx.speech.say` a {@link createToolContext} context recorded.
@@ -45,7 +45,8 @@ export interface RecordingSpeech extends SessionSpeech {
 
 /**
  * A live session's `speech` handle for a spec: records every `say` into
- * `said` and counts `interrupt()`. Every line settles `"played"`.
+ * `said` and counts `interrupt()`. Every line settles `"played"`, and every
+ * announcement reports `"told"` to its `onOutcome`.
  *
  * The same recorder behind `createToolContext()`'s `ctx.said`, for the
  * contexts that take a `SessionSpeech` without being a tool's: a route's
@@ -84,9 +85,20 @@ export function createRecordingSpeech(): RecordingSpeech {
       return { done: Promise.resolve("played"), interrupt: () => undefined };
     },
     // Queued, as a live pipeline session would; a blank one is refused there too.
-    announce(instruction: string): boolean {
+    // Reported `"told"` on a microtask, as a caller who heard it would be.
+    announce(instruction: string, options?: AnnounceOptions): boolean {
       if (instruction.trim() === "") return false;
       announced.push(instruction);
+      const onOutcome = options?.onOutcome;
+      if (onOutcome !== undefined) {
+        queueMicrotask(() => {
+          try {
+            onOutcome("told");
+          } catch {
+            // Swallowed, as the live session swallows it.
+          }
+        });
+      }
       return true;
     },
     interrupt(): boolean {

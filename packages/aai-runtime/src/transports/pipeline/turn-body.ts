@@ -26,7 +26,15 @@ import type { SpeculationController } from "./speech/index.ts";
 import type { TurnGate, TurnMetrics } from "./turn/index.ts";
 import type { TurnOutcome } from "./turn-outcome.ts";
 
-/** Run one ordinary (non-greeting) turn for `userText`. */
+/**
+ * How one turn ended, as `ServerSession.announce`'s `onOutcome` reports it:
+ * `"told"` (the reply was spoken and played out), `"interrupted"` (the turn
+ * was cut — a barge-in, an interrupt, the session ending) or `"failed"` (the
+ * model call failed, or the turn ended with nothing said).
+ */
+export type TurnVerdict = "told" | "interrupted" | "failed";
+
+/** Run one ordinary (non-greeting) turn for `userText`, resolving how it ended. */
 export type TurnBody = (
   userText: string,
   kind?: {
@@ -45,7 +53,7 @@ export type TurnBody = (
      */
     claims?: readonly string[];
   },
-) => Promise<void>;
+) => Promise<TurnVerdict>;
 
 /** Compose the turn body from the transport's already-built collaborators. */
 export function createTurnBody(deps: {
@@ -162,6 +170,31 @@ export function createTurnBody(deps: {
   }
 
   /**
+   * A FAILED turn's ending, before any fragment it produced is committed:
+   * `true`/`false` is the turn's `spoke` result, `undefined` carries on.
+   *
+   * A caller's turn hears `errorPhrase`. An INJECTED turn (an announcement, a
+   * silence nudge) answers nobody, so the phrase ("could you say that again?")
+   * would answer a question the caller never asked: it fails silently, and its
+   * outcome tells whoever injected it (`announce`'s `onOutcome`) so they can
+   * try again. A prompt the failed turn left no trace of (`trace` counts its
+   * step messages and text) is rolled back, as a barge-in rolls one back, so a
+   * retry does not stack a second copy behind it.
+   */
+  function recoverFailure(
+    failed: boolean,
+    syntheticPrompt: string | undefined,
+    trace: number,
+    historyEpoch: number,
+  ): boolean | undefined {
+    if (!failed) return undefined;
+    if (syntheticPrompt === undefined) return outcome.speakRecovery(true) ? true : undefined;
+    if (trace > 0) return undefined;
+    if (gate.historyCurrent(historyEpoch)) history.dropTrailingUser(syntheticPrompt);
+    return false;
+  }
+
+  /**
    * The three ordinary endings, plus the one the output guardrail adds.
    *
    * The guardrail runs FIRST of the four: a blocked reply must not reach the
@@ -175,6 +208,8 @@ export function createTurnBody(deps: {
     failed: boolean,
     /** A FAILED turn's calls no completed step carries — see `history/executed-calls.ts`. */
     executed: readonly ExecutedToolCall[],
+    /** The turn's own prompt, when it was INJECTED rather than said. */
+    syntheticPrompt: string | undefined,
   ): Promise<boolean> {
     const blocked =
       accumulated.length === 0 ? undefined : await guardrails.checkOutput(accumulated);
@@ -196,7 +231,13 @@ export function createTurnBody(deps: {
     // ran are kept by the same rules — as one pair, after the completed steps.
     const persisted = [...responseMessages, ...interruptedStepMessages(executed, undefined)];
     const llm = persisted.length > 0 ? history.pushLlm(...persisted) : [];
-    if (outcome.speakRecovery(failed)) return true;
+    const recovered = recoverFailure(
+      failed,
+      syntheticPrompt,
+      persisted.length + accumulated.length,
+      historyEpoch,
+    );
+    if (recovered !== undefined) return recovered;
     if (accumulated.length === 0) return false;
     // Committed WHOLE, while most of it is still to be synthesized and played:
     // registered so a cut in that window records only what was heard.
@@ -204,7 +245,7 @@ export function createTurnBody(deps: {
     trackPersisted({ text: accumulated, conversation, llm }, historyEpoch);
     return true;
   }
-  return function runTurn(userText, kind) {
+  return async function runTurn(userText, kind) {
     // An injected prompt (resume / silence nudge) this turn never got to use is
     // rolled back rather than left standing as something the user said — see
     // persistBargeIn.
@@ -216,7 +257,13 @@ export function createTurnBody(deps: {
     // A speculation ran without the note, so it is a different request from
     // this one and cannot be adopted.
     const claimed = kind?.note === undefined ? speculation.take(userText) : null;
-    return runReply("pipeline", async (signal) => {
+    // The verdict: "told" only once a turn that did not fail spoke AND its
+    // playout was not cut (`runReply` drains after the body returns, so the cut
+    // is read off the turn's signal once it has settled).
+    let spoken = false;
+    let turnSignal: AbortSignal | undefined;
+    await runReply("pipeline", async (signal) => {
+      turnSignal = signal;
       for (const claim of kind?.claims ?? [userText]) deps.metrics?.claimTurn(claim);
       // A fresh signal for this turn's tools to abort, and no error carried
       // over from the last one.
@@ -291,7 +338,7 @@ export function createTurnBody(deps: {
           return false;
         }
 
-        return await afterModel(
+        const spoke = await afterModel(
           signal,
           historyEpoch,
           accumulated,
@@ -299,8 +346,14 @@ export function createTurnBody(deps: {
           failed,
           // Read only for a failure: a turn that finished has every step.
           failed ? calls.unanswered(responseMessages) : [],
+          syntheticPrompt,
         );
+        // A failed turn can still have spoken a fragment; it did not tell.
+        spoken = spoke && !failed;
+        return spoke;
       });
     });
+    if (turnSignal?.aborted === true) return "interrupted";
+    return spoken ? "told" : "failed";
   };
 }

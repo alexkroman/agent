@@ -29,6 +29,14 @@ type AgentSystemPrompt = string | ((ctx: AgentSessionContext) => string);
 // @public
 type AgentTranscriptRecovery = "turn-failed" | "session-failed" | (string & {});
 
+// @public @input
+type AnnounceOptions = {
+    onOutcome?: ((outcome: AnnounceOutcome) => void) | undefined;
+};
+
+// @public
+type AnnounceOutcome = "told" | "interrupted" | "failed" | "dropped" | (string & {});
+
 // @public
 type AnyDialog = Dialog<unknown>;
 
@@ -1008,7 +1016,7 @@ interface SessionSlot<K extends string, T, V = DeepReadonly<T>> {
 
 // @public @sealed
 interface SessionSpeech {
-    announce(instruction: string): boolean;
+    announce(instruction: string, options?: AnnounceOptions): boolean;
     interrupt(): boolean;
     say(text: string, options?: SayOptions): SpeechHandle;
 }
