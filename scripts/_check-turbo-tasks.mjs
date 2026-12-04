@@ -83,7 +83,7 @@ export const TURBO_TASKS = {
  * nothing (`packages/aai-evals/CLAUDE.md`). Filtered to the templates with the
  * stub set explicitly, so a key in the environment can never make it a paid
  * run. A call of its own because `--filter` and the env apply to a whole
- * invocation. CI runs the same command in `integration-and-scenario`.
+ * invocation. CI runs the same command in the `integration` job.
  */
 const EVAL_STUB = {
   task: "check:eval",
@@ -117,8 +117,8 @@ export const LATER_TURBO = {
  */
 export const CI_ELSEWHERE = {
   "test:coverage": "the `test` matrix, one package per leg",
-  "check:integration": "`integration-and-scenario`",
-  "check:scenario": "`integration-and-scenario`",
+  "check:integration": "`integration`",
+  "check:scenario": "`scenario`",
   "check:workflows": "its own lint-job step, which passes `--base origin/main`",
 };
 
