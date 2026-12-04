@@ -396,6 +396,13 @@ export function installDeps(registry: MockRegistry, projectDir: string): void {
         "--no-frozen-lockfile",
         "--no-strict-peer-dependencies",
         "--config.minimumReleaseAge=0",
+        // Reuse third-party metadata an earlier install in this run already
+        // resolved, instead of revalidating every package through verdaccio's
+        // npmjs uplink: that revalidation was ~25 s of each ~30 s install, and
+        // the suite installs eight projects. It weakens nothing under test —
+        // our own packages are published at a fresh `testVersion` no cache can
+        // hold, so pnpm still fetches them from the mock registry every time.
+        "--prefer-offline",
       ],
       { cwd: projectDir, extendEnv: false, env: installEnv },
     );
