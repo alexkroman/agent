@@ -21,6 +21,8 @@
  * @module testing/vitest
  */
 
+// The fake `stepMcp` connector's handle, named where `installStubStepMcp` returns it.
+export type { StepMcpOptions, StubStepMcp } from "./step-mcp.ts";
 export {
   describeAgent,
   type InstallStubGatewayOptions,
@@ -32,6 +34,7 @@ export {
   installStubSpeech,
   installStubStepDelegate,
   installStubStepFetch,
+  installStubStepMcp,
   installStubTranscribe,
   installStubUploads,
   installStubWorkflows,

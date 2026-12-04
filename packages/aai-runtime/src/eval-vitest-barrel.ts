@@ -180,6 +180,7 @@ export {
   type EvalWorkflows,
   type EvalWorkflowsOptions,
   errorsIn,
+  evalAgentEnv,
   evalCredentials,
   evalNetwork,
   evalRunOf,

@@ -52,10 +52,13 @@ export {
   installStubReporter,
   installStubSpeech,
   installStubStepDelegate,
+  installStubStepMcp,
   installStubTranscribe,
   installStubUploads,
   // `installStubWorld`: every step-facing fake above installed at once.
   installStubWorld,
+  type StepMcpOptions,
+  type StubStepMcp,
   type StubWorld,
   type StubWorldOptions,
 } from "../../sdk/testing-vitest-barrel.ts";

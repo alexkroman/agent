@@ -909,7 +909,10 @@ Every call, in order — the same log [stubDelegate](../testing.md#stubdelegate-
 type DescribeEvalOptions = Omit<EvalSessionOptions, "agent"> & {
   network?:   | EvalNetwork
      | (() => EvalNetwork);
-  settleRuns?: boolean;
+  settleRuns?:   | boolean
+     | {
+     timeoutMs: number;
+   };
   steps?: EvalStepsOptions;
   workflowOptions?: Omit<EvalWorkflowsOptions, "agent">;
 };
@@ -970,7 +973,11 @@ makes the second repeat measure the first. Mutually exclusive with
 ##### settleRuns?
 
 ```ts
-readonly settleRuns?: boolean;
+readonly settleRuns?: 
+  | boolean
+  | {
+  timeoutMs: number;
+};
 ```
 
 Wait for every workflow run a case started before its engine closes —
@@ -983,6 +990,11 @@ holds a provider answer to observe a run mid-flight would deadlock a drain
 it cannot release. Turn it on for a suite whose cases hold no gate and
 whose runs write somewhere the next case reads — a real database, say —
 where a run still in flight would write into the next case.
+
+`{ timeoutMs }` bounds the whole wait: a run still in flight when it
+passes fails the case with each stuck run's workflow name and run id,
+rather than hanging to the test runner's own timeout. `true` waits up to
+each run's own timeout (`EvalWorkflowsOptions.timeoutMs`).
 
 ##### steps?
 
@@ -1022,16 +1034,16 @@ What [describeTextEval](#describetexteval) takes beyond the agent.
 ### EvalCaseOptions
 
 ```ts
-type EvalCaseOptions = {
+type EvalCaseOptions<State = unknown> = {
   beforeSession?: (ctx: {
-     network: EvalNetwork | undefined;
+     network: EvalNetwork<State> | undefined;
   }) => void | Promise<void>;
   call?: SessionCall | null;
   clientId?: string | null;
   live?: boolean;
   location?: string | null;
-  network?:   | EvalNetwork
-     | (() => EvalNetwork);
+  network?:   | EvalNetwork<State>
+     | (() => EvalNetwork<State>);
   phone?: string | null;
   scripted?: boolean;
   stubGenerate?: StubScript;
@@ -1044,13 +1056,24 @@ type EvalCaseOptions = {
 
 What a case gets to say about how it should be run.
 
+Generic over the suite's network STATE only so a wrapper around a suite's
+`test` can name the exact options that `test` takes: a suite whose network
+is `evalNetwork<FakeState>` takes `EvalCaseOptions<FakeState>`. Nobody else
+writes the argument; its default, `unknown`, is any network.
+
+#### Type Parameters
+
+##### State
+
+`State` = `unknown`
+
 #### Properties
 
 ##### beforeSession?
 
 ```ts
 readonly beforeSession?: (ctx: {
-  network: EvalNetwork | undefined;
+  network: EvalNetwork<State> | undefined;
 }) => void | Promise<void>;
 ```
 
@@ -1069,7 +1092,7 @@ before anything else is installed.
 
 ###### network
 
-[`EvalNetwork`](../eval.md#evalnetwork) \| `undefined`
+[`EvalNetwork`](../eval.md#evalnetwork)\<`State`\> \| `undefined`
 
 ###### Returns
 
@@ -1126,13 +1149,15 @@ This case's client location, over the suite's. See
 
 ```ts
 readonly network?: 
-  | EvalNetwork
-  | (() => EvalNetwork);
+  | EvalNetwork<State>
+  | (() => EvalNetwork<State>);
 ```
 
 This case's fake network, over the suite's — see
 `DescribeEvalOptions.network`. A case needing routes of its own (a
 service that answers differently in this one scenario) passes them here.
+Of the SUITE's network state, so `ctx.network` stays true to its type (a
+different `state` shape belongs in a suite of its own).
 
 ##### phone?
 
@@ -1353,9 +1378,7 @@ type EvalTest<Network extends EvalNetwork = never, Client extends WorkflowClient
   network: Network;
 }) & ([Client] extends [never] ? unknown : {
   workflowClient: Client;
-})) => Promise<void>, options?: [Network] extends [never] ? EvalCaseOptions : Omit<EvalCaseOptions, "network"> & {
-  network?: Network | (() => Network);
-}) => void;
+})) => Promise<void>, options?: [Network] extends [never] ? EvalCaseOptions : EvalCaseOptions<Network extends EvalNetwork<infer State> ? State : unknown>) => void;
 ```
 
 Declare one eval case. The session is opened for it and closed after it.
@@ -1399,9 +1422,7 @@ project lights up red on a file the SDK told them to write:
 
 ##### options?
 
-\[`Network`\] *extends* \[`never`\] ? [`EvalCaseOptions`](#evalcaseoptions) : `Omit`\<[`EvalCaseOptions`](#evalcaseoptions), `"network"`\> & \{
-  `network?`: `Network` \| (() => `Network`);
-\}
+\[`Network`\] *extends* \[`never`\] ? [`EvalCaseOptions`](#evalcaseoptions) : [`EvalCaseOptions`](#evalcaseoptions)\<`Network` *extends* [`EvalNetwork`](../eval.md#evalnetwork)\<infer State\> ? `State` : `unknown`\>
 
 #### Returns
 
@@ -2370,6 +2391,12 @@ Re-exports [END_CALL_TOOL](../eval.md#end_call_tool)
 ### errorsIn
 
 Re-exports [errorsIn](../eval.md#errorsin)
+
+***
+
+### evalAgentEnv
+
+Re-exports [evalAgentEnv](../eval.md#evalagentenv)
 
 ***
 

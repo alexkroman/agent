@@ -24,7 +24,7 @@ import { builtinTool } from "@alexkroman1/aai/tools";
 import type { WorkflowClient } from "@alexkroman1/aai/workflow-api";
 import { expectTypeOf, test } from "vitest";
 import { z } from "zod";
-import { describeEval, type EvalSteps } from "./describe.ts";
+import { describeEval, type EvalCaseOptions, type EvalSteps, type EvalTest } from "./describe.ts";
 import {
   customEventsIn,
   type EvalToolCall,
@@ -205,4 +205,35 @@ test("a state reader handed the PROJECTION answers the page's view", () => {
   expectTypeOf(statesIn(events, cart.projected)).toEqualTypeOf<readonly { count: number }[]>();
   // With no declared client events, a custom event's data stays unknown.
   expectTypeOf(customEventsIn(events, "wind_down")[0]?.data).toBeUnknown();
+});
+
+test("a wrapper can name a networked suite's case options", () => {
+  type Calls = { calls: Map<string, Row> };
+  type Network = ReturnType<typeof withCalls>;
+  // What a suite-specific wrapper (live by default, per-case seeding) writes.
+  const liveByDefault =
+    (it: EvalTest<Network>) =>
+    (
+      name: string,
+      body: Parameters<EvalTest<Network>>[1],
+      options: EvalCaseOptions<Calls> = {},
+    ): void =>
+      it(name, body, { live: true, ...options });
+  expectTypeOf<Parameters<EvalTest<Network>>[2]>().toEqualTypeOf<
+    EvalCaseOptions<Calls> | undefined
+  >();
+  describeEval(
+    def,
+    (it) => {
+      liveByDefault(it)("seeds its own calls", async () => undefined, {
+        network: withCalls,
+        beforeSession: ({ network }) => {
+          expectTypeOf(network).toEqualTypeOf<EvalNetwork<Calls> | undefined>();
+        },
+      });
+    },
+    { network: withCalls },
+  );
+  // A suite with no network still takes the default, any network.
+  expectTypeOf<Parameters<EvalTest>[2]>().toEqualTypeOf<EvalCaseOptions | undefined>();
 });

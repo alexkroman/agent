@@ -32,6 +32,7 @@ import { ASSEMBLYAI_LLM_DEFAULT_MODEL, type LlmProvider, llm } from "@alexkroman
 import { omitUndefined } from "@alexkroman1/aai/utils";
 import { withHostCredentialFallback } from "../providers/host-env.ts";
 import type { EvalMode } from "./_announce.ts";
+import { declaredAgentEnv } from "./_env.ts";
 import { type CallVerdict, type JudgeInput, judgeCall, runJudge } from "./judge.ts";
 import {
   END_CALL_TOOL,
@@ -92,7 +93,10 @@ export type EvalSimulationOptions = {
    * `llm` option) — the live default for both of the above.
    */
   readonly llm?: LlmProvider;
-  /** The agent env, for live credentials. Defaults to none. */
+  /**
+   * The agent env, for live credentials. Defaults to the env `aai eval`
+   * declared for this project ({@link evalAgentEnv}), else none.
+   */
   readonly env?: Record<string, string>;
   /** Provider credentials when live. Defaults to `env` plus the host's own. */
   readonly providerEnv?: ProviderEnv;
@@ -142,7 +146,7 @@ const DEFAULT_STUB_CALLER: StubScript = [
 export function evalSimulation(settings: EvalSimulationOptions): EvalSimulationContext {
   const { agent, mode, target } = settings;
   const liveEnv = (): ProviderEnv =>
-    settings.providerEnv ?? withHostCredentialFallback({ ...settings.env });
+    settings.providerEnv ?? withHostCredentialFallback({ ...(settings.env ?? declaredAgentEnv()) });
   const agentModel = (): LlmProvider =>
     settings.llm ??
     agent.llm ??

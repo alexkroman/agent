@@ -6,8 +6,10 @@
  * and `transcript.test.ts` never throws.
  */
 
-import { agent } from "@alexkroman1/aai";
+import { agent, tool, workflow } from "@alexkroman1/aai";
+import { withTools } from "@alexkroman1/aai/manifest";
 import { describe, expect, onTestFinished, test } from "vitest";
+import { z } from "zod";
 import { ALL_PROVIDER_ENV_VARS } from "../providers/resolve.ts";
 import { suiteNetwork } from "./_network-install.ts";
 import { runCase } from "./_run-case.ts";
@@ -96,5 +98,59 @@ describe("runCase", () => {
         body: async () => undefined,
       }),
     ).rejects.toThrow(/`network` replaces `fetch` and `workflowOptions.stepFetch`/);
+  });
+
+  test("`settleRuns.timeoutMs` that is not positive is refused before anything is installed", async () => {
+    const net = suiteNetwork("stub", []);
+    await expect(
+      runCase({
+        agent: agent({ name: "Desk" }),
+        mode: "stub",
+        options: { settleRuns: { timeoutMs: 0 } },
+        caseOptions: undefined,
+        net,
+        body: async () => undefined,
+      }),
+    ).rejects.toThrow(/`settleRuns.timeoutMs` must be a positive number/);
+  });
+
+  test("`settleRuns: { timeoutMs }` fails naming each run still in flight", async () => {
+    let release: () => void = () => undefined;
+    const gate = new Promise<void>((resolve) => {
+      release = resolve;
+    });
+    // Released at the end, so the held run does not outlive this test.
+    onTestFinished(() => release());
+    const stuck = workflow({
+      description: "Wait for a gate nobody opens",
+      input: z.object({}),
+      run: async () => {
+        await gate;
+        return { done: true };
+      },
+    });
+    const startStuck = tool({
+      description: "Start the stuck run.",
+      inputSchema: z.object({}),
+      execute: async (_args, ctx) => ({ runId: await ctx.workflows.start(stuck, {}) }),
+    });
+    const desk = withTools(agent({ name: "Desk", workflows: { stuck } }), {
+      start_stuck: startStuck,
+    });
+    const net = suiteNetwork("stub", []);
+    await expect(
+      runCase({
+        agent: desk,
+        mode: "stub",
+        options: { settleRuns: { timeoutMs: 50 } },
+        caseOptions: { stubReply: [{ tool: "start_stuck", args: {} }, "Started."] },
+        net,
+        body: async ({ session }) => {
+          await session.say("start it");
+        },
+      }),
+    ).rejects.toThrow(
+      /settleRuns: 1 workflow run\(s\) still in flight after 50ms: stuck \S+ \(running\)/,
+    );
   });
 });

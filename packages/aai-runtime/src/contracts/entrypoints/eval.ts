@@ -48,6 +48,7 @@ export {
   type EvalWorkflowRun,
   type EvalWorkflows,
   type EvalWorkflowsOptions,
+  evalAgentEnv,
   evalCredentials,
   evalTextCredentials,
   evalWorkflowCredentials,

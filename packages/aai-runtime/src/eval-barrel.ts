@@ -162,6 +162,7 @@ export {
   type EvalSessionOptions,
   type EvalTurn,
   type EvalWorkflowStart,
+  evalAgentEnv,
   evalCredentials,
   openEvalSession,
 } from "./eval/session.ts";

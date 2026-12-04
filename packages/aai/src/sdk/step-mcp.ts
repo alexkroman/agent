@@ -80,7 +80,7 @@ import { globalSlot } from "./_boundary.ts";
 import type { McpServers } from "./mcp-config.ts";
 import type { ToolMap } from "./tool-def.ts";
 
-/** Options for {@link stepMcp}. */
+/** Options for `stepMcp` (on `@alexkroman1/aai/experimental`). */
 export type StepMcpOptions = {
   /**
    * The client this connection acts for, handed to every resolver as
@@ -158,18 +158,27 @@ export function stepMcp(servers: McpServers, options: StepMcpOptions = {}): Prom
 }
 
 /**
- * Publish a fake connector for a spec: every {@link stepMcp} call answers
- * `tools` (default none) and records what it was asked. Call `restore()` in
- * the spec's teardown.
+ * What `stubStepMcp` (and `installStubStepMcp` on
+ * `@alexkroman1/aai/testing/vitest`) hands back.
  *
  * @public
  */
-export function stubStepMcp(tools: ToolMap = {}): {
+export type StubStepMcp = {
   /** Each call's server keys and options, in order. */
   readonly calls: readonly { readonly keys: readonly string[]; readonly options: StepMcpOptions }[];
   /** Unpublish the fake. */
   restore(): void;
-} {
+};
+
+/**
+ * Publish a fake connector for a spec: every {@link stepMcp} call answers
+ * `tools` (default none) and records what it was asked. Call `restore()` in
+ * the spec's teardown — or use `installStubStepMcp` from
+ * `@alexkroman1/aai/testing/vitest`, which does it when the test finishes.
+ *
+ * @public
+ */
+export function stubStepMcp(tools: ToolMap = {}): StubStepMcp {
   const calls: { keys: string[]; options: StepMcpOptions }[] = [];
   const previous = STEP_MCP_SLOT.get();
   publishStepMcp(async (servers, options) => {

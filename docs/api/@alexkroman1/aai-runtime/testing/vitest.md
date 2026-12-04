@@ -403,6 +403,43 @@ test finishes.
 
 ***
 
+### installStubStepMcp()
+
+```ts
+function installStubStepMcp(tools?: Readonly<Record<string, ToolDef<ToolInputSchema | undefined, unknown, undefined>>>): StubStepMcp;
+```
+
+Answer every `stepMcp` call with `tools` (default none), restored when this
+test finishes.
+
+`stubStepMcp` (from `@alexkroman1/aai/experimental`) with the bookkeeping
+done: what a step whose subagent reaches MCP tools is handed in a spec or an
+eval, where no host has published a connector.
+
+#### Parameters
+
+##### tools?
+
+`Readonly`\<`Record`\<`string`, [`ToolDef`](../../aai/index.md#tooldef)\<[`ToolInputSchema`](../../aai/index.md#toolinputschema) \| `undefined`, `unknown`, `undefined`\>\>\>
+
+#### Returns
+
+[`StubStepMcp`](#stubstepmcp)
+
+#### Example
+
+In a test body or a `beforeEach`:
+```ts
+import { stepMcp } from "@alexkroman1/aai/experimental";
+import { installStubStepMcp } from "@alexkroman1/aai/testing/vitest";
+
+const mcp = installStubStepMcp();
+await stepMcp({ linear: { url: "https://mcp.linear.app/sse" } });
+console.log(mcp.calls[0]?.keys); // ["linear"]
+```
+
+***
+
 ### installStubWorkflows()
 
 ```ts
@@ -520,6 +557,30 @@ none — see [installStubWorld](#installstubworld). Defaults to a recognizable s
 value; `false` ENSURES there is none for the test (a key the shell exports
 is stubbed away and put back afterwards), for the one spec whose subject
 IS the missing-key refusal.
+
+***
+
+### StepMcpOptions
+
+```ts
+type StepMcpOptions = {
+  clientId?: string;
+};
+```
+
+Options for `stepMcp` (on `@alexkroman1/aai/experimental`).
+
+#### Properties
+
+##### clientId?
+
+```ts
+readonly clientId?: string;
+```
+
+The client this connection acts for, handed to every resolver as
+`McpResolveContext.clientId` — usually carried into the run from
+`sessionClientId(ctx)` in the tool that started it.
 
 ***
 
@@ -667,6 +728,50 @@ Called once per spawn, with the argv. May be async, and may write files.
   \| [`StubFfmpegReply`](#stubffmpegreply)
   \| `undefined`
   \| `Promise`\<[`StubFfmpegReply`](#stubffmpegreply) \| `undefined`\>
+
+***
+
+### StubStepMcp
+
+```ts
+type StubStepMcp = {
+  calls: readonly {
+     keys: readonly string[];
+     options: StepMcpOptions;
+  }[];
+  restore(): void;
+};
+```
+
+What `stubStepMcp` (and `installStubStepMcp` on
+`@alexkroman1/aai/testing/vitest`) hands back.
+
+#### Methods
+
+##### restore()
+
+```ts
+restore(): void;
+```
+
+Unpublish the fake.
+
+###### Returns
+
+`void`
+
+#### Properties
+
+##### calls
+
+```ts
+readonly calls: readonly {
+  keys: readonly string[];
+  options: StepMcpOptions;
+}[];
+```
+
+Each call's server keys and options, in order.
 
 ***
 
@@ -1050,6 +1155,12 @@ Re-exports [END_CALL_TOOL](../eval.md#end_call_tool)
 ### errorsIn
 
 Re-exports [errorsIn](../eval.md#errorsin)
+
+***
+
+### evalAgentEnv
+
+Re-exports [evalAgentEnv](../eval.md#evalagentenv)
 
 ***
 

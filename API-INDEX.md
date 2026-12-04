@@ -18,9 +18,9 @@ of it — and want the import.
 
 ## Contents
 
-- [Agent authoring](#agent-authoring) — 660 names
+- [Agent authoring](#agent-authoring) — 659 names
 - [Browser client](#browser-client) — 217 names
-- [Testing and evals](#testing-and-evals) — 286 names
+- [Testing and evals](#testing-and-evals) — 290 names
 - [Hosting and tooling](#hosting-and-tooling) — 264 names
 - [Framework internals](#framework-internals) — 553 names
 
@@ -319,7 +319,7 @@ What an `agent.ts`, its tools, its steps and its workflows import.
 | `StepFetchInit` | type | `@alexkroman1/aai/step` | `aai:step` | What `stepFetch` accepts. |
 | `StepGenerateError` | class | `@alexkroman1/aai/step` | `aai:step` | A model call that failed, with the one thing a step has to decide from. |
 | `StepInfo` | type | `@alexkroman1/aai/step` | `aai:step` | Which step is running, and which attempt of it. |
-| `StepMcp`, `StepMcpOptions` | type | `@alexkroman1/aai/experimental` |  | An open `stepMcp` connection. |
+| `StepMcp` | type | `@alexkroman1/aai/experimental` |  | An open `stepMcp` connection. |
 | `StepMcpServer` | type | `@alexkroman1/aai/experimental` |  | What one server contributed to a `stepMcp` connection. |
 | `StepOptions` | type | `@alexkroman1/aai/workflow-api` (also `@alexkroman1/aai`) |  | Per-step overrides. |
 | `StepSchemaOptions` | type | `@alexkroman1/aai/workflow-api` (also `@alexkroman1/aai`) |  | `StepOptions` with the schema PRESENT — what selects the validating overload of `ctx.step`, whose result is the schema's output rather than whatever the body … |
@@ -908,6 +908,7 @@ What an agent's specs and evals import: stubs, harnesses, the eval runner.
 | `SimulationMetrics` | type | `@alexkroman1/aai-runtime/eval` (also `@alexkroman1/aai-runtime/eval/vitest`, `@alexkroman1/aai-runtime/testing/vitest`) | `aai-runtime:eval-simulate` | What was measured over the whole call. |
 | `SimulationTarget` | type | `@alexkroman1/aai-runtime/eval` (also `@alexkroman1/aai-runtime/eval/vitest`, `@alexkroman1/aai-runtime/testing/vitest`) | `aai-runtime:eval-simulate` | What a simulation drives: an `EvalSession` (`say`) or an `EvalTextAgent` (`send`). |
 | `SlotContractOptions` | type | `@alexkroman1/aai/testing` (also `@alexkroman1/aai-runtime/testing`) | `aai:testing` | What `expectSlotContract` may be told. |
+| `StepMcpOptions` | type | `@alexkroman1/aai/testing/vitest` (also `@alexkroman1/aai/experimental`, `@alexkroman1/aai-runtime/testing/vitest`) | `aai:testing-steps` | Options for `stepMcp`. |
 | `StubClientInbox`, `StubClientInboxOptions` | type | `@alexkroman1/aai/testing` (also `@alexkroman1/aai-runtime/testing`) | `aai:testing-client` | What `stubClientInbox` returns: the call log, and how to put the slot back. |
 | `StubClientInboxCall` | type | `@alexkroman1/aai/testing` (also `@alexkroman1/aai-runtime/testing`) | `aai:testing-client` | One pushed notice, as `stubClientInbox` records it. |
 | `StubClientTranscript` | type | `@alexkroman1/aai/testing` (also `@alexkroman1/aai-runtime/testing`) | `aai:testing-client` | What `stubClientTranscript` returns: the call log, and how to put the slot back. |
@@ -945,6 +946,7 @@ What an agent's specs and evals import: stubs, harnesses, the eval runner.
 | `StubStepAnswer` | type | `@alexkroman1/aai/testing` (also `@alexkroman1/aai-runtime/testing`) | `aai:testing-network` | What a `stubStepFetch` answer may be: a whole `Response`, or the `{ status, body, headers }` shorthand that JSON-encodes `body`. |
 | `StubStepDelegate` | interface | `@alexkroman1/aai/testing` (also `@alexkroman1/aai-runtime/eval/vitest`, `@alexkroman1/aai-runtime/testing`, `@alexkroman1/aai-runtime/testing/vitest`) | `aai:testing-steps` | A fake `stepDelegate`: the calls it recorded, and the slot to give back. |
 | `StubStepFetch` | type | `@alexkroman1/aai/testing` (also `@alexkroman1/aai-runtime/eval/vitest`, `@alexkroman1/aai-runtime/testing`, `@alexkroman1/aai-runtime/testing/vitest`) | `aai:testing-network` | What `stubStepFetch` returns. |
+| `StubStepMcp` | type | `@alexkroman1/aai/testing/vitest` (also `@alexkroman1/aai/experimental`, `@alexkroman1/aai-runtime/testing/vitest`) | `aai:testing-steps` | What `stubStepMcp` (and `installStubStepMcp` on `@alexkroman1/aai/testing/vitest`) hands back. |
 | `StubStepRequest` | type | `@alexkroman1/aai/testing` (also `@alexkroman1/aai-runtime/testing`) | `aai:testing-network` | One request a `stubStepFetch` recorder captured. |
 | `StubSttSession` | type | `@alexkroman1/aai-runtime/eval` (also `@alexkroman1/aai-runtime/eval/vitest`, `@alexkroman1/aai-runtime/testing/vitest`) | `aai-runtime:eval` | One open fake STT stream, plus the two edges a case drives. |
 | `StubTranscribe`, `StubTranscribeOptions` | type | `@alexkroman1/aai/testing` (also `@alexkroman1/aai-runtime/eval/vitest`, `@alexkroman1/aai-runtime/testing`, `@alexkroman1/aai-runtime/testing/vitest`) | `aai:testing-steps` | What `stubTranscribe` returns. |
@@ -1006,6 +1008,7 @@ What an agent's specs and evals import: stubs, harnesses, the eval runner.
 | `dialogResultSchema` | function | `@alexkroman1/aai/testing` (also `@alexkroman1/aai-runtime/eval/vitest`, `@alexkroman1/aai-runtime/testing`, `@alexkroman1/aai-runtime/testing/vitest`) | `aai:testing` | The envelope a gated tool answers with, as a schema around the tool's own. |
 | `endSessionCalls` | function | `@alexkroman1/aai/testing` (also `@alexkroman1/aai-runtime/testing`) | `aai:testing` | Every `endSession(ctx, …)` a tool made on a `createToolContext` context's session, in call order, with its options resolved (`afterReply` defaults to `true`). |
 | `errorsIn` | function | `@alexkroman1/aai-runtime/eval` (also `@alexkroman1/aai-runtime/eval/vitest`, `@alexkroman1/aai-runtime/testing/vitest`) | `aai-runtime:eval-assert` | Every `error.reported` in `events`, in order — what the RUNTIME reported, as opposed to what the agent said or called. |
+| `evalAgentEnv` | function | `@alexkroman1/aai-runtime/eval` (also `@alexkroman1/aai-runtime/eval/vitest`, `@alexkroman1/aai-runtime/testing/vitest`) | `aai-runtime:eval` | The agent env `aai eval` declared for this run — what `aai dev` would hand the same agent, resolved from the project's `.env` — or `undefined` when the run was … |
 | `evalCredentials` | function | `@alexkroman1/aai-runtime/eval` (also `@alexkroman1/aai-runtime/eval/vitest`, `@alexkroman1/aai-runtime/testing/vitest`) | `aai-runtime:eval` | Can this machine run evals against `agent` — a VOICE agent, through `openEvalSession` / `describeEval`? |
 | `evalNetwork` | function | `@alexkroman1/aai-runtime/eval` (also `@alexkroman1/aai-runtime/eval/vitest`, `@alexkroman1/aai-runtime/testing/vitest`) | `aai-runtime:eval-network` | Build a fake network: every request is answered by a route, passed through to a host named in `passthrough`, or refused and recorded. |
 | `evalRunOf` | function | `@alexkroman1/aai-runtime/eval` (also `@alexkroman1/aai-runtime/eval/vitest`, `@alexkroman1/aai-runtime/testing/vitest`) | `aai-runtime:eval-assert` | The id of the ONE run of `workflow` a tool started during `turn` — read off the session's recorded `ctx.workflows.start`, not off the tool's answer. |
@@ -1033,6 +1036,7 @@ What an agent's specs and evals import: stubs, harnesses, the eval runner.
 | `installStubSpeechProviders` | function | `@alexkroman1/aai-runtime/eval` (also `@alexkroman1/aai-runtime/eval/vitest`, `@alexkroman1/aai-runtime/testing/vitest`) | `aai-runtime:eval` | Register both fake stages. |
 | `installStubStepDelegate` | function | `@alexkroman1/aai/testing/vitest` (also `@alexkroman1/aai-runtime/eval/vitest`, `@alexkroman1/aai-runtime/testing/vitest`) | `aai:testing-steps` | Publish a fake subagent runner for `stepDelegate`, restored when this test finishes. |
 | `installStubStepFetch` | function | `@alexkroman1/aai/testing/vitest` (also `@alexkroman1/aai-runtime/eval/vitest`, `@alexkroman1/aai-runtime/testing/vitest`) | `aai:testing-network` | Publish a fake `stepFetch`, restored when this test finishes. |
+| `installStubStepMcp` | function | `@alexkroman1/aai/testing/vitest` (also `@alexkroman1/aai-runtime/testing/vitest`) | `aai:testing-steps` | Answer every `stepMcp` call with `tools` (default none), restored when this test finishes. |
 | `installStubTranscribe` | function | `@alexkroman1/aai/testing/vitest` (also `@alexkroman1/aai-runtime/eval/vitest`, `@alexkroman1/aai-runtime/testing/vitest`) | `aai:testing-steps` | Answer AssemblyAI's transcription endpoints in memory, restored when this test finishes. |
 | `installStubUploads` | function | `@alexkroman1/aai/testing/vitest` (also `@alexkroman1/aai-runtime/eval/vitest`, `@alexkroman1/aai-runtime/testing/vitest`) | `aai:testing-steps` | Publish an in-memory upload store, restored when this test finishes. |
 | `installStubWorkflows` | function | `@alexkroman1/aai/testing/vitest` (also `@alexkroman1/aai-runtime/testing/vitest`) | `aai:testing-workflow` |  |

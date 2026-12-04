@@ -117,6 +117,7 @@ export {
   type StepMcp,
   type StepMcpOptions,
   type StepMcpServer,
+  type StubStepMcp,
   stepMcp,
   stubStepMcp,
 } from "./sdk/step-mcp.ts";

@@ -89,6 +89,9 @@ export const END_CALL_TOOL = "end_call";
 // @public
 export function errorsIn(events: readonly SessionEvent[]): readonly SessionEvent<"error.reported">[];
 
+// @public
+export function evalAgentEnv(): Readonly<Record<string, string>> | undefined;
+
 // @public @sealed
 export type EvalCredentials = {
     readonly env: ProviderEnv;
