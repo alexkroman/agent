@@ -502,7 +502,9 @@ decisions worth not undoing:
   true, since `say()` into a dead line rejects.
 - **The judge is never asked "did it pass".** It returns a ruling per criterion,
   matched by NUMBER, and `pass` is `every` over them; a criterion it skipped
-  fails with that said. An empty criteria list throws.
+  fails with that said. A skipped ruling is the judge's failure, so the call is
+  retried once; still missing, the verdict fails INCONCLUSIVE (`explain()` opens
+  with "judge error"). An empty criteria list throws.
 - **The judge reads BOTH sides.** Handed turns it rendered tool calls and
   replies only, so "only 9 PM was offered" had no evidence and failed by the
   judge's own rule; each turn now opens with its `userTranscript.committed`

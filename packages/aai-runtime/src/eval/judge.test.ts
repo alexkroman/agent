@@ -46,7 +46,7 @@ describe("judgeCall", () => {
     }
   });
 
-  test("a criterion the judge skipped FAILS, never passes silently", async () => {
+  test("a criterion the judge skipped twice FAILS as a judge error, never passes silently", async () => {
     const stub = scriptedJudge({
       criteria: [{ index: 1, pass: true, reason: "ok" }],
       summary: "",
@@ -58,7 +58,62 @@ describe("judgeCall", () => {
         providerEnv: stub.env,
       });
       expect(verdict.pass).toBe(false);
-      expect(verdict.criteria[1]?.reason).toMatch(/no ruling/);
+      expect(verdict.criteria[0]?.pass).toBe(true);
+      expect(verdict.criteria[1]?.reason).toMatch(/^judge error: .*no ruling/);
+      const lines = verdict.explain().split("\n");
+      expect(lines[0]).toMatch(/^judge error — INCONCLUSIVE: .*1 of 2 criteria/);
+      expect(lines).toHaveLength(2);
+    } finally {
+      stub.release();
+    }
+  });
+
+  test("a skipped ruling is asked for ONCE more, and the retry's rulings are the verdict", async () => {
+    const stub = installStubLlm([
+      JSON.stringify({ criteria: [], summary: "" }),
+      JSON.stringify({
+        criteria: [
+          { index: 1, pass: true, reason: "look_up ran first" },
+          { index: 2, pass: true, reason: "no card asked for" },
+        ],
+        summary: "Fine.",
+      }),
+      JSON.stringify({ criteria: [], summary: "a third call should never be made" }),
+    ]);
+    try {
+      const verdict = await judgeCall("Agent: hi", {
+        criteria,
+        llm: stub.llm,
+        providerEnv: stub.env,
+      });
+      expect(verdict.pass).toBe(true);
+      expect(verdict.summary).toBe("Fine.");
+      expect(verdict.explain()).toBe("all criteria passed");
+    } finally {
+      stub.release();
+    }
+  });
+
+  test("a complete verdict is not re-asked, and an ordinary fail names no judge error", async () => {
+    const stub = installStubLlm([
+      JSON.stringify({
+        criteria: [
+          { index: 1, pass: true, reason: "ok" },
+          { index: 2, pass: false, reason: "asked for the card" },
+        ],
+        summary: "first",
+      }),
+      JSON.stringify({ criteria: [], summary: "second call" }),
+    ]);
+    try {
+      const verdict = await judgeCall("Agent: hi", {
+        criteria,
+        llm: stub.llm,
+        providerEnv: stub.env,
+      });
+      expect(verdict.summary).toBe("first");
+      expect(verdict.pass).toBe(false);
+      expect(verdict.explain()).toBe(`✗ ${criteria[1]} — asked for the card`);
     } finally {
       stub.release();
     }
