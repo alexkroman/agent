@@ -26,12 +26,12 @@
  * a single task that should keep the full worker budget, which is exactly what
  * an unset `TURBO_CONCURRENCY` gives it.
  *
- * **One CI job does go through here, and it is the seventh door.**
- * `check.yml`'s `integration-and-scenario` step runs BOTH slow tiers in one
- * turbo invocation, which is a workspace fan-out by any other name — and it was
- * a bare `pnpm exec turbo run check:integration check:scenario` for as long as
- * it existed, so the paragraph above ("nothing in CI") was read as covering it.
- * It is not a matrix job and it is not one task: unbounded, the scenario tier's
+ * **Two CI jobs do go through here, and they are the seventh door.**
+ * `check.yml`'s `integration` and `scenario` jobs each run one slow tier across
+ * the whole workspace, which is a fan-out by any other name. They were one job
+ * running a bare `pnpm exec turbo run check:integration check:scenario`, so the
+ * paragraph above ("nothing in CI") was read as covering it. It is not a matrix
+ * job and it was not one task: unbounded, the scenario tier's
  * harness spawns, bundlers and servers run on top of the integration tier's
  * CPU-bound property tests. Measured on 3 cores over that exact command,
  * `aai-runtime`'s `pipeline-history-rollback` property took **5,896 ms

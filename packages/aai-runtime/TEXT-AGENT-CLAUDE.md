@@ -319,7 +319,7 @@ skipped suite indistinguishable from a BROKEN one. A stub run is deterministic,
 free, ~1s, and takes the same code path as a live run below the model — the
 descriptor is the only thing swapped, and it goes in through `registerLlmKind`
 like any provider. That is what makes it worth gating on, and CI does:
-`check.yml`'s integration-and-scenario job runs the template evals with
+`check.yml`'s integration job runs the template evals with
 `AAI_EVAL_STUB=1`, set EXPLICITLY so a key reaching that environment cannot turn
 a required check into a paid, flaky one. The live eval tier still gates nothing.
 
