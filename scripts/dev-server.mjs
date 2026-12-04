@@ -292,7 +292,6 @@ if (PRINT_ONLY) {
     "AAI_PUBLIC_ORIGIN",
     ...Object.keys(PLATFORM_ENV),
     "PLATFORM_POOLER_URL",
-    "APP_DB_POOLER_URL",
     "SUPABASE_STORAGE_BUCKET",
   ];
   for (const name of names) {
@@ -304,15 +303,6 @@ if (PRINT_ONLY) {
     // connection budget does not account for (the server warns at boot too).
     else if (name.endsWith("_POOLER_URL")) console.log(`${name}=<unset — DIRECT connections>`);
   }
-  // NOT started here — it holds a connection and an endpoint that runs DDL, and
-  // `--print` answers a question rather than running anything. Named instead,
-  // because "where does SUPABASE_ACCESS_TOKEN come from" is exactly the kind of
-  // thing this mode exists to answer.
-  console.log(
-    effective.SUPABASE_ACCESS_TOKEN
-      ? "SUPABASE_ACCESS_TOKEN=<set>  # your own; the stand-in stays out of the way"
-      : "SUPABASE_MANAGEMENT_URL=<a local stand-in, started on an ephemeral port>",
-  );
   process.exit(0);
 }
 

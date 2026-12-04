@@ -1,3 +1,8 @@
+# Standard `**` semantics. Lefthook's default (gobwas) makes `dir/**/*.mjs` need
+# at least one subdirectory, so it missed `scripts/*.mjs`, and lets `*` cross
+# `/`, so a root-only `*.json` matched every JSON file in the tree.
+glob_matcher: doublestar
+
 pre-commit:
   commands:
     # Formats staged files and re-stages them, SKIPPING any file that is only
@@ -5,8 +10,17 @@ pre-commit:
     # that follows would stage the author's unstaged hunks too — see the script's
     # header for the reproduction. This was a plain
     # `biome check --write {staged_files} && git add {staged_files}`.
+    #
+    # The glob covers every path `lint:root` and the package `lint` scripts
+    # check, so a file Biome fails at push time is formatted at commit time
+    # instead. A match Biome ignores (`biome.json` `files.includes`, e.g.
+    # `API-EXPORTS.json`) is skipped by `--no-errors-on-unmatched`.
+    # `pre-commit-format-gate.test.ts` pins the list against `lint:root`.
     lint-staged:
-      glob: "packages/**/*.{ts,tsx,js,mjs}"
+      glob:
+        - "{packages,scripts,examples}/**/*.{ts,tsx,js,mjs,json,jsonc,css}"
+        - "*.{ts,mjs,json,jsonc}"
+        - ".{changeset,claude}/*.json"
       run: node scripts/pre-commit-format.mjs {staged_files}
     syncpack:
       glob: "**/package.json"

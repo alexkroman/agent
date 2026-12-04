@@ -19,5 +19,7 @@ export {
   fetchJson,
   type UntypedJsonBody,
   visitWebpage,
+  type WebPage,
+  type WebSearchHit,
   webSearch,
 } from "../../host/tools-barrel.ts";

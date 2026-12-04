@@ -230,7 +230,7 @@ interface ProviderDescriptor<Kind extends string, Options> {
 }
 
 // @public
-type RandomSource = () => number;
+type RandomSource = (maxExclusive?: number) => number;
 
 // @public @input
 type SayOnClientNotice = {
@@ -525,9 +525,9 @@ interface UserTurnLimit {
 }
 
 // @public
-export function visitWebpage<T = UntypedJsonBody>(url: string | ({
+export function visitWebpage(url: string | ({
     url: string;
-} & CallOptions), options?: CallOptions): Promise<T | ToolFailure>;
+} & CallOptions), options?: CallOptions): Promise<WebPage | ToolFailure>;
 
 // @public @input
 type WaitForOptions<S extends StandardSchemaV1 = StandardSchemaV1> = {
@@ -545,11 +545,26 @@ type WakeUpOptions = {
     correlationIds?: string[];
 };
 
+// @public @sealed
+export type WebPage = {
+    url: string;
+    content: string;
+    truncated?: true;
+    totalChars?: number;
+};
+
 // @public
-export function webSearch<T = UntypedJsonBody>(query: string | ({
+export function webSearch(query: string | ({
     query: string;
     maxResults?: number;
-} & CallOptions), options?: CallOptions): Promise<T | ToolFailure>;
+} & CallOptions), options?: CallOptions): Promise<WebSearchHit[] | ToolFailure>;
+
+// @public @sealed
+export type WebSearchHit = {
+    title: string;
+    url: string;
+    description: string;
+};
 
 // @public
 type WorkflowBody<I = unknown, R = unknown> = (input: I, ctx: WorkflowContext) => Promise<R> | R;

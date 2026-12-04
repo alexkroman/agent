@@ -22,9 +22,11 @@
     "dropped": {}
   },
   "builtins": {
-    "current": 1,
-    "supported": [1],
-    "dropped": {}
+    "current": 2,
+    "supported": [2],
+    "dropped": {
+      "1": "webSearch and visitWebpage no longer take a type parameter: they answer the SDK-owned WebSearchHit[] and WebPage (| ToolFailure). A caller passing an explicit T (e.g. webSearch<{ results?: ... }>) no longer compiles — that T was always the wrong shape (the search answer is a top-level array), so the break surfaces a latent bug (#1869)."
+    }
   },
   "calendar": {
     "current": 1,
@@ -176,6 +178,11 @@
     "dropped": {}
   },
   "testing-network": {
+    "current": 1,
+    "supported": [1],
+    "dropped": {}
+  },
+  "testing-random": {
     "current": 1,
     "supported": [1],
     "dropped": {}

@@ -1816,7 +1816,10 @@ Defaults: a fresh `sessionId` per call, an empty `env`, a fresh real slot
 store, an empty `transcript`, a `workflows` client whose every method
 rejects as unstubbed (`createStubWorkflows`), and `lastEventIndex` one less
 than the transcript's length (`-1` when it is empty) — a lower bound of what
-a real log holds, so pass it where the hook keys work by it. Unlike the
+a real log holds, so pass it where the hook keys work by it. `startedAt` and
+`endedAt` default to the test clock (`Date.now()`, which fake timers pin) —
+a zero-length session unless the spec pins one end or both; an unpinned
+`endedAt` is never before a pinned `startedAt`. Unlike the
 runtime, which discards it, a throw propagates.
 
 #### Parameters
@@ -2037,6 +2040,59 @@ const myWorkflow = workflow({
 test("an unknown voice is refused", async () => {
   expect(await schemaInputIssues(myWorkflow.input, { voice: "not-a-voice" })).toBeDefined();
 });
+```
+
+***
+
+### scriptedRandom()
+
+```ts
+function scriptedRandom(draws: readonly ScriptedDraw[]): ScriptedRandom;
+```
+
+A [RandomSource](index.md#randomsource) that yields the given outcomes, in order, and FAILS
+rather than inventing one.
+
+Each `{ of, is }` draw produces the midpoint float `(is + 0.5) / of`, which
+`randomInt(of)` floors back to `is` — the inversion stays in the SDK, beside
+the floor it inverts. Three things throw, each naming the draw:
+
+- **the script running out** — a draw the spec did not script (the chaos
+  check after the four dice) is a failure, not a quietly defaulted value;
+- **an outcome out of range** for its `of`, or a float outside `[0, 1)`,
+  checked when the source is made;
+- **a `randomInt(n)` that consumes an `{ of }` draw with `n !== of`** — a
+  reordered or resized draw fails AT the draw rather than producing a
+  plausible wrong scene. A float draw, or a raw `random()` call, is not
+  size-checked.
+
+`.remaining` is the count still unconsumed, so a spec can assert the code
+drew exactly what was scripted (`expect(random.remaining).toBe(0)`).
+
+#### Parameters
+
+##### draws
+
+readonly [`ScriptedDraw`](#scripteddraw)[]
+
+#### Returns
+
+[`ScriptedRandom`](#scriptedrandom)
+
+#### Example
+
+```ts
+import { createToolContext, scriptedRandom } from "@alexkroman1/aai-runtime/testing";
+
+// Action dice 1, 1 (d6); challenge dice 10, 10 (d10); then a raw 0.99.
+const random = scriptedRandom([
+  { of: 6, is: 0 },
+  { of: 6, is: 0 },
+  { of: 10, is: 9 },
+  { of: 10, is: 9 },
+  0.99,
+]);
+const ctx = createToolContext({ random });
 ```
 
 ***
@@ -2712,8 +2768,9 @@ function stubTranscribe(options?: StubTranscribeOptions): StubTranscribe;
 Answer AssemblyAI's transcription endpoints in memory, and record what was
 sent.
 
-Covers all four calls — the async trio (`stepTranscribeUpload`,
-`stepTranscribeSubmit`, `stepTranscribePoll`) and `stepTranscribeSync` — so a
+Covers every call — the async trio (`stepTranscribeUpload`,
+`stepTranscribeSubmit`, `stepTranscribePoll`), its undo
+(`stepTranscribeDelete`, which answers deleted) and `stepTranscribeSync` — so a
 workflow that uploads, submits, polls and reads is testable end to end without
 naming `upload_url`, `audio_duration` or `status: "completed"` anywhere in the
 spec.
@@ -4512,6 +4569,51 @@ The workflow's return type, when the caller names it.
 
 ***
 
+### ScriptedDraw
+
+```ts
+type ScriptedDraw = 
+  | number
+  | {
+  is: number;
+  of: number;
+};
+```
+
+**`Input`**
+
+One scripted draw: a whole-number outcome of a `randomInt(of)` (or a
+`pickOne` over `of` items) — `is` counts from `0`, so a d6 landing 1 is
+`{ of: 6, is: 0 }` — or a plain float in `[0, 1)` for a draw the code
+compares directly (`ctx.random() < chance`).
+
+***
+
+### ScriptedRandom
+
+```ts
+type ScriptedRandom = RandomSource & {
+  remaining: number;
+};
+```
+
+**`Sealed`**
+
+The source [scriptedRandom](#scriptedrandom-1) returns: a [RandomSource](index.md#randomsource) that also
+reports how many scripted draws are left.
+
+#### Type Declaration
+
+##### remaining
+
+```ts
+readonly remaining: number;
+```
+
+Scripted draws not yet consumed — `0` once the code drew every one.
+
+***
+
 ### SessionContextOverrides
 
 ```ts
@@ -5831,7 +5933,7 @@ One request [stubTranscribe](#stubtranscribe-1) answered, with the leg it belong
 leg: StubTranscribeLeg;
 ```
 
-Which of the four calls this was, or `"other"`.
+Which transcription call this was, or `"other"`.
 
 ***
 
@@ -5868,9 +5970,10 @@ leg?:
   | readonly StubTranscribeLeg[];
 ```
 
-Which leg refuses. Defaults to ALL FOUR, which is what a spec asserting
-"this flow reports a 429 as retryable" wants — it does not care which call
-met the limit.
+Which leg refuses. Defaults to EVERY transcription leg, which is what a
+spec asserting "this flow reports a 429 as retryable" wants — it does not
+care which call met the limit. Stage `{ leg: "delete", status: 404 }` to
+drive `stepTranscribeDelete`'s already-gone branch.
 
 ##### message?
 
@@ -5913,6 +6016,7 @@ type StubTranscribeLeg =
   | "upload"
   | "submit"
   | "poll"
+  | "delete"
   | "sync"
   | "other"
   | string & {
@@ -5921,8 +6025,9 @@ type StubTranscribeLeg =
 
 Which transcription call a request was.
 
-`"other"` is anything that is not one of the four — a model call, a feed
-download — which reaches the `otherwise` handler rather than this fake.
+`"delete"` is `stepTranscribeDelete`. `"other"` is anything that is not a
+transcription call — a model call, a feed download — which reaches the
+`otherwise` handler rather than this fake.
 
 ***
 

@@ -38,7 +38,8 @@
  * - **Audio, both directions** — {@link stepWriteUpload} / {@link stepReadUpload} /
  *   {@link stepUploadInfo}, {@link stepSpeak} and {@link encodeWav} out, and
  *   {@link stepTranscribeUpload} / {@link stepTranscribeSubmit} /
- *   {@link stepTranscribePoll} for the async job API or
+ *   {@link stepTranscribePoll} for the async job API (and
+ *   {@link stepTranscribeDelete} to remove a job afterwards) or
  *   {@link stepTranscribeSync} for the one-request one, back in.
  *   {@link transcribeUploadDurably} is the async trio and the poll as ONE
  *   body-side call over the body's `ctx` — the only name here that takes one.
@@ -89,6 +90,9 @@ export { mapConcurrent } from "./map-concurrent.ts";
 // rejection — for a tool on a live call, where one failed item is a name to
 // apologize for rather than the end of the run.
 export { mapSettled, partitionSettled, type Settled } from "./map-settled.ts";
+// What `requireStepEnv` throws — the root's own class, here so a step body can
+// tell a missing key from any other failure without importing the root.
+export { MissingEnvError } from "./missing-env-error.ts";
 // A failed run said on the device, as `workflow({ onFailure })` — the failure
 // half of `ctx.sayOnClient`.
 export { type SayFailureOnClientOptions, sayFailureOnClient } from "./say-failure-on-client.ts";
@@ -160,6 +164,7 @@ export {
   stepTextOwner,
 } from "./step-text-owner.ts";
 export {
+  stepTranscribeDelete,
   stepTranscribePoll,
   stepTranscribeSubmit,
   stepTranscribeUpload,

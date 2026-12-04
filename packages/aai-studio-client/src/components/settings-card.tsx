@@ -18,7 +18,7 @@ export function Card({
     <section className="flex flex-col gap-4 rounded-lg border border-line bg-panel p-6">
       <div className="flex flex-col gap-2">
         <span className="eyebrow">{title}</span>
-        <p className="m-0 max-w-2xl text-[13px] leading-5 text-muted">{blurb}</p>
+        <p className="m-0 max-w-2xl text-sm leading-5 text-muted">{blurb}</p>
       </div>
       {children}
     </section>

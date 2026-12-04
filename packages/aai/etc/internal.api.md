@@ -623,7 +623,7 @@ interface ProviderDescriptor<Kind extends string, Options> {
 }
 
 // @public
-type RandomSource = () => number;
+type RandomSource = (maxExclusive?: number) => number;
 
 // @internal
 export function rejectingWorkflows(message: string): WorkflowClient;

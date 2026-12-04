@@ -528,11 +528,14 @@ precedent for skipping.
   count. `pnpm format` runs every fixer: Biome, Prettier, this.
 - **`pnpm check:guide-index`** (`scripts/docs-list.mjs --check`) — every agent
   guide (`.agents/*.md`, `docs/CLAUDE.md`, each package's `CLAUDE.md`, its
-  `*-CLAUDE.md` siblings, and directory guides under `src/`) opens with a
-  frontmatter block holding exactly `summary` and `read_when`, and AGENTS.md's
-  four guide tables match what `pnpm sync:guide-index` generates from them; a
-  missing marker pair fails. Hand-kept tables drift. `pnpm docs:list` prints the
-  same index for a reader. Floored at 30 guides.
+  `*-CLAUDE.md` siblings, directory guides under `src/`, and
+  `.github/CONTRIBUTING.md`) opens with a frontmatter block holding exactly
+  `summary` and `read_when`, and AGENTS.md's four guide tables match what
+  `pnpm sync:guide-index` generates from them; a missing marker pair fails.
+  Hand-kept tables drift. `pnpm docs:list` prints the same index for a reader.
+  Floored at 30 guides. The facts `.github/CONTRIBUTING.md` restates (every
+  `pnpm` name, the file-length caps, the hook running `check:local`, its `-t`
+  example) are pinned by `aai-gates`' `contributing-guide-gate.test.ts`.
 - **`pnpm check:defaults`** (`scripts/check-defaults.mjs`) — every stated
   default agrees with the `DEFAULT_*` constant that is the default. It imports
   the constants' real values from `packages/aai/src/sdk/` and checks every

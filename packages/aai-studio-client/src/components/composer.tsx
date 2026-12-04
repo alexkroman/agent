@@ -83,16 +83,16 @@ export function Composer({
           {queued.map((item, index) => (
             <li
               key={item.id}
-              className="flex items-center gap-2 rounded-lg border border-dashed border-line-strong bg-cream px-2.5 py-1.5 text-[12px] text-muted"
+              className="flex items-center gap-2 rounded-lg border border-dashed border-line-strong bg-cream px-2.5 py-1.5 text-step text-muted"
             >
-              <span className="flex-none text-[10px] font-medium tracking-[1px] text-subtle uppercase">
+              <span className="flex-none text-2xs font-medium tracking-[1px] text-subtle uppercase">
                 Queued
               </span>
               <span className="min-w-0 flex-1 truncate">{item.text}</span>
               <button
                 type="button"
                 aria-label={`Remove queued message ${index + 1}`}
-                className="flex-none cursor-pointer border-none bg-transparent p-0 text-[14px] leading-none text-subtle hover:text-fg"
+                className="flex-none cursor-pointer border-none bg-transparent p-0 text-lede leading-none text-subtle hover:text-fg"
                 onClick={() => onRemoveQueued?.(item.id)}
               >
                 ×
@@ -107,7 +107,7 @@ export function Composer({
             (see drainText) needs a field that can hold them — a single-line
             input silently strips the newlines between them. */}
         <textarea
-          className="field-sizing-content max-h-48 min-h-[52px] w-full resize-none border-none bg-transparent px-3.5 pt-3 pb-1 text-[13px] leading-5 text-fg placeholder:text-subtle focus:outline-none"
+          className="field-sizing-content max-h-48 min-h-[52px] w-full resize-none border-none bg-transparent px-3.5 pt-3 pb-1 text-sm leading-5 text-fg placeholder:text-subtle focus:outline-none"
           rows={2}
           value={value}
           onChange={(e) => onValueChange(e.target.value)}
@@ -152,13 +152,13 @@ function ComposerHint({
 }) {
   if (status !== null) {
     return (
-      <span className={clsx("truncate text-[11px]", failed ? "text-err" : "text-subtle")}>
+      <span className={clsx("truncate text-xs", failed ? "text-err" : "text-subtle")}>
         {status}
       </span>
     );
   }
   return (
-    <span className="truncate text-[11px] text-subtle">
+    <span className="truncate text-xs text-subtle">
       {busy ? "Enter queues it for after this turn" : "Shift+Enter for a new line"}
     </span>
   );

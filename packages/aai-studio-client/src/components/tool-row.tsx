@@ -172,12 +172,12 @@ export function ToolRow({
             // than one unbroken line. `break-words` (not `break-all`) keeps
             // paths and identifiers whole — mid-token breaks are what made
             // the old output blocks hard to scan.
-            <code className="block overflow-x-auto font-mono text-[10px] break-words whitespace-pre-wrap">
+            <code className="block overflow-x-auto font-mono text-2xs break-words whitespace-pre-wrap">
               {preview(JSON.stringify(part.input, null, 2), ARGS_PREVIEW_CHARS)}
             </code>
           )}
           {outputText != null && (
-            <pre className="m-0 block overflow-x-auto font-mono text-[10px] break-words whitespace-pre-wrap">
+            <pre className="m-0 block overflow-x-auto font-mono text-2xs break-words whitespace-pre-wrap">
               {outputText.trim() === "" ? "(no output)" : preview(outputText, OUTPUT_PREVIEW_CHARS)}
             </pre>
           )}

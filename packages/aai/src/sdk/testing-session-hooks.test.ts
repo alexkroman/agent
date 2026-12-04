@@ -1,5 +1,5 @@
 // Copyright 2026 the AAI authors. MIT license.
-import { describe, expect, test } from "vitest";
+import { describe, expect, onTestFinished, test, vi } from "vitest";
 import { agent } from "./define.ts";
 import { sessionSlot } from "./session-slot.ts";
 import { createRecordingWorkflows } from "./testing-recording-workflows.ts";
@@ -57,6 +57,33 @@ describe("runSessionEnd", () => {
     ];
     expect((await runSessionEnd(def, { transcript })).lastEventIndex).toBe(1);
     expect((await runSessionEnd(def, { transcript, lastEventIndex: 41 })).lastEventIndex).toBe(41);
+  });
+
+  test("reads the session's span off the test clock, and a pinned end wins", async () => {
+    vi.useFakeTimers({ now: 5000 });
+    onTestFinished(() => {
+      vi.useRealTimers();
+    });
+    const def = agent({ name: "Diary", onSessionEnd: () => undefined });
+    expect(await runSessionEnd(def)).toMatchObject({ startedAt: 5000, endedAt: 5000 });
+    // A start alone: the end is now, never before it.
+    expect(await runSessionEnd(def, { startedAt: 1000 })).toMatchObject({
+      startedAt: 1000,
+      endedAt: 5000,
+    });
+    expect(await runSessionEnd(def, { startedAt: 9000 })).toMatchObject({
+      startedAt: 9000,
+      endedAt: 9000,
+    });
+    // An end alone: a zero-length session at that instant.
+    expect(await runSessionEnd(def, { endedAt: 2000 })).toMatchObject({
+      startedAt: 2000,
+      endedAt: 2000,
+    });
+    expect(await runSessionEnd(def, { startedAt: 1000, endedAt: 75_000 })).toMatchObject({
+      startedAt: 1000,
+      endedAt: 75_000,
+    });
   });
 
   test("awaits the hook, so what it started and what it read are there to assert", async () => {

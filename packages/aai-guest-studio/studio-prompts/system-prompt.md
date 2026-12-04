@@ -1733,6 +1733,39 @@ also returns an error, because `Promise<DrugInfo>` does not accept
 `{ error: "not found" }`. Every such annotation eventually costs a build round
 to widen into a union. Let it infer.
 
+### A missing key is FATAL, not something to retry — `onError`
+
+By default every throw from `execute` goes back to the model as that call's
+result, so a credential nobody set reads as a hiccup: the model calls the tool
+again, gets the same sentence, and spends the reply's whole step budget on it.
+`requireEnv` throws a `MissingEnvError` (carrying `envName`), so `onError` can
+make exactly that throw fatal and keep every other one recoverable.
+`fatalOnMissingEnv` is that handler ready-made; write your own when the
+recoverable half needs its own sentence — re-throw when
+`err instanceof MissingEnvError`, return `toolFailure("…")` otherwise.
+
+```ts
+// tools/lookup_note.ts
+import { fatalOnMissingEnv, requireEnv, tool } from "@alexkroman1/aai";
+import { z } from "zod";
+
+export default tool({
+  description: "Look up a note by id",
+  inputSchema: z.object({ id: z.string() }),
+  async execute({ id }, ctx) {
+    const key = requireEnv(ctx, "NOTES_API_KEY");
+    const res = await fetch(`https://notes.example.com/${id}`, {
+      headers: { authorization: `Bearer ${key}` },
+    });
+    return await res.json();
+  },
+  onError: fatalOnMissingEnv,
+});
+```
+
+A step's `requireStepEnv` throws the same class; `MissingEnvError` is on
+`@alexkroman1/aai/step` too.
+
 ### A tool the BROWSER runs — `clientTool()`
 
 `ctx.send` is fire-and-forget: a tool cannot wait for the page. When the answer
@@ -2597,10 +2630,12 @@ bundling rule as `/step` — import them there, never through the root barrel:
   `stepTranscribeSync(bytes)` for a short recording, or `stepTranscribeUpload`
   (resolving `{ audioUrl, source, size }`) → `stepTranscribeSubmit` →
   `stepTranscribePoll`, plus `TranscribeError` and the `TRANSCRIBE_*` limits.
-  (There is no `/transcribe` subpath.) Wrap each in `orFail` as above: a
-  provider refusal — a container it will not read, a recording with no speech —
-  arrives with `retryable: false`, and unclassified a step re-uploads the same
-  bytes until its attempts run out.
+  `stepTranscribeDelete(id)` removes a job afterwards — a saga's undo or a
+  retention step — and resolves `{ deleted: false }` on a `404`, so a replayed
+  undo is not a failure. (There is no `/transcribe` subpath.) Wrap each in
+  `orFail` as above: a provider refusal — a container it will not read, a
+  recording with no speech — arrives with `retryable: false`, and unclassified a
+  step re-uploads the same bytes until its attempts run out.
 - **`@alexkroman1/aai/ffmpeg`** — `transcodeToWav(bytes, { sampleRate })`,
   `runFfmpeg(args)`, `probeMedia(source)` for duration and stream info, and
   `FfmpegError`/`isFfmpegError`. Under `aai dev` it needs ffmpeg on your PATH; a
@@ -2830,18 +2865,20 @@ file nobody meant it to.
 ### A builtin's failure is its RESULT, so narrow it
 
 `webSearch`, `visitWebpage` and `fetchJson` (`@alexkroman1/aai/tools`) answer
-`T | ToolFailure` — they do not throw on an HTTP failure, a bot challenge or an
-oversized body, because a tool usually wants to hand the model something useful
-rather than fail the turn:
+their result `| ToolFailure` — `WebSearchHit[]`, `WebPage` (`{ url, content }`)
+and your own `T` respectively. They do not throw on an HTTP failure, a bot
+challenge or an oversized body, because a tool usually wants to hand the model
+something useful rather than fail the turn:
 
 ```ts no-check
 import { webSearch } from "@alexkroman1/aai/tools";
 import { isToolFailure } from "@alexkroman1/aai/utils";
 
-const found = await webSearch<{ results?: { url?: string }[] }>({ query, maxResults: 4 });
-// NOT `(found.results ?? [])` — a REFUSED search would then read as an empty web.
+const found = await webSearch({ query, maxResults: 4 });
+// NOT `found ?? []` — a REFUSED search would then read as an empty web.
 if (isToolFailure(found)) return `That search failed: ${found.error}`;
-return (found.results ?? []).map((one) => one.url);
+// A top-level array of `{ title, url, description }` — there is no `.results`.
+return found.map((one) => one.url);
 ```
 
 **`?? []` is the mistake, and it is a quiet one.** Both shipped templates that
@@ -2852,8 +2889,10 @@ often enough that the empty answer is routine, and to the model "no results" and
 pages do not exist and tries again with different words until its budget is
 gone.
 
-An UNTYPED call (`await fetchJson(url)`) stays loose and needs no narrowing —
-naming a shape is what asks the compiler to make you handle the failure.
+`webSearch` and `visitWebpage` take no type argument: the SDK owns their shapes,
+so a seam that fakes them is typed `typeof webSearch` rather than a restated
+shape. An UNTYPED `fetchJson(url)` stays loose past the narrowing — naming a
+shape is what asks the compiler to check the fields you read.
 
 ### The page
 

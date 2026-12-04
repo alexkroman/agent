@@ -1,6 +1,11 @@
 import agentDef from "virtual:aai/agent";
 import type { DelegateOptions, SpeakerDef } from "@alexkroman1/aai";
-import { DELEGATE_TOOL_NAME, instructionOf, isToolFailure } from "@alexkroman1/aai";
+import {
+  DELEGATE_TOOL_NAME,
+  instructionOf,
+  isToolFailure,
+  MissingEnvError,
+} from "@alexkroman1/aai";
 import {
   createToolContext,
   expectSlotContract,
@@ -636,8 +641,16 @@ describeAgent(agentDef, (run) => {
       // handler re-throws, which is how a tool says "stop, this cannot work".
       const sender = toolOf(agentDef, "send_briefing");
       expect(sender.onError).toBeDefined();
-      const cause = new Error(`Missing required environment variable: ${DESTINATION_ENV}`);
+      const cause = new MissingEnvError(DESTINATION_ENV);
       expect(() => sender.onError?.(cause, createToolContext())).toThrow(cause);
+    });
+
+    test("onError keeps every OTHER throw recoverable", () => {
+      // Only the missing credential is fatal; anything else the body might
+      // throw later reaches the desk as a failure it can talk about.
+      const sender = toolOf(agentDef, "send_briefing");
+      const result = sender.onError?.(new Error("socket hang up"), createToolContext());
+      expect(isToolFailure(result) && result.error).toContain("socket hang up");
     });
 
     test("refuses a configured destination that is not Slack, without posting", async () => {

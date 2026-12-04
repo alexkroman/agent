@@ -36,6 +36,7 @@ import {
   describeAgent,
   installStubGateway,
   installStubStepFetch,
+  installStubTranscribe,
   installStubWorkflows,
 } from "@alexkroman1/aai-runtime/testing/vitest";
 import { beforeEach, describe, expect, test, vi } from "vitest";
@@ -312,22 +313,19 @@ describe("the steps", () => {
   });
 
   describe("discardTranscript — the compensation", () => {
-    test("deletes the transcript this run created", async () => {
-      const calls = stubProvider({ id: "t_1" });
+    // The wire (the DELETE, the raw key, 404-is-success, the retry verdict) is
+    // `stepTranscribeDelete`'s contract and the SDK's specs. What is this
+    // desk's is that the undo deletes THIS run's job, and that replaying it
+    // against a world where it already ran does not fail the unwind.
+    test("deletes the transcript this run created, and a replay is harmless", async () => {
+      const provider = installStubTranscribe();
       await expect(discardTranscript("t_1")).resolves.toBeUndefined();
-      expect(calls[0]?.method).toBe("DELETE");
-      expect(calls[0]?.url).toContain("/t_1");
-      expect(calls[0]?.headers).toMatchObject({ authorization: "sk-test" });
-    });
+      expect(provider.calls.map((call) => [call.leg, call.url])).toEqual([
+        ["delete", "https://api.assemblyai.com/v2/transcript/t_1"],
+      ]);
 
-    test("treats a 404 as success, because an undo must be safe to run twice", async () => {
-      stubProvider("", 404);
+      installStubTranscribe({ failure: { leg: "delete", status: 404 } });
       await expect(discardTranscript("t_1")).resolves.toBeUndefined();
-    });
-
-    test("still fails on a real error, so the engine retries it", async () => {
-      stubProvider("", 503);
-      await expect(discardTranscript("t_1")).rejects.toThrow(/HTTP 503/);
     });
   });
 

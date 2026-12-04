@@ -257,6 +257,12 @@ type Message = {
     toolCallId?: string;
 };
 
+// @public @sealed
+export class MissingEnvError extends Error {
+    constructor(envName: string);
+    readonly envName: string;
+}
+
 // @public @input
 interface ModelTuning {
     maxOutputTokens?: number;
@@ -400,7 +406,7 @@ interface ProviderDescriptor<Kind extends string, Options> {
 }
 
 // @public
-type RandomSource = () => number;
+type RandomSource = (maxExclusive?: number) => number;
 
 // @public @input
 export type ReadUploadOptions = {
@@ -781,6 +787,11 @@ export type StepTextOwnerResult = {
     sent: false;
     why?: string;
 };
+
+// @public
+export function stepTranscribeDelete(transcriptId: string, options?: TranscribeRequestOptions): Promise<{
+    deleted: boolean;
+}>;
 
 // @public
 export function stepTranscribePoll(transcriptId: string, options?: TranscribeRequestOptions): Promise<TranscribeProgress>;

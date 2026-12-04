@@ -45,6 +45,10 @@
  * `PlaceCallError.retryable` verdict is what such a body branches on to say a
  * refusal instead of retrying it — see `sdk/step-place-call.ts`.
  *
+ * `MissingEnvError` is re-exported on `/step` — it is what `requireStepEnv`
+ * throws — but it is `aai:tool`'s, the capability that owns the declaration
+ * (one name, one owner), so this report does not carry it.
+ *
  * Re-exported from `@alexkroman1/aai/step`. This file is not shipped and nothing
  * imports it — it exists so `pnpm check:api-contracts` can extract a report for
  * this capability alone, hash it, and hold it to a committed epoch. See

@@ -33,17 +33,12 @@ Required Modal Secret named ``aai-server`` with (at least):
 - ``MODAL_TOKEN_ID`` / ``MODAL_TOKEN_SECRET`` — for creating guest sandboxes
 - ``SUPABASE_STORAGE_BUCKET`` — the Supabase Storage bucket deploy artifacts
   live in. Authenticated with ``SUPABASE_SERVICE_ROLE_KEY`` below, so Storage
-  needs no credential of its own. Also the sentinel that distinguishes a
-  production boot from local dev (see ``isLocalDev``)
-- ``SUPABASE_DB_URL`` — service-role Postgres connection string (Vault
-  secrets + per-app databases). Must be the project's own ``postgres`` role:
-  a per-app database is created by the Management API as ``postgres``, and
-  ``revoke connect on database`` requires ownership of it
-- ``SUPABASE_ACCESS_TOKEN`` — Supabase personal access token (``sbp_...``).
-  ``create database`` / ``drop database`` for per-app databases go through the
-  Supabase Management API and have no SQL fallback, so without this the server
-  REFUSES TO BOOT. Optionally ``SUPABASE_PROJECT_REF`` when the project ref
-  cannot be derived from ``SUPABASE_DB_URL``
+  needs no credential of its own. (Local dev is declared by ``AAI_LOCAL_DEV=1``,
+  never inferred from this — see ``isLocalDev``; do not set it here)
+- ``SUPABASE_DB_URL`` — service-role Postgres connection string (platform
+  state and Vault secrets). Setting it selects the platform tier
+  (``hasPlatformDb``), which then requires ``SUPABASE_URL``,
+  ``SUPABASE_SERVICE_ROLE_KEY`` and ``AAI_PUBLIC_ORIGIN`` as well
 - ``SUPABASE_URL`` / ``SUPABASE_PUBLISHABLE_KEY`` — Supabase Auth (studio
   browser/CLI email login; the publishable ``sb_publishable_...`` key from
   the dashboard's API Keys page). Missing means browser login is disabled
@@ -82,13 +77,6 @@ Required Modal Secret named ``aai-server`` with (at least):
   "4 spare" then "0 spare". Unset is SAFE in the sense that nothing silently
   misbehaves; what it costs is the headroom
   ``platform/db-capacity.ts`` exists to protect
-- ``APP_DB_POOLER_URL`` — Supavisor's SESSION-mode URL for app databases.
-  Optional: with it unset, ``withPoolerHost`` leaves an app-database URL on
-  whatever host ``SUPABASE_DB_URL`` names, which in production is already the
-  pooler's. Do not point it at a TRANSACTION-mode pooler — ``appDbPoolerUrl``
-  refuses one, because the Workflow DevKit cannot run on transaction pooling at
-  all and the failure is silent (the queue looks fine and parked runs stop
-  resuming)
 - ``AAI_PUBLIC_ORIGIN`` — the origin browsers reach this deployment on
   (``https://<host>``, no trailing slash). **REQUIRED: boot is refused without
   it** (``PLATFORM_TIER_ENV`` in ``_boot.ts``), and this entry used to say the

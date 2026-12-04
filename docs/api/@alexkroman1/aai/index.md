@@ -2191,6 +2191,10 @@ set it rather than surface as a `TypeError` on the first property access —
 which `aai-runtime/src/tools/executor.ts` serializes and hands to the MODEL, so what a caller
 hears is the agent apologising for something no log line explains.
 
+It throws a [MissingEnvError](#missingenverror), so a tool's `onError` can tell this
+throw from any other and make only it fatal — [fatalOnMissingEnv](#fatalonmissingenv) does
+exactly that.
+
 ```ts
 import { requireEnv, tool } from "@alexkroman1/aai";
 import { z } from "zod";
@@ -4219,6 +4223,83 @@ new KeyedLockTimeoutError(
 ```ts
 readonly key: string;
 ```
+
+***
+
+### MissingEnvError
+
+**`Sealed`**
+
+The throw of [requireEnv](#requireenv) and `requireStepEnv`: a variable the agent
+env does not hold, named.
+
+A TYPE, not just a sentence, so that a handler can tell it from every other
+throw. A missing credential is not transient — the call will fail the same
+way until someone sets the key — so a tool's `onError` can re-throw exactly
+this one as fatal and still hand everything else back to the model:
+
+```ts
+import { MissingEnvError, requireEnv, tool, toolFailure } from "@alexkroman1/aai";
+import { z } from "zod";
+
+export default tool({
+  description: "Look up an order",
+  inputSchema: z.object({ id: z.string() }),
+  execute: async ({ id }, ctx) => {
+    const key = requireEnv(ctx, "ORDERS_API_KEY");
+    return await fetch(`https://api.example.com/orders/${id}`, {
+      headers: { authorization: `Bearer ${key}` },
+    }).then((r) => r.json());
+  },
+  onError: (err) => {
+    if (err instanceof MissingEnvError) throw err;
+    return toolFailure("The orders service is unavailable right now.");
+  },
+});
+```
+
+[fatalOnMissingEnv](#fatalonmissingenv) is that handler, ready-made. The `message` is the
+same one the two functions always threw: it names the variable and both ways
+to set it.
+
+`instanceof` holds within one copy of the SDK — a tool's `requireEnv` and its
+`onError` are always the same copy, since both are bundled with the agent.
+
+#### Extends
+
+- `Error`
+
+#### Constructors
+
+##### Constructor
+
+```ts
+new MissingEnvError(envName: string): MissingEnvError;
+```
+
+###### Parameters
+
+###### envName
+
+`string`
+
+###### Returns
+
+[`MissingEnvError`](#missingenverror)
+
+###### Overrides
+
+`Error.constructor`
+
+#### Properties
+
+##### envName
+
+```ts
+readonly envName: string;
+```
+
+The variable that was unset or empty, e.g. `"ORDERS_API_KEY"`.
 
 ***
 
@@ -7762,7 +7843,7 @@ available. The returned position is what actually happened; compare its
 ##### timeout()
 
 ```ts
-timeout(ctx: SlotHolder): DialogTimeout | undefined;
+timeout(ctx: SlotHolder): DialogTimeout<E> | undefined;
 ```
 
 The deadline declared where the conversation currently is, if any — read
@@ -7772,7 +7853,8 @@ is.
 A READ, not a timer: nothing here is armed, and calling this has no effect
 on the dialog. The runtime asks once per turn and arms its own deadline;
 anything that fires the returned `event` back through [Dialog.send](#send)
-gets the transition the state declared.
+gets the transition the state declared. The event is typed as one of this
+dialog's own `E`, so `send(ctx, timeout.event)` needs no cast.
 
 ###### Parameters
 
@@ -7782,7 +7864,7 @@ gets the transition the state declared.
 
 ###### Returns
 
-[`DialogTimeout`](#dialogtimeout) \| `undefined`
+[`DialogTimeout`](#dialogtimeout)\<`E`\> \| `undefined`
 
 ##### tool()
 
@@ -8435,6 +8517,24 @@ The event is built for the caller rather than left as a name, so a runtime
 arming this deadline hands the result straight back to [Dialog.send](#send)
 and never has to know how `timeout.send` is spelled.
 
+`E` is the dialog's own event union, so that hand-back type-checks with no
+cast: `flow.send(ctx, flow.timeout(ctx)!.event)`. It is sound because
+`dialog()` already refuses, at declaration, a `timeout.send` naming an event
+the state does not handle. The `& { readonly type: string }` keeps the event
+readable as an event for an ERASED dialog (`AnyDialog`'s `E` is `unknown`),
+which is how the runtime arms every deadline; for a concrete union it adds
+nothing.
+
+#### Type Parameters
+
+##### E
+
+`E` = \{
+  `type`: `string`;
+\}
+
+The dialog's event union, as [Dialog.send](#send) takes it.
+
 #### Properties
 
 ##### afterMs
@@ -8448,12 +8548,14 @@ readonly afterMs: number;
 ##### event
 
 ```ts
-readonly event: {
+readonly event: E & {
   type: string;
 };
 ```
 
-The event to send when the deadline passes.
+The event to send when the deadline passes — one of the dialog's own.
+
+###### Type Declaration
 
 ###### type
 
@@ -8759,18 +8861,16 @@ routing it through here would make the two channels one again.
 **Fatal on a missing credential, recoverable on a bad lookup**
 
 ```ts
-import { tool, toolFailure } from "@alexkroman1/aai";
+import { MissingEnvError, requireEnv, tool, toolFailure } from "@alexkroman1/aai";
 import { z } from "zod";
-
-class MissingKeyError extends Error {}
 
 export default tool({
   description: "Look up an order",
   inputSchema: z.object({ id: z.string() }),
   execute: async ({ id }, ctx) => {
-    if (!ctx.env.ORDERS_API_KEY) throw new MissingKeyError("ORDERS_API_KEY is unset");
+    const key = requireEnv(ctx, "ORDERS_API_KEY");
     const res = await fetch(`https://api.example.com/orders/${id}`, {
-      headers: { authorization: `Bearer ${ctx.env.ORDERS_API_KEY}` },
+      headers: { authorization: `Bearer ${key}` },
     });
     if (res.status === 404) return toolFailure(`No order ${id}.`);
     return await res.json();
@@ -8778,11 +8878,14 @@ export default tool({
   // A credential the deploy is missing cannot be fixed by asking the model
   // to try again; a flaky upstream can.
   onError: (err) => {
-    if (err instanceof MissingKeyError) throw err;
+    if (err instanceof MissingEnvError) throw err;
     return toolFailure("The orders service is unavailable right now.");
   },
 });
 ```
+
+When the only sentence for the recoverable half is the error's own message,
+`onError: fatalOnMissingEnv` is that handler ready-made.
 
 ###### Inherited from
 
@@ -10864,6 +10967,14 @@ clientId?: string;
 
 The client it belonged to (`?client=`), when it named one.
 
+##### endedAt
+
+```ts
+endedAt: number;
+```
+
+Epoch ms the session stopped, read as the hook is called. Never before `startedAt`.
+
 ##### env
 
 ```ts
@@ -10901,6 +11012,20 @@ tool or a hook WROTE during the call ("went to voicemail", the order taken)
 is readable at its end through the slot that owns it: `slot.get(ctx)`,
 since a `SessionEndContext` is a `SlotHolder`. Reads only, in effect: the
 session is over and nothing commits a write made here.
+
+##### startedAt
+
+```ts
+startedAt: number;
+```
+
+Epoch ms the session opened: its socket connected or, for a phone call,
+the carrier's stream started. A session resumed and stopped again reports
+when THIS connection opened, not the first one.
+
+With [SessionEndContext.endedAt](#endedat), the span the line was open —
+including the time before the first committed line and after the last,
+which the transcript's `at` stamps cannot see.
 
 ##### transcript
 
@@ -13401,18 +13526,16 @@ routing it through here would make the two channels one again.
 **Fatal on a missing credential, recoverable on a bad lookup**
 
 ```ts
-import { tool, toolFailure } from "@alexkroman1/aai";
+import { MissingEnvError, requireEnv, tool, toolFailure } from "@alexkroman1/aai";
 import { z } from "zod";
-
-class MissingKeyError extends Error {}
 
 export default tool({
   description: "Look up an order",
   inputSchema: z.object({ id: z.string() }),
   execute: async ({ id }, ctx) => {
-    if (!ctx.env.ORDERS_API_KEY) throw new MissingKeyError("ORDERS_API_KEY is unset");
+    const key = requireEnv(ctx, "ORDERS_API_KEY");
     const res = await fetch(`https://api.example.com/orders/${id}`, {
-      headers: { authorization: `Bearer ${ctx.env.ORDERS_API_KEY}` },
+      headers: { authorization: `Bearer ${key}` },
     });
     if (res.status === 404) return toolFailure(`No order ${id}.`);
     return await res.json();
@@ -13420,11 +13543,14 @@ export default tool({
   // A credential the deploy is missing cannot be fixed by asking the model
   // to try again; a flaky upstream can.
   onError: (err) => {
-    if (err instanceof MissingKeyError) throw err;
+    if (err instanceof MissingEnvError) throw err;
     return toolFailure("The orders service is unavailable right now.");
   },
 });
 ```
+
+When the only sentence for the recoverable half is the error's own message,
+`onError: fatalOnMissingEnv` is that handler ready-made.
 
 ###### Inherited from
 
@@ -13821,18 +13947,16 @@ routing it through here would make the two channels one again.
 **Fatal on a missing credential, recoverable on a bad lookup**
 
 ```ts
-import { tool, toolFailure } from "@alexkroman1/aai";
+import { MissingEnvError, requireEnv, tool, toolFailure } from "@alexkroman1/aai";
 import { z } from "zod";
-
-class MissingKeyError extends Error {}
 
 export default tool({
   description: "Look up an order",
   inputSchema: z.object({ id: z.string() }),
   execute: async ({ id }, ctx) => {
-    if (!ctx.env.ORDERS_API_KEY) throw new MissingKeyError("ORDERS_API_KEY is unset");
+    const key = requireEnv(ctx, "ORDERS_API_KEY");
     const res = await fetch(`https://api.example.com/orders/${id}`, {
-      headers: { authorization: `Bearer ${ctx.env.ORDERS_API_KEY}` },
+      headers: { authorization: `Bearer ${key}` },
     });
     if (res.status === 404) return toolFailure(`No order ${id}.`);
     return await res.json();
@@ -13840,11 +13964,14 @@ export default tool({
   // A credential the deploy is missing cannot be fixed by asking the model
   // to try again; a flaky upstream can.
   onError: (err) => {
-    if (err instanceof MissingKeyError) throw err;
+    if (err instanceof MissingEnvError) throw err;
     return toolFailure("The orders service is unavailable right now.");
   },
 });
 ```
+
+When the only sentence for the recoverable half is the error's own message,
+`onError: fatalOnMissingEnv` is that handler ready-made.
 
 ###### Inherited from
 
@@ -14282,18 +14409,16 @@ routing it through here would make the two channels one again.
 **Fatal on a missing credential, recoverable on a bad lookup**
 
 ```ts
-import { tool, toolFailure } from "@alexkroman1/aai";
+import { MissingEnvError, requireEnv, tool, toolFailure } from "@alexkroman1/aai";
 import { z } from "zod";
-
-class MissingKeyError extends Error {}
 
 export default tool({
   description: "Look up an order",
   inputSchema: z.object({ id: z.string() }),
   execute: async ({ id }, ctx) => {
-    if (!ctx.env.ORDERS_API_KEY) throw new MissingKeyError("ORDERS_API_KEY is unset");
+    const key = requireEnv(ctx, "ORDERS_API_KEY");
     const res = await fetch(`https://api.example.com/orders/${id}`, {
-      headers: { authorization: `Bearer ${ctx.env.ORDERS_API_KEY}` },
+      headers: { authorization: `Bearer ${key}` },
     });
     if (res.status === 404) return toolFailure(`No order ${id}.`);
     return await res.json();
@@ -14301,11 +14426,14 @@ export default tool({
   // A credential the deploy is missing cannot be fixed by asking the model
   // to try again; a flaky upstream can.
   onError: (err) => {
-    if (err instanceof MissingKeyError) throw err;
+    if (err instanceof MissingEnvError) throw err;
     return toolFailure("The orders service is unavailable right now.");
   },
 });
 ```
+
+When the only sentence for the recoverable half is the error's own message,
+`onError: fatalOnMissingEnv` is that handler ready-made.
 
 ###### Inherited from
 
@@ -17994,11 +18122,21 @@ the checks began anyway. Absent when the poll declared no `first`.
 ### RandomSource
 
 ```ts
-type RandomSource = () => number;
+type RandomSource = (maxExclusive?: number) => number;
 ```
 
 A source of uniform floats in `[0, 1)` — `Math.random`'s contract, and the
 one a caller substitutes.
+
+[randomInt](#randomint) passes the draw's `maxExclusive`, which `Math.random` and
+every ordinary source ignore; a test source (`scriptedRandom`) reads it to
+check that a scripted die is the size the code rolled.
+
+#### Parameters
+
+##### maxExclusive?
+
+`number`
 
 #### Returns
 
@@ -20186,18 +20324,16 @@ routing it through here would make the two channels one again.
 **Fatal on a missing credential, recoverable on a bad lookup**
 
 ```ts
-import { tool, toolFailure } from "@alexkroman1/aai";
+import { MissingEnvError, requireEnv, tool, toolFailure } from "@alexkroman1/aai";
 import { z } from "zod";
-
-class MissingKeyError extends Error {}
 
 export default tool({
   description: "Look up an order",
   inputSchema: z.object({ id: z.string() }),
   execute: async ({ id }, ctx) => {
-    if (!ctx.env.ORDERS_API_KEY) throw new MissingKeyError("ORDERS_API_KEY is unset");
+    const key = requireEnv(ctx, "ORDERS_API_KEY");
     const res = await fetch(`https://api.example.com/orders/${id}`, {
-      headers: { authorization: `Bearer ${ctx.env.ORDERS_API_KEY}` },
+      headers: { authorization: `Bearer ${key}` },
     });
     if (res.status === 404) return toolFailure(`No order ${id}.`);
     return await res.json();
@@ -20205,11 +20341,14 @@ export default tool({
   // A credential the deploy is missing cannot be fixed by asking the model
   // to try again; a flaky upstream can.
   onError: (err) => {
-    if (err instanceof MissingKeyError) throw err;
+    if (err instanceof MissingEnvError) throw err;
     return toolFailure("The orders service is unavailable right now.");
   },
 });
 ```
+
+When the only sentence for the recoverable half is the error's own message,
+`onError: fatalOnMissingEnv` is that handler ready-made.
 
 ##### requiresClient?
 
@@ -23890,6 +24029,41 @@ const DELEGATE_TOOL_NAME: "delegate" = "delegate";
 ```
 
 The name the model hands a TASK off by.
+
+***
+
+### fatalOnMissingEnv
+
+```ts
+const fatalOnMissingEnv: ToolErrorHandler;
+```
+
+A ready-made `ToolDef.onError`: a [MissingEnvError](#missingenverror) is FATAL, every
+other throw goes back to the model as an ordinary failure.
+
+A missing credential cannot be fixed by asking the model to try again — it
+would spend the reply's whole `maxSteps` budget on a variable that is still
+unset on the next attempt — so it is re-thrown: the call rejects and the
+runtime reports a `tool` session error that names the variable. Anything else
+is answered with `toolFailure(errorMessage(err))`, which is what the runtime
+would have handed the model with no handler at all.
+
+```ts
+import { fatalOnMissingEnv, requireEnv, tool } from "@alexkroman1/aai";
+import { z } from "zod";
+
+export default tool({
+  description: "Look up a note",
+  inputSchema: z.object({ id: z.string() }),
+  async execute({ id }, ctx) {
+    const key = requireEnv(ctx, "NOTES_API_KEY");
+    return await fetch(`https://notes.example.com/${id}`, {
+      headers: { authorization: `Bearer ${key}` },
+    }).then((r) => r.json());
+  },
+  onError: fatalOnMissingEnv,
+});
+```
 
 ***
 

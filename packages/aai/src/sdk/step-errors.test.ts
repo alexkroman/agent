@@ -9,6 +9,7 @@ import { stepFetch } from "./step-fetch.ts";
 import { stepGenerate } from "./step-generate.ts";
 import { stepGenerateJson } from "./step-generate-json.ts";
 import {
+  stepTranscribeDelete,
   stepTranscribePoll,
   stepTranscribeSubmit,
   stepTranscribeUpload,
@@ -418,6 +419,19 @@ describe("the pre-classified callers", () => {
       done: false,
       status: "processing",
     });
+  });
+
+  test("orFail(stepTranscribeDelete): a 404 is the undo already done, not a failure", async () => {
+    stubTranscribe(404, { error: "Transcript not found" });
+
+    expect(await orFail(stepTranscribeDelete)("t_1")).toEqual({ deleted: false });
+  });
+
+  test("orFail(stepTranscribeDelete) retries a 5xx and burns the step on a 401", async () => {
+    stubTranscribe(503, { error: "unavailable" });
+    await expect(orFail(stepTranscribeDelete)("t_1")).rejects.toSatisfy(RetryableError.is);
+    stubTranscribe(401, { error: "Invalid API key" });
+    await expect(orFail(stepTranscribeDelete)("t_1")).rejects.toSatisfy(FatalError.is);
   });
 
   describe("orFail(stepTranscribeUpload)", () => {

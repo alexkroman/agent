@@ -27,6 +27,7 @@ export {
   // `transcribeUploadDurably`: the three-step durable form, its options, its
   // result and the poll budget it defaults to.
   type DurableTranscript,
+  stepTranscribeDelete,
   stepTranscribePoll,
   stepTranscribeSubmit,
   stepTranscribeSync,

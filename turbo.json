@@ -116,10 +116,7 @@
     // is the gate reporting a real gap: an undeclared variable is stripped
     // SILENTLY by strict env mode.
     "AAI_LOCAL_DEV",
-    "SUPABASE_ACCESS_TOKEN",
     "SUPABASE_DB_URL",
-    "SUPABASE_MANAGEMENT_URL",
-    "SUPABASE_PROJECT_REF",
     "SUPABASE_STORAGE_BUCKET"
   ],
   "tasks": {

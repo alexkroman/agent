@@ -404,7 +404,7 @@ export interface Dialog<E = {
     receive(ctx: SlotHolder, event: SessionEvent): DialogPosition;
     reset(ctx: SlotHolder): DialogPosition;
     send(ctx: SlotHolder, event: E): DialogPosition;
-    timeout(ctx: SlotHolder): DialogTimeout | undefined;
+    timeout(ctx: SlotHolder): DialogTimeout<E> | undefined;
     tool<P extends ToolInputSchema | undefined = ToolInputSchema, R = unknown, K extends string = string>(def: DialogToolDef<P, R, E, K> & NoInfer<DialogSendFromGuard<K, R, E>>, options?: DialogSendOptions<R, E, K> & NoInfer<DialogSendFromGuard<K, R, E>>): DialogSendFromChecked<K, R, E, ToolDef<P, Promise<DialogToolResult<R> | ToolFailure>>>;
     voiceConfig(ctx: SlotHolder): DialogVoiceConfig | undefined;
 }
@@ -515,9 +515,11 @@ export interface DialogStateSpec {
 }
 
 // @public @input
-export interface DialogTimeout {
+export interface DialogTimeout<E = {
+    type: string;
+}> {
     readonly afterMs: number;
-    readonly event: {
+    readonly event: E & {
         readonly type: string;
     };
 }
@@ -573,6 +575,9 @@ export function failable<A extends readonly unknown[], R>(fn: (...args: A) => Pr
 
 // @public (undocumented)
 export function failable<A extends readonly unknown[], R>(fn: (...args: A) => R): (...args: A) => R | ToolFailure;
+
+// @public
+export const fatalOnMissingEnv: ToolErrorHandler;
 
 // @public @input
 type FindByKeyOptions = {
@@ -851,6 +856,12 @@ export interface MintCodeOptions {
 export function mintDigitCode(digits?: number): string;
 
 // @public @sealed
+export class MissingEnvError extends Error {
+    constructor(envName: string);
+    readonly envName: string;
+}
+
+// @public @sealed
 export type ModeAgentDef<M extends AgentMode> = AgentDef & {
     readonly mode: M;
 };
@@ -979,7 +990,7 @@ export function pushCapped<T>(list: T[], item: T, max: number): T[];
 export function randomInt(maxExclusive: number, random?: RandomSource): number;
 
 // @public
-export type RandomSource = () => number;
+export type RandomSource = (maxExclusive?: number) => number;
 
 // @public
 export function readCallBrief(call: {
@@ -1181,10 +1192,12 @@ export interface SessionContextArgs {
 export interface SessionEndContext {
     call?: SessionCall;
     clientId?: string;
+    endedAt: number;
     env: Readonly<Partial<Record<string, string>>>;
     lastEventIndex: number;
     sessionId: string;
     slots: SlotStore;
+    startedAt: number;
     transcript: readonly ClientTranscriptMessage[];
     workflows: WorkflowClient;
 }

@@ -6,13 +6,13 @@
  *
  * | Call | Answers |
  * | --- | --- |
- * | {@link fetchJson} | a JSON body from a URL |
- * | {@link visitWebpage} | a page, reduced to prose |
- * | {@link webSearch} | search results |
+ * | {@link fetchJson} | a JSON body from a URL — `T \| ToolFailure` |
+ * | {@link visitWebpage} | a page, reduced to prose — `WebPage \| ToolFailure` |
+ * | {@link webSearch} | search results — `WebSearchHit[] \| ToolFailure` |
  *
  * Each takes positional arguments or the option object the model-facing builtin
- * declares, and each ANSWERS `T | ToolFailure` rather than throwing — so the
- * one thing to write is the narrowing:
+ * declares, and each ANSWERS its result `| ToolFailure` rather than throwing —
+ * so the one thing to write is the narrowing:
  *
  * ```ts
  * import { fetchJson } from "@alexkroman1/aai/tools";
@@ -26,8 +26,13 @@
  * }
  * ```
  *
- * Pass a type argument for real checking; the default keeps a field read
- * loose, which is what the untyped call sites need. No credential and no
+ * Only `fetchJson` takes a type argument, because only it answers someone
+ * else's JSON: pass one for real checking; the default keeps a field read
+ * loose. `visitWebpage` and `webSearch` answer shapes the SDK's own builtins
+ * write, so they are typed with them ({@link WebPage}, {@link WebSearchHit})
+ * and take none — a guessed shape such as `{ results }` on a search, which is
+ * a top-level array, is a compile error rather than an `undefined` at run
+ * time. No credential and no
  * setup: these are the SAME implementations the builtins use, so URL
  * screening, redirect re-validation, credential-header stripping,
  * response-size caps and timeouts all apply identically.
@@ -90,10 +95,10 @@ type BuiltinArgs = Record<string, unknown>;
  * `| ToolFailure` the whole contract is carried by) or `unknown` (which
  * survives the narrowing and makes every read a cast).
  *
- * EXPORTED because it is the declared default of all three functions below, so
- * it is part of what a caller reads back and part of what they are overriding
- * when they pass a `T`. Left unexported it was a name in three public
- * signatures that resolved to nothing a reader could follow — which TypeDoc
+ * EXPORTED because it is the declared default of {@link fetchJson}, so it is
+ * part of what a caller reads back and part of what they are overriding when
+ * they pass a `T`. Left unexported it was a name in public signatures that
+ * resolved to nothing a reader could follow — which TypeDoc
  * reports as a warning and the docs build turns into a failure.
  */
 export type UntypedJsonBody = Record<string, DefaultToolResult>;
@@ -248,31 +253,73 @@ export async function fetchJson<T = UntypedJsonBody>(
 }
 
 /**
+ * One page as {@link visitWebpage} answers it: the URL asked for and the page
+ * reduced to prose.
+ *
+ * The `visit_webpage` builtin writes this shape, so the SDK owns it and the
+ * call is typed with it rather than with a type parameter. `content` is capped;
+ * `truncated` and `totalChars` are present only when the cap cut something off.
+ *
+ * @sealed
+ * @public
+ */
+export type WebPage = {
+  /** The URL that was fetched, as passed in. */
+  url: string;
+  /** The page's text with the HTML stripped, capped at the builtin's page budget. */
+  content: string;
+  /** Present, and `true`, only when `content` was cut at the budget. */
+  truncated?: true;
+  /** The full text's length, present only when `truncated` is. */
+  totalChars?: number;
+};
+
+/**
+ * One search result as {@link webSearch} answers it.
+ *
+ * `webSearch` answers a top-level ARRAY of these, never an object with a
+ * `results` field — so reading `.results` off the answer is a compile error,
+ * which is the point of naming the shape.
+ *
+ * @sealed
+ * @public
+ */
+export type WebSearchHit = {
+  /** The result's title. */
+  title: string;
+  /** The result's URL. */
+  url: string;
+  /** The result's snippet. */
+  description: string;
+};
+
+/**
  * Fetch a page and return its content as clean text.
  *
- * Answers `{ error }` for a page it could not read — narrow with
- * `isToolFailure`, and see the module doc for why.
+ * Answers a {@link WebPage}, or `{ error }` for a page it could not read —
+ * narrow with `isToolFailure`, and see the module doc for why.
  */
-export async function visitWebpage<T = UntypedJsonBody>(
+export async function visitWebpage(
   url: string | ({ url: string } & CallOptions),
   options?: CallOptions,
-): Promise<T | ToolFailure> {
+): Promise<WebPage | ToolFailure> {
   const spec = normalizeSpec("url", url, options);
-  return (await callBuiltin("visit_webpage", { url: spec.url }, spec)) as T;
+  return (await callBuiltin("visit_webpage", { url: spec.url }, spec)) as WebPage | ToolFailure;
 }
 
 /**
  * Search the web (DuckDuckGo-backed, no API key) and return ranked results.
  *
- * Answers `{ error }` when both DuckDuckGo endpoints refuse — a `403` or a bot
+ * Answers a top-level ARRAY of {@link WebSearchHit} — not `{ results }` — or
+ * `{ error }` when both DuckDuckGo endpoints refuse: a `403` or a bot
  * challenge, which is a routine outcome rather than an edge case. Narrow with
  * `isToolFailure`: an unnarrowed `?? []` reads as "the web has nothing", which is
  * a different claim and the one this repo shipped twice.
  */
-export async function webSearch<T = UntypedJsonBody>(
+export async function webSearch(
   query: string | ({ query: string; maxResults?: number } & CallOptions),
   options?: CallOptions,
-): Promise<T | ToolFailure> {
+): Promise<WebSearchHit[] | ToolFailure> {
   const spec = normalizeSpec("query", query, options);
   // ONE spelling in ONE position. It used to take `max_results` as well — the
   // only snake_case identifier on this SDK's TypeScript surface, and the only
@@ -284,5 +331,5 @@ export async function webSearch<T = UntypedJsonBody>(
     "web_search",
     { query: spec.query, ...omitUndefined({ max_results: max }) },
     spec,
-  )) as T;
+  )) as WebSearchHit[] | ToolFailure;
 }

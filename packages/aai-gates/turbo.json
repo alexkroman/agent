@@ -20,7 +20,9 @@
     // `../../API-EXPORTS.json` and the whole of every `../*/contracts/` tree
     // (the capability roots, the epoch metadata, and the frozen compatibility
     // examples — `aai` and `aai-ui` both carry one); `file-length-gate.test.ts`
-    // pins `lefthook.yml`'s pre-commit headroom line;
+    // pins `lefthook.yml`'s pre-commit headroom line, and
+    // `pre-commit-format-gate.test.ts` its formatter glob against root
+    // `package.json`'s `lint:root`;
     // `guard-invariants-scanner-rules.test.ts` re-derives the corpus for rule
     // 7 across EVERY workflow, whose scanner returns only `found` and so cannot
     // tell an upheld rule from an empty scan; `ci-gate-job.test.ts` reads
@@ -29,6 +31,9 @@
     // it); and `defaults-gate.test.ts` re-reads the three
     // sources `check:defaults` compares — the SDK's constants and their
     // `@defaultValue` tags, the docs site's tuning table, and the scaffold guide.
+    //
+    // `contributing-guide-gate.test.ts` reads `.github/CONTRIBUTING.md`
+    // against the scripts, manifests, `lefthook.yml` and unit tests it names.
     //
     // `authoring-guide-gate.test.ts` and `agent-guide-gate.test.ts` read the
     // scaffold's authoring guide, its SDK copies, the shipped skill and the
@@ -74,6 +79,7 @@
         "$TURBO_ROOT$/scripts/**",
         "$TURBO_ROOT$/supabase/migrations/*.sql",
         "$TURBO_ROOT$/.github/workflows/*.yml",
+        "$TURBO_ROOT$/.github/CONTRIBUTING.md",
         "$TURBO_ROOT$/packages/aai/src/sdk/**",
         "$TURBO_ROOT$/docs/src/content/docs/more/voices-and-models.md",
         "$TURBO_ROOT$/packages/aai-templates/scaffold/**",
@@ -103,6 +109,7 @@
         "$TURBO_ROOT$/scripts/**",
         "$TURBO_ROOT$/supabase/migrations/*.sql",
         "$TURBO_ROOT$/.github/workflows/*.yml",
+        "$TURBO_ROOT$/.github/CONTRIBUTING.md",
         "$TURBO_ROOT$/packages/aai/src/sdk/**",
         "$TURBO_ROOT$/docs/src/content/docs/more/voices-and-models.md",
         "$TURBO_ROOT$/packages/aai-templates/scaffold/**",

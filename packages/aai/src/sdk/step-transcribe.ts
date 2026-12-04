@@ -30,6 +30,8 @@
  * names, called from a body as `transcribeUploadDurably(ctx, uploadId)`. The
  * three calls stay exported for a body that needs a different shape — a
  * callback instead of a poll, a submit it reuses across runs.
+ * {@link stepTranscribeDelete} is the job's undo: a saga's compensation or a
+ * retention step, safe to replay because "already gone" is not a failure.
  *
  * So the division is: **the caller owns the steps and the loop, or hands its
  * `ctx` to the composition that does; this owns everything inside them.** That
@@ -399,6 +401,64 @@ export async function stepTranscribePoll(
       durationMs: Math.round((body.audio_duration ?? 0) * 1000),
     },
   };
+}
+
+/**
+ * Delete a transcript job from the provider's account — the compensation for
+ * {@link stepTranscribeSubmit}, and the retention step for a desk holding
+ * recordings of other people's meetings.
+ *
+ * @remarks
+ * **A `404` is SUCCESS, answered as `{ deleted: false }`.** An undo has to be
+ * safe to replay against a world where it already ran — a resumed run whose
+ * delete landed before the crash is exactly that world — so "already gone"
+ * resolves rather than throws. `deleted` says which of the two happened, for a
+ * body that narrates it; neither is a failure.
+ *
+ * Every other non-2xx is a {@link TranscribeError} built by the same
+ * classifier as submit and poll, so `orFail(stepTranscribeDelete)` retries a
+ * 429 or a 5xx and burns the step on a 401 exactly as they do.
+ *
+ * @param transcriptId - The job id {@link stepTranscribeSubmit} answered with.
+ * @returns `{ deleted: true }` when this call deleted it, `{ deleted: false }`
+ *   when the provider no longer had it.
+ *
+ * @throws {TranscribeError} on any refusal other than a `404`.
+ *
+ * @example
+ * A saga's undo, registered after the submit it reverses.
+ * ```ts
+ * import type { WorkflowContext } from "@alexkroman1/aai/workflow-api";
+ * import { stepTranscribeDelete } from "@alexkroman1/aai/step";
+ * import { orFail } from "@alexkroman1/aai/step-errors";
+ *
+ * export async function discard(id: string, ctx: WorkflowContext): Promise<void> {
+ *   await ctx.step("discardTranscript", () => orFail(stepTranscribeDelete)(id));
+ * }
+ * ```
+ *
+ * @public
+ *
+ * **From a step, prefer `orFail(stepTranscribeDelete)` (`orFail` is on
+ * `@alexkroman1/aai/step-errors`).** The engine's retry policy is decided by WHICH
+ * error a step throws, and raw every failure looks alike to it — a bad API key is
+ * retried until the attempts run out.
+ */
+export async function stepTranscribeDelete(
+  transcriptId: string,
+  options: TranscribeRequestOptions = {},
+): Promise<{ deleted: boolean }> {
+  const response = await stepFetch(`${TRANSCRIBE_API}/v2/transcript/${transcriptId}`, {
+    method: "DELETE",
+    headers: { Authorization: transcribeKey(options) },
+    signal: transcribeSignal(options),
+  });
+  if (!response.ok && response.status !== 404) {
+    throw await transcribeFailure(response, `Deleting transcript ${transcriptId}`);
+  }
+  // Drained so the connection is released; the body says nothing we act on.
+  await response.body?.cancel();
+  return { deleted: response.status !== 404 };
 }
 
 /**

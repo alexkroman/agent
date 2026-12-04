@@ -118,6 +118,8 @@ describe("a placed call's identity", () => {
     await Promise.resolve();
     expect(sessionContext).not.toHaveBeenCalled();
 
+    // The session OPENS on the start frame, so its `startedAt` is no earlier.
+    const beforeStart = Date.now();
     socket.msg(twilioStart());
     const call = {
       carrier: "twilio",
@@ -131,6 +133,10 @@ describe("a placed call's identity", () => {
     socket.disconnect(1000);
     await vi.waitFor(() => expect(ended).toHaveLength(1));
     expect(ended[0]?.call).toEqual(call);
+    const { startedAt = 0, endedAt = 0 } = ended[0] ?? {};
+    expect(startedAt).toBeGreaterThanOrEqual(beforeStart);
+    expect(endedAt).toBeGreaterThanOrEqual(startedAt);
+    expect(endedAt).toBeLessThanOrEqual(Date.now());
     await runtime.shutdown();
   });
 });

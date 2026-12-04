@@ -23,6 +23,8 @@ export {
   fetchJson,
   type UntypedJsonBody,
   visitWebpage,
+  type WebPage,
+  type WebSearchHit,
   webSearch,
 } from "./agent-tools.ts";
 export { builtinTool } from "./builtin-tools.ts";

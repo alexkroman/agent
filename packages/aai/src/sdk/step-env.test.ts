@@ -12,6 +12,8 @@
  */
 
 import { afterEach, describe, expect, test, vi } from "vitest";
+import { missingEnvMessage } from "./_missing-env.ts";
+import { MissingEnvError } from "./missing-env-error.ts";
 import { publishStepInfoReader } from "./step-attempt.ts";
 import {
   publishStepEnv,
@@ -117,6 +119,18 @@ describe("requireStepEnv", () => {
     publishStepEnv({});
     expect(() => requireStepEnv("ASSEMBLYAI_API_KEY")).toThrow(
       /Missing ASSEMBLYAI_API_KEY.*aai secret put ASSEMBLYAI_API_KEY/s,
+    );
+  });
+
+  test("throws a MissingEnvError naming the key, so a catch can classify it", () => {
+    publishStepEnv({});
+    expect(() => requireStepEnv("ASSEMBLYAI_API_KEY")).toThrow(MissingEnvError);
+    expect(() => requireStepEnv("ASSEMBLYAI_API_KEY")).toThrow(
+      expect.objectContaining({
+        name: "MissingEnvError",
+        envName: "ASSEMBLYAI_API_KEY",
+        message: missingEnvMessage("ASSEMBLYAI_API_KEY"),
+      }),
     );
   });
 

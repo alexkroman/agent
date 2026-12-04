@@ -38,7 +38,8 @@ it:
 - **Audio, both directions** — [stepWriteUpload](#stepwriteupload) / [stepReadUpload](#stepreadupload) /
   [stepUploadInfo](#stepuploadinfo), [stepSpeak](#stepspeak) and [encodeWav](#encodewav) out, and
   [stepTranscribeUpload](#steptranscribeupload) / [stepTranscribeSubmit](#steptranscribesubmit) /
-  [stepTranscribePoll](#steptranscribepoll) for the async job API or
+  [stepTranscribePoll](#steptranscribepoll) for the async job API (and
+  [stepTranscribeDelete](#steptranscribedelete) to remove a job afterwards) or
   [stepTranscribeSync](#steptranscribesync) for the one-request one, back in.
   [transcribeUploadDurably](#transcribeuploaddurably) is the async trio and the poll as ONE
   body-side call over the body's `ctx` — the only name here that takes one.
@@ -644,21 +645,22 @@ The failure a step wants for a credential: an absent key is not transient, so
 it should say which key and how to set it rather than surface three layers
 down as an HTTP 401 the engine then retries.
 
-It throws a plain `Error` rather than a `FatalError` on purpose — that class
-is `/step-errors`' and this module must stay importable from a tool body and a
-spec, neither of which has a workflow around it. A step that wants the retries
+It throws a [MissingEnvError](index.md#missingenverror) — the same class `requireEnv` throws, so a
+catch can tell it from any other failure — rather than a `FatalError` on
+purpose: that class is `/step-errors`' and this module must stay importable
+from a tool body and a spec, neither of which has a workflow around it. A step that wants the retries
 skipped wraps the call:
 
 ```ts
-import { requireStepEnv } from "@alexkroman1/aai/step";
+import { MissingEnvError, requireStepEnv } from "@alexkroman1/aai/step";
 import { FatalError } from "@alexkroman1/aai/step-errors";
-import { errorMessage } from "@alexkroman1/aai/utils";
 
 export function apiKey(): string {
   try {
     return requireStepEnv("ASSEMBLYAI_API_KEY");
   } catch (err) {
-    throw new FatalError(errorMessage(err));
+    if (err instanceof MissingEnvError) throw new FatalError(err.message);
+    throw err;
   }
 }
 ```
@@ -1812,6 +1814,75 @@ export async function reportFlow(input: { phone?: string; report: string }, ctx:
   return { texted: texted.sent };
 }
 ```
+
+***
+
+### stepTranscribeDelete()
+
+```ts
+function stepTranscribeDelete(transcriptId: string, options?: TranscribeRequestOptions): Promise<{
+  deleted: boolean;
+}>;
+```
+
+Delete a transcript job from the provider's account — the compensation for
+[stepTranscribeSubmit](#steptranscribesubmit), and the retention step for a desk holding
+recordings of other people's meetings.
+
+#### Parameters
+
+##### transcriptId
+
+`string`
+
+The job id [stepTranscribeSubmit](#steptranscribesubmit) answered with.
+
+##### options?
+
+[`TranscribeRequestOptions`](#transcriberequestoptions)
+
+#### Returns
+
+`Promise`\<\{
+  `deleted`: `boolean`;
+\}\>
+
+`{ deleted: true }` when this call deleted it, `{ deleted: false }`
+  when the provider no longer had it.
+
+#### Remarks
+
+**A `404` is SUCCESS, answered as `{ deleted: false }`.** An undo has to be
+safe to replay against a world where it already ran — a resumed run whose
+delete landed before the crash is exactly that world — so "already gone"
+resolves rather than throws. `deleted` says which of the two happened, for a
+body that narrates it; neither is a failure.
+
+Every other non-2xx is a [TranscribeError](#transcribeerror) built by the same
+classifier as submit and poll, so `orFail(stepTranscribeDelete)` retries a
+429 or a 5xx and burns the step on a 401 exactly as they do.
+
+#### Throws
+
+on any refusal other than a `404`.
+
+#### Example
+
+A saga's undo, registered after the submit it reverses.
+```ts
+import type { WorkflowContext } from "@alexkroman1/aai/workflow-api";
+import { stepTranscribeDelete } from "@alexkroman1/aai/step";
+import { orFail } from "@alexkroman1/aai/step-errors";
+
+export async function discard(id: string, ctx: WorkflowContext): Promise<void> {
+  await ctx.step("discardTranscript", () => orFail(stepTranscribeDelete)(id));
+}
+```
+
+**From a step, prefer `orFail(stepTranscribeDelete)` (`orFail` is on
+`@alexkroman1/aai/step-errors`).** The engine's retry policy is decided by WHICH
+error a step throws, and raw every failure looks alike to it — a bad API key is
+retried until the attempts run out.
 
 ***
 
@@ -5649,6 +5720,12 @@ const WAV_HEADER_BYTES: number;
 Bytes of WAV header [encodeWav](#encodewav) writes — `RIFF`, `fmt `, and `data`.
 
 ## References
+
+### MissingEnvError
+
+Re-exports [MissingEnvError](index.md#missingenverror)
+
+***
 
 ### PollResult
 

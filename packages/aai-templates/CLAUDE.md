@@ -370,6 +370,8 @@ run replays the upload and the submit and polls the same job (`batch.ts`,
 as separate steps so a submit retry does not re-upload the file.
 
 - `stepTranscribePoll` returns the transcript; do not fetch it again.
+- A job's undo is `orFail(stepTranscribeDelete)(id)`, never a raw `stepFetch`: a
+  `404` resolves `{ deleted: false }`, so a replayed compensation passes.
 - `stepTranscribeUpload` resolves `{ audioUrl, source, size }`; report the
   `source` (the upload's `label`), never the id.
 

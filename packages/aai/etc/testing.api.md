@@ -223,7 +223,7 @@ interface Dialog<E = {
     receive(ctx: SlotHolder, event: SessionEvent): DialogPosition;
     reset(ctx: SlotHolder): DialogPosition;
     send(ctx: SlotHolder, event: E): DialogPosition;
-    timeout(ctx: SlotHolder): DialogTimeout | undefined;
+    timeout(ctx: SlotHolder): DialogTimeout<E> | undefined;
     tool<P extends ToolInputSchema | undefined = ToolInputSchema, R = unknown, K extends string = string>(def: DialogToolDef<P, R, E, K> & NoInfer<DialogSendFromGuard<K, R, E>>, options?: DialogSendOptions<R, E, K> & NoInfer<DialogSendFromGuard<K, R, E>>): DialogSendFromChecked<K, R, E, ToolDef<P, Promise<DialogToolResult<R> | ToolFailure>>>;
     voiceConfig(ctx: SlotHolder): DialogVoiceConfig | undefined;
 }
@@ -283,9 +283,11 @@ interface DialogSendOptions<R, E, K extends string = string> {
 }
 
 // @public @input
-interface DialogTimeout {
+interface DialogTimeout<E = {
+    type: string;
+}> {
     readonly afterMs: number;
-    readonly event: {
+    readonly event: E & {
         readonly type: string;
     };
 }
@@ -565,7 +567,7 @@ interface ProviderDescriptor<Kind extends string, Options> {
 }
 
 // @public
-type RandomSource = () => number;
+type RandomSource = (maxExclusive?: number) => number;
 
 // @public @sealed
 export type RecordedSignal = {
@@ -721,6 +723,20 @@ type SayOptions = {
 // @public
 export function schemaInputIssues(schema: StandardSchemaV1 | undefined, value: unknown, what?: string): Promise<readonly StandardSchemaIssue[] | undefined>;
 
+// @public @input
+export type ScriptedDraw = number | {
+    readonly of: number;
+    readonly is: number;
+};
+
+// @public @sealed
+export type ScriptedRandom = RandomSource & {
+    readonly remaining: number;
+};
+
+// @public
+export function scriptedRandom(draws: readonly ScriptedDraw[]): ScriptedRandom;
+
 // @public @sealed
 export interface SentEvent {
     // (undocumented)
@@ -763,10 +779,12 @@ export type SessionContextOverrides = {
 interface SessionEndContext {
     call?: SessionCall;
     clientId?: string;
+    endedAt: number;
     env: Readonly<Partial<Record<string, string>>>;
     lastEventIndex: number;
     sessionId: string;
     slots: SlotStore;
+    startedAt: number;
     transcript: readonly ClientTranscriptMessage[];
     workflows: WorkflowClient;
 }
@@ -1504,7 +1522,7 @@ export type StubTranscribeFailure = {
 };
 
 // @public
-export type StubTranscribeLeg = "upload" | "submit" | "poll" | "sync" | "other" | (string & {});
+export type StubTranscribeLeg = "upload" | "submit" | "poll" | "delete" | "sync" | "other" | (string & {});
 
 // @public @input
 export type StubTranscribeOptions = {

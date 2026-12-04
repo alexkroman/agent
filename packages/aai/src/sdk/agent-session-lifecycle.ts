@@ -227,6 +227,18 @@ export interface SessionEndContext {
    * again ends with a HIGHER index, which is what makes it a new key.
    */
   lastEventIndex: number;
+  /**
+   * Epoch ms the session opened: its socket connected or, for a phone call,
+   * the carrier's stream started. A session resumed and stopped again reports
+   * when THIS connection opened, not the first one.
+   *
+   * With {@link SessionEndContext.endedAt}, the span the line was open —
+   * including the time before the first committed line and after the last,
+   * which the transcript's `at` stamps cannot see.
+   */
+  startedAt: number;
+  /** Epoch ms the session stopped, read as the hook is called. Never before `startedAt`. */
+  endedAt: number;
 }
 
 /**

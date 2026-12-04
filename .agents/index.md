@@ -88,6 +88,14 @@ the `aai-docs` workspace (the Astro + Starlight site, both TypeDoc renderings,
 the committed markdown reference, the `typescript@6` pin) and the API reports
 and capability epochs.
 
+## The contributor quickstart
+
+[`.github/CONTRIBUTING.md`](../.github/CONTRIBUTING.md) is the human quickstart
+the README links: prerequisites, the test/check/changeset/PR loop and running
+the platform locally. It restates facts owned elsewhere (script names, the
+file-length caps, which hook runs `check:local`), so `aai-gates`'
+`contributing-guide-gate.test.ts` pins them to their sources.
+
 ## Siblings
 
 Siblings are reference files beside a package guide, read on demand (Claude Code

@@ -195,7 +195,7 @@ export function HomeSidebar({ projects, onSelectProject }: HomeSidebarProps) {
             type="search"
             autoComplete="off"
             spellCheck={false}
-            className="h-full w-full min-w-0 rounded-md border-none bg-transparent pr-8 pl-8 text-[13px] text-fg placeholder:text-subtle focus:outline-none [&::-webkit-search-cancel-button]:appearance-none"
+            className="h-full w-full min-w-0 rounded-md border-none bg-transparent pr-8 pl-8 text-sm text-fg placeholder:text-subtle focus:outline-none [&::-webkit-search-cancel-button]:appearance-none"
             placeholder="Search projects"
             aria-label="Filter projects"
             aria-keyshortcuts="/"
@@ -215,7 +215,7 @@ export function HomeSidebar({ projects, onSelectProject }: HomeSidebarProps) {
           ) : (
             // The shortcut, shown where the user is already looking; hidden
             // once the box has focus, where it would only be clutter.
-            <kbd className="pointer-events-none absolute right-2 rounded border border-line bg-panel px-1.5 font-sans text-[11px] leading-4 text-subtle group-focus-within:hidden">
+            <kbd className="pointer-events-none absolute right-2 rounded border border-line bg-panel px-1.5 font-sans text-xs leading-4 text-subtle group-focus-within:hidden">
               /
             </kbd>
           )}
@@ -255,7 +255,7 @@ export function HomeSidebar({ projects, onSelectProject }: HomeSidebarProps) {
             // share prefixes, so cutting them at the sidebar's width hid the
             // part that tells them apart. Wrapping costs a second line and
             // keeps the suffix.
-            className="flex cursor-pointer items-start gap-2.5 rounded-md border-none bg-transparent px-4 py-1.5 text-left text-[13px] break-all text-muted hover:bg-cream hover:text-fg focus-visible:bg-cream focus-visible:text-fg"
+            className="flex cursor-pointer items-start gap-2.5 rounded-md border-none bg-transparent px-4 py-1.5 text-left text-sm break-all text-muted hover:bg-cream hover:text-fg focus-visible:bg-cream focus-visible:text-fg"
             onClick={() => onSelectProject(name)}
             onKeyDown={onRowKey}
           >
@@ -309,15 +309,15 @@ export function HomeHero({ status, creating, onStart }: HomeHeroProps) {
       />
       <div className="relative flex flex-col items-center gap-3">
         <span className="eyebrow self-center">AssemblyAI Build</span>
-        <h1 className="m-0 text-center font-serif text-[44px] leading-[1.1] font-normal tracking-[-0.5px] text-balance">
+        <h1 className="m-0 text-center font-serif text-hero leading-[1.1] font-normal tracking-[-0.5px] text-balance">
           {COPY.heading}
         </h1>
-        <p className="m-0 max-w-xl text-center text-[14px] leading-5 text-muted">{COPY.blurb}</p>
+        <p className="m-0 max-w-xl text-center text-lede text-muted">{COPY.blurb}</p>
       </div>
       <div className="composer-card relative w-full max-w-2xl p-2 shadow-md">
         <textarea
           id={HERO_PROMPT_ID}
-          className="min-h-[84px] w-full resize-none border-none bg-transparent px-3 py-2 text-[15px] leading-[22px] text-fg placeholder:text-subtle focus:outline-none"
+          className="min-h-[84px] w-full resize-none border-none bg-transparent px-3 py-2 text-md text-fg placeholder:text-subtle focus:outline-none"
           rows={3}
           value={input}
           onChange={(e) => setInput(e.target.value)}

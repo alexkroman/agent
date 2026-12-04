@@ -85,7 +85,6 @@
     "SayOptions",
     "SessionContext",
     "SessionContextArgs",
-    "SessionEndContext",
     "SessionErrorCode",
     "SessionEventBody",
     "SessionEventHandler",
@@ -118,6 +117,7 @@
     "ToolConditionOperator",
     "ToolDelayedMessage",
     "ToolEffect",
+    "ToolErrorHandler",
     "ToolInputSchema",
     "ToolMessageCondition",
     "ToolMessages",
@@ -589,6 +589,7 @@
     "ClientUnreachableReason",
     "DurableTranscript",
     "EnvContext",
+    "MissingEnvError",
     "MultipartBody",
     "MultipartPart",
     "PlaceCallCredentials",
@@ -635,7 +636,8 @@
     "OrFatalOptions",
     "RetryableErrorOptions",
     "fatalOn",
-    "throwStepError"
+    "throwStepError",
+    "toStepError"
   ],
   "@alexkroman1/aai/step-files": [
     "ReadUploadToFileOptions",
@@ -650,7 +652,7 @@
     "WriteUploadFromFileOptions"
   ],
   "@alexkroman1/aai/stt": ["ProviderCredentialOptions", "fallback"],
-  "@alexkroman1/aai/tools": ["FetchJsonOptions", "UntypedJsonBody"],
+  "@alexkroman1/aai/tools": ["FetchJsonOptions", "UntypedJsonBody", "WebPage", "WebSearchHit"],
   "@alexkroman1/aai/tts": ["ProviderCredentialOptions", "fallback"],
   "@alexkroman1/aai/utils": [
     "FitToolResultOptions",

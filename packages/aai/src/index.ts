@@ -172,6 +172,9 @@ export {
   mcpToolName,
 } from "./sdk/mcp-config.ts";
 export * from "./sdk/metrics-collector.ts";
+// What `requireEnv` throws, so a tool's `onError` can make only that throw
+// fatal — `instanceof MissingEnvError`, or `fatalOnMissingEnv`.
+export { MissingEnvError } from "./sdk/missing-env-error.ts";
 export { codeMatches, hashCode, mintDigitCode } from "./sdk/one-time-code.ts";
 /**
  * The other machine: one unit of WORK inside a tool call, where a flow is where
@@ -289,7 +292,7 @@ export * from "./sdk/random.ts";
  * variable, serialized to the model, apologised for out loud) is one an author
  * should not have to find a subpath to avoid.
  */
-export { requireEnv } from "./sdk/require-env.ts";
+export { fatalOnMissingEnv, requireEnv } from "./sdk/require-env.ts";
 /**
  * `roster()` and the `handoff`/`delegate` contract: one list of speakers, the
  * ones that `speaks` handed the CALL, the rest handed a TASK. By NAME rather

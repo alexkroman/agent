@@ -79,7 +79,7 @@ export function ApiKeyField({
         spellCheck={false}
         autoComplete="off"
       />
-      {error && <p className="m-0 text-[13px] text-err">{error}</p>}
+      {error && <p className="m-0 text-sm text-err">{error}</p>}
       <button
         type="button"
         className="btn btn-primary self-start"

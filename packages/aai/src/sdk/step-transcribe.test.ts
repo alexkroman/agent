@@ -13,6 +13,7 @@
 import { describe, expect, test, vi } from "vitest";
 import { TranscribeError } from "./_transcribe-shared.ts";
 import {
+  stepTranscribeDelete,
   stepTranscribePoll,
   stepTranscribeSubmit,
   stepTranscribeUpload,
@@ -253,5 +254,53 @@ describe("stepTranscribePoll", () => {
     stubApi([{ body: {} }]);
 
     expect(await stepTranscribePoll("t-1")).toEqual({ done: false, status: "unknown" });
+  });
+});
+
+describe("stepTranscribeDelete", () => {
+  test("sends DELETE to the job, on the raw key, and reports it deleted", async () => {
+    vi.stubEnv("ASSEMBLYAI_API_KEY", "sk-test");
+    const api = stubApi([{ body: { id: "t-1", status: "completed", text: "Deleted by user." } }]);
+
+    expect(await stepTranscribeDelete("t-1")).toEqual({ deleted: true });
+    expect(api.fetch.mock.calls[0]?.[0]).toBe("https://api.assemblyai.com/v2/transcript/t-1");
+    expect(api.init(0).method).toBe("DELETE");
+    expect((api.init(0).headers as Record<string, string>).Authorization).toBe("sk-test");
+    expect(api.init(0).signal).toBeInstanceOf(AbortSignal);
+  });
+
+  test("a 404 RESOLVES — an undo must be safe to replay where it already ran", async () => {
+    vi.stubEnv("ASSEMBLYAI_API_KEY", "sk-test");
+    stubApi([{ status: 404, body: { error: "Transcript not found" } }]);
+
+    expect(await stepTranscribeDelete("t-1")).toEqual({ deleted: false });
+  });
+
+  test("honours a custom apiKeyEnv", async () => {
+    vi.stubEnv("OTHER_KEY", "sk-other");
+    const api = stubApi([{ body: {} }]);
+
+    await stepTranscribeDelete("t-1", { apiKeyEnv: "OTHER_KEY" });
+    expect((api.init(0).headers as Record<string, string>).Authorization).toBe("sk-other");
+  });
+
+  test("a 5xx is a retryable TranscribeError, classified as submit and poll are", async () => {
+    vi.stubEnv("ASSEMBLYAI_API_KEY", "sk-test");
+    stubApi([{ status: 503, body: { error: "unavailable" } }]);
+
+    const err = await stepTranscribeDelete("t-1").catch((e: unknown) => e);
+    expect(err).toBeInstanceOf(TranscribeError);
+    expect(err).toMatchObject({ status: 503, retryable: true });
+    expect((err as TranscribeError).message).toMatch(/t-1.*HTTP 503.*unavailable/);
+  });
+
+  test("a 401 is NOT retryable", async () => {
+    vi.stubEnv("ASSEMBLYAI_API_KEY", "sk-test");
+    stubApi([{ status: 401, body: { error: "Invalid API key" } }]);
+
+    await expect(stepTranscribeDelete("t-1")).rejects.toMatchObject({
+      status: 401,
+      retryable: false,
+    });
   });
 });

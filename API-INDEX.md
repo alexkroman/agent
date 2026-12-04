@@ -18,9 +18,9 @@ of it — and want the import.
 
 ## Contents
 
-- [Agent authoring](#agent-authoring) — 660 names
+- [Agent authoring](#agent-authoring) — 665 names
 - [Browser client](#browser-client) — 217 names
-- [Testing and evals](#testing-and-evals) — 287 names
+- [Testing and evals](#testing-and-evals) — 290 names
 - [Hosting and tooling](#hosting-and-tooling) — 264 names
 - [Framework internals](#framework-internals) — 557 names
 
@@ -221,6 +221,7 @@ What an `agent.ts`, its tools, its steps and its workflows import.
 | `MetricsCollector`, `MetricsCollectorOptions` | interface | `@alexkroman1/aai` | `aai:metrics` | A running summary of `metrics.collected` frames — see `createMetricsCollector`. |
 | `MetricsSample` | interface | `@alexkroman1/aai` | `aai:metrics` | What `MetricsCollector.collect` reads off one frame — the measurements without the envelope, so a hook's event and a transport's body both fit. |
 | `MetricsSummary` | interface | `@alexkroman1/aai` | `aai:metrics` | Everything collected so far. |
+| `MissingEnvError` | class | `@alexkroman1/aai/step` (also `@alexkroman1/aai`) |  | The throw of `requireEnv` and `requireStepEnv`: a variable the agent env does not hold, named. |
 | `ModeAgentDef` | type | `@alexkroman1/aai` |  | What `agent()` returns for a declaration in mode `M`: the one definition type, with `mode` known. |
 | `ModelTuning` | interface | `@alexkroman1/aai` |  | The per-REQUEST knobs every model loop this runtime runs takes — the agent's own conversational loop and a `SpeakerDef`'s delegated one alike. |
 | `MultipartBody` | type | `@alexkroman1/aai/step` | `aai:step` | A ready-to-send multipart body, as `multipartBody` returns it. |
@@ -396,6 +397,8 @@ What an `agent.ts`, its tools, its steps and its workflows import.
 | `WakeUpOptions` | type | `@alexkroman1/aai/workflow-api` |  | Options for `WorkflowClient.wakeUp`. |
 | `WavEncodeOptions` | type | `@alexkroman1/aai/ffmpeg` | `aai:ffmpeg` |  |
 | `WavFormat` | type | `@alexkroman1/aai/step` | `aai:step` | A WAV's `fmt ` chunk plus where its samples actually live. |
+| `WebPage` | type | `@alexkroman1/aai/tools` | `aai:builtins` | One page as `visitWebpage` answers it: the URL asked for and the page reduced to prose. |
+| `WebSearchHit` | type | `@alexkroman1/aai/tools` | `aai:builtins` | One search result as `webSearch` answers it. |
 | `Weekday` | type | `@alexkroman1/aai/experimental` |  | A day of the week, lowercase, as a tool argument carries it. |
 | `WithInstruction` | type | `@alexkroman1/aai/utils` (also `@alexkroman1/aai`) | `aai:utils` | A tool result carrying a per-outcome instruction to the model — what `withInstruction` returns. |
 | `WorkflowApiCallOptions` | type | `@alexkroman1/aai/workflow-api` |  | What every `WorkflowApi` call takes: an abort signal, and nothing else. |
@@ -479,6 +482,7 @@ What an `agent.ts`, its tools, its steps and its workflows import.
 | `failable` | function | `@alexkroman1/aai/utils` (also `@alexkroman1/aai`) |  | Wrap a function whose body uses `orFail`, so a failure it hits becomes the function's return value. |
 | `fallback` | function | `@alexkroman1/aai/stt` (also `@alexkroman1/aai/llm`, `@alexkroman1/aai/tts`) | `aai:stt` | Try `providers` in order, failing over to the next when one cannot serve. |
 | `fatalOn` | function | `@alexkroman1/aai/step-errors` |  | Run `fn`, and make the failure `isMatch` recognises FATAL. |
+| `fatalOnMissingEnv` | const | `@alexkroman1/aai` |  | A ready-made `ToolDef.onError`: a `MissingEnvError` is FATAL, every other throw goes back to the model as an ordinary failure. |
 | `fetchJson`, `FetchJsonOptions` | function | `@alexkroman1/aai/tools` | `aai:builtins` | Request a URL (GET unless told otherwise) and return its parsed JSON. |
 | `ffmpegBaseArgs` | function | `@alexkroman1/aai/ffmpeg` | `aai:ffmpeg` | The standing flags every ffmpeg invocation in a guest wants, before anything the caller is actually asking for. |
 | `firstOccurrence` | function | `@alexkroman1/aai/experimental` |  | The first time a repeating schedule fires, given `due` — the first instant asked for (typically `nextClockTime`'s answer). |
@@ -601,6 +605,7 @@ What an `agent.ts`, its tools, its steps and its workflows import.
 | `stepSpeak` | function | `@alexkroman1/aai/step` | `aai:step` | Speak `text`, and answer with the whole utterance as a WAV. |
 | `stepSpeakToUpload` | function | `@alexkroman1/aai/step-files` | `aai:step-files` | Speak `text`, master it, and store it — answering with the record and the duration. |
 | `stepTextOwner`, `StepTextOwnerOptions` | function | `@alexkroman1/aai/step` | `aai:channels` | Text the owner `text`, choosing the number exactly as the `text_me` builtin does, from the step env (`TEXTBELT_KEY`, `SMS_TO_PHONE`, `SMS_ALLOWED_PHONES`, … |
+| `stepTranscribeDelete` | function | `@alexkroman1/aai/step` | `aai:transcribe` | Delete a transcript job from the provider's account — the compensation for `stepTranscribeSubmit`, and the retention step for a desk holding recordings of … |
 | `stepTranscribePoll` | function | `@alexkroman1/aai/step` | `aai:transcribe` | Ask once whether a job has finished, and read it when it has. |
 | `stepTranscribeSubmit` | function | `@alexkroman1/aai/step` | `aai:transcribe` | Create the transcription job, and answer with the id that outlives this run. |
 | `stepTranscribeSync` | function | `@alexkroman1/aai/step` | `aai:transcribe` | Transcribe one complete audio file. |
@@ -895,6 +900,8 @@ What an agent's specs and evals import: stubs, harnesses, the eval runner.
 | `STUB_SPEECH_API_KEY_ENV` | const | `@alexkroman1/aai-runtime/eval` (also `@alexkroman1/aai-runtime/eval/vitest`, `@alexkroman1/aai-runtime/testing/vitest`) | `aai-runtime:eval` | The env var the fake stages resolve their (unused) credential from. |
 | `STUB_SPEECH_PCM_BYTES` | const | `@alexkroman1/aai/testing` (also `@alexkroman1/aai-runtime/testing`) | `aai:testing-steps` | PCM bytes `stubSpeech` answers with when no size is named — ~0.25s at 24 kHz. |
 | `SaidLine` | interface | `@alexkroman1/aai/testing` (also `@alexkroman1/aai-runtime/testing`) | `aai:testing` | One `ctx.speech.say` a `createToolContext` context recorded. |
+| `ScriptedDraw` | type | `@alexkroman1/aai/testing` (also `@alexkroman1/aai-runtime/testing`) | `aai:testing-random` | One scripted draw: a whole-number outcome of a `randomInt(of)` (or a `pickOne` over `of` items) — `is` counts from `0`, so a d6 landing 1 is `{ of: 6, is: 0 }` … |
+| `ScriptedRandom` | type | `@alexkroman1/aai/testing` (also `@alexkroman1/aai-runtime/testing`) | `aai:testing-random` | The source `scriptedRandom` returns: a `RandomSource` that also reports how many scripted draws are left. |
 | `ScriptedTextStep` | type | `@alexkroman1/aai-runtime/testing` | `aai-runtime:testing` | One step of a scripted turn: what the model says, and what it calls. |
 | `ScriptedToolCall` | type | `@alexkroman1/aai-runtime/testing` | `aai-runtime:testing` | One tool call in a `ScriptedTextStep`. |
 | `SentEvent` | interface | `@alexkroman1/aai/testing` (also `@alexkroman1/aai-runtime/testing`) | `aai:testing` | One `ctx.send(event, data)` call that would REACH the client, as recorded by `createToolContext` — see the `send` default for what is left out. |
@@ -1062,6 +1069,7 @@ What an agent's specs and evals import: stubs, harnesses, the eval runner.
 | `runWorkflow`, `RunWorkflowOptions` | function | `@alexkroman1/aai-runtime/testing` | `aai-runtime:testing` | Start `def` with `input` and drive it until it finishes or parks. |
 | `saidIn` | function | `@alexkroman1/aai-runtime/eval` (also `@alexkroman1/aai-runtime/eval/vitest`, `@alexkroman1/aai-runtime/testing/vitest`) | `aai-runtime:eval-assert` | The committed agent replies in `events`, in order — what the caller was told. |
 | `schemaInputIssues` | function | `@alexkroman1/aai/testing` (also `@alexkroman1/aai-runtime/testing`) | `aai:testing` | The issues `schema` found in `value`, or `undefined` when it accepted it. |
+| `scriptedRandom` | function | `@alexkroman1/aai/testing` (also `@alexkroman1/aai-runtime/testing`) | `aai:testing-random` | A `RandomSource` that yields the given outcomes, in order, and FAILS rather than inventing one. |
 | `scriptedTextModel` | function | `@alexkroman1/aai-runtime/testing` | `aai-runtime:testing` | A `LanguageModel` that answers one scripted step per model call. |
 | `sessionEvent` | function | `@alexkroman1/aai/testing` (also `@alexkroman1/aai-runtime/testing`) | `aai:testing-events` | Build a well-formed session event of `type`, envelope included. |
 | `simulateCall`, `SimulateCallOptions` | function | `@alexkroman1/aai-runtime/eval` (also `@alexkroman1/aai-runtime/eval/vitest`, `@alexkroman1/aai-runtime/testing/vitest`) | `aai-runtime:eval-simulate` | Run a simulated call against `target` and hand back every turn, the way it ended, and what was measured. |

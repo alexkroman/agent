@@ -17,7 +17,11 @@ import { openSessionMemory } from "./session-memory.ts";
 let n = 0;
 const nextSid = () => `memory-spec-${process.pid}-${n++}`;
 
-function wire(agent: Parameters<typeof openSessionMemory>[0]["agent"] = {}, historySince?: number) {
+function wire(
+  agent: Parameters<typeof openSessionMemory>[0]["agent"] = {},
+  historySince?: number,
+  now?: () => number,
+) {
   const backend = createMemoryStateBackend();
   const stream = createSessionEventStream({ backend });
   const logger = makeLogger();
@@ -34,6 +38,7 @@ function wire(agent: Parameters<typeof openSessionMemory>[0]["agent"] = {}, hist
     sessionId,
     logger,
     historySince,
+    now,
   });
   return { backend, stream, logger, prompt, sessionId, history, memory };
 }
@@ -155,6 +160,30 @@ describe("openSessionMemory", () => {
     });
     // No workflows declared: the same rejecting client a tool would get.
     await expect(ctx?.workflows.start("memorize", {})).rejects.toThrow();
+  });
+
+  test("onSessionEnd is told when the session opened and when it stopped, off the runtime's clock", async () => {
+    const onSessionEnd = vi.fn<(ctx: SessionEndContext) => unknown>();
+    let clock = 1000;
+    // Read as the session is BUILT: a voicemail line, a silent phone menu and
+    // a goodbye cut off by the hang-up all count, transcript or not.
+    const { memory } = wire({ onSessionEnd }, undefined, () => clock);
+    clock = 30_000;
+    await memory.open();
+    clock = 75_000;
+
+    await memory.ended(-1, []);
+
+    expect(onSessionEnd.mock.calls[0]?.[0]).toMatchObject({ startedAt: 1000, endedAt: 75_000 });
+  });
+
+  test("onSessionEnd's end is never before its start, whatever the clock steps back to", async () => {
+    const onSessionEnd = vi.fn<(ctx: SessionEndContext) => unknown>();
+    let clock = 5000;
+    const { memory } = wire({ onSessionEnd }, undefined, () => clock);
+    clock = 4000;
+    await memory.ended(-1, []);
+    expect(onSessionEnd.mock.calls[0]?.[0]).toMatchObject({ startedAt: 5000, endedAt: 5000 });
   });
 
   test("onSessionEnd is handed the transcript the stream retained — the log is not re-read", async () => {

@@ -81,12 +81,30 @@
   --color-warm-300: #b6b0a4;
   --color-err: #b3261e;
 
-  /* Type scale — a notch below Tailwind's defaults (12/14px), so the studio
-     fits more on screen without dropping to a size that strains. */
+  /* Type scale. xs/sm sit a notch below Tailwind's defaults (12/14px), so
+     the studio fits more on screen without dropping to a size that strains.
+     Every size the studio sets is a step here, never `text-[Npx]`: an
+     arbitrary size drops the step's line-height, so identical text got
+     different leading (`guard-invariants` rule 40). `text-base` (16px) and
+     `text-lg` (18px) are Tailwind's own steps. */
+  --text-2xs: 10px; /* eyebrow labels, mono payloads */
+  --text-2xs--line-height: 14px;
   --text-xs: 11px;
   --text-xs--line-height: 15px;
+  --text-step: 12px; /* compact rows in the chat column: tool steps, queued messages */
+  --text-step--line-height: 17px;
   --text-sm: 13px;
   --text-sm--line-height: 19px;
+  --text-lede: 14px; /* the home hero's blurb */
+  --text-lede--line-height: 20px;
+  --text-md: 15px; /* the prompt box, gate-screen copy */
+  --text-md--line-height: 22px;
+  --text-title: 26px; /* pane and gate-screen titles (serif) */
+  --text-title--line-height: 32px;
+  --text-headline: 28px; /* the preview pane's empty-state heading (serif) */
+  --text-headline--line-height: 32px;
+  --text-hero: 44px; /* the home hero (serif) */
+  --text-hero--line-height: 48px;
 
   --font-sans: "Monument Grotesk", "ABC Monument Grotesk", system-ui, sans-serif;
   --font-serif: "Source Serif 4", "Source Serif Pro", Charter, "Iowan Old Style", Georgia, serif;
@@ -134,7 +152,7 @@
 @layer components {
   /* Secondary button — sentence case, quiet border. */
   .btn {
-    @apply inline-flex h-9 cursor-pointer items-center justify-center gap-1.5 rounded-md border border-line bg-panel px-3.5 text-[13px] font-medium whitespace-nowrap text-fg hover:border-line-strong hover:bg-cream disabled:cursor-not-allowed disabled:opacity-60;
+    @apply inline-flex h-9 cursor-pointer items-center justify-center gap-1.5 rounded-md border border-line bg-panel px-3.5 text-sm font-medium whitespace-nowrap text-fg hover:border-line-strong hover:bg-cream disabled:cursor-not-allowed disabled:opacity-60;
   }
   /* Primary indigo button; disabled = warm-100 face per handoff */
   .btn-primary {
@@ -150,19 +168,19 @@
   }
   /* Input */
   .field {
-    @apply rounded-md border border-line bg-panel px-3.5 text-[13px] text-fg placeholder:text-subtle focus:border-line-strong focus:outline-none;
+    @apply rounded-md border border-line bg-panel px-3.5 text-sm text-fg placeholder:text-subtle focus:border-line-strong focus:outline-none;
   }
   /* Section label — tiny ALL CAPS, the one place the brand's caps survive. */
   .eyebrow {
-    @apply inline-block self-start text-[10px] leading-none font-medium tracking-[1.2px] text-subtle uppercase;
+    @apply inline-block self-start text-2xs leading-none font-medium tracking-[1.2px] text-subtle uppercase;
   }
   /* Tab in the canvas toolbar (the pane switcher). */
   .seg {
-    @apply inline-flex h-7 cursor-pointer items-center gap-1.5 rounded-md border-none px-2.5 text-[13px] font-medium whitespace-nowrap;
+    @apply inline-flex h-7 cursor-pointer items-center gap-1.5 rounded-md border-none px-2.5 text-sm font-medium whitespace-nowrap;
   }
   /* Starter prompt chip */
   .starter {
-    @apply cursor-pointer rounded-full border border-line bg-panel px-3.5 py-1.5 text-left text-[13px] text-muted hover:border-indigo-300 hover:text-indigo disabled:cursor-not-allowed disabled:opacity-60;
+    @apply cursor-pointer rounded-full border border-line bg-panel px-3.5 py-1.5 text-left text-sm text-muted hover:border-indigo-300 hover:text-indigo disabled:cursor-not-allowed disabled:opacity-60;
   }
   /* A composer: the textarea and its controls in one rounded card. */
   .composer-card {

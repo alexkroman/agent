@@ -174,6 +174,8 @@ export {
   stubPlaceCall,
 } from "./testing-place-call.ts";
 export { expectPromptBuiltinsDeclared } from "./testing-prompt-builtins.ts";
+// A source that yields chosen dice faces / indices, and fails when it runs out.
+export { type ScriptedDraw, type ScriptedRandom, scriptedRandom } from "./testing-random.ts";
 // A `ctx.workflows` that records starts and runs nothing — an eval's client.
 export {
   createRecordingWorkflows,

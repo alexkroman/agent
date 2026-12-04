@@ -82,7 +82,7 @@ type ChatPanelProps = {
 /** A wait in progress, said at the foot of the transcript with a spinner beside it. */
 function StatusLine({ children }: { children: ReactNode }) {
   return (
-    <div className="flex items-center gap-2 text-[13px] text-subtle">
+    <div className="flex items-center gap-2 text-sm text-subtle">
       <span className="text-indigo">
         <SpinnerIcon />
       </span>
@@ -109,8 +109,8 @@ function SandboxNote({ error, onRetry }: { error: unknown; onRetry: () => Promis
   const reason = errorText(error);
   return (
     <div className="flex flex-col items-start gap-2">
-      <p className="m-0 text-[13px] text-err">Could not start the project's sandbox.</p>
-      {reason && <p className="m-0 text-[13px] text-subtle">{reason}</p>}
+      <p className="m-0 text-sm text-err">Could not start the project's sandbox.</p>
+      {reason && <p className="m-0 text-sm text-subtle">{reason}</p>}
       {/* Re-broker in place — the retries behind "Starting sandbox…" already
           gave up, so recovery must not require a page reload. */}
       {/* The outcome is not read here: a re-broker that fails lands back in
@@ -319,7 +319,7 @@ function ProjectChat({
           <>
             {/* A dropped turn's error is not the outcome while it is being
                 sent again — the regeneration's own result is. */}
-            {error && !recovering && <div className="text-[13px] text-err">{error.message}</div>}
+            {error && !recovering && <div className="text-sm text-err">{error.message}</div>}
             {/* A re-broker mid-turn is a container boot, so saying "Working…"
                 through it would report the agent as busy while nothing is
                 running — the same unexplained wait SandboxNote exists to

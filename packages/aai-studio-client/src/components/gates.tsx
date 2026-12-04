@@ -109,7 +109,7 @@ export function SignInGate({
 
       {/* Only when there are two methods to separate. */}
       {methods.github && methods.password && (
-        <div className="flex items-center gap-3 text-[13px] text-muted">
+        <div className="flex items-center gap-3 text-sm text-muted">
           <span className="h-px flex-1 bg-line" />
           or
           <span className="h-px flex-1 bg-line" />
@@ -282,7 +282,7 @@ export function CliLinkGate({
         {email ? `Signed in as ${email}. ` : ""}A terminal running <code>aai login</code> opened
         this page and will receive this account's AssemblyAI API key.
       </GateBlurb>
-      <p className="m-0 rounded border border-line bg-cream px-4 py-2.5 text-center font-mono text-[18px] tracking-[0.15em]">
+      <p className="m-0 rounded border border-line bg-cream px-4 py-2.5 text-center font-mono text-lg tracking-[0.15em]">
         {linkConfirmationCode(code)}
       </p>
       <GateBlurb>

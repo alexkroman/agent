@@ -52,7 +52,7 @@
  * the run to claim rather than answering `false`.
  */
 
-import { agent, readCallBrief } from "@alexkroman1/aai";
+import { agent, readCallBrief, type SessionEndContext } from "@alexkroman1/aai";
 import { createCall, getCall, listCalls } from "./api.ts";
 import type { TranscriptTurn } from "./api-types.ts";
 import { voicemailSlot } from "./shared.ts";
@@ -63,22 +63,23 @@ export function briefInstructions(prompt: string): string {
   return `## This call\n\nYou placed this call. Your task, exactly as you were given it:\n\n${prompt}`;
 }
 
-/** The session's own transcript, in the API's words: the callee spoke, the agent answered. */
+/**
+ * The session's own transcript, in the API's words (the callee spoke, the agent
+ * answered), and how long the line was open: the session's own span, so a
+ * voicemail, a silent phone menu and a goodbye cut off by the hang-up all count.
+ */
 export function callEnded(
-  transcript: readonly { role: string; text: string; at: number }[],
+  ended: Pick<SessionEndContext, "transcript" | "startedAt" | "endedAt">,
   voicemail: boolean,
 ): CallEnded {
-  const first = transcript[0]?.at;
-  const last = transcript.at(-1)?.at;
   return {
-    transcript: transcript.map(
+    transcript: ended.transcript.map(
       (line): TranscriptTurn => ({
         role: line.role === "user" ? "callee" : "agent",
         text: line.text,
       }),
     ),
-    duration_seconds:
-      first === undefined || last === undefined ? 0 : Math.round((last - first) / 1000),
+    duration_seconds: Math.round((ended.endedAt - ended.startedAt) / 1000),
     voicemail,
   };
 }
@@ -102,14 +103,14 @@ export default agent({
   },
 
   async onSessionEnd(ctx) {
-    const { call: placed, env, transcript, workflows } = ctx;
+    const { call: placed, env, workflows } = ctx;
     if (placed === undefined) return;
     const brief = await readCallBrief(placed, env.CALLS_API_KEY);
     if (brief === undefined) return;
     // The run is keyed by the call id (`api.ts`), and the fact the session
     // established — `end_call` said it reached voicemail — rides beside the
     // transcript, read off the session's own slot.
-    const ended = callEnded(transcript, voicemailSlot.get(ctx));
+    const ended = callEnded(ctx, voicemailSlot.get(ctx));
     const taken = await workflows.signalRun(call, brief.id, "callEnded", ended);
     if (!taken)
       console.warn(`call ${brief.id}: nobody took the transcript; the run will report it missing`);

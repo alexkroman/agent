@@ -1,11 +1,6 @@
 /** The def a DEPLOYED agent runs: authored, plus what `tools/` declares. */
 import agentDef from "virtual:aai/agent";
-import type {
-  AgentSessionContext,
-  InferToolInput,
-  RandomSource,
-  SlotHolder,
-} from "@alexkroman1/aai";
+import type { AgentSessionContext, InferToolInput, SlotHolder } from "@alexkroman1/aai";
 import { createSeededRandom, isToolFailure } from "@alexkroman1/aai";
 import {
   createToolContext,
@@ -13,6 +8,9 @@ import {
   expectSlotContract,
   expectToolOk,
   parseToolInput,
+  type ScriptedDraw,
+  type ScriptedRandom,
+  scriptedRandom,
   toolInputIssues,
 } from "@alexkroman1/aai-runtime/testing";
 import { describeAgent } from "@alexkroman1/aai-runtime/testing/vitest";
@@ -61,25 +59,22 @@ function arm<T extends object, K extends string>(
 }
 
 /**
- * The dice `rollAction` draws, in the order it draws them: d1, d2 (d6), then
- * c1, c2 (d10).
+ * A die landing `face` (1-based), as one scripted draw of `scriptedRandom`.
  *
- * `randomInt(sides, random)` is `Math.floor(random() * sides)`, so a face is
- * produced by returning `(face - 0.5) / sides`. This used to be
- * `vi.spyOn(Math, "random")` — a GLOBAL patch every other test in the file then
- * had to be trusted not to depend on, and one the teardown had to remember to
- * restore. The dice are a PARAMETER (`rollAction`'s fourth), which is the same
- * seam `ctx.random` gives a tool, so nothing here touches the process.
+ * The dice are a PARAMETER (`rollAction`'s fourth, and `ctx.random` for a
+ * tool), so a spec states the faces a scene was resolved on and nothing here
+ * touches the process. `scriptedRandom` keeps `randomInt`'s floor inverted in
+ * the SDK, fails a draw whose die size differs from the scripted one, and
+ * throws when the code draws more than was scripted — a fifth draw (the chaos
+ * check after the four dice) is a failure, not a quietly invented value.
  */
-function dice(...faces: readonly [number, number, number, number]): RandomSource {
-  const sides = [6, 6, 10, 10] as const;
-  let draw = 0;
-  return () => {
-    const face = faces[draw] ?? 1;
-    const side = sides[draw] ?? 6;
-    draw++;
-    return (face - 0.5) / side;
-  };
+function die(sides: number, face: number): ScriptedDraw {
+  return { of: sides, is: face - 1 };
+}
+
+/** The four dice `rollAction` draws, in its order: d1, d2 (d6), then c1, c2 (d10). */
+function rollDice(d1: number, d2: number, c1: number, c2: number): ScriptedDraw[] {
+  return [die(6, d1), die(6, d2), die(10, c1), die(10, c2)];
 }
 
 /**
@@ -419,20 +414,20 @@ describeAgent(agentDef, (run) => {
   describe("rollAction", () => {
     test("tying a challenge die is NOT a beat — equal on both dice is a MISS with match", () => {
       // action score 3+3+2 = 8 vs 8, 8
-      const roll = rollAction("wits", 2, "face_danger", dice(3, 3, 8, 8));
+      const roll = rollAction("wits", 2, "face_danger", scriptedRandom(rollDice(3, 3, 8, 8)));
       expect(roll.actionScore).toBe(8);
       expect(roll.result).toBe("MISS");
       expect(roll.match).toBe(true);
     });
 
     test("action score caps at 10 even when dice + stat exceed it", () => {
-      const roll = rollAction("iron", 4, "clash", dice(6, 6, 1, 1)); // 6+6+4 = 16 → 10
+      const roll = rollAction("iron", 4, "clash", scriptedRandom(rollDice(6, 6, 1, 1))); // 6+6+4 = 16 → 10
       expect(roll.actionScore).toBe(10);
       expect(roll.result).toBe("STRONG_HIT");
     });
 
     test("beating exactly one die is a WEAK_HIT", () => {
-      const roll = rollAction("edge", 2, "face_danger", dice(4, 2, 5, 9)); // 8: beats 5, not 9
+      const roll = rollAction("edge", 2, "face_danger", scriptedRandom(rollDice(4, 2, 5, 9))); // 8: beats 5, not 9
       expect(roll.result).toBe("WEAK_HIT");
       expect(roll.match).toBe(false);
     });
@@ -501,17 +496,17 @@ describeAgent(agentDef, (run) => {
 
   describe("oracle", () => {
     /**
-     * A context whose `d(sides)` rolls `value`.
+     * A context whose `ctx.random` yields exactly `draws`, in order.
      *
      * `ctx.random` is the seam, so the dice a scene is resolved on are an
      * argument to the tool rather than a property of the process.
      */
-    function rolling(value: number, sides: number) {
-      return createToolContext({ random: () => (value - 0.5) / sides });
+    function rolling(...draws: ScriptedDraw[]) {
+      return createToolContext({ random: scriptedRandom(draws) });
     }
 
     test("a chaos interrupt that LANDS lowers the stored chaos factor", async () => {
-      const ctx = rolling(1, 10);
+      const ctx = rolling(die(10, 1), die(8, 1)); // the d10, then which interrupt
       const state = playingState();
       state.chaosFactor = 9; // threshold 6 — a roll of 1 lands
       seedPlaying(ctx, state);
@@ -537,7 +532,7 @@ describeAgent(agentDef, (run) => {
     });
 
     test("a chaos check that MISSES changes nothing", async () => {
-      const ctx = rolling(10, 10); // past the threshold
+      const ctx = rolling(die(10, 10)); // past the threshold
       const state = playingState();
       state.chaosFactor = 5; // threshold 2
       seedPlaying(ctx, state);
@@ -550,7 +545,7 @@ describeAgent(agentDef, (run) => {
 
     test("a chaos check on an untouched session starts from the default factor", async () => {
       // DEFAULT_STATE.chaosFactor is 5, so threshold 2 — a roll of 1 lands.
-      const ctx = rolling(1, 10);
+      const ctx = rolling(die(10, 1), die(8, 1));
       const result = arm(await run(oracle, { type: "chaos_check" }, ctx), "interrupted");
       expect(result.chaosFactor).toBe(DEFAULT_STATE.chaosFactor - 1);
       expect(gameSlot.get(ctx).chaosFactor).toBe(DEFAULT_STATE.chaosFactor - 1);
@@ -565,7 +560,7 @@ describeAgent(agentDef, (run) => {
         [5, "Yes"],
         [6, "Yes"],
       ] as const) {
-        const result = await run(oracle, { type: "yes_no" }, rolling(roll, 6));
+        const result = await run(oracle, { type: "yes_no" }, rolling(die(6, roll)));
         expect.soft(result, `roll ${roll}`).toEqual({ type: "yes_no", roll, answer });
       }
     });
@@ -899,6 +894,8 @@ describeAgent(agentDef, (run) => {
       const before = resolve(ctx);
       expect(before).toContain(`Momentum ${DEFAULT_STATE.momentum}`);
 
+      // The four dice, then the chaos check's d10 — a 10 lands no interrupt.
+      const random: ScriptedRandom = scriptedRandom([...rollDice(1, 1, 10, 10), die(10, 10)]);
       expectToolOk(
         await run(
           actionRoll,
@@ -909,9 +906,10 @@ describeAgent(agentDef, (run) => {
             effect: "standard",
             purpose: "leap the chasm",
           },
-          createToolContext({ ...ctx, random: dice(1, 1, 10, 10) }),
+          createToolContext({ ...ctx, random }),
         ),
       );
+      expect(random.remaining).toBe(0);
 
       const after = resolve(ctx);
       const game = gameSlot.get(ctx);

@@ -51,11 +51,11 @@ export function AccountMenu({ open, bearer, onClose, onLogOut }: AccountMenuProp
       toggleAttr={ACCOUNT_TOGGLE_ATTR}
     >
       {account.data?.email && (
-        <p className="m-0 truncate text-[13px] text-fg" title={account.data.email}>
+        <p className="m-0 truncate text-sm text-fg" title={account.data.email}>
           Signed in as <span className="font-mono">{account.data.email}</span>
         </p>
       )}
-      <p className="m-0 text-[13px] leading-5 text-muted">
+      <p className="m-0 text-sm leading-5 text-muted">
         Everything here runs on your own AssemblyAI API key — chat turns, previews, and the agents
         you publish. Paste a new one to replace the stored key; it is also the key{" "}
         <code className="font-mono">aai login</code> hands to your terminal. Get one from{" "}

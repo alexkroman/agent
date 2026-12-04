@@ -203,15 +203,14 @@ export type SearchFn = (query: string, options?: CallOptions) => Promise<SearchH
  * both screen a URL and then really fetch it, through an undici dispatcher a
  * `globalThis.fetch` stub cannot reach. Everything between the call and the
  * model — the filtering, the rendering, the refusal handling — stays real.
+ *
+ * Typed as the calls themselves rather than a restated shape: a search answers
+ * a top-level ARRAY of `WebSearchHit`, and a fake that guesses otherwise (a
+ * `{ results }` wrapper) is a compile error rather than a green suite.
  */
 export type WebAccess = {
-  webSearch: (
-    spec: { query: string; maxResults?: number } & CallOptions,
-  ) => Promise<{ results?: { title?: string; url?: string }[] } | ToolFailure>;
-  visitWebpage: (
-    url: string,
-    options?: CallOptions,
-  ) => Promise<{ content?: string; text?: string } | ToolFailure>;
+  webSearch: typeof webSearch;
+  visitWebpage: typeof visitWebpage;
 };
 
 /** How many results one search reads. Enough to compare, short enough to hear. */
@@ -245,18 +244,15 @@ export function createWebTools(web: WebAccess = { webSearch, visitWebpage }) {
    */
   const search: SearchFn = failable(
     async (query: string, options: CallOptions = {}): Promise<SearchHit[]> => {
-      const results = orFail(
+      const hits = orFail(
         await web.webSearch({
           query,
           maxResults: SEARCH_RESULTS,
           ...options,
         }),
       );
-      return (results.results ?? [])
-        .filter(
-          (one): one is { title?: string; url: string } =>
-            typeof one.url === "string" && one.url.length > 0,
-        )
+      return hits
+        .filter((one) => one.url.length > 0)
         .map((one) => ({ title: one.title || one.url, url: one.url }));
     },
   );
@@ -271,7 +267,7 @@ export function createWebTools(web: WebAccess = { webSearch, visitWebpage }) {
   /** One page's substance, or the refusal that stopped it being read. */
   const readPage = failable(async (url: string, options: CallOptions = {}): Promise<string> => {
     const page = orFail(await web.visitWebpage(url, options));
-    const body = String(page.content ?? page.text ?? "").slice(0, MAX_PAGE_CHARS);
+    const body = page.content.slice(0, MAX_PAGE_CHARS);
     return body.length > 0 ? body : "That page had no readable text.";
   });
 

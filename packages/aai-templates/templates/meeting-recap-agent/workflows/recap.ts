@@ -64,10 +64,12 @@ import {
   stepFetch,
   stepGenerateJson,
   stepReport,
+  stepTranscribeDelete,
   stepTranscribeSubmit,
   stepWebhookUrl,
+  TRANSCRIBE_API,
 } from "@alexkroman1/aai/step";
-import { FatalError, orFail, toStepError } from "@alexkroman1/aai/step-errors";
+import { FatalError, orFail } from "@alexkroman1/aai/step-errors";
 import { errorMessage, omitUndefined } from "@alexkroman1/aai/utils";
 import { isTerminal } from "@alexkroman1/aai/workflow-api";
 import { z } from "zod";
@@ -81,8 +83,8 @@ import { z } from "zod";
  */
 export const SAMPLE_RECORDING = "https://assembly.ai/wildfires.mp3";
 
-/** AssemblyAI's pre-recorded (batch) transcription collection. */
-const TRANSCRIPT_ENDPOINT = "https://api.assemblyai.com/v2/transcript";
+/** AssemblyAI's pre-recorded (batch) transcription collection, on the SDK's own base. */
+const TRANSCRIPT_ENDPOINT = `${TRANSCRIBE_API}/v2/transcript`;
 
 /** The key a step reads out of the agent env. Declared in `agent.ts`'s `requiredEnv`. */
 const API_KEY_ENV = "ASSEMBLYAI_API_KEY";
@@ -403,21 +405,15 @@ export async function checkTranscript(id: string): Promise<TranscriptState> {
 /**
  * Delete the transcript this run created — the compensation, and a real one.
  *
- * A `404` is SUCCESS here, which is the property every compensation needs: the
- * undo has to be safe to run against a world where it already happened, because
- * a replay is exactly that world.
+ * `stepTranscribeDelete` answers a `404` as `{ deleted: false }` rather than
+ * throwing, which is the property every compensation needs: the undo has to be
+ * safe to run against a world where it already happened, because a replay is
+ * exactly that world. `orFail` classifies every other refusal the way it does
+ * the submit's — a 5xx retries, a 401 burns the step.
  */
 export async function discardTranscript(id: string): Promise<void> {
   await stepReport(`Discarding transcript ${id}.`);
-  // Raw `stepFetch` rather than `orFail(stepFetch)`, because a 404 is a success.
-  const response = await stepFetch(`${TRANSCRIPT_ENDPOINT}/${id}`, apiInit({ method: "DELETE" }));
-  if (response.status === 404) return;
-  if (!response.ok) {
-    throw toStepError(
-      response,
-      `DELETE ${TRANSCRIPT_ENDPOINT}/${id} failed: HTTP ${response.status}`,
-    );
-  }
+  await orFail(stepTranscribeDelete)(id);
 }
 
 /**

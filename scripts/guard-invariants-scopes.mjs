@@ -191,6 +191,15 @@ export const TEMPLATE_SOURCE_PATHSPECS = [
 ];
 
 /**
+ * Rule 40's scope: the studio front-end's source — its `.tsx` and its
+ * `styles.css`, where `@apply` writes the same utilities.
+ *
+ * The whole directory rather than shipped source only: a spec has no business
+ * writing a font size either, and none does, so there is nothing to exclude.
+ */
+export const STUDIO_CLIENT_SOURCE_PATHSPECS = ["packages/aai-studio-client/src"];
+
+/**
  * Rule 33's scope: this repo's own test files.
  *
  * `.tsx` is listed separately and not folded into a brace pattern, because a
@@ -385,6 +394,11 @@ export const SCAN_CORPORA = [
     pathspecs: TEMPLATE_SOURCE_PATHSPECS,
     minFiles: 80,
   }, // 352
+  {
+    what: "rule 40's studio-client source scan",
+    pathspecs: STUDIO_CLIENT_SOURCE_PATHSPECS,
+    minFiles: 80,
+  }, // 121
   { what: "rule 33's test-file scan", pathspecs: TEST_FILE_PATHSPECS, minFiles: 600 }, // 850
   {
     what: "rule 26's shipped workflow-body scan",

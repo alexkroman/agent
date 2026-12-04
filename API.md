@@ -448,7 +448,7 @@ interface ProviderDescriptor<Kind extends string, Options> {
 }
 
 // @public
-type RandomSource = () => number;
+type RandomSource = (maxExclusive?: number) => number;
 
 // @public @input
 type SayOnClientNotice = {
@@ -1555,7 +1555,7 @@ interface ProviderDescriptor<Kind extends string, Options> {
 }
 
 // @public
-type RandomSource = () => number;
+type RandomSource = (maxExclusive?: number) => number;
 
 // @public
 export type Repeat = "daily" | "weekdays" | "weekly";
@@ -3697,7 +3697,7 @@ export function publishStepWebhookUrl(mint: StepWebhookMinter | undefined): void
 export function publishUploadReader(reader: UploadAccess | undefined): void;
 
 // @public
-type RandomSource = () => number;
+type RandomSource = (maxExclusive?: number) => number;
 
 // @public
 export const READ_LIMIT: number;
@@ -5198,7 +5198,7 @@ export interface Dialog<E = {
     receive(ctx: SlotHolder, event: SessionEvent): DialogPosition;
     reset(ctx: SlotHolder): DialogPosition;
     send(ctx: SlotHolder, event: E): DialogPosition;
-    timeout(ctx: SlotHolder): DialogTimeout | undefined;
+    timeout(ctx: SlotHolder): DialogTimeout<E> | undefined;
     tool<P extends ToolInputSchema | undefined = ToolInputSchema, R = unknown, K extends string = string>(def: DialogToolDef<P, R, E, K> & NoInfer<DialogSendFromGuard<K, R, E>>, options?: DialogSendOptions<R, E, K> & NoInfer<DialogSendFromGuard<K, R, E>>): DialogSendFromChecked<K, R, E, ToolDef<P, Promise<DialogToolResult<R> | ToolFailure>>>;
     voiceConfig(ctx: SlotHolder): DialogVoiceConfig | undefined;
 }
@@ -5309,9 +5309,11 @@ export interface DialogStateSpec {
 }
 
 // @public @input
-export interface DialogTimeout {
+export interface DialogTimeout<E = {
+    type: string;
+}> {
     readonly afterMs: number;
-    readonly event: {
+    readonly event: E & {
         readonly type: string;
     };
 }
@@ -5367,6 +5369,9 @@ export function failable<A extends readonly unknown[], R>(fn: (...args: A) => Pr
 
 // @public (undocumented)
 export function failable<A extends readonly unknown[], R>(fn: (...args: A) => R): (...args: A) => R | ToolFailure;
+
+// @public
+export const fatalOnMissingEnv: ToolErrorHandler;
 
 // @public @input
 type FindByKeyOptions = {
@@ -5645,6 +5650,12 @@ export interface MintCodeOptions {
 export function mintDigitCode(digits?: number): string;
 
 // @public @sealed
+export class MissingEnvError extends Error {
+    constructor(envName: string);
+    readonly envName: string;
+}
+
+// @public @sealed
 export type ModeAgentDef<M extends AgentMode> = AgentDef & {
     readonly mode: M;
 };
@@ -5773,7 +5784,7 @@ export function pushCapped<T>(list: T[], item: T, max: number): T[];
 export function randomInt(maxExclusive: number, random?: RandomSource): number;
 
 // @public
-export type RandomSource = () => number;
+export type RandomSource = (maxExclusive?: number) => number;
 
 // @public
 export function readCallBrief(call: {
@@ -5975,10 +5986,12 @@ export interface SessionContextArgs {
 export interface SessionEndContext {
     call?: SessionCall;
     clientId?: string;
+    endedAt: number;
     env: Readonly<Partial<Record<string, string>>>;
     lastEventIndex: number;
     sessionId: string;
     slots: SlotStore;
+    startedAt: number;
     transcript: readonly ClientTranscriptMessage[];
     workflows: WorkflowClient;
 }
@@ -7555,7 +7568,7 @@ interface ProviderDescriptor<Kind extends string, Options> {
 }
 
 // @public
-type RandomSource = () => number;
+type RandomSource = (maxExclusive?: number) => number;
 
 // @internal
 export function rejectingWorkflows(message: string): WorkflowClient;
@@ -8545,7 +8558,7 @@ interface Dialog<E = {
     receive(ctx: SlotHolder, event: SessionEvent): DialogPosition;
     reset(ctx: SlotHolder): DialogPosition;
     send(ctx: SlotHolder, event: E): DialogPosition;
-    timeout(ctx: SlotHolder): DialogTimeout | undefined;
+    timeout(ctx: SlotHolder): DialogTimeout<E> | undefined;
     tool<P extends ToolInputSchema | undefined = ToolInputSchema, R = unknown, K extends string = string>(def: DialogToolDef<P, R, E, K> & NoInfer<DialogSendFromGuard<K, R, E>>, options?: DialogSendOptions<R, E, K> & NoInfer<DialogSendFromGuard<K, R, E>>): DialogSendFromChecked<K, R, E, ToolDef<P, Promise<DialogToolResult<R> | ToolFailure>>>;
     voiceConfig(ctx: SlotHolder): DialogVoiceConfig | undefined;
 }
@@ -8594,9 +8607,11 @@ interface DialogSendOptions<R, E, K extends string = string> {
 }
 
 // @public @input
-interface DialogTimeout {
+interface DialogTimeout<E = {
+    type: string;
+}> {
     readonly afterMs: number;
-    readonly event: {
+    readonly event: E & {
         readonly type: string;
     };
 }
@@ -8818,7 +8833,7 @@ interface ProviderDescriptor<Kind extends string, Options> {
 export const ProviderDescriptorSchema: z.ZodType<ProviderDescriptor<string, Record<string, unknown>>>;
 
 // @public
-type RandomSource = () => number;
+type RandomSource = (maxExclusive?: number) => number;
 
 // @public
 export type ResolvedAgentDef = AgentDef & {
@@ -8940,10 +8955,12 @@ interface SessionContextArgs {
 interface SessionEndContext {
     call?: SessionCall;
     clientId?: string;
+    endedAt: number;
     env: Readonly<Partial<Record<string, string>>>;
     lastEventIndex: number;
     sessionId: string;
     slots: SlotStore;
+    startedAt: number;
     transcript: readonly ClientTranscriptMessage[];
     workflows: WorkflowClient;
 }
@@ -10704,6 +10721,12 @@ type Message = {
     toolCallId?: string;
 };
 
+// @public @sealed
+export class MissingEnvError extends Error {
+    constructor(envName: string);
+    readonly envName: string;
+}
+
 // @public @input
 interface ModelTuning {
     maxOutputTokens?: number;
@@ -10847,7 +10870,7 @@ interface ProviderDescriptor<Kind extends string, Options> {
 }
 
 // @public
-type RandomSource = () => number;
+type RandomSource = (maxExclusive?: number) => number;
 
 // @public @input
 export type ReadUploadOptions = {
@@ -11228,6 +11251,11 @@ export type StepTextOwnerResult = {
     sent: false;
     why?: string;
 };
+
+// @public
+export function stepTranscribeDelete(transcriptId: string, options?: TranscribeRequestOptions): Promise<{
+    deleted: boolean;
+}>;
 
 // @public
 export function stepTranscribePoll(transcriptId: string, options?: TranscribeRequestOptions): Promise<TranscribeProgress>;
@@ -12270,7 +12298,7 @@ interface Dialog<E = {
     receive(ctx: SlotHolder, event: SessionEvent): DialogPosition;
     reset(ctx: SlotHolder): DialogPosition;
     send(ctx: SlotHolder, event: E): DialogPosition;
-    timeout(ctx: SlotHolder): DialogTimeout | undefined;
+    timeout(ctx: SlotHolder): DialogTimeout<E> | undefined;
     tool<P extends ToolInputSchema | undefined = ToolInputSchema, R = unknown, K extends string = string>(def: DialogToolDef<P, R, E, K> & NoInfer<DialogSendFromGuard<K, R, E>>, options?: DialogSendOptions<R, E, K> & NoInfer<DialogSendFromGuard<K, R, E>>): DialogSendFromChecked<K, R, E, ToolDef<P, Promise<DialogToolResult<R> | ToolFailure>>>;
     voiceConfig(ctx: SlotHolder): DialogVoiceConfig | undefined;
 }
@@ -12330,9 +12358,11 @@ interface DialogSendOptions<R, E, K extends string = string> {
 }
 
 // @public @input
-interface DialogTimeout {
+interface DialogTimeout<E = {
+    type: string;
+}> {
     readonly afterMs: number;
-    readonly event: {
+    readonly event: E & {
         readonly type: string;
     };
 }
@@ -12612,7 +12642,7 @@ interface ProviderDescriptor<Kind extends string, Options> {
 }
 
 // @public
-type RandomSource = () => number;
+type RandomSource = (maxExclusive?: number) => number;
 
 // @public @sealed
 export type RecordedSignal = {
@@ -12768,6 +12798,20 @@ type SayOptions = {
 // @public
 export function schemaInputIssues(schema: StandardSchemaV1 | undefined, value: unknown, what?: string): Promise<readonly StandardSchemaIssue[] | undefined>;
 
+// @public @input
+export type ScriptedDraw = number | {
+    readonly of: number;
+    readonly is: number;
+};
+
+// @public @sealed
+export type ScriptedRandom = RandomSource & {
+    readonly remaining: number;
+};
+
+// @public
+export function scriptedRandom(draws: readonly ScriptedDraw[]): ScriptedRandom;
+
 // @public @sealed
 export interface SentEvent {
     // (undocumented)
@@ -12810,10 +12854,12 @@ export type SessionContextOverrides = {
 interface SessionEndContext {
     call?: SessionCall;
     clientId?: string;
+    endedAt: number;
     env: Readonly<Partial<Record<string, string>>>;
     lastEventIndex: number;
     sessionId: string;
     slots: SlotStore;
+    startedAt: number;
     transcript: readonly ClientTranscriptMessage[];
     workflows: WorkflowClient;
 }
@@ -13551,7 +13597,7 @@ export type StubTranscribeFailure = {
 };
 
 // @public
-export type StubTranscribeLeg = "upload" | "submit" | "poll" | "sync" | "other" | (string & {});
+export type StubTranscribeLeg = "upload" | "submit" | "poll" | "delete" | "sync" | "other" | (string & {});
 
 // @public @input
 export type StubTranscribeOptions = {
@@ -14159,7 +14205,7 @@ interface Dialog<E = {
     receive(ctx: SlotHolder, event: SessionEvent): DialogPosition;
     reset(ctx: SlotHolder): DialogPosition;
     send(ctx: SlotHolder, event: E): DialogPosition;
-    timeout(ctx: SlotHolder): DialogTimeout | undefined;
+    timeout(ctx: SlotHolder): DialogTimeout<E> | undefined;
     tool<P extends ToolInputSchema | undefined = ToolInputSchema, R = unknown, K extends string = string>(def: DialogToolDef<P, R, E, K> & NoInfer<DialogSendFromGuard<K, R, E>>, options?: DialogSendOptions<R, E, K> & NoInfer<DialogSendFromGuard<K, R, E>>): DialogSendFromChecked<K, R, E, ToolDef<P, Promise<DialogToolResult<R> | ToolFailure>>>;
     voiceConfig(ctx: SlotHolder): DialogVoiceConfig | undefined;
 }
@@ -14208,9 +14254,11 @@ interface DialogSendOptions<R, E, K extends string = string> {
 }
 
 // @public @input
-interface DialogTimeout {
+interface DialogTimeout<E = {
+    type: string;
+}> {
     readonly afterMs: number;
-    readonly event: {
+    readonly event: E & {
         readonly type: string;
     };
 }
@@ -14446,7 +14494,7 @@ interface ProviderDescriptor<Kind extends string, Options> {
 }
 
 // @public
-type RandomSource = () => number;
+type RandomSource = (maxExclusive?: number) => number;
 
 // @public @sealed
 interface RestoredToolCall {
@@ -14971,7 +15019,7 @@ type StubTranscribeFailure = {
 };
 
 // @public
-type StubTranscribeLeg = "upload" | "submit" | "poll" | "sync" | "other" | (string & {});
+type StubTranscribeLeg = "upload" | "submit" | "poll" | "delete" | "sync" | "other" | (string & {});
 
 // @public @input
 type StubTranscribeOptions = {
@@ -15577,7 +15625,7 @@ interface ProviderDescriptor<Kind extends string, Options> {
 }
 
 // @public
-type RandomSource = () => number;
+type RandomSource = (maxExclusive?: number) => number;
 
 // @public @input
 type SayOnClientNotice = {
@@ -15872,9 +15920,9 @@ interface UserTurnLimit {
 }
 
 // @public
-export function visitWebpage<T = UntypedJsonBody>(url: string | ({
+export function visitWebpage(url: string | ({
     url: string;
-} & CallOptions), options?: CallOptions): Promise<T | ToolFailure>;
+} & CallOptions), options?: CallOptions): Promise<WebPage | ToolFailure>;
 
 // @public @input
 type WaitForOptions<S extends StandardSchemaV1 = StandardSchemaV1> = {
@@ -15892,11 +15940,26 @@ type WakeUpOptions = {
     correlationIds?: string[];
 };
 
+// @public @sealed
+export type WebPage = {
+    url: string;
+    content: string;
+    truncated?: true;
+    totalChars?: number;
+};
+
 // @public
-export function webSearch<T = UntypedJsonBody>(query: string | ({
+export function webSearch(query: string | ({
     query: string;
     maxResults?: number;
-} & CallOptions), options?: CallOptions): Promise<T | ToolFailure>;
+} & CallOptions), options?: CallOptions): Promise<WebSearchHit[] | ToolFailure>;
+
+// @public @sealed
+export type WebSearchHit = {
+    title: string;
+    url: string;
+    description: string;
+};
 
 // @public
 type WorkflowBody<I = unknown, R = unknown> = (input: I, ctx: WorkflowContext) => Promise<R> | R;
@@ -20983,6 +21046,9 @@ import { RunSnapshotOverrides } from '@alexkroman1/aai/testing';
 import { runTool } from '@alexkroman1/aai/testing';
 import { SaidLine } from '@alexkroman1/aai/testing';
 import { schemaInputIssues } from '@alexkroman1/aai/testing';
+import { ScriptedDraw } from '@alexkroman1/aai/testing';
+import { ScriptedRandom } from '@alexkroman1/aai/testing';
+import { scriptedRandom } from '@alexkroman1/aai/testing';
 import { SentEvent } from '@alexkroman1/aai/testing';
 import { SessionContextOverrides } from '@alexkroman1/aai/testing';
 import { SessionEndOverrides } from '@alexkroman1/aai/testing';
@@ -21256,6 +21322,12 @@ export type RunWorkflowOptions = {
 export { SaidLine }
 
 export { schemaInputIssues }
+
+export { ScriptedDraw }
+
+export { ScriptedRandom }
+
+export { scriptedRandom }
 
 // @public
 export function scriptedTextModel(steps: readonly ScriptedTextStep[]): LanguageModel;

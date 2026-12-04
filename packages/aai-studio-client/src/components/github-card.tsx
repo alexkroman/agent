@@ -77,7 +77,7 @@ export function lastCommitUrl(data: GithubSyncState | undefined): string | null 
 
 /** One muted line — the shape every report in this card takes. */
 function Note({ children, error = false }: { children: React.ReactNode; error?: boolean }) {
-  return <p className={`m-0 text-[13px] ${error ? "text-err" : "text-muted"}`}>{children}</p>;
+  return <p className={`m-0 text-sm ${error ? "text-err" : "text-muted"}`}>{children}</p>;
 }
 
 /** Not connected: the one button that starts the authorize round trip. */
@@ -147,7 +147,7 @@ function CreateRepo({
   return (
     <div className="flex flex-col gap-2">
       <div className="flex items-end gap-2">
-        <label className="flex flex-col gap-1 text-[13px]">
+        <label className="flex flex-col gap-1 text-sm">
           <span className="text-muted">Or create a new one</span>
           <input
             className="field h-9 max-w-xs"
@@ -212,7 +212,7 @@ function RepoPicker({
 }) {
   return (
     <>
-      <label className="flex flex-col gap-1 text-[13px]">
+      <label className="flex flex-col gap-1 text-sm">
         <span className="text-muted">Repository</span>
         <select
           className="field h-9 max-w-md"

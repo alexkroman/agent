@@ -80,21 +80,21 @@ export function secretState(
 function SecretHint({ carrier, state }: { carrier: Carrier; state: SecretState }) {
   if (state === "live") {
     return (
-      <span className="text-[11px] text-muted">
+      <span className="text-xs text-muted">
         <code className="font-mono">{carrier.secret}</code> is set — calls are verified.
       </span>
     );
   }
   if (state === "pending") {
     return (
-      <span className="text-[11px] text-muted">
+      <span className="text-xs text-muted">
         <code className="font-mono">{carrier.secret}</code> is saved but reaches this agent on your
         next publish — calls are not verified yet.
       </span>
     );
   }
   return (
-    <span className="text-[11px] text-muted">
+    <span className="text-xs text-muted">
       Add <code className="font-mono">{carrier.secret}</code> in the Secrets pane to verify calls
       really came from {carrier.label} ({carrier.secretSource}). Until then anyone with this URL can
       start calls on your account.
@@ -128,7 +128,7 @@ export function PhoneCard({ deployedSlug, secretNames, pendingSecrets }: PhoneCa
       blurb="Point a phone number's voice webhook at one of these and calls to it reach this agent — as long as agent.ts names the carrier: telephony: ['twilio'] is what makes the agent answer one, and an agent that declares none refuses the call. Each carrier also needs its signing secret set in the Secrets pane before the platform will verify the calls are really from them."
     >
       {deployedSlug === undefined ? (
-        <p className="m-0 text-[13px] leading-5 text-muted">
+        <p className="m-0 text-sm leading-5 text-muted">
           Publish this project to get its webhook URL.
         </p>
       ) : (
@@ -138,8 +138,8 @@ export function PhoneCard({ deployedSlug, secretNames, pendingSecrets }: PhoneCa
             return (
               <li key={carrier.id} className="flex flex-col gap-1.5">
                 <div className="flex flex-wrap items-baseline gap-x-2">
-                  <span className="text-[13px] font-medium text-fg">{carrier.label}</span>
-                  <span className="text-[11px] text-subtle">{carrier.webhook}</span>
+                  <span className="text-sm font-medium text-fg">{carrier.label}</span>
+                  <span className="text-xs text-subtle">{carrier.webhook}</span>
                 </div>
                 <CopyLine
                   text={url}

@@ -129,9 +129,10 @@ export interface Dialog<E = { type: string }> {
    * A READ, not a timer: nothing here is armed, and calling this has no effect
    * on the dialog. The runtime asks once per turn and arms its own deadline;
    * anything that fires the returned `event` back through {@link Dialog.send}
-   * gets the transition the state declared.
+   * gets the transition the state declared. The event is typed as one of this
+   * dialog's own `E`, so `send(ctx, timeout.event)` needs no cast.
    */
-  timeout(ctx: SlotHolder): DialogTimeout | undefined;
+  timeout(ctx: SlotHolder): DialogTimeout<E> | undefined;
   /**
    * The voice settings declared where the conversation currently is, if any —
    * deepest active state wins, and a parent contributes nothing to a config a
