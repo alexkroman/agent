@@ -101,6 +101,7 @@ export const SELF_REFERENTIAL_ENTRIES = [
   ["packages/aai-studio-client/src/_test-utils.ts", ["rule4_inlineTickPromise"]],
   ["packages/aai-ui/src/_react-test-utils.ts", ["rule4_inlineTickPromise"]],
   ["packages/aai/src/host/_test-utils.ts", ["rule4_inlineTickPromise"]], // its doc quotes the shadowing bug
+  ["packages/aai-gates/src/_gate-support.ts", ["rule17_openCodedRecordGuard"]], // the gate suite's own `isRecord` copy
   ["packages/aai/src/sdk/is-record.ts", ["rule17_openCodedRecordGuard"]], // rule 17 IS `isRecord`'s body
   ["packages/aai/src/sdk/jittered-backoff.ts", ["rule31_handRolledJitter"]], // rule 31 IS this body
 ];

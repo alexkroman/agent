@@ -23,7 +23,7 @@
 
 import { parseSync } from "oxc-parser";
 import { describe, expect, test } from "vitest";
-import { byCodeUnit, sole } from "./_gate-support.ts";
+import { byCodeUnit, isRecord, sole } from "./_gate-support.ts";
 
 const specs: Record<string, string> = import.meta.glob<string>("./*.ts", {
   query: "?raw",
@@ -56,12 +56,12 @@ type Node = { type?: string; [key: string]: unknown };
 
 /** Depth-first visit of an oxc AST. */
 function walk(node: unknown, visit: (node: Node) => void): void {
-  if (!(node instanceof Object)) return;
   if (Array.isArray(node)) {
     for (const child of node) walk(child, visit);
     return;
   }
-  visit(node as Node);
+  if (!isRecord(node)) return;
+  visit(node);
   for (const value of Object.values(node)) walk(value, visit);
 }
 

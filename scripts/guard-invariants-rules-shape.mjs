@@ -252,7 +252,10 @@ export const SHAPE_RULES = [
       "A `scripts/*.mjs` gate is the one place the remedy genuinely does not\n" +
       "apply: plain node with no build step cannot import the SDK's TypeScript,\n" +
       "and a second copy of the guard living in `scripts/` would be the very\n" +
-      "duplication this rule exists to stop. Those are baselined, one line each.",
+      "duplication this rule exists to stop. Those are baselined, one line each.\n" +
+      "\n" +
+      "In `packages/aai-gates`, which may import no workspace package, use the\n" +
+      "gate-local `isRecord` exported by `_gate-support.ts` beside the spec.",
   },
   {
     id: 18,

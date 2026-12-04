@@ -60,18 +60,19 @@ declaration, and `gate-wiring.test.ts` owns the CI half), `ERE_UNSUPPORTED` (the
 regex constructs POSIX ERE has no answer for, banned by both pattern-shipping
 gates), `repoPathOf` (a Vite glob key as a repo-relative path), `sole` (the one
 value a single-file glob resolved to), `byCodeUnit` (the explicit comparator the
-repo requires of anything a gate reads), `numericConstant` (a cap read out of a
-gate script's source rather than restated), `workflowJobs` + `bracketList` (a
-workflow's jobs, bounded by the next job KEY rather than by the name of whatever
-job follows) and `withoutYamlComments` (a workflow with its prose removed, so a
-`toContain` cannot find a step's explanation instead of the step) and
-`packageDirOf` (the workspace package a glob key names). The wiring block alone
-stood in FIVE specs at seventeen lines each, differing only in the gate name the
-caller then asserts; `sole` replaced two dozen reads that spelled the globbed
-path TWICE, once for the transform and once to index the result — a pair that
-drifted would have read `undefined`, i.e. a gate checking an empty string;
-`packageDirOf` stood six times, twice under a duplicated paragraph of its own
-rationale.
+repo requires of anything a gate reads), `isRecord` (the gate-local copy of the
+SDK guard rule 17 asks for, since this package may import no workspace package),
+`numericConstant` (a cap read out of a gate script's source rather than
+restated), `workflowJobs` + `bracketList` (a workflow's jobs, bounded by the
+next job KEY rather than by the name of whatever job follows) and
+`withoutYamlComments` (a workflow with its prose removed, so a `toContain`
+cannot find a step's explanation instead of the step) and `packageDirOf` (the
+workspace package a glob key names). The wiring block alone stood in FIVE specs
+at seventeen lines each, differing only in the gate name the caller then
+asserts; `sole` replaced two dozen reads that spelled the globbed path TWICE,
+once for the transform and once to index the result — a pair that drifted would
+have read `undefined`, i.e. a gate checking an empty string; `packageDirOf`
+stood six times, twice under a duplicated paragraph of its own rationale.
 
 Sharing them is safe precisely because none of it is an assertion: each spec
 still makes its own, over its own gate, and a glob that stopped resolving leaves
