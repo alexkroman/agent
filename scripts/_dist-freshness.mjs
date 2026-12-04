@@ -39,12 +39,13 @@ export function staleDist(measured) {
  * @param {{
  *   measure: (root: string) => { name: string, newestSource: number, entries: { types: string, mtime: number | null }[] }[],
  *   build: (root: string) => void,
+ *   stamp?: (root: string) => void,
  *   env: Record<string, string | undefined>,
  *   log: (line: string) => void,
  * }} deps
  * @returns {"fresh" | "built" | "failed"}
  */
-export function decideDistFreshness(root, label, { measure, build, env, log }) {
+export function decideDistFreshness(root, label, { measure, build, stamp, env, log }) {
   const reasons = staleDist(measure(root));
   if (reasons.length === 0) return "fresh";
   const list = reasons.map((reason) => `  ${reason}`).join("\n");
@@ -67,5 +68,10 @@ export function decideDistFreshness(root, label, { measure, build, env, log }) {
     );
     return "failed";
   }
+  // The build succeeded, so turbo has just confirmed `dist` matches its
+  // inputs — but a cache HIT does not rewrite it, so the mtimes still look
+  // stale and every later run would repeat this no-op build (#1956). Stamp
+  // them now: the guess then matches what turbo decided.
+  stamp?.(root);
   return "built";
 }

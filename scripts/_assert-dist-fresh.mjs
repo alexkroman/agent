@@ -15,7 +15,9 @@
  * `dist/`, and a CI job restores it from a cache with its archived mtimes, so a
  * byte-correct `dist` often looks older than a freshly checked-out `src`. Turbo
  * decides staleness by hashing inputs, so the build it runs is either a
- * sub-second no-op or the rebuild that was needed.
+ * sub-second no-op or the rebuild that was needed. After it succeeds the entry
+ * `.d.ts` mtimes are stamped to now, so a cache hit is paid for once rather than
+ * on every later run.
  *
  * Under turbo (`TURBO_HASH`) it never builds: a nested `turbo run build` races
  * sibling tasks reading `dist/` (the same rule `ensure-guest-harness.mjs` keeps).
@@ -27,7 +29,7 @@ import { existsSync, readdirSync, statSync } from "node:fs";
 import { join } from "node:path";
 import { typedEntryPoints } from "./_api-surface.mjs";
 import { decideDistFreshness } from "./_dist-freshness.mjs";
-import { publishablePackages, readManifest } from "./_fs.mjs";
+import { publishablePackages, readManifest, stampFresh } from "./_fs.mjs";
 
 const SOURCE = /\.(ts|tsx)$/;
 const NOT_SOURCE = /\.(test|test-d|bench)\.(ts|tsx)$|\.d\.ts$/;
@@ -71,6 +73,17 @@ export function measureDist(root) {
   });
 }
 
+/** Stamp every typed entry point's `.d.ts` fresh, after a successful build. */
+function stampEntries(root) {
+  stampFresh(
+    publishablePackages(root).flatMap((dir) =>
+      typedEntryPoints(readManifest(join(root, dir, "package.json"))).map(({ types }) =>
+        join(root, dir, types),
+      ),
+    ),
+  );
+}
+
 function runBuild(root) {
   // stdout to stderr: some callers print their result on stdout.
   execFileSync("pnpm", ["build"], { cwd: root, stdio: ["ignore", 2, 2] });
@@ -89,6 +102,7 @@ export function ensureDistFresh(root, label) {
   const outcome = decideDistFreshness(root, label, {
     measure: measureDist,
     build: runBuild,
+    stamp: stampEntries,
     env: process.env,
     log: (line) => console.error(line),
   });

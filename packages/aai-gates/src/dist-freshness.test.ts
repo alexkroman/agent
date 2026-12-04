@@ -22,6 +22,7 @@ type Outcome = "fresh" | "built" | "failed";
 type Deps = {
   measure: (root: string) => Measured;
   build: (root: string) => void;
+  stamp?: (root: string) => void;
   env: Record<string, string | undefined>;
   log: (line: string) => void;
 };
@@ -66,13 +67,15 @@ describe("staleDist", () => {
 describe("decideDistFreshness", () => {
   const run = (measured: Measured, env: Deps["env"], build = vi.fn()) => {
     const lines: string[] = [];
+    const stamp = vi.fn();
     const outcome = decideDistFreshness?.("/repo", "t", {
       measure: () => measured,
       build,
+      stamp,
       env,
       log: (line) => lines.push(line),
     });
-    return { outcome, build, lines };
+    return { outcome, build, stamp, lines };
   };
 
   test("does not build when dist is fresh", () => {
@@ -102,5 +105,24 @@ describe("decideDistFreshness", () => {
     const { outcome, lines } = run([pkg(300, 200)], {}, build);
     expect(outcome).toBe("failed");
     expect(lines.join("\n")).toContain("tsc exited 2");
+  });
+
+  // A turbo cache hit does not rewrite dist/, so without the stamp a
+  // byte-correct dist kept LOOKING stale and every later run repeated a no-op
+  // build (#1956). Stamp only what a successful build just vouched for.
+  test("stamps dist fresh after a successful build, so a cache hit is paid for once", () => {
+    const { outcome, build, stamp } = run([pkg(300, 200)], {});
+    expect(outcome).toBe("built");
+    expect(stamp).toHaveBeenCalledWith("/repo");
+    expect(build.mock.invocationCallOrder[0]).toBeLessThan(stamp.mock.invocationCallOrder[0] ?? 0);
+  });
+
+  test("never stamps when nothing was built, or the build failed", () => {
+    expect(run([pkg(100, 200)], {}).stamp).not.toHaveBeenCalled();
+    expect(run([pkg(300, 200)], { TURBO_HASH: "abc" }).stamp).not.toHaveBeenCalled();
+    const failing = vi.fn(() => {
+      throw new Error("tsc exited 2");
+    });
+    expect(run([pkg(300, 200)], {}, failing).stamp).not.toHaveBeenCalled();
   });
 });

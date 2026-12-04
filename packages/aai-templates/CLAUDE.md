@@ -112,7 +112,9 @@ from `SUBPATHS` (which must cover the `exports` map exactly).
 
 - A new topic file needs a routing-table row in the core and a literal line in
   `check-doc-examples.mjs`'s `MARKDOWN_FILES` (both checked).
-- The studio prompt inlines every topic after the core (`loadScaffoldGuide`).
+- The studio prompt inlines every topic after the core (`loadScaffoldGuide`), so
+  a guide edit regenerates THREE copies: `pnpm sync:agent-guide` ends by running
+  `sync:studio-prompt` (`check:studio-prompt` guards that copy).
 - It is a repo-level script, not an `aai` build step, because `aai` may import
   no sibling package (`konsistent.json`).
 - `packages/aai/skills/aai/SKILL.md` carries NO API guidance — a skill has no

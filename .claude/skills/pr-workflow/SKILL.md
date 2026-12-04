@@ -82,6 +82,13 @@ the full mode covers (e2e, scenario, the docs site).
 After creating the PR, subscribe to its activity and fix CI failures and review
 comments until it is green.
 
+**A PR that only partly fixes an issue says so ON THE ISSUE.** Use `Refs #N`
+(not `Fixes #N`) in the PR body, then comment on the issue (or tick its
+checklist) with what shipped, in which PR, and what remains. Without that, the
+open issue reads as if nothing was done, and the next session has to dig the
+answer out of a merged PR body. A grouped "fix N issues" PR owes this for each
+issue it fixes only in part.
+
 ## Worktree gotchas
 
 - `unset GIT_DIR` before `pnpm changeset status` — lefthook sets it and it

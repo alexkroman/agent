@@ -26,7 +26,15 @@
  */
 
 import { execFileSync } from "node:child_process";
-import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync } from "node:fs";
+import {
+  existsSync,
+  mkdirSync,
+  mkdtempSync,
+  readdirSync,
+  readFileSync,
+  rmSync,
+  utimesSync,
+} from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -46,6 +54,19 @@ import { fileURLToPath } from "node:url";
  * requires api-extractor's bundled TypeScript at load time, and neither the
  * ratchet nor the model generator should pay for a compiler to sort strings.
  */
+/**
+ * Set each existing file's mtime to now. For a BUILD OUTPUT a successful
+ * `turbo run build` just vouched for: a cache hit leaves `dist/` with its old
+ * (or archived) mtimes, so an mtime staleness guess would otherwise call it
+ * stale after every touch of `src/` and rebuild for nothing (#1956).
+ *
+ * @param {readonly string[]} paths
+ */
+export function stampFresh(paths) {
+  const now = new Date();
+  for (const path of paths) if (existsSync(path)) utimesSync(path, now, now);
+}
+
 export function compareNames(a, b) {
   if (a < b) return -1;
   return a > b ? 1 : 0;

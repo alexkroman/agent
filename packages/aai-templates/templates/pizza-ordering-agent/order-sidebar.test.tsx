@@ -11,14 +11,10 @@
  */
 
 import { createTestSession } from "@alexkroman1/aai-ui/testing";
-import { act, cleanup, render, screen } from "@testing-library/react";
-import { afterEach, describe, expect, test } from "vitest";
+import { act, render, screen } from "@testing-library/react";
+import { describe, expect, test } from "vitest";
 import { OrderSidebar } from "./order-sidebar.tsx";
 import { type OrderState, orderSlot, type Pizza } from "./shared.ts";
-
-// Testing Library cleans up after each test on its own only when the runner
-// sets `globals: true`; this package's config does not.
-afterEach(cleanup);
 
 const LARGE_PEPPERONI: Pizza = {
   id: 1,
