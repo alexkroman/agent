@@ -203,13 +203,18 @@ token in a `headers` resolver rather than `tokenEnv`, which a deploy always
 requires:
 
 ```ts
-mcpServers: {
-  archive: {
-    url: ({ env }) => env.ARCHIVE_MCP_URL || undefined,
-    headers: ({ env }) =>
-      env.ARCHIVE_MCP_TOKEN ? { authorization: `Bearer ${env.ARCHIVE_MCP_TOKEN}` } : {},
+import { agent } from "@alexkroman1/aai";
+
+export default agent({
+  name: "Research",
+  mcpServers: {
+    archive: {
+      url: ({ env }) => env.ARCHIVE_MCP_URL || undefined,
+      headers: ({ env }): Record<string, string> =>
+        env.ARCHIVE_MCP_TOKEN ? { authorization: `Bearer ${env.ARCHIVE_MCP_TOKEN}` } : {},
+    },
   },
-},
+});
 ```
 
 `sessionContext` is bounded (1.5 s) and a throw, a timeout or `undefined` starts
