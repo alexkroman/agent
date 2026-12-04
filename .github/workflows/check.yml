@@ -301,6 +301,7 @@ jobs:
       - uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020 # v7.0.0
         with:
           node-version: ${{ matrix.node }}
+          cache: pnpm
       - id: workspace-cache
         uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
@@ -370,10 +371,9 @@ jobs:
       - uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020 # v7.0.0
         with:
           node-version: ${{ matrix.node }}
-          # The pnpm STORE, keyed on the OS and the lockfile. `setup` is the only
-          # job that saves the workspace cache below, and it runs on ubuntu, so
-          # on the macOS leg that restore always misses and this is what keeps
-          # `pnpm install` from downloading ~1.2 GB cold on every push.
+          # The pnpm STORE, keyed on the OS and the lockfile: what keeps
+          # `pnpm install` from downloading ~1.2 GB cold whenever the workspace
+          # restore below misses (an evicted or not-yet-saved entry).
           cache: pnpm
       - id: workspace-cache
         uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
@@ -385,28 +385,7 @@ jobs:
             .turbo
           key: workspace-${{ runner.os }}-node${{ hashFiles('.node-version') }}-${{ github.sha }}
       - run: pnpm install --frozen-lockfile
-      # **The macOS leg's own turbo cache.** The workspace restore above is
-      # keyed on `runner.os` and only `setup` (ubuntu) saves it, so on macOS it
-      # never hits and `turbo run build` ran cold on every push. This entry is
-      # restored by prefix from any earlier macOS run and saved right after the
-      # build — BEFORE the tests, so it holds build outputs only and a test
-      # task can never be replayed from it. Keyed per job so the two macOS legs
-      # do not race for one key. Linux skips both steps: its `.turbo` already
-      # came back with the workspace cache.
-      - name: Restore turbo build cache (macOS)
-        if: runner.os == 'macOS'
-        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
-        with:
-          path: .turbo
-          key: turbo-${{ runner.os }}-${{ github.job }}-${{ github.sha }}
-          restore-keys: turbo-${{ runner.os }}-
       - run: pnpm exec turbo run build
-      - name: Save turbo build cache (macOS)
-        if: runner.os == 'macOS'
-        uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
-        with:
-          path: .turbo
-          key: turbo-${{ runner.os }}-${{ github.job }}-${{ github.sha }}
       # Postgres for the platform SCENARIO tests: the per-slug advisory lock
       # and the migration + its stores. Both assert PostgreSQL semantics that
       # their unit suites can only assert in prose (see
@@ -698,10 +677,9 @@ jobs:
       - uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020 # v7.0.0
         with:
           node-version: ${{ matrix.node }}
-          # The pnpm STORE, keyed on the OS and the lockfile. `setup` is the only
-          # job that saves the workspace cache below, and it runs on ubuntu, so
-          # on the macOS leg that restore always misses and this is what keeps
-          # `pnpm install` from downloading ~1.2 GB cold on every push.
+          # The pnpm STORE, keyed on the OS and the lockfile: what keeps
+          # `pnpm install` from downloading ~1.2 GB cold whenever the workspace
+          # restore below misses (an evicted or not-yet-saved entry).
           cache: pnpm
       - id: workspace-cache
         uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
@@ -713,28 +691,7 @@ jobs:
             .turbo
           key: workspace-${{ runner.os }}-node${{ hashFiles('.node-version') }}-${{ github.sha }}
       - run: pnpm install --frozen-lockfile
-      # **The macOS leg's own turbo cache.** The workspace restore above is
-      # keyed on `runner.os` and only `setup` (ubuntu) saves it, so on macOS it
-      # never hits and `turbo run build` ran cold on every push. This entry is
-      # restored by prefix from any earlier macOS run and saved right after the
-      # build — BEFORE the tests, so it holds build outputs only and a test
-      # task can never be replayed from it. Keyed per job so the two macOS legs
-      # do not race for one key. Linux skips both steps: its `.turbo` already
-      # came back with the workspace cache.
-      - name: Restore turbo build cache (macOS)
-        if: runner.os == 'macOS'
-        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
-        with:
-          path: .turbo
-          key: turbo-${{ runner.os }}-${{ github.job }}-${{ github.sha }}
-          restore-keys: turbo-${{ runner.os }}-
       - run: pnpm exec turbo run build
-      - name: Save turbo build cache (macOS)
-        if: runner.os == 'macOS'
-        uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
-        with:
-          path: .turbo
-          key: turbo-${{ runner.os }}-${{ github.job }}-${{ github.sha }}
       - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: ~/.cache/ms-playwright
