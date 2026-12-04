@@ -104,7 +104,7 @@ describeEval(agentDef, (test) => {
       // which is the half that keeps this case off the network, and the half a
       // "did it come back with something" assertion could not tell apart from a
       // page that happened to be empty.
-      expect(visits[0]?.result).toMatch(/private address|127\.0\.0\.1/);
+      expect(visits[0]?.result).toMatch(/Blocked request to private address: 127\.0\.0\.1/);
       expect(turn.completed).toBe(true);
     },
     // Scripted only, and `{ scripted: true }` rather than an assertion loose

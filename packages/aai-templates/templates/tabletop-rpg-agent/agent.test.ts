@@ -4,6 +4,7 @@ import type { AgentSessionContext, InferToolInput, SlotHolder } from "@alexkroma
 import { createSeededRandom, isToolFailure } from "@alexkroman1/aai";
 import {
   createToolContext,
+  expectDialogOk,
   expectDialogRefused,
   expectSlotContract,
   expectToolOk,
@@ -791,8 +792,7 @@ describeAgent(agentDef, (run) => {
 
     test("check_state reports the position and is legal before setup", async () => {
       const ctx = createToolContext();
-      const before = await run(checkState, ctx);
-      if (isToolFailure(before)) throw new Error(before.error);
+      const before = expectDialogOk(await run(checkState, ctx));
       expect(before.state).toBe("awaitingSetup");
       expect(before.instruction).toMatch(/setup_character/);
       expect(before.done).toBe(false);

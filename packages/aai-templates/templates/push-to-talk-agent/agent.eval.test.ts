@@ -14,12 +14,12 @@
 // That proves the wiring and nothing about the choice.
 
 import agentDef from "virtual:aai/agent";
-import { toolNameOf } from "@alexkroman1/aai-runtime/testing";
 import {
   describeEval,
   expectCalled,
   lastStateIn,
-  toolNames,
+  toolArgsIn,
+  toolResultIn,
 } from "@alexkroman1/aai-runtime/testing/vitest";
 import { expect } from "vitest";
 import { notebookSlot } from "./shared.ts";
@@ -33,16 +33,18 @@ describeEval(agentDef, (test) => {
       const turn = await session.say(
         "Unit four, the window seal in the kitchen is cracked and needs replacing before winter.",
       );
-      // One note, one call: the whole press is one thought. The name is read
-      // off the def, so a renamed file fails here rather than matching nothing.
-      const saved = toolNameOf(saveNote);
-      expectCalled(turn, saveNote);
-      expect(toolNames(turn.toolCalls).filter((name) => name === saved)).toHaveLength(1);
-      // The notebook as the PAGE has it: the last frame pushed, read through
-      // the same projection `client.tsx` renders.
+      // One note, one call: the whole press is one thought. `toolResultIn`
+      // throws on no call, on two, and on a call that never completed, and it
+      // reads the tool by its def, so a renamed file fails here rather than
+      // matching nothing.
+      const { saved } = toolResultIn(turn.toolCalls, saveNote);
+      // The caller's words, as the model dictated them to the tool.
+      expect(toolArgsIn(turn.toolCalls, saveNote)[0]?.text.toLowerCase()).toContain("window seal");
+      // And the PAGE got that note: the last frame pushed, read through the
+      // same projection `client.tsx` renders.
       const notes = lastStateIn(turn.events, notebookSlot.projected)?.notes ?? [];
       expect(notes).toHaveLength(1);
-      expect(notes[0]?.text.toLowerCase()).toContain("window seal");
+      expect(notes[0]?.id).toBe(saved);
     },
     {
       stubReply: [

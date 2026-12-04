@@ -188,6 +188,8 @@ export async function redlineFlow(input: RedlineInput, ctx: WorkflowContext) {
  * fatal for the same reason.
  */
 export async function acceptDraft(source: AttachedDraft): Promise<string> {
+  // Defense in depth, as in `writeDraft`: the schema already trims and counts,
+  // so only a direct call can reach this with a blank file.
   const text = source.text.trim();
   if (text.length < MIN_DRAFT_CHARS) {
     throw new FatalError(
@@ -205,9 +207,10 @@ export async function writeDraft(input: RedlineInput): Promise<string> {
     // Fatal rather than retryable: the same brief is the same brief on every
     // attempt, and four more model calls will not make it longer.
     //
-    // Not redundant with the schema's `.min(20)`, which counts CHARACTERS: a
-    // brief of twenty spaces passes validation at `start()` and arrives here
-    // as nothing to write from.
+    // Defense in depth: the schema trims before it counts, so a run started
+    // through `start()` never gets here with a blank brief. The step is
+    // exported and callable on its own, and this keeps it safe if the schema
+    // ever loosens.
     throw new FatalError(
       `The brief is too short to write from — give at least ${MIN_BRIEF_CHARS} characters of it.`,
     );

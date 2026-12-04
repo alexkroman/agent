@@ -90,6 +90,7 @@ export {
 } from "./host/log-buffer.ts";
 export { getSessionLocation } from "./host/session-location.ts";
 export { CONTAINED_ENV, type DnsLookup, safeFetch, ssrfSafeFetch } from "./host/ssrf.ts";
+export { publishBuiltinFetch } from "./sdk/_builtin-fetch-slot.ts";
 export { EMPTY_PARAMS } from "./sdk/_internal-types.ts";
 export { mapStream } from "./sdk/_map-stream.ts";
 // Closest-name suggestions for a refusal naming an unknown workflow, tool or

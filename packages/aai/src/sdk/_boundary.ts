@@ -86,6 +86,12 @@ export const BOUNDARY_KEYS = {
   },
   /** Values a host publishes on `globalThis` for the bundle's copy to read. */
   slots: {
+    /**
+     * A TEST harness's fetch for the builtins and `@alexkroman1/aai/tools`
+     * (`fetchJson`, `visitWebpage`, `webSearch`), which otherwise dial undici
+     * directly and never see a swapped global — `_builtin-fetch-slot.ts`.
+     */
+    builtinFetch: "@alexkroman1/aai.builtinFetch",
     channelOutbox: "@alexkroman1/aai.channelOutbox",
     clientEventFeed: "@alexkroman1/aai-runtime.clientEventFeed",
     clientInboxDefaults: "@alexkroman1/aai.clientInboxDefaults",

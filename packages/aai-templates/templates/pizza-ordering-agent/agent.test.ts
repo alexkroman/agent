@@ -79,10 +79,10 @@ describeAgent(agentDef, (run) => {
       );
     });
 
-    test("unknown topping falls back to the $1.00 default", () => {
-      const known = pizzaPrice({ id: 1, ...margherita, toppings: ["onions"] }); // $1.00 topping
-      const unknown = pizzaPrice({ id: 1, ...margherita, toppings: ["dragonfruit"] });
-      expect(unknown).toBe(known);
+    test("an off-menu topping has no price: pricing refuses it rather than inventing one", () => {
+      expect(() => pizzaPrice({ id: 1, ...margherita, toppings: ["dragonfruit"] })).toThrow(
+        /dragonfruit/,
+      );
     });
 
     test("calculateTotal sums all pizzas (empty order = 0)", () => {
@@ -106,6 +106,46 @@ describeAgent(agentDef, (run) => {
     });
   });
 
+  describe("off-menu toppings", () => {
+    test("add_pizza refuses one, names the real toppings, and leaves the cart alone", async () => {
+      const ctx = customer();
+      const refused = await run(
+        addPizza,
+        { size: "medium", crust: "thin", toppings: ["pepperoni", "truffle"], quantity: 1 },
+        ctx,
+      );
+      expect(refused).toEqual({ error: expect.stringContaining("We don't have truffle.") });
+      // The list is built from MENU, in the menu prose's spelling.
+      expect((refused as { error: string }).error).toContain("extra cheese");
+      expect(orderSlot.get(ctx).pizzas).toEqual([]);
+      expect(orderSlot.get(ctx).nextId).toBe(1);
+    });
+
+    test("update_pizza refuses one and leaves the pizza unchanged", async () => {
+      const ctx = customer();
+      await run(addPizza, { ...margherita, toppings: ["onions"] }, ctx);
+      const before = structuredClone(orderSlot.get(ctx).pizzas);
+      const refused = await run(
+        updatePizza,
+        { pizza_id: 1, size: "large", toppings: ["feta"] },
+        ctx,
+      );
+      expect(refused).toEqual({ error: expect.stringContaining("We don't have feta.") });
+      expect(orderSlot.get(ctx).pizzas).toEqual(before);
+    });
+
+    test("a menu topping spelled the way the menu prose says it is accepted", async () => {
+      const ctx = customer();
+      const added = await run(
+        addPizza,
+        { ...margherita, toppings: ["extra cheese", "Green Peppers"] },
+        ctx,
+      );
+      expectToolOk(added);
+      expect(orderSlot.get(ctx).pizzas).toHaveLength(1);
+    });
+  });
+
   // ─── 2. Tool flow round-trip ─────────────────────────────────────────────────
 
   describe("tool flow (add → update → remove → place_order)", () => {
@@ -119,20 +159,21 @@ describeAgent(agentDef, (run) => {
       expect(instructionOf(empty)).toContain("empty");
       expect(await run(placeOrder, ctx)).toEqual({ error: "Cannot place an empty order." });
 
-      // Add two pizzas — IDs increment
-      const first = await run(
-        addPizza,
-        { size: "large", crust: "thin", toppings: ["pepperoni"], quantity: 1 },
-        ctx,
+      // Add two pizzas — IDs increment. `add_pizza` answers `… | ToolFailure`
+      // too (an off-menu topping), so these narrow the same way.
+      const first = expectToolOk(
+        await run(
+          addPizza,
+          { size: "large", crust: "thin", toppings: ["pepperoni"], quantity: 1 },
+          ctx,
+        ),
       );
       expect(first.added.id).toBe(1);
       expect(first.itemCount).toBe(1);
       expect(first.orderTotal).toBe("$16.49");
 
-      const second = await run(
-        addPizza,
-        { size: "small", crust: "stuffed", toppings: [], quantity: 2 },
-        ctx,
+      const second = expectToolOk(
+        await run(addPizza, { size: "small", crust: "stuffed", toppings: [], quantity: 2 }, ctx),
       );
       expect(second.added.id).toBe(2);
       expect(second.itemCount).toBe(2);
