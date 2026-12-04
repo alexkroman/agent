@@ -20,10 +20,12 @@
  */
 
 import { omitUndefined } from "./omit-undefined.ts";
+import type { InferSchemaOutput, ToolInputSchema } from "./schema.ts";
 import { createRunSnapshot } from "./testing-workflows.ts";
-import type { AnyWorkflowDef } from "./workflow.ts";
+import type { AnyWorkflowDef, WorkflowDef } from "./workflow.ts";
 import type { WorkflowClient } from "./workflow-client.ts";
 import {
+  type FindByKeyOptions,
   type FindOptions,
   SESSION_KEY,
   type SignalOptions,
@@ -40,13 +42,19 @@ import { rejectingWorkflows } from "./workflow-unavailable.ts";
  * @sealed
  * @public
  */
-export type RecordedStart = {
+export type RecordedStart<I = unknown> = {
   /** The declared name — the key in `agent({ workflows })` — or the string passed. */
   readonly workflow: string;
   /** The def passed, when one was (`undefined` for a start by name). */
   readonly def: AnyWorkflowDef | undefined;
-  /** The input, exactly as the tool passed it — not validated, since nothing runs. */
-  readonly input: unknown;
+  /**
+   * The input, exactly as the tool passed it — NOT validated, since nothing
+   * runs. Typed by the def when read through `started(def)`, which is what the
+   * def's own `input` schema says the tool should have passed; a tool that
+   * passed something else still records it, so the type is a claim about the
+   * caller, not a check of it.
+   */
+  readonly input: I;
   /** The start options (`key`, `label`, `notify`, …), when any were passed. */
   readonly options: StartOptions | undefined;
   /** The run id `start` resolved with. */
@@ -84,7 +92,10 @@ export type RecordingWorkflowsOptions = {
  * visible to `get`/`find`/`recent` as `running` — so a tool that checks for a
  * pending run before starting a second one sees its own first start. `cancel`
  * marks a known, unfinished run `cancelled` and resolves `true` (else
- * `false`); `wakeUp` resolves `0`; `lastLine` resolves `undefined`. The
+ * `false`), and `cancelAll(workflow, key)` does that for every unfinished run
+ * under the key and resolves how many it ended; `findByKey(key)` answers the
+ * recorded and seeded runs under the key across every workflow, newest first;
+ * `wakeUp` resolves `0`; `lastLine` resolves `undefined`. The
  * progress-channel reads (`stream`, `streamTail`, `signal`,
  * `publicWebhookUrl`) REJECT, as `createStubWorkflows`' do — spread over it to
  * answer one.
@@ -98,10 +109,23 @@ export type RecordingWorkflows = WorkflowClient & {
   /** Every `signalRun`, in order — delivered (`true`) without a run to deliver to. */
   readonly signals: RecordedSignal[];
   /**
-   * The starts of one workflow — by declared name or by def — or all of them.
+   * The starts of one workflow — by def, with `input` typed by the def's
+   * schema, or by declared name — or all of them.
    */
+  started<P extends ToolInputSchema, R>(
+    workflow: WorkflowDef<P, R>,
+  ): RecordedStart<InferSchemaOutput<P>>[];
   started(workflow?: string | AnyWorkflowDef): RecordedStart[];
-  /** Every run id `cancel` was called with, in order, whatever it resolved. */
+  /**
+   * The input of the FIRST start of `workflow`, typed by its schema — or a
+   * throw naming the workflow and what did start, when nothing started it. The
+   * one-line read an eval asserting "the tool started this with that" wants.
+   */
+  startedInput<P extends ToolInputSchema, R>(workflow: WorkflowDef<P, R>): InferSchemaOutput<P>;
+  /**
+   * Every run id `cancel` was called with, in order, whatever it resolved —
+   * `cancelAll` included, one id per run it cancelled.
+   */
   readonly cancelled: string[];
   /** Add runs for the reads to answer from, e.g. inside a case before `say()`. */
   seed(...runs: WorkflowRunSnapshot[]): void;
@@ -135,6 +159,7 @@ export type RecordedSignal = {
  * await workflows.start("remind", { text: "flip the laundry" }, { key: "kitchen" });
  * console.log(workflows.started("remind").length); // 1
  * console.log((await workflows.find("remind", "kitchen")).length); // 2
+ * console.log(await workflows.cancelAll("remind", "kitchen")); // 2
  * ```
  *
  * @public
@@ -160,12 +185,32 @@ export function createRecordingWorkflows(
       }) — the real client refuses it too. Wire it into agent({ workflows }).`,
     );
   };
+  // How a def is named in a message: its declared name when it has one, else
+  // its description — `nameOf` would throw for an undeclared def.
+  const workflowLabel = (def: AnyWorkflowDef): string => {
+    const found = Object.entries(declared ?? {}).find(([, d]) => d === def)?.[0];
+    return `"${found ?? def.description ?? "(unnamed)"}"`;
+  };
   // Newest first, as the real `find` and `recent` answer.
   const newestFirst = (filter: (run: WorkflowRunSnapshot) => boolean) =>
     runs.filter(filter).reverse();
   // `FindOptions.statuses`, as the real client applies it.
   const inStatuses = (run: WorkflowRunSnapshot, findOptions: FindOptions | undefined) =>
     findOptions?.statuses === undefined || findOptions.statuses.includes(run.status);
+
+  const cancel = async (runId: string): Promise<boolean> => {
+    cancelled.push(runId);
+    const at = runs.findIndex((run) => run.runId === runId);
+    const run = runs[at];
+    if (run === undefined || isTerminal(run)) return false;
+    runs[at] = createRunSnapshot({ ...run, status: "cancelled" });
+    return true;
+  };
+  const startsOf = (workflow?: string | AnyWorkflowDef): RecordedStart[] => {
+    if (workflow === undefined) return [...starts];
+    if (typeof workflow === "string") return starts.filter((s) => s.workflow === workflow);
+    return starts.filter((s) => s.def === workflow);
+  };
 
   const recording: Partial<WorkflowClient> = {
     async start(workflow: string | AnyWorkflowDef, input?: unknown, startOptions?: StartOptions) {
@@ -232,14 +277,29 @@ export function createRecordingWorkflows(
       signals.push({ workflow: nameOf(workflow), key, label, payload, options });
       return true;
     }) as WorkflowClient["signalRun"],
-    async cancel(runId: string) {
-      cancelled.push(runId);
-      const at = runs.findIndex((run) => run.runId === runId);
-      const run = runs[at];
-      if (run === undefined || isTerminal(run)) return false;
-      runs[at] = createRunSnapshot({ ...run, status: "cancelled" });
-      return true;
-    },
+    cancel,
+    findByKey: (async (key: string, byKey?: FindByKeyOptions) => {
+      const since = byKey?.since === undefined ? undefined : Number(byKey.since);
+      const found = newestFirst(
+        (run) =>
+          run.key === key &&
+          inStatuses(run, byKey) &&
+          (since === undefined || run.createdAt >= since),
+      );
+      return byKey?.limit === undefined ? found : found.slice(0, Math.max(0, byKey.limit));
+    }) as WorkflowClient["findByKey"],
+    // `find` plus a `cancel` per run still going, as the real client composes
+    // it — so each id lands on `cancelled` too, and the count is what THIS
+    // call ended.
+    cancelAll: (async (workflow: string | AnyWorkflowDef, key: string) => {
+      const name = nameOf(workflow);
+      const going = newestFirst(
+        (run) => run.workflow === name && run.key === key && !isTerminal(run),
+      );
+      let ended = 0;
+      for (const run of going) if (await cancel(run.runId)) ended += 1;
+      return ended;
+    }) as WorkflowClient["cancelAll"],
     async wakeUp() {
       return 0;
     },
@@ -260,11 +320,22 @@ export function createRecordingWorkflows(
     starts,
     signals,
     cancelled,
-    started(workflow) {
-      if (workflow === undefined) return [...starts];
-      if (typeof workflow === "string") return starts.filter((s) => s.workflow === workflow);
-      return starts.filter((s) => s.def === workflow);
-    },
+    // Typed by the def's schema: what the tool was SUPPOSED to pass, read back
+    // unvalidated (see `RecordedStart.input`).
+    started: startsOf as RecordingWorkflows["started"],
+    startedInput: ((workflow: AnyWorkflowDef) => {
+      const first = startsOf(workflow)[0];
+      if (first === undefined) {
+        const what =
+          starts.length === 0
+            ? "nothing was started"
+            : `started: ${[...new Set(starts.map((s) => s.workflow))].join(", ")}`;
+        throw new Error(
+          `createRecordingWorkflows: no start of ${workflowLabel(workflow)} was recorded (${what}).`,
+        );
+      }
+      return first.input;
+    }) as RecordingWorkflows["startedInput"],
     seed(...more) {
       runs.push(...more);
     },

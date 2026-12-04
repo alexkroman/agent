@@ -66,6 +66,54 @@ export function spokenAmount(amount: number): string {
   return part === "" ? String(whole) : `${whole} and ${part}`;
 }
 
+/** Units said as written, whatever the amount: "450 g", "2 tbsp". */
+const ABBREVIATED_UNITS = new Set([
+  "g",
+  "kg",
+  "mg",
+  "ml",
+  "cl",
+  "dl",
+  "l",
+  "oz",
+  "lb",
+  "lbs",
+  "tsp",
+  "tbsp",
+]);
+
+/** "a cup", "an ounce". */
+function withArticle(noun: string): string {
+  return `${/^[aeiou]/i.test(noun) ? "an" : "a"} ${noun}`;
+}
+
+/** "cups", "pinches", "berries". A unit that already ends in "s" is left as it is. */
+function plural(unit: string): string {
+  if (/s$/i.test(unit)) return unit;
+  if (/(x|z|ch|sh)$/i.test(unit)) return `${unit}es`;
+  if (/[^aeiou]y$/i.test(unit)) return `${unit.slice(0, -1)}ies`;
+  return `${unit}s`;
+}
+
+/**
+ * An amount WITH its unit, as a cook says it: "1 and a quarter cups", "2 eggs", "half a
+ * cup", "three quarters of a teaspoon", "a pinch", "450 g". The unit comes in the
+ * singular and is pluralized off the ROUNDED amount, so it always agrees with the number
+ * said before it; abbreviated units ("g", "tbsp") are left as written.
+ */
+export function spokenQuantity(amount: number, unit: string): string {
+  const name = unit.trim();
+  const quarters = Math.round(amount * 4);
+  if (quarters === 0) return "a pinch";
+  if (name === "") return spokenAmount(amount);
+  if (ABBREVIATED_UNITS.has(name.toLowerCase())) return `${spokenAmount(amount)} ${name}`;
+  if (quarters < 4) {
+    if (quarters === 2) return `half ${withArticle(name)}`;
+    return `${QUARTERS[quarters]} of ${withArticle(name)}`;
+  }
+  return `${spokenAmount(amount)} ${quarters === 4 ? name : plural(name)}`;
+}
+
 /** Longest timer: three hours covers a braise. */
 export const MAX_TIMER_MINUTES = 180;
 

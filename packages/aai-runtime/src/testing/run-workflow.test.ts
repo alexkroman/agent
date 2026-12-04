@@ -360,6 +360,41 @@ describe("a worker that DIES mid-run", () => {
     expect(second).toHaveBeenCalledTimes(1);
   });
 
+  test("a journal KEY crashes that occurrence of a looped step, and earlier rounds replay", async () => {
+    const revise = vi.fn((round: number) => `draft ${round + 1}`);
+    const loop = workflow({
+      description: "loop",
+      run: async (_input: Record<string, unknown>, ctx: WorkflowContext) => {
+        let draft = "draft 0";
+        for (let round = 0; round < 3; round += 1) {
+          draft = await ctx.step("revise", () => revise(round));
+        }
+        return draft;
+      },
+    });
+
+    const run = await runWorkflow(loop, {}, { crashAt: "revise#2" });
+    expect(run.crashed).toBe(true);
+    expect(run.steps.map((step) => step.key)).toEqual(["revise#0", "revise#1"]);
+    await run.restart();
+    expect(run.output).toBe("draft 3");
+    // Rounds one and two came off the journal; only round three ran again.
+    expect(revise.mock.calls.map(([round]) => round)).toEqual([0, 1, 2]);
+  });
+
+  test("a crash point the run never reached THROWS, naming it and the steps reached", async () => {
+    const once = workflow({
+      description: "once",
+      run: (_input: Record<string, unknown>, ctx: WorkflowContext) =>
+        ctx.step("only", () => "done"),
+    });
+
+    await expect(runWorkflow(once, {}, { crashAt: "only#1" })).rejects.toThrow(
+      /crashAt "only#1" never fired.*Steps it reached: only#0/,
+    );
+    await expect(runWorkflow(once, {}, { crashAt: "onyl" })).rejects.toThrow(/"onyl" never fired/);
+  });
+
   test("does not charge the dead attempt to the resuming walk's retry budget", async () => {
     const pipeline = workflow({
       description: "pipeline",

@@ -1,8 +1,14 @@
 // Copyright 2026 the AAI authors. MIT license.
 import { describe, expect, test } from "vitest";
 import { z } from "zod";
+import { createRunSnapshot } from "./testing-workflows.ts";
 import { type AnyWorkflowDef, workflow } from "./workflow.ts";
-import { declaredWorkflowName, recordWorkflowNames, workflowNameOf } from "./workflow-names.ts";
+import {
+  declaredWorkflowName,
+  isRunOf,
+  recordWorkflowNames,
+  workflowNameOf,
+} from "./workflow-names.ts";
 
 function def(): AnyWorkflowDef {
   return workflow({
@@ -46,5 +52,42 @@ describe("declaredWorkflowName", () => {
     expect(declaredWorkflowName({ a, b }, b)).toBe("b");
     expect(declaredWorkflowName({ twice: a, again: a }, a)).toBe("twice");
     expect(declaredWorkflowName({ a }, b)).toBeUndefined();
+  });
+});
+
+describe("isRunOf", () => {
+  const call = workflow({
+    description: "call",
+    input: z.object({}),
+    run: async () => ({ said: "hello" }),
+  });
+  const announce = workflow({ description: "announce", run: async () => 1 });
+  recordWorkflowNames({ call, announce });
+
+  test("matches a run by the name its def was declared under, and narrows its output", () => {
+    const run = createRunSnapshot({
+      workflow: "call",
+      status: "completed",
+      output: { said: "hi" },
+    });
+    expect(isRunOf(run, call)).toBe(true);
+    expect(isRunOf(run, announce)).toBe(false);
+    expect(isRunOf(undefined, call)).toBe(false);
+    if (isRunOf(run, call) && run.status === "completed") {
+      const said: string = run.output.said;
+      expect(said).toBe("hi");
+    }
+  });
+
+  test("follows a rename of the declared key", () => {
+    const d = workflow({ description: "renamed", run: async () => 0 });
+    recordWorkflowNames({ before: d });
+    recordWorkflowNames({ after: d });
+    expect(isRunOf(createRunSnapshot({ workflow: "after" }), d)).toBe(true);
+    expect(isRunOf(createRunSnapshot({ workflow: "before" }), d)).toBe(false);
+  });
+
+  test("throws for a def no agent declares, rather than answering a silent false", () => {
+    expect(() => isRunOf(createRunSnapshot(), def())).toThrow(/not declared by any agent/);
   });
 });
