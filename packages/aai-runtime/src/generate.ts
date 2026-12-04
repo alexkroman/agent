@@ -143,7 +143,7 @@ export class GenerateSchemaMismatchError extends Error {
   override readonly name = "GenerateSchemaMismatchError";
 }
 
-async function checkGenerated(
+export async function checkGenerated(
   schema: NonNullable<GenerateOptions["schema"]>,
   output: unknown,
 ): Promise<unknown> {

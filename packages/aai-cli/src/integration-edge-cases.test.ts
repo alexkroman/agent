@@ -157,8 +157,8 @@ describe("JSON output mode", () => {
   test("CliError carries structured code and hint", async () => {
     const { CliError } = await import("./_output.ts");
 
-    const err = new CliError("auth_failed", "No key", "Set env var");
-    expect(err.code).toBe("auth_failed");
+    const err = new CliError("not_logged_in", "No key", "Set env var");
+    expect(err.code).toBe("not_logged_in");
     expect(err.hint).toBe("Set env var");
     expect(err.message).toBe("No key");
   });

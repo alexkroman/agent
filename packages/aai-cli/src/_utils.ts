@@ -39,7 +39,7 @@ export function validateAgentExport(mod: unknown): void {
   const name: unknown =
     mod === null || mod === undefined ? undefined : Reflect.get(new Object(mod), "name");
   if (!name || typeof name !== "string") {
-    throw new Error("agent.ts must export default agent({ name: ... })");
+    throw new CliError("invalid_agent", "agent.ts must export default agent({ name: ... })");
   }
 }
 
@@ -143,7 +143,7 @@ export async function readJson(filePath: string): Promise<unknown> {
   try {
     return JSON.parse(raw);
   } catch (err) {
-    throw new Error(`Invalid JSON in ${filePath}: ${errorMessage(err)}`, { cause: err });
+    throw CliError.wrap(err, "invalid_json", `Invalid JSON in ${filePath}: ${errorMessage(err)}`);
   }
 }
 

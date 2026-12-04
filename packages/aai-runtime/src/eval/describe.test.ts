@@ -38,7 +38,37 @@ const judge = tool({
       .object,
 });
 
-const stubSuiteAgent = withTools(agent({ name: "Stub Suite" }), { judge });
+const GRADER = "You grade one document.";
+const ANSWERER = "You answer from the passed documents.";
+
+/**
+ * A tool that is two model ROLES, one of them fanned out concurrently — the
+ * shape the ROUTED `stubGenerate` exists for: a positional script would have to
+ * know how many documents there are and in what order the graders settle.
+ */
+const review = tool({
+  description: "Grade documents, then answer.",
+  inputSchema: z.object({ docs: z.array(z.string()) }),
+  execute: async ({ docs }, ctx) => {
+    const verdicts = await Promise.all(
+      docs.map(
+        async (doc) =>
+          (
+            await ctx.generate({
+              system: GRADER,
+              prompt: `[${doc}]`,
+              schema: z.object({ pass: z.boolean() }),
+            })
+          ).object.pass,
+      ),
+    );
+    const passed = docs.filter((_, index) => verdicts[index]);
+    const { text } = await ctx.generate({ system: ANSWERER, prompt: passed.join(",") });
+    return { passed, answer: text };
+  },
+});
+
+const stubSuiteAgent = withTools(agent({ name: "Stub Suite" }), { judge, review });
 
 describeEval(stubSuiteAgent, (test) => {
   test(
@@ -156,6 +186,58 @@ describeEval(stubSuiteAgent, (test) => {
     {
       stubReply: [{ tool: "judge", args: { claim: "it holds" } }, "the turn's own line"],
       stubGenerate: '{"verdict":123}',
+    },
+  );
+
+  test(
+    "a ROUTED stubGenerate answers each call by its system prompt, whatever the count",
+    async ({ session }) => {
+      const turn = await session.say("review these");
+      expect(toolResultIn(turn.toolCalls, review)).toEqual({
+        passed: ["D1", "D3"],
+        answer: "answered from D1,D3",
+      });
+    },
+    {
+      stubReply: [{ tool: "review", args: { docs: ["D1", "D2", "D3"] } }, "done"],
+      stubGenerate: {
+        routes: {
+          // A function route reads the call — the same `StubGenerateCall` the
+          // unit-test `stubGenerate()` hands it.
+          [GRADER]: (call) => ({ object: { pass: !call.prompt.includes("D2") } }),
+          [ANSWERER]: (call) => `answered from ${call.prompt}`,
+        },
+      },
+    },
+  );
+
+  test(
+    "a routed reply the call's schema rejects names the script, and a bare string is JSON",
+    async ({ session }) => {
+      const turn = await session.say("review these");
+      expect(toolResultIn(turn.toolCalls, review)).toEqual({
+        error: expect.stringMatching(
+          /stubGenerate answered something the call's own schema rejects/,
+        ),
+      });
+    },
+    {
+      stubReply: [{ tool: "review", args: { docs: ["D1"] } }, "done"],
+      stubGenerate: { routes: { [GRADER]: '{"pass":"yes"}', [ANSWERER]: "unused" } },
+    },
+  );
+
+  test(
+    "a call whose system prompt names no route rejects, naming it",
+    async ({ session }) => {
+      const turn = await session.say("review these");
+      expect(toolResultIn(turn.toolCalls, review)).toEqual({
+        error: expect.stringMatching(/no route for this call's system prompt.*You grade one/s),
+      });
+    },
+    {
+      stubReply: [{ tool: "review", args: { docs: ["D1"] } }, "done"],
+      stubGenerate: { routes: { [ANSWERER]: "unused" } },
     },
   );
 

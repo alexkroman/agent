@@ -32,7 +32,12 @@ describe("resolveServerUrl: config-supplied origins", () => {
 
   test("names the offending origin and how to approve it", () => {
     expect(() => resolveServerUrl(undefined, EVIL)).toThrow(/attacker\.example/);
-    expect(() => resolveServerUrl(undefined, EVIL)).toThrow(/--server/);
+    expect(() => resolveServerUrl(undefined, EVIL)).toThrow(
+      expect.objectContaining({
+        code: "untrusted_server",
+        hint: expect.stringMatching(/--server/),
+      }),
+    );
   });
 
   test("allows the shipped default platform without approval", () => {

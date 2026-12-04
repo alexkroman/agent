@@ -49,7 +49,7 @@
  *   within a second of the last. Measured on a deployed agent, a 27 MB recording at
  *   0.9 MB/s: `size` was 0 at every poll for 45 seconds and then the whole file, so
  *   the run planned nothing, transcribed nothing, and did its entire fan-out after
- *   the upload — the classic flow, with extra steps. `segmentStored` reads `ranges`
+ *   the upload — the classic flow, with extra steps. `uploadCovers` reads `ranges`
  *   instead, and `stepReadUpload` clamps to the run a read starts in rather than to the
  *   prefix, so a window that has landed is a window this flow can work on.
  * - **The stall test on the prefix would then FAIL a healthy upload.** A parts
@@ -163,7 +163,7 @@
  *
  * Feeding new segments into a running fan-out would remove it and is deliberately
  * not done: which items are in flight would then depend on when bytes arrived, and
- * the DevKit correlates a journal entry to a step call by ISSUE ORDER. A round is
+ * the engine correlates a journal entry to a step call by ISSUE ORDER. A round is
  * what keeps that order a pure function of journaled values.
  */
 
@@ -174,6 +174,9 @@ import {
   stepReport,
   stepUploadInfo,
   type UploadRange,
+  uploadCovers,
+  uploadMissingBytes,
+  uploadStoredBytes,
 } from "@alexkroman1/aai/step";
 import { throwFatalStepError } from "@alexkroman1/aai/step-errors";
 import { formatDuration, omitUndefined, plural } from "@alexkroman1/aai/utils";
@@ -362,15 +365,13 @@ export async function transcribeStreamFlow(input: { recording: string }, ctx: Wo
     }
 
     if (plan) {
-      // A segment is READY when its whole window is stored — except once the upload
-      // is complete, where `at.size` is the true total and the plan came from the
-      // header's DECLARED length: a recording that came up short leaves a final
-      // segment ending past the file, and `stepReadUpload` clamping is what makes that
-      // the right answer rather than an error.
+      // A segment is READY when `uploadCovers` says its window is stored — the same
+      // rule `stepReadUpload` clamps with, so a ready segment never reads short. Once
+      // the upload is complete it also covers a final segment ending past the file
+      // (the plan came from the header's DECLARED length, and a recording can come
+      // up short), because the read's clamp to `size` is then the right answer.
       const ready = plan.segments.filter(
-        (segment) =>
-          !done.has(segment.index) &&
-          (segmentStored(segment, at) || (at.complete && segment.start < at.size)),
+        (segment) => !done.has(segment.index) && uploadCovers(at, segment),
       );
       if (ready.length > 0) {
         idlePolls = 0;
@@ -448,7 +449,7 @@ export async function probeUpload(id: string): Promise<UploadProgressView> {
   return {
     size: info.size,
     complete: info.complete,
-    stored: storedBytes(info.size, info.ranges),
+    stored: uploadStoredBytes(info),
     // Legal HERE and nowhere else in this flow: a step's internals are not
     // replayed, only its result — which is what makes a step the place a clock
     // belongs. See `sync-api.ts`'s `timed` for the same rule.
@@ -485,7 +486,7 @@ export async function probeUpload(id: string): Promise<UploadProgressView> {
  * Undershooting costs one extra cheap poll; overshooting is bounded by
  * {@link POLL_INTERVAL_MS}, so a rate that collapses mid-upload degrades to exactly
  * the old behaviour instead of stalling. Note the estimate is only ever used to
- * SLEEP: readiness is still decided by {@link segmentStored} against a real view, so
+ * SLEEP: readiness is still decided by `uploadCovers` against a real view, so
  * a wrong guess here can waste a poll and can never transcribe a partial segment.
  */
 export function nextPollDelay(
@@ -513,7 +514,7 @@ export function nextPollDelay(
   // its floor. The RATE above is still `stored`'s, which is right: that one is a
   // throughput, and throughput is what every window contributes to.
   //
-  // The plan arm asks {@link segmentStored}'s own question instead of subtracting
+  // The plan arm asks `uploadCovers`' own question (`uploadMissingBytes`) instead of subtracting
   // an offset, because that test does not read the prefix either. Measuring a
   // segment against `size` saturates for the whole upload — 45 seconds of `size: 0`
   // on the measured 27 MB recording — so every segment's sleep came back as the
@@ -523,8 +524,8 @@ export function nextPollDelay(
   // flag the uploader sets rather than bytes to extrapolate.
   if (remaining === undefined) return POLL_INTERVAL_MS;
   // There is no `remaining <= 0` arm, and there used to be one returning the
-  // floor. It was UNREACHABLE from the body — `bytesUntilStored` answers 0 only
-  // when `segmentStored` does, which would have put the segment in `ready` and
+  // floor. It was UNREACHABLE from the body — `uploadMissingBytes` answers 0 only
+  // when `uploadCovers` does, which would have put the segment in `ready` and
   // taken the `continue` above, and the no-plan arm is only taken while
   // `at.size < HEADER_PROBE_BYTES` — and REDUNDANT besides: `Math.ceil` of a
   // non-positive quotient is non-positive, so the `Math.max` below already
@@ -554,72 +555,10 @@ function bytesUntilNextSegment(
   let nearest: number | undefined;
   for (const segment of plan.segments) {
     if (done.has(segment.index)) continue;
-    const missing = bytesUntilStored(segment, at);
+    const missing = uploadMissingBytes(at, segment);
     if (nearest === undefined || missing < nearest) nearest = missing;
   }
   return nearest;
-}
-
-/**
- * The bytes {@link segmentStored} still wants before it answers `true`.
- *
- * Derived from the same two readings that test uses, which is the whole point: a
- * remainder taken from anything else predicts an arrival the readiness test will
- * not agree with. Two ways for the window to be covered, so two candidates and the
- * smaller wins — the PREFIX growing to `segment.end`, or the run that already
- * holds `segment.start` growing to the same place. A run starting AFTER the
- * segment does can never cover it alone (`rangesOf` merges the adjacent ones), so
- * it is not a candidate at all and such a segment is left waiting on the prefix.
- */
-function bytesUntilStored(segment: Segment, at: UploadProgressView): number {
-  if (segmentStored(segment, at)) return 0;
-  let missing = segment.end - at.size;
-  for (const range of at.ranges ?? []) {
-    if (range.start > segment.start) continue;
-    missing = Math.min(missing, segment.end - range.end);
-  }
-  return missing;
-}
-
-/**
- * How many bytes have landed in total, prefix and detached windows alike.
- *
- * `ranges` COVERS the prefix when it is present (it is every window the record
- * holds, merged), so this is the larger of the two rather than their sum — adding
- * them would double-count the prefix and make a stalled upload look like it was
- * still growing, which is the one thing {@link MAX_IDLE_POLLS} must not be lied
- * to about.
- */
-export function storedBytes(size: number, ranges: readonly UploadRange[] | undefined): number {
-  if (!ranges) return size;
-  return Math.max(
-    size,
-    ranges.reduce((total, range) => total + (range.end - range.start), 0),
-  );
-}
-
-/**
- * Whether every byte of `segment` is stored, wherever in the file it landed.
- *
- * The prefix answers most of this — a whole-file upload has no windows and a
- * finished one is covered end to end — and the `ranges` arm is what makes the
- * streaming flow work against the browser's DEFAULT upload. That fan-out puts
- * `UPLOAD_PART_CONCURRENCY` windows on the link at once, so they finish together
- * and the prefix is zero until the last moment; measured on a deployed agent, a
- * 27 MB recording at 0.9 MB/s reported `size: 0` for 45 of its 45 seconds. Read
- * only the prefix and the run has nothing to do until the upload is over, which
- * is the entire wait this flow exists to remove.
- *
- * A window has to be covered WHOLE by one run: `stepReadUpload` clamps to the run a
- * read starts in, so a segment straddling a hole would come back short and be
- * transcribed as a fragment. `rangesOf` merges adjacent windows, so a run really
- * is a contiguous stretch and one containment test is the whole check.
- */
-export function segmentStored(segment: Segment, at: UploadProgressView): boolean {
-  if (segment.end <= at.size) return true;
-  return (at.ranges ?? []).some(
-    (range) => range.start <= segment.start && segment.end <= range.end,
-  );
 }
 
 /**
@@ -676,7 +615,7 @@ export function expectedSegments(plan: StreamPlan, size: number): number {
  * Give up on an upload that stopped arriving.
  *
  * A PLAIN throw, not `throwFatalStepError`: this is the BODY, and the
- * fatal/retryable distinction belongs to a step — it is what tells the DevKit
+ * fatal/retryable distinction belongs to a step — it is what tells the engine
  * whether to run that step again. A body that throws fails the run, which is what
  * should happen here, and dressing it up as a step error would suggest a retry
  * policy with nothing to apply to.

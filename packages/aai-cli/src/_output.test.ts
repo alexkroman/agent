@@ -1,8 +1,12 @@
 // Copyright 2025 the AAI authors. MIT license.
 
 import { EventEmitter } from "node:events";
+import { readdirSync, readFileSync } from "node:fs";
+import path from "node:path";
 import { describe, expect, it, vi } from "vitest";
 import {
+  CLI_ERROR_CODES,
+  CliError,
   fail,
   getOutputMode,
   installStdoutGuard,
@@ -91,18 +95,18 @@ describe("ok / fail helpers", () => {
   });
 
   it("fail creates error without hint", () => {
-    expect(fail("auth_failed", "No key")).toEqual({
+    expect(fail("not_logged_in", "No key")).toEqual({
       ok: false,
       error: "No key",
-      code: "auth_failed",
+      code: "not_logged_in",
     });
   });
 
   it("fail creates error with hint", () => {
-    expect(fail("auth_failed", "No key", "Set env var")).toEqual({
+    expect(fail("not_logged_in", "No key", "Set env var")).toEqual({
       ok: false,
       error: "No key",
-      code: "auth_failed",
+      code: "not_logged_in",
       hint: "Set env var",
     });
   });
@@ -189,9 +193,9 @@ describe("resultLine", () => {
 
   it("strips every escape from the human-text fields, OSC included", () => {
     const line = resultLine(
-      fail("x", "\u001B[31mboom\u001B[0m\u001B]52;c;ZXZpbA==\u0007", "\u001B[2Jhint"),
+      fail("usage", "\u001B[31mboom\u001B[0m\u001B]52;c;ZXZpbA==\u0007", "\u001B[2Jhint"),
     );
-    expect(JSON.parse(line)).toEqual({ ok: false, code: "x", error: "boom", hint: "hint" });
+    expect(JSON.parse(line)).toEqual({ ok: false, code: "usage", error: "boom", hint: "hint" });
     expect(line.endsWith("}\n")).toBe(true);
   });
 
@@ -223,5 +227,29 @@ describe("writeLine", () => {
     const line = `${JSON.stringify({ ok: true, data: { dir: "\u001B[31m" } })}\n`;
     await writeLine(line);
     expect(written).toEqual([line]);
+  });
+});
+
+describe("CLI_ERROR_CODES", () => {
+  it("has no duplicates", () => {
+    expect(new Set(CLI_ERROR_CODES).size).toBe(CLI_ERROR_CODES.length);
+  });
+
+  // A catalogued code nothing reports is a promise to `--json` consumers the
+  // CLI never keeps. `command_failed` is runCommand's fallback, also outside.
+  it("every code is reported by some non-test module", () => {
+    const dir = import.meta.dirname;
+    const source = readdirSync(dir)
+      .filter((f) => f.endsWith(".ts") && !f.includes(".test") && f !== "_output.ts")
+      .map((f) => readFileSync(path.join(dir, f), "utf8"))
+      .join("\n");
+    const unused = CLI_ERROR_CODES.filter((code) => !source.includes(`"${code}"`));
+    expect(unused).toEqual([]);
+  });
+
+  it("CliError.wrap keeps the handled error as the cause", () => {
+    const cause = new Error("inner");
+    const err = CliError.wrap(cause, "invalid_json", "outer", "fix it");
+    expect(err).toMatchObject({ code: "invalid_json", message: "outer", hint: "fix it", cause });
   });
 });

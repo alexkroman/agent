@@ -28,6 +28,7 @@
  */
 
 import type { AgentDef, SessionCall } from "@alexkroman1/aai";
+import type { StubGenerateScript } from "@alexkroman1/aai/testing";
 import { omitUndefined } from "@alexkroman1/aai/utils";
 import type { WorkflowClient } from "@alexkroman1/aai/workflow-api";
 import { afterAll, beforeAll, describe, test } from "vitest";
@@ -88,8 +89,20 @@ export type EvalCaseOptions<State = unknown> = {
    * grader, a planner, a rewriter — is the shape this exists for, and two
    * shipped templates' central tools are exactly that. For the schema overload,
    * write the object as the JSON string the model would have returned.
+   *
+   * **Or ROUTE it by system prompt** — `{ reply }` or `{ routes }`, the
+   * `StubGenerateScript` the testing package's `stubGenerate()` takes, function
+   * routes receiving a `StubGenerateCall`. A tool that is several model ROLES
+   * (a grader asked once per retrieved document, a rewriter, an answerer) is
+   * scripted positionally only by predicting the exact call count and order,
+   * and a change to either silently moves every later reply onto the wrong
+   * role. Keyed by the call's `system`, each route answers its own role
+   * whatever the count or order — so a unit spec's routes are reusable here
+   * verbatim. A schema call's reply is checked against the call's schema
+   * either way; an unrouted system prompt rejects, naming it. A case writes,
+   * say, `stubGenerate: { routes: { [GRADER_SYSTEM]: { object: { score: "yes" } } } }`.
    */
-  readonly stubGenerate?: StubScript;
+  readonly stubGenerate?: StubScript | StubGenerateScript;
   /**
    * This case only means something against a live model — it is SKIPPED in stub
    * mode. Use it for a claim no script can honestly satisfy: a tool the model

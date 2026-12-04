@@ -11565,6 +11565,9 @@ export class UnsupportedRecordingError extends Error {
 }
 
 // @public
+export function uploadCovers(info: Pick<UploadRecord, "size" | "complete" | "ranges">, range: UploadRange): boolean;
+
+// @public
 export class UploadIncompleteError extends Error {
     constructor(message: string, stored: number);
     readonly retryable = false;
@@ -11575,6 +11578,9 @@ export class UploadIncompleteError extends Error {
 export type UploadInfo = UploadRecord & {
     label: string;
 };
+
+// @public
+export function uploadMissingBytes(info: Pick<UploadRecord, "size" | "complete" | "ranges">, range: UploadRange): number;
 
 // @public @sealed
 export type UploadRange = {
@@ -11599,6 +11605,9 @@ export type UploadSlice = {
     start: number;
     end: number;
 };
+
+// @public
+export function uploadStoredBytes(info: Pick<UploadRecord, "size" | "complete" | "ranges">): number;
 
 // @public @input
 interface UserTurnLimit {
@@ -13362,6 +13371,7 @@ export type StubClientTranscriptCall = {
 export interface StubDelegate {
     calls: StubDelegateCall[];
     delegate: DelegateFn;
+    readonly peakInFlight: number;
 }
 
 // @public
@@ -13383,10 +13393,10 @@ export type StubDelegateReply = string | {
     complaint?: string;
 };
 
-// @public
-export type StubDelegateRoute = StubDelegateReply | ((call: StubDelegateCall) => StubDelegateReply);
+// @public @input
+export type StubDelegateRoute = StubDelegateReply | ((call: StubDelegateCall) => StubDelegateReply | Promise<StubDelegateReply>);
 
-// @public
+// @public @input
 export type StubDelegateScript = {
     readonly reply: StubDelegateRoute;
     readonly routes?: never;
@@ -13449,6 +13459,7 @@ export function stubGatewayRoute(replies: string | readonly string[], options?: 
 export interface StubGenerate {
     calls: StubGenerateCall[];
     generate: GenerateFn;
+    readonly peakInFlight: number;
 }
 
 // @public
@@ -13467,10 +13478,10 @@ export type StubGenerateReply = string | {
     object: unknown;
 };
 
-// @public
-export type StubGenerateRoute = StubGenerateReply | ((call: StubGenerateCall) => StubGenerateReply);
+// @public @input
+export type StubGenerateRoute = StubGenerateReply | ((call: StubGenerateCall) => StubGenerateReply | Promise<StubGenerateReply>);
 
-// @public
+// @public @input
 export type StubGenerateScript = {
     readonly reply: StubGenerateRoute;
     readonly routes?: never;
@@ -14920,10 +14931,10 @@ type StubDelegateReply = string | {
     complaint?: string;
 };
 
-// @public
-type StubDelegateRoute = StubDelegateReply | ((call: StubDelegateCall) => StubDelegateReply);
+// @public @input
+type StubDelegateRoute = StubDelegateReply | ((call: StubDelegateCall) => StubDelegateReply | Promise<StubDelegateReply>);
 
-// @public
+// @public @input
 type StubDelegateScript = {
     readonly reply: StubDelegateRoute;
     readonly routes?: never;
@@ -18029,6 +18040,7 @@ import type { StateProjection } from '@alexkroman1/aai';
 import type { SttProvider } from '@alexkroman1/aai/stt';
 import { StubGatewayRoute } from '@alexkroman1/aai/testing';
 import { stubGatewayRoute } from '@alexkroman1/aai/testing';
+import type { StubGenerateScript } from '@alexkroman1/aai/testing';
 import { StubSpeech } from '@alexkroman1/aai/testing';
 import { StubSpeechOptions } from '@alexkroman1/aai/testing';
 import { StubStepDelegate } from '@alexkroman1/aai/testing';
@@ -18146,7 +18158,7 @@ export function evalAgentEnv(): Readonly<Record<string, string>> | undefined;
 // @public @input
 export type EvalCaseOptions<State = unknown> = {
     readonly stubReply?: StubScript;
-    readonly stubGenerate?: StubScript;
+    readonly stubGenerate?: StubScript | StubGenerateScript;
     readonly live?: boolean;
     readonly scripted?: boolean;
     readonly clientId?: string | null;
@@ -21684,6 +21696,7 @@ import type { StateProjection } from '@alexkroman1/aai';
 import type { SttProvider } from '@alexkroman1/aai/stt';
 import { StubGatewayRoute } from '@alexkroman1/aai/testing';
 import { stubGatewayRoute } from '@alexkroman1/aai/testing';
+import type { StubGenerateScript } from '@alexkroman1/aai/testing';
 import { StubSpeech } from '@alexkroman1/aai/testing';
 import { StubSpeechOptions } from '@alexkroman1/aai/testing';
 import { StubStepDelegate } from '@alexkroman1/aai/testing';
@@ -21806,7 +21819,7 @@ export function evalAgentEnv(): Readonly<Record<string, string>> | undefined;
 // @public @input
 export type EvalCaseOptions<State = unknown> = {
     readonly stubReply?: StubScript;
-    readonly stubGenerate?: StubScript;
+    readonly stubGenerate?: StubScript | StubGenerateScript;
     readonly live?: boolean;
     readonly scripted?: boolean;
     readonly clientId?: string | null;

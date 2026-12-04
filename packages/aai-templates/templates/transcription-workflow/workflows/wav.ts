@@ -200,7 +200,7 @@ function alignDown(offset: number, frame: number): number {
  *
  * The fan-out's width comes from this, and it is a pure function of a journaled
  * value (the format, which a step returned) — the ordinary determinism rule: a
- * replay has to re-derive the same list, in the same order, or the DevKit hands
+ * replay has to re-derive the same list, in the same order, or the engine hands
  * the Nth journal entry to a different call.
  */
 export function planSegments(format: WavFormat): Segment[] {

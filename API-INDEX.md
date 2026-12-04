@@ -18,7 +18,7 @@ of it — and want the import.
 
 ## Contents
 
-- [Agent authoring](#agent-authoring) — 667 names
+- [Agent authoring](#agent-authoring) — 670 names
 - [Browser client](#browser-client) — 217 names
 - [Testing and evals](#testing-and-evals) — 290 names
 - [Hosting and tooling](#hosting-and-tooling) — 264 names
@@ -631,6 +631,9 @@ What an `agent.ts`, its tools, its steps and its workflows import.
 | `transcodeUpload`, `TranscodeUploadOptions` | function | `@alexkroman1/aai/step-files` | `aai:step-files` | Read an upload to a temp file, run ffmpeg over it, and store what it wrote. |
 | `transcribeDictation`, `TranscribeDictationOptions` | function | `@alexkroman1/aai/experimental` |  | Transcribe one complete spoken clip. |
 | `transcribeUploadDurably` | function | `@alexkroman1/aai/step` | `aai:transcribe` | Transcribe a stored upload through the async API, durably: upload it, create the job, and poll until the transcript is in, each phase a journaled step of `ctx`. |
+| `uploadCovers` | function | `@alexkroman1/aai/step` | `aai:uploads` | Whether every byte of `range` is stored, so a `stepReadUpload` of it comes back whole. |
+| `uploadMissingBytes` | function | `@alexkroman1/aai/step` | `aai:uploads` | How many more bytes must land before `uploadCovers` answers `true` for `range`, assuming the upload keeps growing from where it is. |
+| `uploadStoredBytes` | function | `@alexkroman1/aai/step` | `aai:uploads` | How many bytes have landed in total, the prefix and every window ahead of it. |
 | `verifyStandardWebhook` | function | `@alexkroman1/aai` |  | Whether a route request is a genuine Standard Webhooks delivery signed with `secret`: its `webhook-signature` carries a `v1` HMAC-SHA256 of … |
 | `visitWebpage` | function | `@alexkroman1/aai/tools` | `aai:builtins` | Fetch a page and return its content as clean text. |
 | `wavEncodeArgs` | function | `@alexkroman1/aai/ffmpeg` | `aai:ffmpeg` | The encoder half of a linear-PCM WAV argv — no input, no output. |

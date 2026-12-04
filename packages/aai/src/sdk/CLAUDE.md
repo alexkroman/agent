@@ -616,8 +616,8 @@ The store and why record and bytes pair off one `DATABASE_URL` are in
   `PUT …&stored=1` claim tells the agent; the store asks the BUCKET for the
   size, never the caller. The claim (`directParts`) picks the path. Batched
   receipts: `UPLOAD_CLAIM_BATCH` / `UploadCreated.claimBatch`.
-- **`UploadInfo.ranges`** is for the UPLOADER (resume), only on an unfinished
-  parts upload; readers act on `size` alone.
+- **`UploadInfo.ranges` coverage is ONE rule**, `upload-coverage.ts`:
+  `uploadCovers` & co. and the read clamp.
 - **Width 8 × 8 MiB** — `UPLOAD_PART_CONCURRENCY`'s doc owns why; read it and
   `scripts/upload-sweep.mjs` (`pnpm bench:uploads`) before moving either.
 - **An outage-shaped failure RE-ENTERS the upload with `resume: true`**

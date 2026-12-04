@@ -116,4 +116,29 @@ describe("stubGenerate", () => {
     const model = stubGenerate({ routes: { [long]: "ok" } });
     await expect(model.generate({ system: "other", prompt: "x" })).rejects.toThrow(/…/);
   });
+
+  test("awaits an async route, and counts calls in flight at once", async () => {
+    const model = stubGenerate({ reply: async (call) => `echo ${call.prompt}` });
+    const replies = await Promise.all([
+      model.generate({ prompt: "a" }),
+      model.generate({ prompt: "b" }),
+      model.generate({ prompt: "c" }),
+    ]);
+    expect(replies.map((r) => r.text)).toEqual(["echo a", "echo b", "echo c"]);
+    expect(model.peakInFlight).toBe(3);
+
+    await model.generate({ prompt: "d" });
+    expect(model.peakInFlight).toBe(3);
+  });
+
+  test("rejects, rather than throws, when a route function throws", async () => {
+    const model = stubGenerate({
+      reply: () => {
+        throw new Error("model down");
+      },
+    });
+    const pending = model.generate({ prompt: "a" });
+    await expect(pending).rejects.toThrow("model down");
+    expect(model.peakInFlight).toBe(1);
+  });
 });

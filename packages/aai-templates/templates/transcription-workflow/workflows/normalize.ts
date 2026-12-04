@@ -60,22 +60,11 @@
  * which is how the encode targets can depend on the source's rate without a
  * second read of the recording.
  *
- * ## Everything node-shaped is named from inside the step BODY
+ * ## The probe decisions are pure
  *
- * `@alexkroman1/aai/ffmpeg` and `@alexkroman1/aai/step-files` both reach a
- * `node:` builtin, and a name this module holds at MODULE scope keeps its import
- * in the workflow bundle — which is compiled as a `node:vm` Script with no
- * `require`. Every name they bind is referenced only inside
- * {@link normalizeRecording}'s body, which the workflow transform removes along
- * with the imports it is the only user of. A module-scope FUNCTION naming one is
- * what breaks a run at replay; this template used to carry a whole
- * `ffmpeg-verdict.ts` because of it, and `throwFfmpegStepError` — which reaches
- * no `node:` builtin at all — is what dissolved the boundary.
- *
- * A TYPE off the same subpath is not a name in that sense: `import type` is
- * erased before anything is bundled, so {@link audioTrack} and
- * {@link encodeTargets} sit at module scope — which is what makes the two
- * decisions this step makes about a probed file testable without ffmpeg.
+ * {@link audioTrack} and {@link encodeTargets} take only types off
+ * `@alexkroman1/aai/ffmpeg` (`import type`), never a value, so the two decisions
+ * this step makes about a probed file are testable without ffmpeg.
  */
 
 import { basename, extname } from "node:path";

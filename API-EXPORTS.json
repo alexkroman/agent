@@ -1118,6 +1118,9 @@
     "stepWriteUpload",
     "stripJsonFence",
     "transcribeUploadDurably",
+    "uploadCovers",
+    "uploadMissingBytes",
+    "uploadStoredBytes",
     "wavHeader"
   ],
   "@alexkroman1/aai/step-errors": [

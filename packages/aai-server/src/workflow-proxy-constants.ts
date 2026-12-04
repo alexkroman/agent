@@ -11,11 +11,11 @@
  * NOT re-exported from `constants.ts`, unlike the `aai` split this copies. That
  * one is re-exported because dozens of modules import from it; these two have a
  * single reader (`workflow-handler.ts`), so a re-export would buy an unchanged
- * import path for one line and cost an import CYCLE — this module needs `envMs`
- * from there, which is the direction that has to stay one-way.
+ * import path for one line. Both values come from `SERVER_TUNING`
+ * (`server-env.ts`), which parses every numeric knob once.
  */
 
-import { envMs } from "./constants.ts";
+import { SERVER_TUNING } from "./server-env.ts";
 
 /**
  * The header the platform injects to PROVE a `/workflows/*` request came through
@@ -56,7 +56,7 @@ export const GUEST_PROXY_TOKEN_HEADER = "x-aai-guest-token";
  * cold guest's first HTTP answer still lands behind module loading. Override
  * with `WORKFLOW_PROXY_TIMEOUT_MS`.
  */
-export const WORKFLOW_PROXY_TIMEOUT_MS = envMs(process.env.WORKFLOW_PROXY_TIMEOUT_MS, 30_000);
+export const WORKFLOW_PROXY_TIMEOUT_MS = SERVER_TUNING.WORKFLOW_PROXY_TIMEOUT_MS;
 
 /**
  * The same deadline, for a forward that is CARRYING A BODY.
@@ -85,7 +85,4 @@ export const WORKFLOW_PROXY_TIMEOUT_MS = envMs(process.env.WORKFLOW_PROXY_TIMEOU
  * failure left to catch — a guest that took the bytes and died. Override with
  * `WORKFLOW_PROXY_TRANSFER_TIMEOUT_MS`.
  */
-export const WORKFLOW_PROXY_TRANSFER_TIMEOUT_MS = envMs(
-  process.env.WORKFLOW_PROXY_TRANSFER_TIMEOUT_MS,
-  120_000,
-);
+export const WORKFLOW_PROXY_TRANSFER_TIMEOUT_MS = SERVER_TUNING.WORKFLOW_PROXY_TRANSFER_TIMEOUT_MS;

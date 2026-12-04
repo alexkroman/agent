@@ -59,9 +59,9 @@ import { errorMessage } from "@alexkroman1/aai";
 import { omitUndefined } from "@alexkroman1/aai/utils";
 import { mapConcurrent } from "./_pool.ts";
 import { RECONCILE_MAX_ATTEMPTS } from "./_reconcile-abandon.ts";
-import { envCount, envMs } from "./constants.ts";
 import { createLogger } from "./logger.ts";
 import type { AdminDb } from "./platform/lock.ts";
+import { SERVER_TUNING } from "./server-env.ts";
 import type { SqlExec } from "./sql-exec.ts";
 import type { DeliveryBudget } from "./workflow-queue-budget.ts";
 import { claimDue } from "./workflow-queue-claim.ts";
@@ -106,7 +106,7 @@ const log = createLogger("workflow.queue.sweep");
  * Override with `WORKFLOW_QUEUE_INTERVAL_MS`; **0 disables delivery entirely**,
  * which is announced, because a durable run then never advances.
  */
-export const WORKFLOW_QUEUE_INTERVAL_MS = envMs(process.env.WORKFLOW_QUEUE_INTERVAL_MS, 1000);
+export const WORKFLOW_QUEUE_INTERVAL_MS = SERVER_TUNING.WORKFLOW_QUEUE_INTERVAL_MS;
 
 /**
  * Messages one tick may claim.
@@ -121,7 +121,7 @@ export const WORKFLOW_QUEUE_INTERVAL_MS = envMs(process.env.WORKFLOW_QUEUE_INTER
  * beyond the in-flight bound is one this replica cannot deliver yet AND has
  * hidden from every other replica. See `workflow-queue-budget.ts`.
  */
-export const WORKFLOW_QUEUE_MAX_PER_TICK = envCount(process.env.WORKFLOW_QUEUE_MAX_PER_TICK, 32);
+export const WORKFLOW_QUEUE_MAX_PER_TICK = SERVER_TUNING.WORKFLOW_QUEUE_MAX_PER_TICK;
 
 /**
  * Deliveries in flight at once, per replica.
@@ -134,10 +134,7 @@ export const WORKFLOW_QUEUE_MAX_PER_TICK = envCount(process.env.WORKFLOW_QUEUE_M
  * **It is a bound ACROSS passes, not only within one**, and that is the whole
  * fix for the starvation `workflow-queue-budget.ts` describes.
  */
-export const WORKFLOW_QUEUE_DELIVER_CONCURRENCY = envCount(
-  process.env.WORKFLOW_QUEUE_DELIVER_CONCURRENCY,
-  8,
-);
+export const WORKFLOW_QUEUE_DELIVER_CONCURRENCY = SERVER_TUNING.WORKFLOW_QUEUE_DELIVER_CONCURRENCY;
 
 /**
  * What a guest did with one delivery.

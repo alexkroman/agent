@@ -23,7 +23,7 @@
  * multi-call tool through one path.
  */
 
-import { scriptRouter } from "./_testing-script.ts";
+import { inFlightCounter, scriptRouter } from "./_testing-script.ts";
 import type { GenerateFn, GenerateOptions } from "./generate.ts";
 
 /**
@@ -57,10 +57,15 @@ export type StubGenerateReply = string | { text?: string; object: unknown };
  *
  * The function form is what a route with a QUEUE needs — a grader asked once per
  * document, an executor asked once per turn — since it can shift its own script.
+ * It may answer a PROMISE, which holds that call open until it settles (see
+ * {@link StubGenerate.peakInFlight}).
  *
+ * @input
  * @public
  */
-export type StubGenerateRoute = StubGenerateReply | ((call: StubGenerateCall) => StubGenerateReply);
+export type StubGenerateRoute =
+  | StubGenerateReply
+  | ((call: StubGenerateCall) => StubGenerateReply | Promise<StubGenerateReply>);
 
 /**
  * Everything {@link stubGenerate} accepts: ONE route answering every call, or a
@@ -88,6 +93,7 @@ export type StubGenerateRoute = StubGenerateReply | ((call: StubGenerateCall) =>
  * `generate` field of `createToolContext`'s overrides — and a union restated at
  * each of them is a union that drifts.
  *
+ * @input
  * @public
  */
 export type StubGenerateScript =
@@ -116,6 +122,12 @@ export interface StubGenerate {
   generate: GenerateFn;
   /** Every call, in order. */
   calls: StubGenerateCall[];
+  /**
+   * The most calls that were in flight at once — counted from the call to its
+   * settling, rejections included. A tool that fires N calls before awaiting
+   * any reads `N`; one that awaits each in turn reads `1`.
+   */
+  readonly peakInFlight: number;
 }
 
 /**
@@ -164,27 +176,38 @@ export function stubGenerate(script: StubGenerateScript): StubGenerate {
   // Annotated rather than inferred, and the implementation returns `object` on
   // every path: that is what makes one function inhabit both of `GenerateFn`'s
   // overloads. See the module doc.
-  const generate = ((options: GenerateOptions) => {
+  // `async`, so an unrouted call (or a route that throws) REJECTS rather than
+  // throws: `ctx.generate` returns a promise, so a synchronous throw would
+  // surface in a different place from every real failure — and a tool that
+  // catches its own model errors would not catch this one. The in-flight count
+  // rises before the first `await`, so a fan-out is seen at full width.
+  const width = inFlightCounter();
+  const generate = (async (options: GenerateOptions) => {
     const call: StubGenerateCall = { prompt: options.prompt, system: options.system, options };
     calls.push(call);
-    const reply = router.answer(options.system ?? "", call);
-    if (reply === undefined) {
-      // REJECTS rather than throws: `ctx.generate` returns a promise, so a
-      // synchronous throw would surface in a different place from every real
-      // failure — and a tool that catches its own model errors would not catch
-      // this one.
-      return Promise.reject(
-        new Error(
+    const done = width.enter();
+    try {
+      const reply = await router.answer(options.system ?? "", call);
+      if (reply === undefined) {
+        throw new Error(
           `stubGenerate: no route for this call's system prompt. It carried: ${
             options.system === undefined ? "(none)" : JSON.stringify(options.system)
           }. Routed systems: ${router.routed.map(shorten).join(", ") || "(none)"}.`,
-        ),
-      );
+        );
+      }
+      return envelope(reply);
+    } finally {
+      done();
     }
-    return Promise.resolve(envelope(reply));
   }) as GenerateFn;
 
-  return { generate, calls };
+  return {
+    generate,
+    calls,
+    get peakInFlight() {
+      return width.peak;
+    },
+  };
 }
 
 /** The `{ text, object }` shape both `GenerateFn` overloads are satisfied by. */
