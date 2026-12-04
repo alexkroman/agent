@@ -44,6 +44,7 @@
  * both out of voice and, after a minute of conversation, often out of place.
  */
 
+import type { AnnouncementHandle } from "@alexkroman1/aai";
 import { capToolResult } from "@alexkroman1/aai/internal";
 import { errorMessage } from "@alexkroman1/aai/utils";
 import type { WorkflowClient, WorkflowRunSnapshot } from "@alexkroman1/aai/workflow-api";
@@ -85,7 +86,7 @@ export type SessionAnnouncer = {
    * stopped one, and a transport with no injected-turn verb (S2S) — because a
    * watcher's response to all three is the same: stop watching.
    */
-  announce(sessionId: string, instruction: string): boolean;
+  announce(sessionId: string, instruction: string): AnnouncementHandle | false;
 };
 
 /** One request to be told about a run. */
@@ -185,7 +186,8 @@ export function createRunNotifier(opts: RunNotifierOptions): RunNotifier {
   }
 
   function announce(request: WatchRequest, run: WorkflowRunSnapshot): void {
-    const spoke = opts.announcer.announce(request.sessionId, instructionFor(request, run));
+    const spoke =
+      opts.announcer.announce(request.sessionId, instructionFor(request, run)) !== false;
     opts.logger.info("Workflow run announced", {
       sid: request.sessionId,
       runId: request.runId,

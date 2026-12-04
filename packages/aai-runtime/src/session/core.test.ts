@@ -79,16 +79,39 @@ describe("createSessionCore — lifecycle", () => {
 });
 
 describe("createSessionCore — announce", () => {
-  test("hands the instruction to the transport's injected turn", () => {
+  test("hands the instruction to the transport's injected turn", async () => {
     const { core, transport } = makeCore();
-    const injectTurn = vi.fn();
+    const injectTurn = vi.fn(() => Promise.resolve("told"));
     Object.assign(transport, {
       injectTurn,
       capabilities: { ...transport.capabilities, announce: true },
     });
 
-    expect(core.announce("The research you started has finished.")).toBe(true);
+    const handle = core.announce("The research you started has finished.");
     expect(injectTurn).toHaveBeenCalledWith("The research you started has finished.");
+    await expect(handle === false ? undefined : handle.done).resolves.toBe("told");
+  });
+
+  test("its done carries a FAILED turn back, so the caller can take the news back", async () => {
+    // The production failure: the turn was queued, its model call failed, and
+    // a bare `true` had already told the app the news was delivered.
+    const { core, transport } = makeCore();
+    Object.assign(transport, {
+      injectTurn: vi.fn(() => Promise.resolve("failed")),
+      capabilities: { ...transport.capabilities, announce: true },
+    });
+    const handle = core.announce("finished");
+    await expect(handle === false ? undefined : handle.done).resolves.toBe("failed");
+  });
+
+  test("a transport whose injected turn rejects settles FAILED rather than rejecting", async () => {
+    const { core, transport } = makeCore();
+    Object.assign(transport, {
+      injectTurn: vi.fn(() => Promise.reject(new Error("broken contract"))),
+      capabilities: { ...transport.capabilities, announce: true },
+    });
+    const handle = core.announce("finished");
+    await expect(handle === false ? undefined : handle.done).resolves.toBe("failed");
   });
 
   test("reports FALSE for a transport with no such verb", () => {

@@ -247,6 +247,14 @@ export type SpokenLine = LineFlags & {
 export type SpokenLineOutcome = "played" | "interrupted" | "dropped";
 
 /**
+ * How an injected turn ({@link Transport.injectTurn}) ended — the SDK's
+ * `AnnouncementOutcome`, closed here because only this package produces it.
+ *
+ * @internal
+ */
+export type InjectedTurnOutcome = "told" | "failed" | "interrupted" | "dropped";
+
+/**
  * A session's greeting: the text, or a THUNK that knows it later.
  *
  * The thunk exists for the reason {@link SkipGreetingOption}'s does: the
@@ -334,8 +342,14 @@ export interface Transport {
    * without the service's conversation ever holding the instruction. A caller
    * therefore has to treat "not supported" as an answer — see
    * `ServerSession.announce`, which reports it rather than pretending.
+   *
+   * Resolves once the turn is over, never rejects: `"told"` only when the
+   * reply was spoken. A turn whose model call FAILS speaks nothing in its place
+   * (no `errorPhrase`: the caller asked nothing) and resolves `"failed"`, so
+   * whoever handed the news over can take it back and try again — see
+   * `quietFailure` in `pipeline/turn-body.ts`.
    */
-  injectTurn?(instruction: string): void;
+  injectTurn?(instruction: string): Promise<InjectedTurnOutcome>;
   /**
    * Speak `text` VERBATIM as a reply of its own: the SDK's `speech.say`.
    *

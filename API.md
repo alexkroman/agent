@@ -230,6 +230,14 @@ export interface TextbeltChannelOptions {
 ## `@alexkroman1/aai/coding-tools`
 
 ```ts
+// @public @sealed
+interface AnnouncementHandle {
+    readonly done: Promise<AnnouncementOutcome>;
+}
+
+// @public
+type AnnouncementOutcome = "told" | "failed" | "interrupted" | "dropped" | (string & {});
+
 // @public @input
 type AnyWorkflowDef<R = unknown> = {
     description?: string;
@@ -466,7 +474,7 @@ type SayOptions = {
 
 // @public @sealed
 interface SessionSpeech {
-    announce(instruction: string): boolean;
+    announce(instruction: string): AnnouncementHandle | false;
     interrupt(): boolean;
     say(text: string, options?: SayOptions): SpeechHandle;
 }
@@ -883,6 +891,14 @@ type WorkflowSummary = {
 ## `@alexkroman1/aai/experimental`
 
 ```ts
+// @public @sealed
+interface AnnouncementHandle {
+    readonly done: Promise<AnnouncementOutcome>;
+}
+
+// @public
+type AnnouncementOutcome = "told" | "failed" | "interrupted" | "dropped" | (string & {});
+
 // @public @input
 type AnyWorkflowDef<R = unknown> = {
     description?: string;
@@ -1605,7 +1621,7 @@ export function sentDtmfCalls(ctx: Pick<ToolContext, "sessionId">): readonly str
 
 // @public @sealed
 interface SessionSpeech {
-    announce(instruction: string): boolean;
+    announce(instruction: string): AnnouncementHandle | false;
     interrupt(): boolean;
     say(text: string, options?: SayOptions): SpeechHandle;
 }
@@ -2354,6 +2370,14 @@ interface AgentSessionContext {
 
 // @public
 type AgentSystemPrompt = string | ((ctx: AgentSessionContext) => string);
+
+// @public @sealed
+interface AnnouncementHandle {
+    readonly done: Promise<AnnouncementOutcome>;
+}
+
+// @public
+type AnnouncementOutcome = "told" | "failed" | "interrupted" | "dropped" | (string & {});
 
 // @public @input
 type AnyWorkflowDef<R = unknown> = {
@@ -3980,7 +4004,7 @@ type SessionMode = "s2s" | "pipeline" | "text";
 
 // @public @sealed
 interface SessionSpeech {
-    announce(instruction: string): boolean;
+    announce(instruction: string): AnnouncementHandle | false;
     interrupt(): boolean;
     say(text: string, options?: SayOptions): SpeechHandle;
 }
@@ -4900,6 +4924,14 @@ export type AgentTranscriptRecovery = "turn-failed" | "session-failed" | (string
 export interface AgentVoicePresets {
     voicePresets?: readonly VoicePresetName[];
 }
+
+// @public @sealed
+export interface AnnouncementHandle {
+    readonly done: Promise<AnnouncementOutcome>;
+}
+
+// @public
+export type AnnouncementOutcome = "told" | "failed" | "interrupted" | "dropped" | (string & {});
 
 // @public
 export type AnyDialog = Dialog<unknown>;
@@ -6183,7 +6215,7 @@ export interface SessionSlotOptions<T, After = void, V = DeepReadonly<T>> {
 
 // @public @sealed
 export interface SessionSpeech {
-    announce(instruction: string): boolean;
+    announce(instruction: string): AnnouncementHandle | false;
     interrupt(): boolean;
     say(text: string, options?: SayOptions): SpeechHandle;
 }
@@ -6897,6 +6929,14 @@ export function agentRequiredEnv(agent: DerivedEnvQuery & {
     readonly requiredEnv?: readonly string[] | undefined;
 }): string[];
 
+// @public @sealed
+interface AnnouncementHandle {
+    readonly done: Promise<AnnouncementOutcome>;
+}
+
+// @public
+type AnnouncementOutcome = "told" | "failed" | "interrupted" | "dropped" | (string & {});
+
 // @public @input
 type AnyWorkflowDef<R = unknown> = {
     description?: string;
@@ -7547,7 +7587,7 @@ export type SessionSourcedEventType = (typeof SESSION_SOURCED_EVENT_TYPES)[numbe
 
 // @public @sealed
 interface SessionSpeech {
-    announce(instruction: string): boolean;
+    announce(instruction: string): AnnouncementHandle | false;
     interrupt(): boolean;
     say(text: string, options?: SayOptions): SpeechHandle;
 }
@@ -8365,6 +8405,14 @@ interface AgentVoicePresets {
     voicePresets?: readonly VoicePresetName[];
 }
 
+// @public @sealed
+interface AnnouncementHandle {
+    readonly done: Promise<AnnouncementOutcome>;
+}
+
+// @public
+type AnnouncementOutcome = "told" | "failed" | "interrupted" | "dropped" | (string & {});
+
 // @public
 type AnyDialog = Dialog<unknown>;
 
@@ -9079,7 +9127,7 @@ export type SessionMode = "s2s" | "pipeline" | "text";
 
 // @public @sealed
 interface SessionSpeech {
-    announce(instruction: string): boolean;
+    announce(instruction: string): AnnouncementHandle | false;
     interrupt(): boolean;
     say(text: string, options?: SayOptions): SpeechHandle;
 }
@@ -10388,6 +10436,14 @@ export function slugifyName(name: string, maxLength: number): string;
 ## `@alexkroman1/aai/step`
 
 ```ts
+// @public @sealed
+interface AnnouncementHandle {
+    readonly done: Promise<AnnouncementOutcome>;
+}
+
+// @public
+type AnnouncementOutcome = "told" | "failed" | "interrupted" | "dropped" | (string & {});
+
 // @public @input
 type AnyWorkflowDef<R = unknown> = {
     description?: string;
@@ -10844,7 +10900,7 @@ type SayOptions = {
 
 // @public @sealed
 interface SessionSpeech {
-    announce(instruction: string): boolean;
+    announce(instruction: string): AnnouncementHandle | false;
     interrupt(): boolean;
     say(text: string, options?: SayOptions): SpeechHandle;
 }
@@ -12005,6 +12061,14 @@ type AgentSystemPrompt = string | ((ctx: AgentSessionContext) => string);
 // @public
 type AgentTranscriptRecovery = "turn-failed" | "session-failed" | (string & {});
 
+// @public @sealed
+interface AnnouncementHandle {
+    readonly done: Promise<AnnouncementOutcome>;
+}
+
+// @public
+type AnnouncementOutcome = "told" | "failed" | "interrupted" | "dropped" | (string & {});
+
 // @public
 type AnyDialog = Dialog<unknown>;
 
@@ -12984,7 +13048,7 @@ interface SessionSlot<K extends string, T, V = DeepReadonly<T>> {
 
 // @public @sealed
 interface SessionSpeech {
-    announce(instruction: string): boolean;
+    announce(instruction: string): AnnouncementHandle | false;
     interrupt(): boolean;
     say(text: string, options?: SayOptions): SpeechHandle;
 }
@@ -13952,6 +14016,14 @@ export function defineAgentTestConfig(overrides?: AgentTestConfigOverrides): Age
 // @public
 type AgentTranscriptRecovery = "turn-failed" | "session-failed" | (string & {});
 
+// @public @sealed
+interface AnnouncementHandle {
+    readonly done: Promise<AnnouncementOutcome>;
+}
+
+// @public
+type AnnouncementOutcome = "told" | "failed" | "interrupted" | "dropped" | (string & {});
+
 // @public
 type AnyDialog = Dialog<unknown>;
 
@@ -14570,7 +14642,7 @@ type SessionEventType = Extract<keyof SessionEventMap, string>;
 
 // @public @sealed
 interface SessionSpeech {
-    announce(instruction: string): boolean;
+    announce(instruction: string): AnnouncementHandle | false;
     interrupt(): boolean;
     say(text: string, options?: SayOptions): SpeechHandle;
 }
@@ -15264,6 +15336,14 @@ type WorkflowSummary = {
 ## `@alexkroman1/aai/tools`
 
 ```ts
+// @public @sealed
+interface AnnouncementHandle {
+    readonly done: Promise<AnnouncementOutcome>;
+}
+
+// @public
+type AnnouncementOutcome = "told" | "failed" | "interrupted" | "dropped" | (string & {});
+
 // @public @input
 type AnyWorkflowDef<R = unknown> = {
     description?: string;
@@ -15508,7 +15588,7 @@ type SayOptions = {
 
 // @public @sealed
 interface SessionSpeech {
-    announce(instruction: string): boolean;
+    announce(instruction: string): AnnouncementHandle | false;
     interrupt(): boolean;
     say(text: string, options?: SayOptions): SpeechHandle;
 }
@@ -19491,6 +19571,7 @@ export const workflowJournalBrand: unique symbol;
 ```ts
 import type { AgentDef } from '@alexkroman1/aai';
 import type { AgentEnv } from '@alexkroman1/aai/host-internal';
+import type { AnnouncementHandle } from '@alexkroman1/aai';
 import type { ClientNotifier } from '@alexkroman1/aai/host-internal';
 import { ClientSink } from '@alexkroman1/aai/protocol';
 import { ClientToolCall } from '@alexkroman1/aai/internal';
@@ -20247,7 +20328,7 @@ export type ServerSession = {
     readonly faultCode: string | undefined;
     command(command: SessionCommand): void;
     onAudio(bytes: Uint8Array): void;
-    announce(instruction: string): boolean;
+    announce(instruction: string): AnnouncementHandle | false;
     say(text: string, options?: SayOptions): SpeechHandle;
     interrupt(): boolean;
     restoreHistory(messages: readonly Message[], toolCalls?: readonly RestoredToolCall[]): void;
@@ -20467,7 +20548,7 @@ export type SleepRecord = {
 export type SpeechDirectory = {
     of(sessionId: string): SessionSpeech;
     live(sessionId: string): SessionSpeech | undefined;
-    announce(sessionId: string, instruction: string): boolean;
+    announce(sessionId: string, instruction: string): AnnouncementHandle | false;
 };
 
 // @internal

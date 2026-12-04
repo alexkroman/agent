@@ -36,7 +36,7 @@
  * deploying it.
  */
 
-import type { AgentDef } from "@alexkroman1/aai";
+import type { AgentDef, AnnouncementHandle } from "@alexkroman1/aai";
 import type { Db } from "@alexkroman1/aai/internal";
 import { omitUndefined } from "@alexkroman1/aai/utils";
 import type { WorkflowClient } from "@alexkroman1/aai/workflow-api";
@@ -368,7 +368,7 @@ export function buildWorkflowClient(
  */
 export function buildRunNotifier(
   workflows: WorkflowClient | undefined,
-  announce: (sessionId: string, instruction: string) => boolean,
+  announce: (sessionId: string, instruction: string) => AnnouncementHandle | false,
   logger: Logger,
 ): RunNotifier | undefined {
   if (!workflows) return undefined;

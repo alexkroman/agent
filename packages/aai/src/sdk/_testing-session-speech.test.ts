@@ -24,9 +24,11 @@ describe("createRecordingSpeech, as a recorder", () => {
     expect(b.interrupts).toBe(0);
   });
 
-  test("records each announce in order, refusing a blank one as a live session does", () => {
+  test("records each announce in order, refusing a blank one as a live session does", async () => {
     const speech = createRecordingSpeech();
-    expect(speech.announce("Their report is ready: tell them.")).toBe(true);
+    const handle = speech.announce("Their report is ready: tell them.");
+    expect(handle).not.toBe(false);
+    if (handle !== false) await expect(handle.done).resolves.toBe("told");
     expect(speech.announce("  ")).toBe(false);
     speech.announce("Their alert fired.");
     expect(speech.announced).toEqual(["Their report is ready: tell them.", "Their alert fired."]);

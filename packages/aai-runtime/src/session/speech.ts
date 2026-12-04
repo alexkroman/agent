@@ -20,7 +20,13 @@
  * @module
  */
 
-import type { SayOptions, SessionSpeech, SpeechHandle, SpeechOutcome } from "@alexkroman1/aai";
+import type {
+  AnnouncementHandle,
+  SayOptions,
+  SessionSpeech,
+  SpeechHandle,
+  SpeechOutcome,
+} from "@alexkroman1/aai";
 import type { SpokenLineOutcome, Transport } from "../transports/types.ts";
 
 /** A handle whose line never reached the transport. */
@@ -52,7 +58,9 @@ export type SpeechVerbs = {
  *
  * @internal
  */
-export type SessionVerbs = SpeechVerbs & { announce(instruction: string): boolean };
+export type SessionVerbs = SpeechVerbs & {
+  announce(instruction: string): AnnouncementHandle | false;
+};
 
 /**
  * Build one session's pair — see this module's header.
@@ -125,7 +133,7 @@ export function sessionSpeechFor(lookup: () => SessionVerbs | undefined): Sessio
   return {
     say: (text, options) => lookup()?.say(text, options) ?? settledHandle("dropped"),
     announce: (instruction) =>
-      instruction.trim() !== "" && (lookup()?.announce(instruction.trim()) ?? false),
+      instruction.trim() === "" ? false : (lookup()?.announce(instruction.trim()) ?? false),
     interrupt: () => lookup()?.interrupt() ?? false,
   };
 }
@@ -150,7 +158,7 @@ export function sessionSpeechFor(lookup: () => SessionVerbs | undefined): Sessio
 export type SpeechDirectory = {
   of(sessionId: string): SessionSpeech;
   live(sessionId: string): SessionSpeech | undefined;
-  announce(sessionId: string, instruction: string): boolean;
+  announce(sessionId: string, instruction: string): AnnouncementHandle | false;
 };
 
 /** Build the {@link SpeechDirectory} over `sessions`. @internal */

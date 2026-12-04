@@ -18,7 +18,7 @@ of it — and want the import.
 
 ## Contents
 
-- [Agent authoring](#agent-authoring) — 658 names
+- [Agent authoring](#agent-authoring) — 660 names
 - [Browser client](#browser-client) — 217 names
 - [Testing and evals](#testing-and-evals) — 286 names
 - [Hosting and tooling](#hosting-and-tooling) — 264 names
@@ -53,6 +53,8 @@ What an `agent.ts`, its tools, its steps and its workflows import.
 | `AgentSessionLifecycle` | interface | `@alexkroman1/aai` |  | The session-bracketing half of an agent declaration — see this module's header. |
 | `AgentSystemPrompt` | type | `@alexkroman1/aai` |  | What `AgentDef.systemPrompt` holds: the text, or a function that answers it per request from the live `AgentSessionContext`. |
 | `AgentVoicePresets` | interface | `@alexkroman1/aai` |  | The opt-in prompt presets, extended by `AgentDef`. |
+| `AnnouncementHandle` | interface | `@alexkroman1/aai` |  | One queued `SessionSpeech.announce` turn: await `done` for whether the caller was actually told. |
+| `AnnouncementOutcome` | type | `@alexkroman1/aai` |  | How one `SessionSpeech.announce` turn ended. |
 | `AnyDialog` | type | `@alexkroman1/aai` |  | Any dialog, whatever its machine and event union — what `AgentDeclaration.dialogs` holds. |
 | `AnySessionEvent` | interface | `@alexkroman1/aai` | `aai:events` | What a `"*"` handler receives: ANY event, by its envelope alone. |
 | `AnyWorkflowDef` | type | `@alexkroman1/aai/workflow-api` |  | Any workflow definition, for a signature that only needs its OUTPUT type. |
@@ -978,7 +980,7 @@ What an agent's specs and evals import: stubs, harnesses, the eval runner.
 | `WorkflowTestWait` | type | `@alexkroman1/aai-runtime/testing` | `aai-runtime:testing` | One wait the run's journal holds. |
 | `aaiAgentPlugin` | function | `@alexkroman1/aai/testing/vite` |  | Serve `AAI_AGENT_MODULE` for the agent project a spec sits in. |
 | `completedOutput` | function | `@alexkroman1/aai-runtime/eval` (also `@alexkroman1/aai-runtime/eval/vitest`, `@alexkroman1/aai-runtime/testing/vitest`) | `aai-runtime:eval-assert` | The output of a run that COMPLETED, or a throw naming what actually happened. |
-| `createRecordingSpeech` | function | `@alexkroman1/aai/testing` (also `@alexkroman1/aai-runtime/testing`) | `aai:testing-client` | A live session's `speech` handle for a spec: records every `say` into `said` and counts `interrupt()`. |
+| `createRecordingSpeech` | function | `@alexkroman1/aai/testing` (also `@alexkroman1/aai-runtime/testing`) | `aai:testing-client` | A live session's `speech` handle for a spec: records every `say` into `said`, every `announce` into `announced`, and counts `interrupt()`. |
 | `createRecordingWorkflows` | function | `@alexkroman1/aai/testing` (also `@alexkroman1/aai-runtime/eval/vitest`, `@alexkroman1/aai-runtime/testing`, `@alexkroman1/aai-runtime/testing/vitest`) | `aai:testing-workflow` | Build a `RecordingWorkflows`. |
 | `createRouteContext` | function | `@alexkroman1/aai/testing` (also `@alexkroman1/aai-runtime/testing`) | `aai:testing` | Build a `RouteContext` for calling a route handler in isolation. |
 | `createRunSnapshot` | function | `@alexkroman1/aai/testing` (also `@alexkroman1/aai-runtime/testing`) | `aai:testing-workflow` | Build a `WorkflowRunSnapshot` — the right arm of the union, without a cast. |

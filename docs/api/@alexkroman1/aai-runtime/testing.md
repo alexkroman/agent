@@ -105,7 +105,8 @@ function createRecordingSpeech(): RecordingSpeech;
 ```
 
 A live session's `speech` handle for a spec: records every `say` into
-`said` and counts `interrupt()`. Every line settles `"played"`.
+`said`, every `announce` into `announced`, and counts `interrupt()`. Every
+line settles `"played"` and every announcement `"told"`.
 
 The same recorder behind `createToolContext()`'s `ctx.said`, for the
 contexts that take a `SessionSpeech` without being a tool's: a route's
@@ -3459,7 +3460,7 @@ A [SessionSpeech](../aai/index.md#sessionspeech) that records what was said — 
 ##### announce()
 
 ```ts
-announce(instruction: string): boolean;
+announce(instruction: string): false | AnnouncementHandle;
 ```
 
 Have the MODEL take a turn nobody asked for, about `instruction`: what
@@ -3467,9 +3468,11 @@ happened and what to do with it ("Their research on tide tables finished:
 … Tell them the gist in a sentence or two."). The model writes the words,
 so they fit what the caller already heard. See this module's header.
 
-Queued like a `say`, never talked over. Returns `true` once the turn is
-queued, `false` when the session has ended, `instruction` is blank, or the
-transport cannot take an unprompted turn (S2S). Never throws.
+Queued like a `say`, never talked over. Returns a handle once the turn is
+queued, whose `done` settles `"told"` only when the reply was spoken (see
+[AnnouncementOutcome](../aai/index.md#announcementoutcome)), and `false` when the session has ended,
+`instruction` is blank, or the transport cannot take an unprompted turn
+(S2S). Never throws.
 
 ###### Parameters
 
@@ -3479,7 +3482,7 @@ transport cannot take an unprompted turn (S2S). Never throws.
 
 ###### Returns
 
-`boolean`
+`false` \| [`AnnouncementHandle`](../aai/index.md#announcementhandle)
 
 ###### Inherited from
 

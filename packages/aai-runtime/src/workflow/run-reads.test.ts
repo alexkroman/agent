@@ -88,7 +88,7 @@ describe("the three watching loops share one read", () => {
     ];
     const notifier = createRunNotifier({
       client: runs,
-      announcer: { announce: () => true },
+      announcer: { announce: () => ({ done: Promise.resolve("told" as const) }) },
       logger: silent,
     });
     notifier.watch({ sessionId: "s-1", runId: "wrun_1" });
@@ -117,7 +117,7 @@ describe("the three watching loops share one read", () => {
     ];
     const notifier = createRunNotifier({
       client: runs,
-      announcer: { announce: () => true },
+      announcer: { announce: () => ({ done: Promise.resolve("told" as const) }) },
       logger: silent,
     });
     notifier.watch({ sessionId: "s-1", runId: "wrun_1" });

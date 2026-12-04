@@ -82,7 +82,15 @@
  *
  * Like `say` it never throws: it returns `false` when the session has ended,
  * the instruction is blank, or the transport cannot take an unprompted turn
- * (S2S, said once at session start).
+ * (S2S, said once at session start). Otherwise it returns an
+ * {@link AnnouncementHandle} whose `done` says whether the news was actually
+ * TOLD: a queued turn can still fail (the model call errors), be talked over,
+ * or be dropped behind an interrupt. Code that hands work over to an
+ * announcement should release it again on anything but `"told"`.
+ *
+ * A failed announcement is QUIET: the caller asked nothing, so the
+ * `errorPhrase` a failed reply speaks would make no sense to them. The failure
+ * reaches the code that asked, through `done`, and nowhere else.
  *
  * @module
  */
@@ -103,6 +111,42 @@
  * @public
  */
 export type SpeechOutcome = "played" | "interrupted" | "dropped" | (string & {});
+
+/**
+ * How one {@link SessionSpeech.announce} turn ended.
+ *
+ * - `"told"`: the model's reply was spoken whole: synthesized and sent to the
+ *   caller. Unlike a `say`'s `"played"`, it does not wait for playback to
+ *   finish, so a barge-in in the last moments of playout is not seen.
+ * - `"failed"`: the turn ran and told nothing whole: the model call failed (a
+ *   provider outage, after its retries), or it answered with nothing. Nothing
+ *   is spoken in its place.
+ * - `"interrupted"`: the reply was cut off by a barge-in, an `interrupt()`, or
+ *   the session ending mid-turn.
+ * - `"dropped"`: the turn never started. The session ended, or an interrupt
+ *   discarded it from the queue.
+ *
+ * Only `"told"` means the caller heard the news; retry the rest.
+ *
+ * @public
+ */
+export type AnnouncementOutcome = "told" | "failed" | "interrupted" | "dropped" | (string & {});
+
+/**
+ * One queued {@link SessionSpeech.announce} turn: await `done` for whether the
+ * caller was actually told.
+ *
+ * @sealed
+ * @public
+ */
+export interface AnnouncementHandle {
+  /**
+   * Settles once the turn is over, never rejects. **Do not await it inside the
+   * reply it would follow**: the announcement queues behind the reply in
+   * flight, as a `say` does.
+   */
+  readonly done: Promise<AnnouncementOutcome>;
+}
 
 /**
  * Options for {@link SessionSpeech.say}.
@@ -212,11 +256,13 @@ export interface SessionSpeech {
    * … Tell them the gist in a sentence or two."). The model writes the words,
    * so they fit what the caller already heard. See this module's header.
    *
-   * Queued like a `say`, never talked over. Returns `true` once the turn is
-   * queued, `false` when the session has ended, `instruction` is blank, or the
-   * transport cannot take an unprompted turn (S2S). Never throws.
+   * Queued like a `say`, never talked over. Returns a handle once the turn is
+   * queued, whose `done` settles `"told"` only when the reply was spoken (see
+   * {@link AnnouncementOutcome}), and `false` when the session has ended,
+   * `instruction` is blank, or the transport cannot take an unprompted turn
+   * (S2S). Never throws.
    */
-  announce(instruction: string): boolean;
+  announce(instruction: string): AnnouncementHandle | false;
   /**
    * Stop the agent: cut off the reply in flight or still playing, abort its
    * tools, and drop every reply queued behind it, exactly as the client's

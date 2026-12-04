@@ -215,6 +215,14 @@ interface AgentVoicePresets {
     voicePresets?: readonly VoicePresetName[];
 }
 
+// @public @sealed
+interface AnnouncementHandle {
+    readonly done: Promise<AnnouncementOutcome>;
+}
+
+// @public
+type AnnouncementOutcome = "told" | "failed" | "interrupted" | "dropped" | (string & {});
+
 // @public
 type AnyDialog = Dialog<unknown>;
 
@@ -929,7 +937,7 @@ export type SessionMode = "s2s" | "pipeline" | "text";
 
 // @public @sealed
 interface SessionSpeech {
-    announce(instruction: string): boolean;
+    announce(instruction: string): AnnouncementHandle | false;
     interrupt(): boolean;
     say(text: string, options?: SayOptions): SpeechHandle;
 }

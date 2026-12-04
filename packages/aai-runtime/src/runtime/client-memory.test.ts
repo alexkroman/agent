@@ -97,7 +97,7 @@ describe("a client's conversation across sessions, through the runtime", () => {
     });
 
     // And the model sees both: the prior turns, and the context block.
-    expect(second.announce("Greet them by name.")).toBe(true);
+    expect(second.announce("Greet them by name.")).not.toBe(false);
     await vi.waitFor(() => expect(llm.calls.length).toBeGreaterThan(0));
     const request = JSON.stringify(llm.calls.at(-1));
     expect(request).toContain("Household: the Riveras.");

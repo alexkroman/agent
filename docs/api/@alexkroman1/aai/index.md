@@ -6922,6 +6922,27 @@ prompt's shape.
 
 ***
 
+### AnnouncementHandle
+
+**`Sealed`**
+
+One queued [SessionSpeech.announce](#announce) turn: await `done` for whether the
+caller was actually told.
+
+#### Properties
+
+##### done
+
+```ts
+readonly done: Promise<AnnouncementOutcome>;
+```
+
+Settles once the turn is over, never rejects. **Do not await it inside the
+reply it would follow**: the announcement queues behind the reply in
+flight, as a `say` does.
+
+***
+
 ### AnySessionEvent
 
 **`Sealed`**
@@ -8997,7 +9018,7 @@ Whether the machine has reached a final state.
 
 ###### Inherited from
 
-[`DialogPosition`](#dialogposition).[`done`](#done)
+[`DialogPosition`](#dialogposition).[`done`](#done-1)
 
 ##### instruction?
 
@@ -12797,7 +12818,7 @@ export default agent({
 ##### announce()
 
 ```ts
-announce(instruction: string): boolean;
+announce(instruction: string): false | AnnouncementHandle;
 ```
 
 Have the MODEL take a turn nobody asked for, about `instruction`: what
@@ -12805,9 +12826,11 @@ happened and what to do with it ("Their research on tide tables finished:
 … Tell them the gist in a sentence or two."). The model writes the words,
 so they fit what the caller already heard. See this module's header.
 
-Queued like a `say`, never talked over. Returns `true` once the turn is
-queued, `false` when the session has ended, `instruction` is blank, or the
-transport cannot take an unprompted turn (S2S). Never throws.
+Queued like a `say`, never talked over. Returns a handle once the turn is
+queued, whose `done` settles `"told"` only when the reply was spoken (see
+[AnnouncementOutcome](#announcementoutcome)), and `false` when the session has ended,
+`instruction` is blank, or the transport cannot take an unprompted turn
+(S2S). Never throws.
 
 ###### Parameters
 
@@ -12817,7 +12840,7 @@ transport cannot take an unprompted turn (S2S). Never throws.
 
 ###### Returns
 
-`boolean`
+`false` \| [`AnnouncementHandle`](#announcementhandle)
 
 ##### interrupt()
 
@@ -15984,6 +16007,35 @@ type AgentTranscriptRecovery =
 Why the transport spoke a reply ITSELF — `agentTranscript.committed`'s
 `recovery`: `"turn-failed"` (one turn failed and the session lives on) or
 `"session-failed"` (the last thing said before the session ends).
+
+***
+
+### AnnouncementOutcome
+
+```ts
+type AnnouncementOutcome = 
+  | "told"
+  | "failed"
+  | "interrupted"
+  | "dropped"
+  | string & {
+};
+```
+
+How one [SessionSpeech.announce](#announce) turn ended.
+
+- `"told"`: the model's reply was spoken whole: synthesized and sent to the
+  caller. Unlike a `say`'s `"played"`, it does not wait for playback to
+  finish, so a barge-in in the last moments of playout is not seen.
+- `"failed"`: the turn ran and told nothing whole: the model call failed (a
+  provider outage, after its retries), or it answered with nothing. Nothing
+  is spoken in its place.
+- `"interrupted"`: the reply was cut off by a barge-in, an `interrupt()`, or
+  the session ending mid-turn.
+- `"dropped"`: the turn never started. The session ended, or an interrupt
+  discarded it from the queue.
+
+Only `"told"` means the caller heard the news; retry the rest.
 
 ***
 

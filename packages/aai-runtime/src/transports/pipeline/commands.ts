@@ -21,12 +21,13 @@ import type { ModelMessage } from "ai";
 import { bytesToPcm16 } from "../../_pcm.ts";
 import type { Logger } from "../../logger.ts";
 import { PIPELINE_CAPABILITIES } from "../capabilities.ts";
-import type { SpokenLine, SpokenLineOutcome, Transport } from "../types.ts";
+import type { InjectedTurnOutcome, SpokenLine, SpokenLineOutcome, Transport } from "../types.ts";
 import type { HeardTracker } from "./heard/index.ts";
 import type { PipelineHistory } from "./history/index.ts";
 import type { PipelineProviderSessions } from "./providers.ts";
 import type { ManualTurn, SpeculationController } from "./speech/index.ts";
 import type { TurnGate } from "./turn/index.ts";
+import type { ChainedTurnKind } from "./turn-body.ts";
 
 /** Everything one command may reach — see this module's header. @internal */
 export interface PipelineCommandDeps {
@@ -55,11 +56,7 @@ export interface PipelineCommandDeps {
   /** A reply is in flight or still playing out — what opening a turn interrupts. */
   isBusy: () => boolean;
   abortInFlightTurn: () => void;
-  runChainedTurn: (
-    text: string,
-    crashLabel: string,
-    kind?: { isResume?: boolean; synthetic?: boolean },
-  ) => void;
+  runChainedTurn: (text: string, crashLabel: string, kind?: ChainedTurnKind) => void;
   isTerminated: () => boolean;
   log: Logger;
   sid: string;
@@ -180,13 +177,20 @@ export function createPipelineCommands(deps: PipelineCommandDeps): Transport {
       deps.commitTypedTurn(text);
     },
 
-    injectTurn(instruction: string): void {
-      if (isTerminated()) return;
+    injectTurn(instruction: string): Promise<InjectedTurnOutcome> {
+      if (isTerminated()) return Promise.resolve("dropped");
       // The same path the silence nudge takes — queued on the turn chain, so it
       // waits its turn behind a reply in flight rather than talking over one,
       // and `synthetic` keeps the instruction out of the user transcript while
       // leaving it in the LLM's history where the reply is built from it.
-      runChainedTurn(instruction, "Pipeline injected turn crashed", { synthetic: true });
+      // `announcement` is what the nudge does not have: someone to tell how it
+      // went, and a quiet failure — see `ChainedTurnKind`.
+      return new Promise((announcement) => {
+        runChainedTurn(instruction, "Pipeline injected turn crashed", {
+          synthetic: true,
+          announcement,
+        });
+      });
     },
 
     speakLine(text: string, line: SpokenLine): Promise<SpokenLineOutcome> {
