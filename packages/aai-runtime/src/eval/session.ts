@@ -262,6 +262,7 @@ async function openWithFakes(
       fetch: options.fetch,
       toolTimeoutMs: options.toolTimeoutMs,
       generate: options.generate,
+      clientHistorySince: options.historySince,
     }),
     logger: options.logger ?? silentLogger,
   });

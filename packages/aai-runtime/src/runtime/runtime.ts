@@ -294,7 +294,15 @@ export function createRuntimeWithSeams(options: HostRuntimeOptions): HostRuntime
     agent,
   });
 
-  const recall = { agent, env, workflows, logger, history: sessionState.history, speech };
+  const recall = {
+    agent,
+    env,
+    workflows,
+    logger,
+    history: sessionState.history,
+    speech,
+    historySince: options.clientHistorySince,
+  };
   // One session's wiring — controls, transport, core, state and event-log
   // bookends — is `session-factory.ts`'s.
   const createSession = createSessionFactory({

@@ -121,6 +121,13 @@ export function openSessionMemory(deps: {
   slots: SlotStore;
   sessionId: string;
   logger: Logger;
+  /**
+   * A floor under the client history a session loads, in epoch ms: the later
+   * of this and the context's `historySince` wins. Set only by an eval repeat
+   * (`HostRuntimeOptions.clientHistorySince`), so it sees no history an
+   * earlier repeat of its case wrote.
+   */
+  historySince?: number | undefined;
 }): SessionMemory {
   const { agent, env, sessionId, logger } = deps;
   const sid = sessionId.slice(0, 8);
@@ -175,7 +182,7 @@ export function openSessionMemory(deps: {
       return await loadClientHistory(deps.history, {
         clientId,
         excludeSessionId: sessionId,
-        since: context?.historySince,
+        since: laterOf(context?.historySince, deps.historySince),
       });
     },
     async ended(lastEventIndex, transcript) {
@@ -216,4 +223,11 @@ export function openSessionMemory(deps: {
       }
     },
   };
+}
+
+/** The later of two optional `since` bounds — `undefined` only when both are. */
+function laterOf(a: number | undefined, b: number | undefined): number | undefined {
+  if (a === undefined) return b;
+  if (b === undefined) return a;
+  return Math.max(a, b);
 }

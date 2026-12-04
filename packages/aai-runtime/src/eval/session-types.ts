@@ -313,7 +313,7 @@ export interface EvalSessionOptions extends HostAgentOptions {
 }
 
 /**
- * {@link EvalSessionOptions} plus the host-only `generate` seam.
+ * {@link EvalSessionOptions} plus the host-only `generate` and `historySince` seams.
  *
  * `generate` was a public field — what tool code calls as `ctx.generate` —
  * whose one caller is `describeEval`'s `stubGenerate`, in this package; the
@@ -326,4 +326,9 @@ export interface EvalSessionOptions extends HostAgentOptions {
 export type HostEvalSessionOptions = EvalSessionOptions & {
   /** What tool code calls as `ctx.generate`. Absent, it is the agent's own LLM. */
   readonly generate?: HostGenerateFn;
+  /**
+   * A floor, in epoch ms, under the client history the session loads — see
+   * `HostRuntimeOptions.clientHistorySince`. `describeEval` sets it per repeat.
+   */
+  readonly historySince?: number;
 };

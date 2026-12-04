@@ -489,7 +489,7 @@ export function describeEval<
       const run = wrongMode || filtered ? test.skip : test;
       run(name, () =>
         runRepeats(
-          () => runCase({ agent, mode, options, caseOptions, body, net }),
+          (index) => runCase({ agent, mode, options, caseOptions, body, net, repeat: index }),
           name,
           repeat,
           spread,

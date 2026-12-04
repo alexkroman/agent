@@ -17,7 +17,7 @@ import { openSessionMemory } from "./session-memory.ts";
 let n = 0;
 const nextSid = () => `memory-spec-${process.pid}-${n++}`;
 
-function wire(agent: Parameters<typeof openSessionMemory>[0]["agent"] = {}) {
+function wire(agent: Parameters<typeof openSessionMemory>[0]["agent"] = {}, historySince?: number) {
   const backend = createMemoryStateBackend();
   const stream = createSessionEventStream({ backend });
   const logger = makeLogger();
@@ -33,6 +33,7 @@ function wire(agent: Parameters<typeof openSessionMemory>[0]["agent"] = {}) {
     slots: createSlotStore(),
     sessionId,
     logger,
+    historySince,
   });
   return { backend, stream, logger, prompt, sessionId, history, memory };
 }
@@ -80,6 +81,52 @@ describe("openSessionMemory", () => {
     setSessionClient(sessionId, "porch");
 
     expect(await memory.open()).toEqual([]);
+  });
+
+  test("the runtime's history floor drops what came before it, with no hook at all", async () => {
+    // An `AAI_EVAL_REPEAT` repeat's floor: the previous repeat's conversation,
+    // replayed into this one, was measured instead of the agent.
+    const { memory, stream, sessionId, history } = wire({}, Date.now() + 60_000);
+    await bindClientSession(history, "earlier", "porch");
+    stream.append("earlier", {
+      type: "userTranscript.committed",
+      text: "the wifi is on the fridge",
+    });
+    await stream.flush("earlier");
+    setSessionClient(sessionId, "porch");
+
+    expect(await memory.open()).toEqual([]);
+  });
+
+  test("the later of the floor and the context's `historySince` wins, either way round", async () => {
+    const past = Date.now() - 60_000;
+    const future = Date.now() + 60_000;
+    for (const [hook, floor] of [
+      [past, future],
+      [future, past],
+    ] as const) {
+      const { memory, stream, sessionId, history } = wire(
+        { sessionContext: () => ({ historySince: hook }) },
+        floor,
+      );
+      const earlier = `${sessionId}-earlier`;
+      await bindClientSession(history, earlier, "porch");
+      stream.append(earlier, { type: "userTranscript.committed", text: "said before both" });
+      await stream.flush(earlier);
+      setSessionClient(sessionId, "porch");
+
+      expect(await memory.open()).toEqual([]);
+    }
+  });
+
+  test("a floor in the past keeps what came after it", async () => {
+    const { memory, stream, sessionId, history } = wire({}, Date.now() - 60_000);
+    await bindClientSession(history, "earlier", "porch");
+    stream.append("earlier", { type: "userTranscript.committed", text: "kept" });
+    await stream.flush("earlier");
+    setSessionClient(sessionId, "porch");
+
+    expect((await memory.open()).map((e) => e.type)).toEqual(["userTranscript.committed"]);
   });
 
   test("the context's `location` replaces the one the socket reported", async () => {
