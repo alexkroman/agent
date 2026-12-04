@@ -128,7 +128,9 @@ fi
 
 # Put it first on PATH for the rest of the session. Without this the install
 # above is inert — every later tool call still resolves the image's Node — so a
-# missing CLAUDE_ENV_FILE is a real failure and not a cosmetic one.
+# missing CLAUDE_ENV_FILE is a real failure and not a cosmetic one. Sibling
+# SessionStart hooks do NOT read this file, which is why install and build go
+# through session-deps.sh: it sources it and checks `node -v` first (#1929).
 if [ -n "${CLAUDE_ENV_FILE:-}" ]; then
   {
     echo "export NVM_DIR=\"$NVM_DIR\""
