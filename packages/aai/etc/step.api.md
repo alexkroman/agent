@@ -789,6 +789,11 @@ export type StepTextOwnerResult = {
 };
 
 // @public
+export function stepTranscribeDelete(transcriptId: string, options?: TranscribeRequestOptions): Promise<{
+    deleted: boolean;
+}>;
+
+// @public
 export function stepTranscribePoll(transcriptId: string, options?: TranscribeRequestOptions): Promise<TranscribeProgress>;
 
 // @public

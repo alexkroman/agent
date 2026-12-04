@@ -2715,8 +2715,9 @@ function stubTranscribe(options?: StubTranscribeOptions): StubTranscribe;
 Answer AssemblyAI's transcription endpoints in memory, and record what was
 sent.
 
-Covers all four calls — the async trio (`stepTranscribeUpload`,
-`stepTranscribeSubmit`, `stepTranscribePoll`) and `stepTranscribeSync` — so a
+Covers every call — the async trio (`stepTranscribeUpload`,
+`stepTranscribeSubmit`, `stepTranscribePoll`), its undo
+(`stepTranscribeDelete`, which answers deleted) and `stepTranscribeSync` — so a
 workflow that uploads, submits, polls and reads is testable end to end without
 naming `upload_url`, `audio_duration` or `status: "completed"` anywhere in the
 spec.
@@ -5834,7 +5835,7 @@ One request [stubTranscribe](#stubtranscribe-1) answered, with the leg it belong
 leg: StubTranscribeLeg;
 ```
 
-Which of the four calls this was, or `"other"`.
+Which transcription call this was, or `"other"`.
 
 ***
 
@@ -5871,9 +5872,10 @@ leg?:
   | readonly StubTranscribeLeg[];
 ```
 
-Which leg refuses. Defaults to ALL FOUR, which is what a spec asserting
-"this flow reports a 429 as retryable" wants — it does not care which call
-met the limit.
+Which leg refuses. Defaults to EVERY transcription leg, which is what a
+spec asserting "this flow reports a 429 as retryable" wants — it does not
+care which call met the limit. Stage `{ leg: "delete", status: 404 }` to
+drive `stepTranscribeDelete`'s already-gone branch.
 
 ##### message?
 
@@ -5916,6 +5918,7 @@ type StubTranscribeLeg =
   | "upload"
   | "submit"
   | "poll"
+  | "delete"
   | "sync"
   | "other"
   | string & {
@@ -5924,8 +5927,9 @@ type StubTranscribeLeg =
 
 Which transcription call a request was.
 
-`"other"` is anything that is not one of the four — a model call, a feed
-download — which reaches the `otherwise` handler rather than this fake.
+`"delete"` is `stepTranscribeDelete`. `"other"` is anything that is not a
+transcription call — a model call, a feed download — which reaches the
+`otherwise` handler rather than this fake.
 
 ***
 

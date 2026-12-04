@@ -18,11 +18,11 @@ of it — and want the import.
 
 ## Contents
 
-- [Agent authoring](#agent-authoring) — 662 names
+- [Agent authoring](#agent-authoring) — 661 names
 - [Browser client](#browser-client) — 217 names
-- [Testing and evals](#testing-and-evals) — 287 names
+- [Testing and evals](#testing-and-evals) — 286 names
 - [Hosting and tooling](#hosting-and-tooling) — 264 names
-- [Framework internals](#framework-internals) — 557 names
+- [Framework internals](#framework-internals) — 553 names
 
 ## Agent authoring
 
@@ -221,7 +221,6 @@ What an `agent.ts`, its tools, its steps and its workflows import.
 | `MetricsCollector`, `MetricsCollectorOptions` | interface | `@alexkroman1/aai` | `aai:metrics` | A running summary of `metrics.collected` frames — see `createMetricsCollector`. |
 | `MetricsSample` | interface | `@alexkroman1/aai` | `aai:metrics` | What `MetricsCollector.collect` reads off one frame — the measurements without the envelope, so a hook's event and a transport's body both fit. |
 | `MetricsSummary` | interface | `@alexkroman1/aai` | `aai:metrics` | Everything collected so far. |
-| `MissingEnvError` | class | `@alexkroman1/aai/step` (also `@alexkroman1/aai`) |  | The throw of `requireEnv` and `requireStepEnv`: a variable the agent env does not hold, named. |
 | `ModeAgentDef` | type | `@alexkroman1/aai` |  | What `agent()` returns for a declaration in mode `M`: the one definition type, with `mode` known. |
 | `ModelTuning` | interface | `@alexkroman1/aai` |  | The per-REQUEST knobs every model loop this runtime runs takes — the agent's own conversational loop and a `SpeakerDef`'s delegated one alike. |
 | `MultipartBody` | type | `@alexkroman1/aai/step` | `aai:step` | A ready-to-send multipart body, as `multipartBody` returns it. |
@@ -480,7 +479,6 @@ What an `agent.ts`, its tools, its steps and its workflows import.
 | `failable` | function | `@alexkroman1/aai/utils` (also `@alexkroman1/aai`) |  | Wrap a function whose body uses `orFail`, so a failure it hits becomes the function's return value. |
 | `fallback` | function | `@alexkroman1/aai/stt` (also `@alexkroman1/aai/llm`, `@alexkroman1/aai/tts`) | `aai:stt` | Try `providers` in order, failing over to the next when one cannot serve. |
 | `fatalOn` | function | `@alexkroman1/aai/step-errors` |  | Run `fn`, and make the failure `isMatch` recognises FATAL. |
-| `fatalOnMissingEnv` | const | `@alexkroman1/aai` |  | A ready-made `ToolDef.onError`: a `MissingEnvError` is FATAL, every other throw goes back to the model as an ordinary failure. |
 | `fetchJson`, `FetchJsonOptions` | function | `@alexkroman1/aai/tools` | `aai:builtins` | Request a URL (GET unless told otherwise) and return its parsed JSON. |
 | `ffmpegBaseArgs` | function | `@alexkroman1/aai/ffmpeg` | `aai:ffmpeg` | The standing flags every ffmpeg invocation in a guest wants, before anything the caller is actually asking for. |
 | `firstOccurrence` | function | `@alexkroman1/aai/experimental` |  | The first time a repeating schedule fires, given `due` — the first instant asked for (typically `nextClockTime`'s answer). |
@@ -603,6 +601,7 @@ What an `agent.ts`, its tools, its steps and its workflows import.
 | `stepSpeak` | function | `@alexkroman1/aai/step` | `aai:step` | Speak `text`, and answer with the whole utterance as a WAV. |
 | `stepSpeakToUpload` | function | `@alexkroman1/aai/step-files` | `aai:step-files` | Speak `text`, master it, and store it — answering with the record and the duration. |
 | `stepTextOwner`, `StepTextOwnerOptions` | function | `@alexkroman1/aai/step` | `aai:channels` | Text the owner `text`, choosing the number exactly as the `text_me` builtin does, from the step env (`TEXTBELT_KEY`, `SMS_TO_PHONE`, `SMS_ALLOWED_PHONES`, … |
+| `stepTranscribeDelete` | function | `@alexkroman1/aai/step` | `aai:transcribe` | Delete a transcript job from the provider's account — the compensation for `stepTranscribeSubmit`, and the retention step for a desk holding recordings of … |
 | `stepTranscribePoll` | function | `@alexkroman1/aai/step` | `aai:transcribe` | Ask once whether a job has finished, and read it when it has. |
 | `stepTranscribeSubmit` | function | `@alexkroman1/aai/step` | `aai:transcribe` | Create the transcription job, and answer with the id that outlives this run. |
 | `stepTranscribeSync` | function | `@alexkroman1/aai/step` | `aai:transcribe` | Transcribe one complete audio file. |
@@ -1008,7 +1007,6 @@ What an agent's specs and evals import: stubs, harnesses, the eval runner.
 | `dialogResultSchema` | function | `@alexkroman1/aai/testing` (also `@alexkroman1/aai-runtime/eval/vitest`, `@alexkroman1/aai-runtime/testing`, `@alexkroman1/aai-runtime/testing/vitest`) | `aai:testing` | The envelope a gated tool answers with, as a schema around the tool's own. |
 | `endSessionCalls` | function | `@alexkroman1/aai/testing` (also `@alexkroman1/aai-runtime/testing`) | `aai:testing` | Every `endSession(ctx, …)` a tool made on a `createToolContext` context's session, in call order, with its options resolved (`afterReply` defaults to `true`). |
 | `errorsIn` | function | `@alexkroman1/aai-runtime/eval` (also `@alexkroman1/aai-runtime/eval/vitest`, `@alexkroman1/aai-runtime/testing/vitest`) | `aai-runtime:eval-assert` | Every `error.reported` in `events`, in order — what the RUNTIME reported, as opposed to what the agent said or called. |
-| `evalAgentEnv` | function | `@alexkroman1/aai-runtime/eval` (also `@alexkroman1/aai-runtime/eval/vitest`, `@alexkroman1/aai-runtime/testing/vitest`) | `aai-runtime:eval-env` | The agent env `aai eval` declared for this run — what `aai dev` would hand the same agent, resolved from the project's `.env` — or `undefined` when the run was … |
 | `evalCredentials` | function | `@alexkroman1/aai-runtime/eval` (also `@alexkroman1/aai-runtime/eval/vitest`, `@alexkroman1/aai-runtime/testing/vitest`) | `aai-runtime:eval` | Can this machine run evals against `agent` — a VOICE agent, through `openEvalSession` / `describeEval`? |
 | `evalNetwork` | function | `@alexkroman1/aai-runtime/eval` (also `@alexkroman1/aai-runtime/eval/vitest`, `@alexkroman1/aai-runtime/testing/vitest`) | `aai-runtime:eval-network` | Build a fake network: every request is answered by a route, passed through to a host named in `passthrough`, or refused and recorded. |
 | `evalRunOf` | function | `@alexkroman1/aai-runtime/eval` (also `@alexkroman1/aai-runtime/eval/vitest`, `@alexkroman1/aai-runtime/testing/vitest`) | `aai-runtime:eval-assert` | The id of the ONE run of `workflow` a tool started during `turn` — read off the session's recorded `ctx.workflows.start`, not off the tool's answer. |
@@ -1391,11 +1389,9 @@ trace or a type error can be traced back to something.
 | `AttachSessionOptions` | type | `@alexkroman1/aai-runtime/internal` |  | Options for `attachSession`. |
 | `BASH_TIMEOUT_MAX_MS` | const | `@alexkroman1/aai/host-internal` |  |  |
 | `BASH_TIMEOUT_MS` | const | `@alexkroman1/aai/host-internal` |  | Default and maximum wall-clock for one `bash` command. |
-| `BODY_CLOSED_MESSAGE` | const | `@alexkroman1/aai/host-internal` |  | The message `readBody` rejects with when the request closes before `end`. |
 | `BOUNDARY_KEYS` | const · `@internal` | `@alexkroman1/aai/internal` |  |  |
 | `BUILTIN_TOOL_ENV` | const · `@internal` | `@alexkroman1/aai/internal` |  |  |
 | `BackoffLoop`, `BackoffLoopOptions` | interface · `@internal` | `@alexkroman1/aai/internal` |  |  |
-| `BodyTooLargeError` | class | `@alexkroman1/aai/host-internal` |  | Raised by `readBody` when the stream ran past its cap. |
 | `BuiltinToolOptions` | type | `@alexkroman1/aai/host-internal` |  | Options for creating built-in tool definitions. |
 | `CALL_PARAMETER_PREFIX` | const | `@alexkroman1/aai/internal` |  | The query-key prefix a call parameter travels under on the webhook URL. |
 | `CAPTURE_STOP_ACK_TIMEOUT_MS` | const · `@internal` | `@alexkroman1/aai/internal` |  |  |
@@ -1853,11 +1849,9 @@ trace or a type error can be traced back to something.
 | `publishedClientTranscriptReader` | function · `@internal` | `@alexkroman1/aai/host-internal` |  |  |
 | `queueNameKind` | function · `@internal` | `@alexkroman1/aai-runtime/internal` |  |  |
 | `readAssemblyAILlmProviderOptions` | function · `@internal` | `@alexkroman1/aai/host-internal` |  |  |
-| `readBody` | function | `@alexkroman1/aai/host-internal` |  | Read a request body, refusing anything past `limit` with a `BodyTooLargeError` — which every caller maps to a 413. |
 | `readRouteError` | function · `@internal` | `@alexkroman1/aai/host-internal` |  |  |
 | `readRouteResponse` | function · `@internal` | `@alexkroman1/aai/host-internal` |  |  |
 | `readStoredRunMeta` | function · `@internal` | `@alexkroman1/aai/host-internal` |  |  |
-| `readStreamCapped` | function | `@alexkroman1/aai/host-internal` |  | Buffer a web stream, or answer `null` the moment the running total passes `maxBytes`. |
 | `recordFetchRequest` | function | `@alexkroman1/aai/host-internal` |  | Record `request` without consuming its body. |
 | `recordSessionIdentity` | function · `@internal` | `@alexkroman1/aai/host-internal` |  |  |
 | `recordWorkflowNames` | function · `@internal` | `@alexkroman1/aai/host-internal` |  |  |

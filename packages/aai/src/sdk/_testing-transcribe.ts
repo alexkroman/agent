@@ -48,12 +48,20 @@ import { TRANSCRIBE_SYNC_ENDPOINT } from "./step-transcribe-sync.ts";
 /**
  * Which transcription call a request was.
  *
- * `"other"` is anything that is not one of the four — a model call, a feed
- * download — which reaches the `otherwise` handler rather than this fake.
+ * `"delete"` is `stepTranscribeDelete`. `"other"` is anything that is not a
+ * transcription call — a model call, a feed download — which reaches the
+ * `otherwise` handler rather than this fake.
  *
  * @public
  */
-export type StubTranscribeLeg = "upload" | "submit" | "poll" | "sync" | "other" | (string & {});
+export type StubTranscribeLeg =
+  | "upload"
+  | "submit"
+  | "poll"
+  | "delete"
+  | "sync"
+  | "other"
+  | (string & {});
 
 /**
  * One request {@link stubTranscribe} answered, with the leg it belonged to.
@@ -61,7 +69,7 @@ export type StubTranscribeLeg = "upload" | "submit" | "poll" | "sync" | "other" 
  * @sealed
  */
 export type StubTranscribeCall = StubStepRequest & {
-  /** Which of the four calls this was, or `"other"`. */
+  /** Which transcription call this was, or `"other"`. */
   leg: StubTranscribeLeg;
 };
 
@@ -80,9 +88,10 @@ export type StubTranscribeCall = StubStepRequest & {
  */
 export type StubTranscribeFailure = {
   /**
-   * Which leg refuses. Defaults to ALL FOUR, which is what a spec asserting
-   * "this flow reports a 429 as retryable" wants — it does not care which call
-   * met the limit.
+   * Which leg refuses. Defaults to EVERY transcription leg, which is what a
+   * spec asserting "this flow reports a 429 as retryable" wants — it does not
+   * care which call met the limit. Stage `{ leg: "delete", status: 404 }` to
+   * drive `stepTranscribeDelete`'s already-gone branch.
    */
   leg?: StubTranscribeLeg | readonly StubTranscribeLeg[] | undefined;
   /** The status to answer. Defaults to `500`. */
@@ -201,8 +210,9 @@ const STUB_AUDIO_URL = "https://cdn.assemblyai.test/upload/stub";
  * Answer AssemblyAI's transcription endpoints in memory, and record what was
  * sent.
  *
- * Covers all four calls — the async trio (`stepTranscribeUpload`,
- * `stepTranscribeSubmit`, `stepTranscribePoll`) and `stepTranscribeSync` — so a
+ * Covers every call — the async trio (`stepTranscribeUpload`,
+ * `stepTranscribeSubmit`, `stepTranscribePoll`), its undo
+ * (`stepTranscribeDelete`, which answers deleted) and `stepTranscribeSync` — so a
  * workflow that uploads, submits, polls and reads is testable end to end without
  * naming `upload_url`, `audio_duration` or `status: "completed"` anywhere in the
  * spec.
@@ -292,7 +302,7 @@ export function stubTranscribe(options: StubTranscribeOptions = {}): StubTranscr
     }
     // Per job id, so a run that submits two jobs counts each one's pending
     // polls separately rather than sharing one countdown between them.
-    const id = request.url.slice(request.url.lastIndexOf("/") + 1);
+    const id = jobIdOf(request);
     const seen = pollsByJob.get(id) ?? 0;
     pollsByJob.set(id, seen + 1);
     if (seen < (options.pendingPolls ?? 0)) return { body: { status: "processing" } };
@@ -318,6 +328,7 @@ export function stubTranscribe(options: StubTranscribeOptions = {}): StubTranscr
     if (leg === "upload") return { body: { upload_url: options.audioUrl ?? STUB_AUDIO_URL } };
     if (leg === "sync") return { body: { text: nextText() } };
     if (leg === "poll") return answerPoll(request);
+    if (leg === "delete") return { body: { id: jobIdOf(request), status: "completed" } };
     minted += 1;
     return { body: { id: `${options.jobIdPrefix ?? "stub_transcript_"}${minted}` } };
   };
@@ -344,8 +355,15 @@ function legOf(request: StubStepRequest): StubTranscribeLeg {
   if (url.startsWith(TRANSCRIBE_SYNC_ENDPOINT)) return "sync";
   if (url === `${TRANSCRIBE_API}/v2/upload`) return "upload";
   if (url === `${TRANSCRIBE_API}/v2/transcript` && method === "POST") return "submit";
-  if (url.startsWith(`${TRANSCRIBE_API}/v2/transcript/`)) return "poll";
+  if (url.startsWith(`${TRANSCRIBE_API}/v2/transcript/`)) {
+    return method === "DELETE" ? "delete" : "poll";
+  }
   return "other";
+}
+
+/** The job id in a poll or delete URL's last path segment. */
+function jobIdOf(request: StubStepRequest): string {
+  return request.url.slice(request.url.lastIndexOf("/") + 1);
 }
 
 /** The staged refusal for this leg, when one applies to it. */
@@ -367,7 +385,7 @@ function failureFor(
   };
 }
 
-/** Whether a staged refusal covers this leg. An unnamed `leg` covers all four. */
+/** Whether a staged refusal covers this leg. An unnamed `leg` covers every one. */
 function appliesTo(
   leg: StubTranscribeLeg,
   named: StubTranscribeLeg | readonly StubTranscribeLeg[] | undefined,

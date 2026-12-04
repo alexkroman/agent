@@ -2597,10 +2597,12 @@ bundling rule as `/step` — import them there, never through the root barrel:
   `stepTranscribeSync(bytes)` for a short recording, or `stepTranscribeUpload`
   (resolving `{ audioUrl, source, size }`) → `stepTranscribeSubmit` →
   `stepTranscribePoll`, plus `TranscribeError` and the `TRANSCRIBE_*` limits.
-  (There is no `/transcribe` subpath.) Wrap each in `orFail` as above: a
-  provider refusal — a container it will not read, a recording with no speech —
-  arrives with `retryable: false`, and unclassified a step re-uploads the same
-  bytes until its attempts run out.
+  `stepTranscribeDelete(id)` removes a job afterwards — a saga's undo or a
+  retention step — and resolves `{ deleted: false }` on a `404`, so a replayed
+  undo is not a failure. (There is no `/transcribe` subpath.) Wrap each in
+  `orFail` as above: a provider refusal — a container it will not read, a
+  recording with no speech — arrives with `retryable: false`, and unclassified a
+  step re-uploads the same bytes until its attempts run out.
 - **`@alexkroman1/aai/ffmpeg`** — `transcodeToWav(bytes, { sampleRate })`,
   `runFfmpeg(args)`, `probeMedia(source)` for duration and stream info, and
   `FfmpegError`/`isFfmpegError`. Under `aai dev` it needs ffmpeg on your PATH; a

@@ -637,7 +637,8 @@
     "OrFatalOptions",
     "RetryableErrorOptions",
     "fatalOn",
-    "throwStepError"
+    "throwStepError",
+    "toStepError"
   ],
   "@alexkroman1/aai/step-files": [
     "ReadUploadToFileOptions",

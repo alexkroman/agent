@@ -38,7 +38,8 @@
  * - **Audio, both directions** — {@link stepWriteUpload} / {@link stepReadUpload} /
  *   {@link stepUploadInfo}, {@link stepSpeak} and {@link encodeWav} out, and
  *   {@link stepTranscribeUpload} / {@link stepTranscribeSubmit} /
- *   {@link stepTranscribePoll} for the async job API or
+ *   {@link stepTranscribePoll} for the async job API (and
+ *   {@link stepTranscribeDelete} to remove a job afterwards) or
  *   {@link stepTranscribeSync} for the one-request one, back in.
  *   {@link transcribeUploadDurably} is the async trio and the poll as ONE
  *   body-side call over the body's `ctx` — the only name here that takes one.
@@ -163,6 +164,7 @@ export {
   stepTextOwner,
 } from "./step-text-owner.ts";
 export {
+  stepTranscribeDelete,
   stepTranscribePoll,
   stepTranscribeSubmit,
   stepTranscribeUpload,

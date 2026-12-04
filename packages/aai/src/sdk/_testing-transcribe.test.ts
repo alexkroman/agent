@@ -2,6 +2,7 @@
 import { afterEach, describe, expect, test, vi } from "vitest";
 import { TranscribeError } from "./_transcribe-shared.ts";
 import {
+  stepTranscribeDelete,
   stepTranscribePoll,
   stepTranscribeSubmit,
   stepTranscribeUpload,
@@ -98,6 +99,23 @@ describe("the async trio", () => {
     // A recording of silence succeeds and answers with nothing, which is the
     // failure that reads least like one — so the fake has to be able to stage it.
     await expect(stepTranscribePoll("job_a")).rejects.toThrow(/no speech in that recording/);
+  });
+
+  test("a delete is its own leg, answered as deleted", async () => {
+    vi.stubEnv("ASSEMBLYAI_API_KEY", "sk-test");
+    const provider = installStubTranscribe();
+
+    expect(await stepTranscribeDelete("job_a")).toEqual({ deleted: true });
+    expect(provider.calls.map((call) => [call.leg, call.method])).toEqual([["delete", "DELETE"]]);
+  });
+
+  test("a staged 404 on the delete leg drives the already-gone branch", async () => {
+    vi.stubEnv("ASSEMBLYAI_API_KEY", "sk-test");
+    installStubTranscribe({ failure: { leg: "delete", status: 404 } });
+
+    expect(await stepTranscribeDelete("job_a")).toEqual({ deleted: false });
+    // The poll leg is untouched by a refusal that names the delete.
+    expect(await stepTranscribePoll("job_a")).toMatchObject({ done: true });
   });
 });
 

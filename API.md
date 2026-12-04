@@ -11253,6 +11253,11 @@ export type StepTextOwnerResult = {
 };
 
 // @public
+export function stepTranscribeDelete(transcriptId: string, options?: TranscribeRequestOptions): Promise<{
+    deleted: boolean;
+}>;
+
+// @public
 export function stepTranscribePoll(transcriptId: string, options?: TranscribeRequestOptions): Promise<TranscribeProgress>;
 
 // @public
@@ -13578,7 +13583,7 @@ export type StubTranscribeFailure = {
 };
 
 // @public
-export type StubTranscribeLeg = "upload" | "submit" | "poll" | "sync" | "other" | (string & {});
+export type StubTranscribeLeg = "upload" | "submit" | "poll" | "delete" | "sync" | "other" | (string & {});
 
 // @public @input
 export type StubTranscribeOptions = {
@@ -15000,7 +15005,7 @@ type StubTranscribeFailure = {
 };
 
 // @public
-type StubTranscribeLeg = "upload" | "submit" | "poll" | "sync" | "other" | (string & {});
+type StubTranscribeLeg = "upload" | "submit" | "poll" | "delete" | "sync" | "other" | (string & {});
 
 // @public @input
 type StubTranscribeOptions = {

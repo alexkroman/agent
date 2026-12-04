@@ -1508,7 +1508,7 @@ export type StubTranscribeFailure = {
 };
 
 // @public
-export type StubTranscribeLeg = "upload" | "submit" | "poll" | "sync" | "other" | (string & {});
+export type StubTranscribeLeg = "upload" | "submit" | "poll" | "delete" | "sync" | "other" | (string & {});
 
 // @public @input
 export type StubTranscribeOptions = {

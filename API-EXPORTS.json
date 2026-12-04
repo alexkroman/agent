@@ -1106,6 +1106,7 @@
     "stepSayOnClient",
     "stepSpeak",
     "stepTextOwner",
+    "stepTranscribeDelete",
     "stepTranscribePoll",
     "stepTranscribeSubmit",
     "stepTranscribeSync",

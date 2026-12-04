@@ -949,7 +949,7 @@ type StubTranscribeFailure = {
 };
 
 // @public
-type StubTranscribeLeg = "upload" | "submit" | "poll" | "sync" | "other" | (string & {});
+type StubTranscribeLeg = "upload" | "submit" | "poll" | "delete" | "sync" | "other" | (string & {});
 
 // @public @input
 type StubTranscribeOptions = {
