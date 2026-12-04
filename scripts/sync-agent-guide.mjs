@@ -37,10 +37,12 @@
  *   routing table is total;
  * - the core and each topic stay under their size budgets.
  *
- *   node scripts/sync-agent-guide.mjs           # write the copies and blocks
+ *   node scripts/sync-agent-guide.mjs           # write the copies and blocks,
+ *                                               # then run sync-studio-prompt.mjs
  *   node scripts/sync-agent-guide.mjs --check   # fail if any is stale
  */
 
+import { spawnSync } from "node:child_process";
 import { existsSync, mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { basename, dirname, join, relative } from "node:path";
 
@@ -277,4 +279,16 @@ for (const path of removals) {
 }
 if (writes.length === 0 && removals.length === 0) {
   console.log("sync-agent-guide: already current.");
+}
+
+// The studio prompt inlines this guide (`loadScaffoldGuide`), so it is a THIRD
+// copy, derived from the two above. Regenerate it here: run alone, this script
+// left `check:studio-prompt` to report the stale prompt only at pre-push.
+const studio = spawnSync(process.execPath, [join(ROOT, "scripts/sync-studio-prompt.mjs")], {
+  cwd: ROOT,
+  stdio: "inherit",
+});
+if (studio.status !== 0) {
+  console.error("sync-agent-guide: `pnpm sync:studio-prompt` failed (see above).");
+  process.exit(studio.status ?? 1);
 }

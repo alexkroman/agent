@@ -230,3 +230,21 @@ describe("scaffold vite.config", () => {
     expect(Object.keys(import.meta.glob("../scaffold/vite.config.*"))).toEqual([]);
   });
 });
+
+// Template specs are what `aai init` hands a user, so they must run under the
+// config a scaffolded project gets. They once did not: `globals` was off here
+// and on in `defineAgentTestConfig()`, so the exemplar client spec carried an
+// `afterEach(cleanup)` no user needs, and a spec could pass in-repo and behave
+// differently in a real project (#1965).
+describe("template specs run under the scaffold's test config", () => {
+  test("every option defineAgentTestConfig sets (but reporters) is the same here", async () => {
+    const { defineAgentTestConfig } = await import("@alexkroman1/aai/testing/vite");
+    const { default: config } = await import("../vitest.config.ts");
+    const ours = (config.test ?? {}) as Record<string, unknown>;
+    const { reporters: _reporters, ...theirs } = defineAgentTestConfig().test;
+    expect(Object.keys(theirs)).toContain("globals");
+    for (const [key, value] of Object.entries(theirs)) {
+      expect(ours[key], key).toEqual(value);
+    }
+  });
+});

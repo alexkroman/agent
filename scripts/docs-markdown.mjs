@@ -74,10 +74,11 @@
  * `check:api-report`.
  */
 
-import { execFileSync } from "node:child_process";
+import { spawnSync } from "node:child_process";
 import { cpSync, globSync, mkdtempSync, readFileSync, rmSync, statSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
+import { stripVTControlCharacters } from "node:util";
 import { parseCheckFlag } from "./_args.mjs";
 import { ensureDistFresh } from "./_assert-dist-fresh.mjs";
 import { compareNames, parseJsonText, repoRoot } from "./_fs.mjs";
@@ -389,22 +390,49 @@ function markdownFiles(dir) {
  */
 function render() {
   const dir = mkdtempSync(join(tmpdir(), "aai-docs-md-"));
-  try {
-    execFileSync("pnpm", [...RENDER_SCRIPT, "--out", dir], {
-      cwd: ROOT,
-      stdio: ["ignore", "inherit", "inherit"],
-    });
-  } catch (err) {
+  // Captured rather than inherited, so a failure can END with typedoc's own
+  // diagnosis: inherited, the one `[warning]` line that names the cause sat
+  // above twenty lines of `execFileSync` stack trace. The output is still
+  // echoed in full, in order.
+  const result = spawnSync("pnpm", [...RENDER_SCRIPT, "--out", dir], {
+    cwd: ROOT,
+    encoding: "utf8",
+    maxBuffer: 64 * 1024 * 1024,
+    stdio: ["ignore", "pipe", "pipe"],
+  });
+  process.stdout.write(result.stdout ?? "");
+  process.stderr.write(result.stderr ?? "");
+  if (result.status !== 0 || result.error) {
     rmSync(dir, { recursive: true, force: true });
-    throw new Error(
-      "typedoc failed to render the markdown reference. It reads the emitted " +
-        "dist/*.d.ts of aai and aai-ui, so run `pnpm build` first; a resolved " +
-        "link warning is an ERROR here, because the config inherits " +
-        "treatWarningsAsErrors from docs/typedoc.json.",
-      { cause: err },
+    const diagnostics = typedocDiagnostics(`${result.stdout ?? ""}\n${result.stderr ?? ""}`);
+    console.error(
+      "\ndocs-markdown: typedoc failed to render the markdown reference. It reads the\n" +
+        "emitted dist/*.d.ts of aai and aai-ui, so run `pnpm build` first; a warning is\n" +
+        "an ERROR here, because the config inherits treatWarningsAsErrors from\n" +
+        "docs/typedoc.json.",
     );
+    if (diagnostics.length > 0) {
+      console.error("\nWhat typedoc reported:");
+      for (const line of diagnostics) console.error(`  ${line}`);
+      console.error(
+        '\nA type that is "referenced by … but not included in the documentation" is\n' +
+          "a non-exported type a public signature names: export it (and record it in\n" +
+          "the API report and contracts), or inline it.",
+      );
+    } else if (result.error) {
+      console.error(`\n${result.error.message}`);
+    }
+    process.exit(1);
   }
   return dir;
+}
+
+/** typedoc's `[warning]` / `[error]` lines, without terminal colour codes. */
+function typedocDiagnostics(output) {
+  return stripVTControlCharacters(output)
+    .split("\n")
+    .map((line) => line.trim())
+    .filter((line) => /^\[(warning|error)\]/.test(line) && !/\] Found \d+ errors? and/.test(line));
 }
 
 /** Fail loudly when a render produced less than a render can plausibly produce. */

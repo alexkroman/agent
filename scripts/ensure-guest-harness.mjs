@@ -33,6 +33,7 @@ import { execFileSync } from "node:child_process";
 import { existsSync, readdirSync, statSync } from "node:fs";
 import { join } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
+import { stampFresh } from "./_fs.mjs";
 
 const repoRoot = fileURLToPath(new URL("..", import.meta.url));
 const guestDir = join(repoRoot, "packages", "aai-guest");
@@ -103,6 +104,10 @@ export function ensureGuestHarness() {
     cwd: repoRoot,
     stdio: "inherit",
   });
+  // A turbo cache hit restores the harness without rewriting it, so it would
+  // still look stale and every later run would rebuild for nothing. The build
+  // just succeeded, so the harness matches its inputs: say so in its mtime.
+  stampFresh([harnessPath]);
 }
 
 // vitest globalSetup entry.
