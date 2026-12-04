@@ -25,11 +25,11 @@ import { countWords, isToolFailure } from "@alexkroman1/aai/utils";
 import {
   describeEval,
   describeTurn,
+  toolArgsIn,
   toolNames,
   toolResultIn,
 } from "@alexkroman1/aai-runtime/testing/vitest";
 import { expect } from "vitest";
-import { z } from "zod";
 import { MAX_ANGLES } from "./shared.ts";
 import briefingSoFar from "./tools/briefing_so_far.ts";
 import researchTopic from "./tools/research_topic.ts";
@@ -94,9 +94,9 @@ describeEval(agentDef, (test) => {
       // the caller waits for the slowest rather than the sum — and a desk that
       // called the tool three times in a row would satisfy any assertion that
       // merely counted angles.
-      const calls = turn.toolCalls.filter((call) => call.name === "research_topic");
+      const calls = toolArgsIn(turn.toolCalls, researchTopic);
       expect(calls, describeTurn(turn)).toHaveLength(1);
-      const angles = z.array(z.string()).parse(calls[0]?.args.angles);
+      const angles = calls[0]?.angles ?? [];
       expect(angles.length).toBeGreaterThan(1);
       expect(angles.length).toBeLessThanOrEqual(MAX_ANGLES);
       // Each angle stands on its own — the prompt's rule, and the one a
@@ -138,7 +138,7 @@ describeEval(agentDef, (test) => {
       // model actually has to keep. The claim it forwards must be the sentence
       // it was given, not a keyword — a fact-checker handed "batteries" answers
       // confidently about nothing.
-      const calls = turn.toolCalls.filter((call) => call.name === "verify_claim");
+      const calls = toolArgsIn(turn.toolCalls, verifyClaim);
       expect(calls, describeTurn(turn)).toHaveLength(1);
       const verdict = toolResultIn(turn.toolCalls, verifyClaim);
       if (isToolFailure(verdict)) throw new Error(verdict.error);

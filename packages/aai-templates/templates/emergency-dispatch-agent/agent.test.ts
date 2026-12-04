@@ -8,6 +8,7 @@ import type {
 import { createSeededRandom, isToolFailure } from "@alexkroman1/aai";
 import {
   createToolContext,
+  expectDialogOk,
   expectDialogRefused,
   expectPromptBuiltinsDeclared,
   expectSlotContract,
@@ -258,14 +259,15 @@ describeAgent(dispatchAgent, (run) => {
     test("logging, triaging and dispatching walk the call through its three steps", async () => {
       const ctx = createToolContext();
 
-      const created = await run(
-        incidentCreate,
-        { location: "400 Oak Street", description: "structure fire with heavy smoke" },
-        ctx,
-      );
       // Ungated, and still answering the position it landed in — the model reads
       // "confirm the severity and type" as part of this result.
-      if (isToolFailure(created)) throw new Error(created.error);
+      const created = expectDialogOk(
+        await run(
+          incidentCreate,
+          { location: "400 Oak Street", description: "structure fire with heavy smoke" },
+          ctx,
+        ),
+      );
       expect(created.state).toBe("working.triaging");
       expect(created.instruction).toMatch(/incident_triage/);
       const { incidentId } = created.result;
@@ -278,8 +280,9 @@ describeAgent(dispatchAgent, (run) => {
 
       // The position the MODEL was handed, not only the slot's: an envelope
       // reporting somewhere else entirely would pass `at(ctx)` alone.
-      const rolled = await run(resourcesDispatch, { incidentId, autoDispatch: true }, ctx);
-      if (isToolFailure(rolled)) throw new Error(rolled.error);
+      const rolled = expectDialogOk(
+        await run(resourcesDispatch, { incidentId, autoDispatch: true }, ctx),
+      );
       expect(rolled.state).toBe("working.monitoring");
       expect(rolled.instruction).toMatch(/radio in/);
       expect(at(ctx).state).toBe("working.monitoring");
@@ -293,8 +296,9 @@ describeAgent(dispatchAgent, (run) => {
 
       // Every requested callsign is unknown, so no unit moved — and the call has
       // not moved on either, which the result itself reports.
-      const result = await run(resourcesDispatch, { incidentId, callsigns: ["Ghost-1"] }, ctx);
-      if (isToolFailure(result)) throw new Error(result.error);
+      const result = expectDialogOk(
+        await run(resourcesDispatch, { incidentId, callsigns: ["Ghost-1"] }, ctx),
+      );
       expect(result.result.dispatched).toHaveLength(0);
       expect(result.state).toBe("working.dispatching");
     });
@@ -327,8 +331,7 @@ describeAgent(dispatchAgent, (run) => {
 
     test("a training scenario logs incidents like a real call does", async () => {
       const ctx = createToolContext();
-      const result = await run(opsRunScenario, { scenario: "mass_casualty" }, ctx);
-      if (isToolFailure(result)) throw new Error(result.error);
+      const result = expectDialogOk(await run(opsRunScenario, { scenario: "mass_casualty" }, ctx));
       expect(result.result.incidentsCreated.length).toBeGreaterThan(1);
       expect(result.state).toBe("working.triaging");
     });

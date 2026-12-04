@@ -5,7 +5,9 @@ export default gameSlot.updateTool({
   description:
     "Add points to the player's score. Answers with the new total and the player's rank.",
   inputSchema: z.object({
-    value: z.number().describe("Points to add"),
+    // An AWARD: a negative value would walk the rank back down the ladder, 0 is
+    // a no-op "award", and 12.5 would put a fraction on the status bar.
+    value: z.number().int().positive().describe("Points to add (a whole, positive number)"),
   }),
   execute(args, game) {
     game.score += args.value;
