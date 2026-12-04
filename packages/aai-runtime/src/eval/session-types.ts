@@ -284,6 +284,18 @@ export interface EvalSessionOptions extends HostAgentOptions {
    */
   readonly location?: string;
   /**
+   * The client's IANA time zone — what the socket's `?tz=` reports, what
+   * `sessionClientTimeZone(ctx)` answers, and what the system prompt states as
+   * the caller's local time. `"America/Chicago"`; canonicalized by the same
+   * rule as `?tz=`.
+   *
+   * Recorded with the client id, before the session is built, so
+   * `sessionContext` already sees it — an opening that says "it is now…" in
+   * the caller's zone is testable. Like {@link EvalSessionOptions.phone}, a
+   * zone the socket would DROP throws.
+   */
+  readonly timeZone?: string;
+  /**
    * The placed phone call this session IS — what `sessionContext` and
    * `onSessionEnd` receive as `call`, and `sessionCall(ctx)` answers.
    *

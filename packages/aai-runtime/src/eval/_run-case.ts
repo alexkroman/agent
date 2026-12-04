@@ -93,7 +93,15 @@ export async function runCase(run: CaseRun): Promise<void> {
   // The suite's identity comes OUT of the spread, so a case's `null` can
   // clear it: spreading it in and then overriding could only ever replace.
   // `workflows` too: a factory is not a client, and `caseWorkflows` built it.
-  const { clientId, phone, location, call, workflows: _suiteWorkflows, ...suite } = options ?? {};
+  const {
+    clientId,
+    phone,
+    location,
+    timeZone,
+    call,
+    workflows: _suiteWorkflows,
+    ...suite
+  } = options ?? {};
   const session = await openEvalSessionWithSeams({
     ...suite,
     agent,
@@ -105,6 +113,7 @@ export async function runCase(run: CaseRun): Promise<void> {
       clientId: caseOrSuite(caseOptions?.clientId, clientId),
       phone: caseOrSuite(caseOptions?.phone, phone),
       location: caseOrSuite(caseOptions?.location, location),
+      timeZone: caseOrSuite(caseOptions?.timeZone, timeZone),
       call: caseOrSuite(caseOptions?.call, call),
       workflows: workflowClient,
       // What the builtins take — the network, when there is one.

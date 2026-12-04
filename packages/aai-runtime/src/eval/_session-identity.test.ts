@@ -16,7 +16,9 @@ import {
   type SessionContextArgs,
   sessionCall,
   sessionClientId,
+  sessionClientLocation,
   sessionClientPhone,
+  sessionClientTimeZone,
   tool,
 } from "@alexkroman1/aai";
 import { withTools } from "@alexkroman1/aai/manifest";
@@ -143,10 +145,43 @@ describe("openEvalSession — clientId, phone and call", () => {
     ).rejects.toThrow(/"503-555-0100" is not an E\.164 number/);
   });
 
+  test("a time zone this runtime does not know THROWS, where the socket would drop it", async () => {
+    await expect(
+      openEvalSession({ agent: agent({ name: "Speaker" }), timeZone: "Mars/Olympus_Mons" }),
+    ).rejects.toThrow(/`timeZone` "Mars\/Olympus_Mons" is not an IANA time zone/);
+  });
+
   test("an empty clientId throws rather than recording a client named nothing", async () => {
     await expect(
       openEvalSession({ agent: agent({ name: "Speaker" }), clientId: " " }),
     ).rejects.toThrow(/`clientId` is empty/);
+  });
+});
+
+describe("openEvalSession — location and timeZone, before sessionContext runs", () => {
+  test("the hook's opening can be built from them, as from a real `?location=`/`?tz=`", async () => {
+    const { llm, providerEnv, release } = scripted({ steps: [[{ type: "text", text: "Hi." }]] });
+    const session = await openEvalSession({
+      agent: agent({
+        name: "Clock",
+        sessionContext: ({ sessionId }) => ({
+          greeting: `Hello from ${sessionClientLocation({ sessionId }) ?? "nowhere"} in ${
+            sessionClientTimeZone({ sessionId }) ?? "no zone"
+          }.`,
+        }),
+      }),
+      llm,
+      providerEnv,
+      location: "41.8789,-87.6359",
+      // Canonicalized by the `?tz=` rule.
+      timeZone: " america/chicago ",
+    });
+    try {
+      expect(session.said()).toEqual(["Hello from 41.8789,-87.6359 in America/Chicago."]);
+    } finally {
+      await session.close();
+      release();
+    }
   });
 });
 

@@ -1,11 +1,12 @@
 // Copyright 2026 the AAI authors. MIT license.
 /**
- * WHO an eval session is: the client, the reported phone number and the placed
- * call a real connection would have carried, recorded where a real connection
- * records them.
+ * WHO an eval session is: the client, the reported phone number, location and
+ * time zone, and the placed call a real connection would have carried,
+ * recorded where a real connection records them.
  *
- * The runtime learns all three before a session exists — the socket's
- * `?client=` and `?phone=`, a carrier `start` frame's call — and records them
+ * The runtime learns all of them before a session exists — the socket's
+ * `?client=`, `?phone=`, `?location=` and `?tz=`, a carrier `start` frame's
+ * call — and records them
  * under the session id (`../session/ws-handler.ts`, `telephony-server.ts`). Everything
  * downstream reads them back from there: `sessionClientId(ctx)` and friends in
  * a tool, `sessionContext`'s `clientId` and `call`, `onSessionEnd`, the client
@@ -29,6 +30,7 @@ import type { AgentDef, SessionCall } from "@alexkroman1/aai";
 import {
   normalizeClientLocation,
   normalizeE164,
+  normalizeTimeZone,
   recordSessionIdentity,
 } from "@alexkroman1/aai/host-internal";
 import { answeredGreeting } from "../session/index.ts";
@@ -38,17 +40,33 @@ export type EvalSessionIdentity = {
   readonly clientId?: string;
   readonly phone?: string;
   readonly location?: string;
+  readonly timeZone?: string;
   readonly call?: SessionCall;
 };
 
 /**
  * Check what can be checked before a runtime is built: a phone number that is
- * not E.164 is the AUTHOR's typo, so it throws rather than being dropped the
- * way the socket drops a stranger's.
+ * not E.164, or a time zone this runtime does not know, is the AUTHOR's typo,
+ * so it throws rather than being dropped the way the socket drops a stranger's.
  *
- * @returns The identity to record, its phone number normalized to E.164.
+ * @returns The identity to record, its phone number normalized to E.164 and
+ *   its time zone to the canonical IANA name.
  */
 export function checkedIdentity(identity: EvalSessionIdentity): EvalSessionIdentity {
+  const checked = checkedClientFields(identity);
+  if (checked.timeZone === undefined) return checked;
+  const timeZone = normalizeTimeZone(checked.timeZone);
+  if (timeZone === undefined) {
+    throw new Error(
+      `eval session: \`timeZone\` ${JSON.stringify(checked.timeZone)} is not an IANA time zone ` +
+        'this runtime knows ("America/Chicago"). The socket would drop it silently; an eval ' +
+        "refuses, because the case would measure an agent that knows no zone.",
+    );
+  }
+  return { ...checked, timeZone };
+}
+
+function checkedClientFields(identity: EvalSessionIdentity): EvalSessionIdentity {
   if (identity.clientId !== undefined && identity.clientId.trim() === "") {
     throw new Error("eval session: `clientId` is empty — omit it for a session with no client");
   }
@@ -77,8 +95,8 @@ export function checkedIdentity(identity: EvalSessionIdentity): EvalSessionIdent
  * session is built.
  */
 export function recordIdentity(sessionId: string, identity: EvalSessionIdentity): void {
-  const { clientId, phone, location, call } = identity;
-  recordSessionIdentity(sessionId, { clientId, phone, location, call });
+  const { clientId, phone, location, timeZone, call } = identity;
+  recordSessionIdentity(sessionId, { clientId, phone, location, timeZone, call });
 }
 
 /** An agent whose `sessionContext` answer is watched, and what it said. */
