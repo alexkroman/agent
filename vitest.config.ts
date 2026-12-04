@@ -1,4 +1,4 @@
-import { existsSync } from "node:fs";
+import { existsSync, readFileSync } from "node:fs";
 import process from "node:process";
 import { defineConfig } from "vitest/config";
 import { sharedConfig, sharedCoverageExclude } from "./vitest.shared.ts";
@@ -17,6 +17,17 @@ import { sharedConfig, sharedCoverageExclude } from "./vitest.shared.ts";
  * culprit nor the fix (#2022). Leave that one project out, and say how to get
  * it back, rather than fail the projects that need no build.
  */
+/**
+ * What the cloud SessionStart build did, when it recorded anything
+ * (`.claude/hooks/session-setup.sh`, #2026) — so a missing dist names its cause.
+ */
+function sessionBuildNote(): string {
+  const file = new URL("node_modules/.cache/aai-session/build", import.meta.url);
+  if (!existsSync(file)) return "";
+  const state = readFileSync(file, "utf8").trim();
+  return state === "ok" ? "" : ` (The SessionStart build recorded: ${state}.)`;
+}
+
 const SDK_TEST_ENTRY = "packages/aai/dist/host/testing-vite-barrel.js";
 const sdkBuilt = existsSync(new URL(SDK_TEST_ENTRY, import.meta.url));
 // Workers re-load this file; say it once per run.
@@ -24,7 +35,8 @@ if (!sdkBuilt && process.env.AAI_VITEST_TEMPLATES_SKIP_NOTED !== "1") {
   process.env.AAI_VITEST_TEMPLATES_SKIP_NOTED = "1";
   console.warn(
     `vitest: skipping the aai-templates project — ${SDK_TEST_ENTRY} is missing. ` +
-      "Run `pnpm --filter @alexkroman1/aai build` to include it.",
+      "Run `pnpm --filter @alexkroman1/aai build` to include it." +
+      sessionBuildNote(),
   );
 }
 
