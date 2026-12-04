@@ -131,6 +131,7 @@ const GATES = [
     fix: "sync:guest-toolchain",
   },
   { script: "check:agent-guide", phase: "ratchets", fatal: false, fix: "sync:agent-guide" },
+  { script: "check:env-example", phase: "ratchets", fatal: false, fix: "sync:env-example" },
   {
     script: "check:provider-table",
     phase: "ratchets",
