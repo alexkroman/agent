@@ -10885,6 +10885,14 @@ clientId?: string;
 
 The client it belonged to (`?client=`), when it named one.
 
+##### endedAt
+
+```ts
+endedAt: number;
+```
+
+Epoch ms the session stopped, read as the hook is called. Never before `startedAt`.
+
 ##### env
 
 ```ts
@@ -10922,6 +10930,20 @@ tool or a hook WROTE during the call ("went to voicemail", the order taken)
 is readable at its end through the slot that owns it: `slot.get(ctx)`,
 since a `SessionEndContext` is a `SlotHolder`. Reads only, in effect: the
 session is over and nothing commits a write made here.
+
+##### startedAt
+
+```ts
+startedAt: number;
+```
+
+Epoch ms the session opened: its socket connected or, for a phone call,
+the carrier's stream started. A session resumed and stopped again reports
+when THIS connection opened, not the first one.
+
+With [SessionEndContext.endedAt](#endedat), the span the line was open —
+including the time before the first committed line and after the last,
+which the transcript's `at` stamps cannot see.
 
 ##### transcript
 

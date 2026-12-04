@@ -1816,7 +1816,10 @@ Defaults: a fresh `sessionId` per call, an empty `env`, a fresh real slot
 store, an empty `transcript`, a `workflows` client whose every method
 rejects as unstubbed (`createStubWorkflows`), and `lastEventIndex` one less
 than the transcript's length (`-1` when it is empty) — a lower bound of what
-a real log holds, so pass it where the hook keys work by it. Unlike the
+a real log holds, so pass it where the hook keys work by it. `startedAt` and
+`endedAt` default to the test clock (`Date.now()`, which fake timers pin) —
+a zero-length session unless the spec pins one end or both; an unpinned
+`endedAt` is never before a pinned `startedAt`. Unlike the
 runtime, which discards it, a throw propagates.
 
 #### Parameters

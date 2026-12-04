@@ -189,6 +189,8 @@ const HOOK_ARGS: Parameters<NonNullable<AgentDef["onSessionEnd"]>>[0] = {
   transcript: [],
   slots: createSlotStore(),
   workflows: createStubWorkflows(),
+  startedAt: 0,
+  endedAt: 0,
 };
 
 describe("the ending turn waits for onSessionEnd", () => {

@@ -336,9 +336,13 @@ describeAgent(agentDef, (run) => {
         call: await placedCall("call_42"),
         workflows,
         transcript: [
-          { role: "user", text: "Hello?", at: 1000 },
-          { role: "assistant", text: "Hi, is this Maria?", at: 75_000 },
+          { role: "user", text: "Hello?", at: 3000 },
+          { role: "assistant", text: "Hi, is this Maria?", at: 6000 },
         ],
+        // The line's own span, not the transcript's: the pickup before the
+        // first line and the goodbye after the last are part of the call.
+        startedAt: 1000,
+        endedAt: 75_000,
       });
 
       // `signalRun` holds the payload for the run by default, so a call shorter
@@ -361,14 +365,17 @@ describeAgent(agentDef, (run) => {
       await endSession(ctx, {
         call: await placedCall("call_43"),
         workflows,
-        transcript: [{ role: "assistant", text: "Hi Maria, please call us back.", at: 1000 }],
+        transcript: [{ role: "assistant", text: "Hi Maria, please call us back.", at: 9000 }],
+        startedAt: 1000,
+        endedAt: 21_000,
       });
 
+      // One committed line, and still the time the line was open.
       expect(workflows.signalRun).toHaveBeenCalledWith(
         call,
         "call_43",
         "callEnded",
-        expect.objectContaining({ voicemail: true }),
+        expect.objectContaining({ voicemail: true, duration_seconds: 20 }),
       );
     });
 

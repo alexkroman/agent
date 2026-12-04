@@ -128,8 +128,18 @@ export function openSessionMemory(deps: {
    * earlier repeat of its case wrote.
    */
   historySince?: number | undefined;
+  /**
+   * The clock `onSessionEnd`'s `startedAt`/`endedAt` are read from, in epoch
+   * ms. Defaults to `Date.now`; a spec passes its own.
+   */
+  now?: (() => number) | undefined;
 }): SessionMemory {
   const { agent, env, sessionId, logger } = deps;
+  const now = deps.now ?? Date.now;
+  // Read as the session is BUILT, which is when its socket opened (or, for a
+  // phone call, the carrier's stream started) — not when `open()` runs, which
+  // waits on the event-log hydrate.
+  const startedAt = now();
   const sid = sessionId.slice(0, 8);
   const clientOf = (): string | undefined => sessionClientId({ sessionId });
   // Read where the socket recorded it, like the client id: `session/ws-handler.ts` sets
@@ -208,6 +218,9 @@ export function openSessionMemory(deps: {
         // The session's own slot view, so a fact a tool or a hook wrote is
         // readable at the end — the same view they wrote through.
         slots: deps.slots,
+        startedAt,
+        // Never before the start, whatever a stepped clock answers.
+        endedAt: Math.max(startedAt, now()),
         ...omitUndefined({ clientId: clientOf(), call: callOf() }),
       };
       // Fired inside the stop that called this, which is what an eval's

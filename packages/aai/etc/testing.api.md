@@ -765,10 +765,12 @@ export type SessionContextOverrides = {
 interface SessionEndContext {
     call?: SessionCall;
     clientId?: string;
+    endedAt: number;
     env: Readonly<Partial<Record<string, string>>>;
     lastEventIndex: number;
     sessionId: string;
     slots: SlotStore;
+    startedAt: number;
     transcript: readonly ClientTranscriptMessage[];
     workflows: WorkflowClient;
 }
