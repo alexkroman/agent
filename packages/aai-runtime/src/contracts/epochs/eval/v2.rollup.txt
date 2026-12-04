@@ -61,9 +61,6 @@ export function describeWorkflowEval(agent: AgentDef, define: (test: EvalWorkflo
     readonly steps?: EvalStepsOptions | undefined;
 }): void;
 
-// @public
-export function evalAgentEnv(): Readonly<Record<string, string>> | undefined;
-
 // @public @input
 export type EvalCaseOptions<State = unknown> = {
     readonly stubReply?: StubScript;

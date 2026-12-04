@@ -3,7 +3,7 @@
   "capability": "eval",
   "epoch": 2,
   "rule": 3,
-  "sha256": "f8696b277d02db56398916ca479df02674fd60b1e7c983ffcb503b6480e93139",
+  "sha256": "15e6aaf4653deae44e51b2a63c401325d4c20c5890dbda89a1ee004e65596740",
   "exports": [
     "DEFAULT_RUN_TIMEOUT_MS",
     "DescribeEvalOptions",
@@ -43,7 +43,6 @@
     "describeEval",
     "describeTextEval",
     "describeWorkflowEval",
-    "evalAgentEnv",
     "evalCredentials",
     "evalTextCredentials",
     "evalWorkflowCredentials",
@@ -55,5 +54,5 @@
     "resolveEvalMode",
     "resolveWorkflowEvalMode"
   ],
-  "rollup": "cae57caaf37d3f005e87d6dd2dcf16ebf8952bdc29184a36ddbb54fc200f821f"
+  "rollup": "07ba0706c7d01505f922b06167dc5a89478a7208d0e5becd260efbb3bf68063b"
 }

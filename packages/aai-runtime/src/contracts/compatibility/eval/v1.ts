@@ -20,7 +20,6 @@
  *   case network and reads it in `beforeSession` exactly as before.
  * - `DescribeEvalOptions.settleRuns` widened to `boolean | { timeoutMs }`; the
  *   `true` an epoch-1 suite passes is still a member.
- * - `evalAgentEnv` was added.
  */
 
 import { agent, tool, workflow } from "@alexkroman1/aai";

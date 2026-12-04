@@ -1,0 +1,9 @@
+{
+  "kind": "aai-authoring-capability-contract",
+  "capability": "eval-env",
+  "epoch": 1,
+  "rule": 3,
+  "sha256": "cb77b0120b110ec510a49f226a6ba90a0d0adfb97972179145a4c4f41604c7bc",
+  "exports": ["evalAgentEnv"],
+  "rollup": "d61445e227bf514ed7a97fb20f2523092c777233843dfa9293fb7bf2dd09f494"
+}
