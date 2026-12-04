@@ -408,7 +408,7 @@ describe("the workflow's own pnpm invocations", () => {
     // package.json does not declare exits non-zero under `bash -e`, in a job
     // the required `ci` gate depends on, with nothing local to catch it.
     const invoked = pnpmInvocations();
-    // Measured 2026-10: 2 (check:workflows, test:scenario) — the lint job's
+    // Measured 2026-12: 1 (check:workflows; platform-stack calls turbo directly now) — the lint job's
     // hand-written block is `--turbo ci` now. A floor, because the count moves
     // with ordinary edits — but a scan finding none would pass this whole spec.
     expect(invoked.length, "no pnpm script invocations parsed out of check.yml").toBeGreaterThan(0);
