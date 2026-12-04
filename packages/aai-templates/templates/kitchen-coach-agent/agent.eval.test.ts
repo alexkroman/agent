@@ -23,7 +23,10 @@ describeEval(agentDef, (test) => {
       );
       expectCalled(turn, scaleAmount);
       expect(toolResultIn(turn.toolCalls, scaleAmount)?.amount).toBeCloseTo(1.13, 2);
+      expect(toolResultIn(turn.toolCalls, scaleAmount)?.say).toBe("1 and a quarter cups");
+      // And the agent said it as the tool did: the amount, and the unit agreeing with it.
       expect(turn.text.toLowerCase()).toContain("quarter");
+      expect(turn.text.toLowerCase()).toContain("cups");
     },
     {
       stubReply: [
