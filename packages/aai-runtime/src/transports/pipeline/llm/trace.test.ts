@@ -3,7 +3,7 @@
 // stalled turn can be attributed at all, so what matters is that the marks
 // distinguish the causes — not the exact numbers.
 
-import { describe, expect, test, type vi } from "vitest";
+import { describe, expect, test, vi } from "vitest";
 import { makeLogger } from "../../../_logger-test-utils.ts";
 import { createTurnTrace } from "./trace.ts";
 
@@ -143,6 +143,29 @@ describe("createTurnTrace", () => {
     trace.done({ steps: 9, aborted: true });
     expect(info).toHaveBeenCalledTimes(1);
     expect(meta(info)).toMatchObject({ steps: 1 });
+  });
+
+  // The reply frame's `inputTokens` sums every step, so a one-tool turn reads
+  // as twice its prompt; the largest single request is reported beside it.
+  test("hands the metrics frame the largest ONE step's input tokens, not their sum", () => {
+    const log = makeLogger();
+    const onDone = vi.fn();
+    const trace = createTurnTrace({ log, sid: "s1", adopted: false, now: () => 0, onDone });
+    trace.onPart("finish-step", { usage: { inputTokens: 28_000 } });
+    trace.onPart("finish-step", { usage: { inputTokens: 28_380 } });
+    trace.done({ steps: 4, aborted: false });
+    expect(onDone).toHaveBeenCalledWith(
+      expect.objectContaining({ steps: 2, maxStepInputTokens: 28_380 }),
+    );
+  });
+
+  test("leaves the per-step input absent when no step reported usage", () => {
+    const log = makeLogger();
+    const onDone = vi.fn();
+    const trace = createTurnTrace({ log, sid: "s1", adopted: false, now: () => 0, onDone });
+    trace.onPart("finish-step", { usage: { inputTokens: undefined } });
+    trace.done({ steps: 1, aborted: false });
+    expect(onDone.mock.calls[0]?.[0]?.maxStepInputTokens).toBeUndefined();
   });
 
   test("names the turn's tool calls, and nothing more when every one was answered", () => {

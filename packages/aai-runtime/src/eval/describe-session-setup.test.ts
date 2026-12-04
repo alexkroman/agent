@@ -1,7 +1,7 @@
 // Copyright 2026 the AAI authors. MIT license.
 /**
  * What `describeEval` sets up AROUND a case's session: its client `location`
- * (suite, case, and a case's `null`), a case's `beforeSession` (which runs
+ * and `timeZone` (suite, case, and a case's `null`), a case's `beforeSession` (which runs
  * before `sessionContext` reads anything), and the suite's `settleRuns` (which
  * waits for every run, the ones `onSessionEnd` starts included, before the
  * engine closes).
@@ -12,7 +12,13 @@
  * finished its body by the time the suite closes, and one it abandoned has not.
  */
 
-import { agent, sessionClientLocation, tool, workflow } from "@alexkroman1/aai";
+import {
+  agent,
+  sessionClientLocation,
+  sessionClientTimeZone,
+  tool,
+  workflow,
+} from "@alexkroman1/aai";
 import { sleep } from "@alexkroman1/aai/internal";
 import { withTools } from "@alexkroman1/aai/manifest";
 import { afterAll, expect, vi } from "vitest";
@@ -91,6 +97,43 @@ describeEval(
     );
   },
   { location: "41.8789,-87.6359" },
+);
+
+// --- timeZone ------------------------------------------------------------------------
+
+/** An opening built from the zone at connect — what a case body's setter is too late for. */
+const clock = agent({
+  name: "Clock Suite",
+  greeting: "Hello.",
+  sessionContext: ({ sessionId }) => ({
+    greeting: `Your zone is ${sessionClientTimeZone({ sessionId }) ?? "unknown"}.`,
+  }),
+});
+
+describeEval(
+  clock,
+  (test) => {
+    test("every case is in the suite's zone, from the opening on", async ({ session }) => {
+      expect(session.said()).toEqual(["Your zone is America/Chicago."]);
+    });
+
+    test(
+      "a case's zone replaces the suite's",
+      async ({ session }) => {
+        expect(session.said()).toEqual(["Your zone is Europe/Paris."]);
+      },
+      { timeZone: "Europe/Paris" },
+    );
+
+    test(
+      "a case's `null` is no zone at all",
+      async ({ session }) => {
+        expect(session.said()).toEqual(["Your zone is unknown."]);
+      },
+      { timeZone: null },
+    );
+  },
+  { timeZone: "America/Chicago" },
 );
 
 // --- settleRuns ----------------------------------------------------------------------

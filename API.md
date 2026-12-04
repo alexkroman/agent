@@ -17356,6 +17356,7 @@ export interface EvalSessionOptions extends HostAgentOptions {
     readonly llm?: LlmProvider;
     readonly location?: string;
     readonly phone?: string;
+    readonly timeZone?: string;
     // (undocumented)
     readonly turnTimeoutMs?: number;
 }
@@ -18044,6 +18045,7 @@ export type EvalCaseOptions = {
     readonly clientId?: string | null;
     readonly phone?: string | null;
     readonly location?: string | null;
+    readonly timeZone?: string | null;
     readonly call?: SessionCall | null;
     readonly network?: EvalNetwork | (() => EvalNetwork);
     readonly beforeSession?: (ctx: {
@@ -18142,6 +18144,7 @@ export interface EvalSessionOptions extends HostAgentOptions {
     readonly llm?: LlmProvider;
     readonly location?: string;
     readonly phone?: string;
+    readonly timeZone?: string;
     // (undocumented)
     readonly turnTimeoutMs?: number;
 }
@@ -21689,6 +21692,7 @@ export type EvalCaseOptions = {
     readonly clientId?: string | null;
     readonly phone?: string | null;
     readonly location?: string | null;
+    readonly timeZone?: string | null;
     readonly call?: SessionCall | null;
     readonly network?: EvalNetwork | (() => EvalNetwork);
     readonly beforeSession?: (ctx: {
@@ -21787,6 +21791,7 @@ export interface EvalSessionOptions extends HostAgentOptions {
     readonly llm?: LlmProvider;
     readonly location?: string;
     readonly phone?: string;
+    readonly timeZone?: string;
     // (undocumented)
     readonly turnTimeoutMs?: number;
 }

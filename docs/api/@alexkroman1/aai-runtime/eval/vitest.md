@@ -1036,6 +1036,7 @@ type EvalCaseOptions = {
   scripted?: boolean;
   stubGenerate?: StubScript;
   stubReply?: StubScript;
+  timeZone?: string | null;
 };
 ```
 
@@ -1201,6 +1202,15 @@ headroom, and this one would pass for the wrong reason.
 Choose it so the case's own assertions still hold: the point of a stub run
 is that the case really executes, and a stub the case then fails against
 measures nothing.
+
+##### timeZone?
+
+```ts
+readonly timeZone?: string | null;
+```
+
+This case's client time zone, over the suite's. See
+`EvalSessionOptions.timeZone`. `null` is "no time zone for this case".
 
 ***
 

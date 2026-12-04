@@ -246,15 +246,25 @@ const test = defineExec({
 const evalCommand = defineExec({
   meta: { name: "eval", description: "Run agent behaviour evals against a live model" },
   args: {
+    only: {
+      type: "string",
+      valueHint: "pattern",
+      description: "Run only the cases whose name contains this text (case-insensitive)",
+    },
+    repeat: {
+      type: "string",
+      valueHint: "n",
+      description: "Run each case n times and report the spread",
+    },
     json: sharedArgs.json,
   },
   // Same gate as `test`, for the same reason: in a directory with no agent.ts
   // there is nothing to evaluate, and a `{ passed: true, skipped: true }` for a
   // project that is not there reads as a passing run.
   cwd: "agent",
-  async run({ cwd, ui }) {
+  async run({ args, cwd, ui }) {
     const { executeEval } = await import("./eval.ts");
-    return executeEval(cwd, { ui });
+    return executeEval(cwd, { only: args.only, repeat: args.repeat }, { ui });
   },
 });
 

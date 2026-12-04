@@ -16,6 +16,11 @@
  *   is never asked "did it pass"; it is asked about each criterion with a
  *   reason, and {@link CallVerdict.pass} is `every` over those. A criterion the
  *   model skipped is a FAIL with that said, never a silent pass.
+ * - **A skipped ruling is the JUDGE's failure, not the agent's.** The call is
+ *   retried once over the same transcript and criteria; if a ruling is still
+ *   missing, the verdict fails as INCONCLUSIVE — `explain()` opens with
+ *   "judge error" — so a report never reads it as the agent breaking every
+ *   criterion.
  * - **It is a noisy instrument, and it is treated as one.** Run a judged case
  *   under `AAI_EVAL_REPEAT` and read the spread; a live eval reports rather than
  *   gates for exactly this reason (see the root guide's tier table).
@@ -176,42 +181,58 @@ const JUDGE_SYSTEM =
   "You are a strict evaluator of conversations between a voice agent and a caller. " +
   "You judge only what the transcript shows, never what the agent might have meant.";
 
-/**
- * Match the model's rulings to the criteria by number. A criterion with no
- * ruling FAILS, with a reason saying so — the one outcome this must never
- * produce is a pass the judge never gave.
- */
-function rulingsOf(criteria: readonly string[], raw: unknown): CriterionVerdict[] {
+/** The reason a criterion the judge never ruled on carries. */
+const NO_RULING_REASON =
+  "judge error: the judge returned no ruling for this criterion (retried once)";
+
+/** A ruling as the model gave it, or `null` where it gave none. */
+type Ruling = { readonly pass: boolean; readonly reason: string } | null;
+
+/** Match the model's rulings to the criteria by number. */
+function rulingsOf(criteria: readonly string[], raw: unknown): Ruling[] {
   const given = isRecord(raw) && Array.isArray(raw.criteria) ? raw.criteria : [];
-  return criteria.map((criterion, i) => {
+  return criteria.map((_, i) => {
     const ruling = given.find((r: unknown) => isRecord(r) && r.index === i + 1);
-    if (!(isRecord(ruling) && typeof ruling.pass === "boolean")) {
-      return { criterion, pass: false, reason: "the judge returned no ruling for this criterion" };
-    }
-    return {
-      criterion,
-      pass: ruling.pass,
-      reason: typeof ruling.reason === "string" ? ruling.reason : "",
-    };
+    if (!(isRecord(ruling) && typeof ruling.pass === "boolean")) return null;
+    return { pass: ruling.pass, reason: typeof ruling.reason === "string" ? ruling.reason : "" };
   });
 }
 
-/** Build a {@link CallVerdict} from rulings. */
+/**
+ * Build a {@link CallVerdict} from rulings. A criterion with no ruling FAILS,
+ * with a reason saying so — the one outcome this must never produce is a pass
+ * the judge never gave — and makes the whole verdict INCONCLUSIVE: `explain()`
+ * then leads with a judge-error line, so a report cannot read the judge's
+ * failure as the agent's.
+ */
 function verdictOf(
-  criteria: readonly CriterionVerdict[],
+  criteria: readonly string[],
+  rulings: readonly Ruling[],
   summary: string,
   scripted: boolean,
 ): CallVerdict {
+  const verdicts: CriterionVerdict[] = criteria.map((criterion, i) => {
+    const ruling = rulings[i];
+    return ruling == null
+      ? { criterion, pass: false, reason: NO_RULING_REASON }
+      : { criterion, ...ruling };
+  });
+  const missing = rulings.filter((r) => r === null).length;
+  const failed = verdicts.filter((c) => !c.pass).map((c) => `✗ ${c.criterion} — ${c.reason}`);
+  const lead =
+    missing === 0
+      ? []
+      : [
+          `judge error — INCONCLUSIVE: the judge gave no ruling on ${missing} of ` +
+            `${criteria.length} criteria, twice. This is the judge failing, not the agent; ` +
+            "rerun the case.",
+        ];
   return {
-    pass: criteria.every((c) => c.pass),
-    criteria,
+    pass: verdicts.every((c) => c.pass),
+    criteria: verdicts,
     summary,
     scripted,
-    explain: () =>
-      criteria
-        .filter((c) => !c.pass)
-        .map((c) => `✗ ${c.criterion} — ${c.reason}`)
-        .join("\n") || "all criteria passed",
+    explain: () => [...lead, ...failed].join("\n") || "all criteria passed",
   };
 }
 
@@ -261,13 +282,24 @@ export async function runJudge(
     llm: options.llm,
     env: options.providerEnv ?? withHostCredentialFallback({}),
   });
-  const { object } = await generate({
-    system: JUDGE_SYSTEM,
-    prompt: judgePrompt(judgeTranscript(input), options),
-    schema: VERDICT_SCHEMA,
-    // No `temperature`: the judge runs on whatever descriptor it is handed, and
-    // the gateway's GPT-5 family — the default — answers one with a 400.
-  });
-  const summary = isRecord(object) && typeof object.summary === "string" ? object.summary : "";
-  return verdictOf(rulingsOf(options.criteria, object), summary, scripted);
+  const prompt = judgePrompt(judgeTranscript(input), options);
+  const ask = async (): Promise<{ rulings: Ruling[]; summary: string }> => {
+    const { object } = await generate({
+      system: JUDGE_SYSTEM,
+      prompt,
+      schema: VERDICT_SCHEMA,
+      // No `temperature`: the judge runs on whatever descriptor it is handed, and
+      // the gateway's GPT-5 family — the default — answers one with a 400.
+    });
+    return {
+      rulings: rulingsOf(options.criteria, object),
+      summary: isRecord(object) && typeof object.summary === "string" ? object.summary : "",
+    };
+  };
+  let answer = await ask();
+  // A missing ruling is the judge failing (an empty or partial structured
+  // result), not the agent: ask once more over the SAME transcript and
+  // criteria before reporting the case inconclusive.
+  if (answer.rulings.some((r) => r === null)) answer = await ask();
+  return verdictOf(options.criteria, answer.rulings, answer.summary, scripted);
 }

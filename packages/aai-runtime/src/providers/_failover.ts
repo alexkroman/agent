@@ -23,6 +23,13 @@ export type ProviderFailover = {
   readonly to: string;
   /** Why `from` was abandoned — the error's message. */
   readonly reason: string;
+  /**
+   * The LLM model ids either side of the switch — the host's log line only,
+   * never the `provider.failedOver` event. Two members of one `kind` (one
+   * gateway, two models or two endpoints) are otherwise indistinguishable.
+   */
+  readonly fromModel?: string;
+  readonly toModel?: string;
 };
 
 /** Where a fallback provider reports a switch. */

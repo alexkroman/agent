@@ -49,6 +49,23 @@ describe("createTurnMetrics", () => {
     });
   });
 
+  test("a tool loop reports the SUMMED input beside the largest single request", () => {
+    const usage = createUsageMeter({ limits: undefined, onUpdate: undefined });
+    const m = createTurnMetrics({ usage, now: createTestClock().now });
+    m.begin();
+    // Two requests of ~28K each: the meter's delta is their sum.
+    usage.record({ inputTokens: 28_000, outputTokens: 20, totalTokens: 28_020 });
+    usage.record({ inputTokens: 28_380, outputTokens: 40, totalTokens: 28_420 });
+    m.onLlm({ totalMs: 900, steps: 2, maxStepInputTokens: 28_380 });
+    expect(m.finish(false)?.llm).toEqual({
+      durationMs: 900,
+      steps: 2,
+      inputTokens: 56_380,
+      outputTokens: 60,
+      maxStepInputTokens: 28_380,
+    });
+  });
+
   test("a greeting has no caller turn: no STT stage and no latency", () => {
     const m = createTurnMetrics({ now: createTestClock().now });
     m.begin();

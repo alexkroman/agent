@@ -238,7 +238,7 @@ describe("attachSessionStream — a client's prior sessions (`memory`)", () => {
     const memory: SessionMemory = {
       open: async () => (await readAllEvents(other, backendSid)).slice(),
       refused: undefined,
-      unbound: false,
+      unbound: undefined,
       greeting: undefined,
       ended,
     };
@@ -255,7 +255,7 @@ describe("attachSessionStream — a client's prior sessions (`memory`)", () => {
       stream: createSessionEventStream({ backend: createMemoryStateBackend() }),
       sessionId: SID,
       resumed: false,
-      memory: { ...memory, unbound: true },
+      memory: { ...memory, unbound: new Error("the session could not be bound to its client") },
     });
 
     await expect(core.start()).rejects.toThrow("could not be bound to its client");

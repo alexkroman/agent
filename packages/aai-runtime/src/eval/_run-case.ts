@@ -47,6 +47,14 @@ export type CaseRun = {
   readonly caseOptions: EvalCaseOptions | undefined;
   readonly body: (ctx: EvalTestContext) => Promise<void>;
   readonly net: SuiteNetwork;
+  /**
+   * Which `AAI_EVAL_REPEAT` repeat this is, from 0. Every repeat after the
+   * first loads no client history written before it started: a repeat runs as
+   * the same client, and over a durable backend it otherwise opened on the
+   * previous repeat's whole conversation — "I've already got that saved", no
+   * tool call, a case that fails only because it ran twice.
+   */
+  readonly repeat?: number;
 };
 
 /**
@@ -67,6 +75,8 @@ export async function runCase(run: CaseRun): Promise<void> {
   // them into the next case. The network is also per case AND per repeat, so
   // no repeat reads another's requests.
   assertStepsAlone(run);
+  // Taken FIRST, so what this repeat's own `beforeSession` seeds is above it.
+  const historySince = repeatHistoryFloor(run.repeat);
   const net = caseNetwork(run);
   // Before anything else is installed, so a throw has only the network to
   // give back; after the network, so a seed's requests are this case's.
@@ -93,7 +103,15 @@ export async function runCase(run: CaseRun): Promise<void> {
   // The suite's identity comes OUT of the spread, so a case's `null` can
   // clear it: spreading it in and then overriding could only ever replace.
   // `workflows` too: a factory is not a client, and `caseWorkflows` built it.
-  const { clientId, phone, location, call, workflows: _suiteWorkflows, ...suite } = options ?? {};
+  const {
+    clientId,
+    phone,
+    location,
+    timeZone,
+    call,
+    workflows: _suiteWorkflows,
+    ...suite
+  } = options ?? {};
   const session = await openEvalSessionWithSeams({
     ...suite,
     agent,
@@ -105,6 +123,7 @@ export async function runCase(run: CaseRun): Promise<void> {
       clientId: caseOrSuite(caseOptions?.clientId, clientId),
       phone: caseOrSuite(caseOptions?.phone, phone),
       location: caseOrSuite(caseOptions?.location, location),
+      timeZone: caseOrSuite(caseOptions?.timeZone, timeZone),
       call: caseOrSuite(caseOptions?.call, call),
       workflows: workflowClient,
       // What the builtins take — the network, when there is one.
@@ -112,6 +131,7 @@ export async function runCase(run: CaseRun): Promise<void> {
       // The scripted `ctx.generate`, which the runtime would otherwise build
       // from the agent's own descriptor — a second instance of the TURN's
       // model, walking that script from the start.
+      historySince,
       generate:
         generateStub === undefined
           ? undefined
@@ -231,6 +251,14 @@ function caseWorkflows(
     ...omitUndefined({ stepFetch }),
   });
   return { engine, client: engine.client };
+}
+
+/**
+ * The floor under the client history a repeat loads: none for the first, this
+ * moment for every later one — see {@link CaseRun.repeat}.
+ */
+function repeatHistoryFloor(repeat: number | undefined): number | undefined {
+  return repeat !== undefined && repeat > 0 ? Date.now() : undefined;
 }
 
 /**

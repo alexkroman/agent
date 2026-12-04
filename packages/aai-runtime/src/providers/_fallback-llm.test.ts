@@ -93,7 +93,14 @@ describe("LLM fallback", () => {
     ]);
     expect(await textOf(model)).toBe("from secondary");
     expect(failovers).toEqual([
-      { stage: "llm", from: "assemblyai", to: "anthropic", reason: "503 overloaded" },
+      {
+        stage: "llm",
+        from: "assemblyai",
+        to: "anthropic",
+        reason: "503 overloaded",
+        fromModel: "primary-model",
+        toModel: "secondary-model",
+      },
     ]);
   });
 

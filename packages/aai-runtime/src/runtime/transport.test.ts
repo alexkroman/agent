@@ -8,6 +8,7 @@ import { toAgentConfig } from "@alexkroman1/aai/manifest";
 import { assemblyAIS2s } from "@alexkroman1/aai/s2s";
 import { assemblyAIStt } from "@alexkroman1/aai/stt";
 import { assemblyAITts } from "@alexkroman1/aai/tts";
+import { MockLanguageModelV4 } from "ai/test";
 import { describe, expect, test, vi } from "vitest";
 import { makeAgent } from "../_agent-test-utils.ts";
 import { makeLogger, silentLogger } from "../_logger-test-utils.ts";
@@ -20,6 +21,7 @@ import {
   FAKE_TTS_API_KEY_ENV,
 } from "../_pipeline-test-fakes.ts";
 import { makeClientSink } from "../_session-test-utils.ts";
+import { fallbackLanguageModel } from "../providers/_fallback-llm.ts";
 import { createFallbackSttOpener } from "../providers/fallback.ts";
 import { DEFAULT_S2S_CONFIG } from "../s2s-config.ts";
 import { PIPELINE_CAPABILITIES } from "../transports/capabilities.ts";
@@ -433,6 +435,7 @@ describe("createTransportFactory (pipeline)", () => {
     const build = vi
       .spyOn(pipelineTransport, "createPipelineTransport")
       .mockReturnValue(fakeTransport());
+    const logger = makeLogger();
     const secondary = createFakeSttProvider();
     const stt = createFallbackSttOpener(
       [
@@ -457,6 +460,7 @@ describe("createTransportFactory (pipeline)", () => {
           tts: { opener: createFakeTtsProvider(), envVar: FAKE_TTS_API_KEY_ENV },
           llm: fakeLlm(),
         }),
+        logger,
       }),
     );
     const report = vi.fn();
@@ -475,6 +479,70 @@ describe("createTransportFactory (pipeline)", () => {
       to: "b",
       reason: "refused",
     });
+    expect(logger.warn).toHaveBeenCalledWith(
+      "Provider failed over",
+      expect.objectContaining({ stage: "stt", from: "a", to: "b", reason: "refused" }),
+    );
     expect(secondary.sessions).toHaveLength(1);
+  });
+
+  test("an LLM switch between two models of ONE kind logs both model ids, and the event stays kind-only", async () => {
+    const build = vi
+      .spyOn(pipelineTransport, "createPipelineTransport")
+      .mockReturnValue(fakeTransport());
+    const logger = makeLogger();
+    const primary = new MockLanguageModelV4({
+      provider: "assemblyai",
+      modelId: "gemma-4-31b-general",
+      doStream: async () => {
+        throw new Error("500 internal");
+      },
+    });
+    const secondary = new MockLanguageModelV4({
+      provider: "assemblyai",
+      modelId: "claude-haiku-5-5",
+      doStream: async () => ({ stream: new ReadableStream({ start: (c) => c.close() }) }),
+    });
+    const model = fallbackLanguageModel([
+      { model: primary, kind: "assemblyai" },
+      { model: secondary, kind: "assemblyai" },
+    ]);
+    const factory = createTransportFactory(
+      transportDeps({
+        pipelineProviders: () => ({
+          stt: { opener: createFakeSttProvider(), envVar: FAKE_STT_API_KEY_ENV },
+          tts: { opener: createFakeTtsProvider(), envVar: FAKE_TTS_API_KEY_ENV },
+          llm: { envVar: "FAKE_LLM_API_KEY", opener: { name: "fallback", open: () => model } },
+        }),
+        logger,
+      }),
+    );
+    const report = vi.fn();
+    factory({
+      ...buildArgs(),
+      callbacks: { report, onAudioChunk: vi.fn(), onReplyStarted: vi.fn() },
+    });
+    const bound = build.mock.calls[0]?.[0].llm;
+    if (bound === undefined || typeof bound === "string" || bound.specificationVersion !== "v4") {
+      throw new Error("expected the session's LLM to be a v4 model object");
+    }
+    await bound.doStream({ prompt: [] });
+    expect(report).toHaveBeenCalledWith({
+      type: "provider.failedOver",
+      stage: "llm",
+      from: "assemblyai",
+      to: "assemblyai",
+      reason: "500 internal",
+    });
+    expect(logger.warn).toHaveBeenCalledWith(
+      "Provider failed over",
+      expect.objectContaining({
+        stage: "llm",
+        fromModel: "gemma-4-31b-general",
+        toModel: "claude-haiku-5-5",
+        reason: "500 internal",
+      }),
+    );
+    expect(secondary.doStreamCalls).toHaveLength(1);
   });
 });

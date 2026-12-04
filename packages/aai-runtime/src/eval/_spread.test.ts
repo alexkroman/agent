@@ -40,6 +40,22 @@ describe("runRepeats", () => {
     expect(run).toHaveBeenCalledTimes(3);
   });
 
+  test("tells the body which repeat it is, from 0", async () => {
+    // What `runCase` floors the client history on, so repeat 2 does not open
+    // on repeat 1's conversation.
+    const seen: number[] = [];
+    await runRepeats(
+      async (index) => {
+        await Promise.resolve();
+        seen.push(index);
+      },
+      "counted",
+      3,
+      new SuiteSpread("s"),
+    );
+    expect(seen).toEqual([0, 1, 2]);
+  });
+
   test("a case that failed EVERY repeat fails, with its FIRST error", async () => {
     // The first, not the last: a case that fails every time has one story, and
     // the earliest telling has not been walked over by a later teardown.

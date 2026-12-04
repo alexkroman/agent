@@ -98,10 +98,20 @@ export const MetricsCollectedEventSchema = z.object({
       /** Completed model steps — one per request in a tool loop. */
       steps: z.number().int().nonnegative(),
       /**
-       * Tokens reported while this reply ran, including any `ctx.generate` /
-       * `ctx.delegate` its tools made. Absent when the provider reported none.
+       * Tokens reported while this reply ran, SUMMED over every step and
+       * including any `ctx.generate` / `ctx.delegate` its tools made — so a
+       * reply that called one tool (two steps) reads as about twice its prompt.
+       * Use {@link maxStepInputTokens} for the size of one request. Absent when
+       * the provider reported none.
        */
       inputTokens: z.number().int().nonnegative().optional(),
+      /**
+       * Input tokens of the reply's LARGEST single model request — the number
+       * to compare against a context window. Counts only the reply's own steps,
+       * not its tools' `ctx.generate` / `ctx.delegate`. Absent when no step
+       * reported usage.
+       */
+      maxStepInputTokens: z.number().int().nonnegative().optional(),
       /** As {@link inputTokens}, for generated tokens. */
       outputTokens: z.number().int().nonnegative().optional(),
     })

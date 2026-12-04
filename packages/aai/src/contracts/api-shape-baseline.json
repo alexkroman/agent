@@ -175,7 +175,7 @@
     "packages/aai/src/sdk/constants.ts": 1,
     "packages/aai/src/sdk/protocol-commands.ts": 10,
     "packages/aai/src/sdk/protocol-events-accounting.ts": 25,
-    "packages/aai/src/sdk/protocol-events-metrics.ts": 16,
+    "packages/aai/src/sdk/protocol-events-metrics.ts": 17,
     "packages/aai/src/sdk/protocol-events.ts": 60,
     "packages/aai/src/sdk/protocol-inbox.ts": 17,
     "packages/aai/src/sdk/protocol.ts": 17,

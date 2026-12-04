@@ -50,6 +50,7 @@ import {
   publishedClientTranscriptEraser,
   publishedClientTranscriptReader,
 } from "@alexkroman1/aai/host-internal";
+import { sleep } from "@alexkroman1/aai/internal";
 import { SessionEventSchema } from "@alexkroman1/aai/protocol";
 import {
   type ClientTranscript,
@@ -58,7 +59,7 @@ import {
   mapConcurrent,
   type StepClientTranscriptOptions,
 } from "@alexkroman1/aai/step";
-import { errorMessage, isRecord } from "@alexkroman1/aai/utils";
+import { errorMessage, isRecord, omitUndefined } from "@alexkroman1/aai/utils";
 import type { Logger } from "../logger.ts";
 import type { ClientSessionRecord } from "../session-state/clients.ts";
 import type { SessionStateBackend } from "../session-state/store.ts";
@@ -163,14 +164,66 @@ function tailWithin(
 }
 
 /**
- * Record that `sessionId` belongs to `clientId`; answers whether it is bound.
+ * The error codes of a CONNECTION that failed rather than a statement that did:
+ * postgres.js's own (`CONNECTION_CLOSED`, `CONNECT_TIMEOUT`) and Node's socket
+ * errors. A pooler (Supavisor) drops a connection now and then, and the same
+ * statement on a fresh one succeeds — so these, and only these, are retried.
+ */
+const TRANSIENT_CONNECTION_CODES: ReadonlySet<string> = new Set([
+  "CONNECTION_CLOSED",
+  "CONNECT_TIMEOUT",
+  "ECONNRESET",
+  "ETIMEDOUT",
+]);
+
+/**
+ * The wait before each retry of a session-start read on a transient connection
+ * error: two retries, well inside the start budget
+ * (`DEFAULT_SESSION_START_TIMEOUT_MS`).
+ */
+export const SESSION_START_RETRY_DELAYS_MS: readonly number[] = [50, 200];
+
+/** `err.code` when it is a string — postgres.js and Node both put it there. */
+function errorCodeOf(err: unknown): string | undefined {
+  if (!isRecord(err)) return undefined;
+  const code = err.code;
+  return typeof code === "string" ? code : undefined;
+}
+
+/**
+ * Run `op`, again after each of {@link SESSION_START_RETRY_DELAYS_MS} while it
+ * fails with a transient connection error. Any other error, or the last
+ * transient one, is thrown as is. Only for IDEMPOTENT operations.
+ */
+async function withTransientRetries<T>(op: () => Promise<T>): Promise<T> {
+  for (const delayMs of SESSION_START_RETRY_DELAYS_MS) {
+    try {
+      return await op();
+    } catch (err: unknown) {
+      const code = errorCodeOf(err);
+      if (code === undefined || !TRANSIENT_CONNECTION_CODES.has(code)) throw err;
+      await sleep(delayMs);
+    }
+  }
+  return await op();
+}
+
+/** What {@link bindClientSession} answers: bound, or the error that left it unbound. */
+export type ClientBindOutcome = { bound: true } | { bound: false; cause: unknown };
+
+/**
+ * Record that `sessionId` belongs to `clientId`; answers whether it is bound,
+ * and why not when it is not.
  *
- * A failure is logged here and answered `false`, and the caller FAILS THE START
- * (`runtime/session-memory.ts`): a client-naming session left unbound would be
- * indistinguishable, from another process, from an anonymous one, and so
- * resumable by a connection naming no client (`mayResumeSession`). A failed
- * start is retryable; a conversation leaked through a resume is not. `true`
- * for a backend with no client log (the platform's): nothing to bind.
+ * A transient connection error is retried ({@link SESSION_START_RETRY_DELAYS_MS})
+ * — the bind is idempotent: the first client to bind owns the session. A failure
+ * that outlasts the retries is logged here and answered with its `cause`, and
+ * the caller FAILS THE START naming it (`runtime/session-stream.ts`): a
+ * client-naming session left unbound would be indistinguishable, from another
+ * process, from an anonymous one, and so resumable by a connection naming no
+ * client (`mayResumeSession`). A failed start is retryable; a conversation
+ * leaked through a resume is not. Bound for a backend with no client log (the
+ * platform's): nothing to bind.
  *
  * @internal
  */
@@ -178,18 +231,35 @@ export async function bindClientSession(
   deps: ClientHistoryDeps,
   sessionId: string,
   clientId: string,
-): Promise<boolean> {
-  if (!deps.backend.bindClient) return true;
+): Promise<ClientBindOutcome> {
+  const { backend } = deps;
+  const { bindClient } = backend;
+  if (!bindClient) return { bound: true };
   try {
-    await deps.backend.bindClient(sessionId, clientId);
-    return true;
+    await withTransientRetries(() => bindClient.call(backend, sessionId, clientId));
+    return { bound: true };
   } catch (err: unknown) {
     deps.logger?.warn?.("Session not bound to its client", {
       sid: sessionId.slice(0, 8),
       error: errorMessage(err),
+      ...omitUndefined({ code: errorCodeOf(err) }),
     });
-    return false;
+    return { bound: false, cause: err };
   }
+}
+
+/**
+ * The error a start fails with when its session could not be bound: the cause
+ * attached, and its code and message in the message, so an eval or a deploy log
+ * names the real failure rather than only the consequence.
+ *
+ * @internal
+ */
+export function unboundSessionError(cause: unknown): Error {
+  const code = errorCodeOf(cause);
+  const message = errorMessage(cause);
+  const detail = code === undefined || message.includes(code) ? message : `${code}: ${message}`;
+  return new Error(`the session could not be bound to its client (${detail})`, { cause });
 }
 
 /**
@@ -229,7 +299,8 @@ export async function mayResumeSession(
   try {
     // A backend that binds but cannot say to whom cannot vouch for a resume.
     if (!backend.sessionClient) return false;
-    const owner = await backend.sessionClient(sessionId);
+    const { sessionClient } = backend;
+    const owner = await withTransientRetries(() => sessionClient.call(backend, sessionId));
     return owner === undefined || owner === clientId;
   } catch (err: unknown) {
     deps.logger?.warn?.("Session owner not read; not resuming", {

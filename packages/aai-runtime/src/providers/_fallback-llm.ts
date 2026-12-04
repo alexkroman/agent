@@ -86,8 +86,17 @@ function build(members: readonly Member[], onFailover: FailoverListener): Deferr
   // `resolveMembers` hands over at least two members, and `advanceFailover`
   // moves on only to one that exists — so every `members[i]` below is one.
   const primary = members[0] as Member;
+  // The model ids ride along for the host's log: two members of one `kind`
+  // (the gateway on two endpoints, or two of its models) read as "assemblyai
+  // → assemblyai" otherwise.
   const advance = (i: number, cause: unknown, aborted: boolean): boolean =>
-    advanceFailover("llm", members, i, cause, aborted, onFailover);
+    advanceFailover("llm", members, i, cause, aborted, (failover) =>
+      onFailover({
+        ...failover,
+        fromModel: (members[i] as Member).model.modelId,
+        toModel: (members[i + 1] as Member).model.modelId,
+      }),
+    );
 
   const model: DeferredModel = {
     specificationVersion: "v4",

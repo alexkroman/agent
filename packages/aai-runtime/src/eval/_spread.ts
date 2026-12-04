@@ -176,9 +176,10 @@ export class SuiteSpread {
  * The repeats are SEQUENTIAL and each `run()` opens and closes its own world,
  * because both doors install process-global stubs and tear them down in a
  * `finally` — two at once would share one cursor through the same script.
+ * `run` is told which repeat it is, counting from 0.
  */
 export async function runRepeats(
-  run: () => Promise<void>,
+  run: (repeat: number) => Promise<void>,
   name: string,
   repeat: number,
   spread: SuiteSpread,
@@ -187,7 +188,7 @@ export async function runRepeats(
   for (let i = 0; i < repeat; i += 1) {
     let error: unknown;
     try {
-      await run();
+      await run(i);
     } catch (err: unknown) {
       // `undefined` is this tally's "passed", so a body that threw it — which
       // `expect` never does, but a bare `throw undefined` would — must not read

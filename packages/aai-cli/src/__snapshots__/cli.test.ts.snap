@@ -77,7 +77,9 @@ exports[`cli usage snapshots > aai eval --help 1`] = `
 "Run agent behaviour evals against a live model (eval)
 USAGE eval [OPTIONS]
 OPTIONS
-  --json    Output JSON (auto-detected in non-TTY)"
+  --only=<pattern>    Run only the cases whose name contains this text (case-insensitive)
+      --repeat=<n>    Run each case n times and report the spread
+            --json    Output JSON (auto-detected in non-TTY)"
 `;
 
 exports[`cli usage snapshots > aai init --help 1`] = `

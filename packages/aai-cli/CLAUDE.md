@@ -43,6 +43,11 @@ project runs on every save and in `aai build` (`eval.ts`).
   shorter than one model turn; the harness's 90s per-turn timeout diagnoses.
 - **It hands the project's `.env` to the child** via `resolveServerEnv`
   (declared keys only, shell wins), or every case skips for want of a key.
+- **`--only`/`--repeat` set `AAI_EVAL_ONLY`/`AAI_EVAL_REPEAT`** for the child,
+  which `describeEval` reads (`aai-runtime/src/eval/_env.ts`). `--only` is not
+  vitest's `-t` (a case-sensitive regex that would drop cases the harness's
+  case-insensitive substring selects); `--repeat` is `parseDecimalInt`-checked
+  (1–`MAX_EVAL_REPEAT`) and fails `bad_repeat` before anything spawns.
 
 The harness is published from `@alexkroman1/aai-runtime/eval`, including what a
 keyless run does (not "skip") — see "Driving an agent from text is a published

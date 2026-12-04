@@ -22,6 +22,7 @@ export {
   publishClientTranscripts,
   readClientTranscript,
   readSessionTranscript,
+  unboundSessionError,
 } from "./client-history.ts";
 export {
   answeredGreeting,

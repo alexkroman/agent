@@ -314,8 +314,16 @@ export function createTransportFactory(
     const keys = sessionOpts.providerEnv ?? env;
     // A `fallback([...])` stage reports each switch into THIS session; every
     // other provider is passed through by identity (`../providers/_failover.ts`).
-    const onFailover = (failover: ProviderFailover): void =>
-      callbacks.report({ type: "provider.failedOver", ...failover });
+    // LOGGED too, with the model ids the event does not carry: the log is
+    // where an operator reads which model answered while a primary is down.
+    const onFailover = (failover: ProviderFailover): void => {
+      const { stage, from, to, reason, fromModel, toModel } = failover;
+      logger.warn(
+        "Provider failed over",
+        omitUndefined({ sid: sessionOpts.id, stage, from, to, fromModel, toModel, reason }),
+      );
+      callbacks.report({ type: "provider.failedOver", stage, from, to, reason });
+    };
     const llm = openSessionLlm(providers.llm, keys);
     return createPipelineTransport({
       sid: sessionOpts.id,

@@ -139,10 +139,9 @@ export function attachSessionStream(
     // refusal rather than as a failed start.
     // A session that named a client and could not be bound to it must not hold
     // a conversation: unbound, it would be resumable by a connection naming no
-    // client (`bindClientSession`). A failed start is retryable.
-    if (memory?.unbound === true) {
-      throw new Error("the session could not be bound to its client");
-    }
+    // client (`bindClientSession`). A failed start is retryable. The error
+    // carries the backend's own as its `cause` and names it in its message.
+    if (memory?.unbound !== undefined) throw memory.unbound;
     const refused = opts.refused ?? memory?.refused;
     if (refused !== undefined) throw new SessionRefusedError(refused);
     // Recorded only when the session's OWN log had something to restore: an

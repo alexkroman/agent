@@ -424,6 +424,16 @@ export type HostRuntimeOptions = RuntimeOptions & {
    * With this, an eval scripts the two independently.
    */
   generate?: HostGenerateFn | undefined;
+  /**
+   * A floor, in epoch ms, under the client history every session of this
+   * runtime loads; the later of it and `sessionContext`'s `historySince` wins.
+   *
+   * @internal A testing seam. `describeEval` sets it on every
+   * `AAI_EVAL_REPEAT` repeat after the first, to that repeat's start: a repeat
+   * runs as the same client, and over a durable backend it otherwise opened on
+   * the previous repeat's whole conversation and measured the replay.
+   */
+  clientHistorySince?: number | undefined;
 };
 
 /**

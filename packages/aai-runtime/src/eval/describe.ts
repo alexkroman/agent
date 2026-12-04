@@ -127,6 +127,11 @@ export type EvalCaseOptions = {
    */
   readonly location?: string | null;
   /**
+   * This case's client time zone, over the suite's. See
+   * `EvalSessionOptions.timeZone`. `null` is "no time zone for this case".
+   */
+  readonly timeZone?: string | null;
+  /**
    * This case's placed phone call, over the suite's — what `sessionContext`
    * receives as `call`. See `EvalSessionOptions.call`; a call the hook refuses
    * lands on `session.refused`. `null` is "not a placed call": a calling
@@ -484,7 +489,7 @@ export function describeEval<
       const run = wrongMode || filtered ? test.skip : test;
       run(name, () =>
         runRepeats(
-          () => runCase({ agent, mode, options, caseOptions, body, net }),
+          (index) => runCase({ agent, mode, options, caseOptions, body, net, repeat: index }),
           name,
           repeat,
           spread,

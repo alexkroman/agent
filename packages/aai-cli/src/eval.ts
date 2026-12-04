@@ -26,6 +26,7 @@
 import { type CommandResult, fail, ok } from "./_output.ts";
 import { resolveServerEnv } from "./_server-common.ts";
 import { defaultUi } from "./_ui.ts";
+import { parseDecimalInt } from "./_utils.ts";
 import { classifyVitestError, runVitest, type VitestDeps } from "./_vitest-runner.ts";
 
 type EvalData = {
@@ -56,12 +57,44 @@ export const EVAL_AGENT_ENV_VAR = "AAI_EVAL_AGENT_ENV";
  */
 export const EVAL_TEST_TIMEOUT_MS = 300_000;
 
+/**
+ * The variables `describeEval` reads to shape a run (`aai-runtime`'s
+ * `eval/_env.ts`, not exported — the same contract as {@link EVAL_AGENT_ENV_VAR}).
+ */
+export const EVAL_ONLY_VAR = "AAI_EVAL_ONLY";
+export const EVAL_REPEAT_VAR = "AAI_EVAL_REPEAT";
+
+/** The most repeats `--repeat` accepts: each one is a full live run of every selected case. */
+export const MAX_EVAL_REPEAT = 100;
+
+/** What `aai eval` was asked to run — the raw flag values. */
+export type EvalOptions = {
+  /**
+   * `--only`: a case-insensitive substring of the case names to run, handed to
+   * the child as `AAI_EVAL_ONLY`. Not vitest's `-t`: that is a case-SENSITIVE
+   * regex over the full name, so it would drop cases `describeEval`'s own
+   * filter selects, and with them its "no case in this file matched" report.
+   */
+  readonly only?: string | undefined;
+  /** `--repeat`: how many times each case runs, handed over as `AAI_EVAL_REPEAT`. */
+  readonly repeat?: string | undefined;
+};
+
 /** Execute the agent's evals and return a structured result. */
 export async function executeEval(
   cwd: string,
+  opts: EvalOptions = {},
   deps: VitestDeps = {},
 ): Promise<CommandResult<EvalData>> {
   const ui = deps.ui ?? defaultUi;
+  // Checked before anything runs, so a bad value fails naming the flag rather
+  // than as a throw from inside every eval file. Decimal digits only
+  // (`parseDecimalInt`), as `aai workflow runs --limit`.
+  const repeat =
+    opts.repeat === undefined ? undefined : parseDecimalInt(opts.repeat, 1, MAX_EVAL_REPEAT);
+  if (opts.repeat !== undefined && repeat === undefined) {
+    return fail("bad_repeat", `--repeat must be a whole number from 1 to ${MAX_EVAL_REPEAT}`);
+  }
   ui.log.step("Running agent evals");
   // The project's `.env`, resolved exactly as `aai dev` resolves it (declared
   // keys only, shell wins) and handed to the child. Without it an eval sees the
@@ -72,7 +105,13 @@ export async function executeEval(
   // And WHICH keys those are, so `describeEval` hands the agent the same env
   // `aai dev` would (aai-runtime's `declaredAgentEnv`). The child inherits the
   // whole parent env besides, so the values alone could not say it.
-  const env = { ...resolved, [EVAL_AGENT_ENV_VAR]: Object.keys(resolved).join(",") };
+  const env: Record<string, string> = {
+    ...resolved,
+    [EVAL_AGENT_ENV_VAR]: Object.keys(resolved).join(","),
+  };
+  // A flag wins over the shell's value; without one, the shell's is inherited.
+  if (opts.only !== undefined) env[EVAL_ONLY_VAR] = opts.only;
+  if (repeat !== undefined) env[EVAL_REPEAT_VAR] = String(repeat);
   try {
     const ran = runVitest(cwd, {
       candidates: EVAL_FILES,

@@ -18,6 +18,8 @@ import {
   mayResumeSession,
   publishClientTranscripts,
   readClientTranscript,
+  SESSION_START_RETRY_DELAYS_MS,
+  unboundSessionError,
 } from "./client-history.ts";
 import { historyFromEvents } from "./event-history.ts";
 import { createSessionEventStream } from "./event-stream.ts";
@@ -132,21 +134,104 @@ describe("loadClientHistory", () => {
 });
 
 describe("bindClientSession", () => {
-  test("a failed bind is a warning and answers false: the caller fails the start", async () => {
+  test("a failed bind is a warning and answers its cause: the caller fails the start", async () => {
     const logger = makeLogger();
-    const failing: SessionStateBackend = {
-      ...createMemoryStateBackend(),
-      bindClient: () => Promise.reject(new Error("no table")),
-    };
+    const cause = new Error("no table");
+    const bindClient = vi.fn(() => Promise.reject(cause));
+    const failing: SessionStateBackend = { ...createMemoryStateBackend(), bindClient };
     const bound = await bindClientSession(
       { ...deps, backend: failing, logger },
       "session-1",
       CLIENT,
     );
-    expect(bound).toBe(false);
+    expect(bound).toEqual({ bound: false, cause });
+    // Not a connection error: not retried.
+    expect(bindClient).toHaveBeenCalledTimes(1);
     expect(logger.warn).toHaveBeenCalledWith(
       "Session not bound to its client",
       expect.objectContaining({ error: "no table" }),
+    );
+  });
+
+  /** A postgres.js-shaped connection error. */
+  const dropped = (code: string): Error => Object.assign(new Error(`write ${code}`), { code });
+
+  test.each(["CONNECTION_CLOSED", "ECONNRESET", "ETIMEDOUT", "CONNECT_TIMEOUT"])(
+    "a transient %s is retried, and a retry that lands binds the session",
+    async (code) => {
+      vi.useFakeTimers();
+      const backend = createMemoryStateBackend();
+      const real = backend.bindClient?.bind(backend);
+      let calls = 0;
+      backend.bindClient = (sessionId, clientId) => {
+        calls++;
+        return calls < 3
+          ? Promise.reject(dropped(code))
+          : (real?.(sessionId, clientId) ?? Promise.resolve());
+      };
+      const logger = makeLogger();
+      const pending = bindClientSession({ ...deps, backend, logger }, "session-1", CLIENT);
+      await vi.runAllTimersAsync();
+      expect(await pending).toEqual({ bound: true });
+      expect(calls).toBe(3);
+      expect(await backend.sessionClient?.("session-1")).toBe(CLIENT);
+      expect(logger.warn).not.toHaveBeenCalled();
+    },
+  );
+
+  test("a connection error that outlasts the retries answers it as the cause", async () => {
+    vi.useFakeTimers();
+    const cause = dropped("CONNECTION_CLOSED");
+    const bindClient = vi.fn(() => Promise.reject(cause));
+    const backend: SessionStateBackend = { ...createMemoryStateBackend(), bindClient };
+    const logger = makeLogger();
+    const pending = bindClientSession({ ...deps, backend, logger }, "session-1", CLIENT);
+    await vi.runAllTimersAsync();
+    expect(await pending).toEqual({ bound: false, cause });
+    expect(bindClient).toHaveBeenCalledTimes(1 + SESSION_START_RETRY_DELAYS_MS.length);
+    expect(logger.warn).toHaveBeenCalledWith(
+      "Session not bound to its client",
+      expect.objectContaining({ code: "CONNECTION_CLOSED" }),
+    );
+  });
+});
+
+describe("mayResumeSession — transient connection errors", () => {
+  test("the owner read is retried rather than costing the client its conversation", async () => {
+    vi.useFakeTimers();
+    await bindClientSession(deps, "owned", CLIENT);
+    const { backend } = deps;
+    const real = backend.sessionClient?.bind(backend);
+    let calls = 0;
+    backend.sessionClient = (sessionId) => {
+      calls++;
+      return calls === 1
+        ? Promise.reject(Object.assign(new Error("read ECONNRESET"), { code: "ECONNRESET" }))
+        : (real?.(sessionId) ?? Promise.resolve(undefined));
+    };
+    const pending = mayResumeSession(deps, "owned", CLIENT);
+    await vi.runAllTimersAsync();
+    expect(await pending).toBe(true);
+    expect(calls).toBe(2);
+  });
+});
+
+describe("unboundSessionError", () => {
+  test("names the cause's code and message, and carries the cause", () => {
+    const cause = Object.assign(new Error("Connection terminated"), { code: "CONNECTION_CLOSED" });
+    const err = unboundSessionError(cause);
+    expect(err.message).toBe(
+      "the session could not be bound to its client (CONNECTION_CLOSED: Connection terminated)",
+    );
+    expect(err.cause).toBe(cause);
+  });
+
+  test("does not repeat a code the message already names", () => {
+    const err = unboundSessionError(
+      Object.assign(new Error("write CONNECTION_CLOSED"), { code: "CONNECTION_CLOSED" }),
+    );
+    expect(err.message).toBe(
+      "the session could not be bound to its client (write CONNECTION_CLOSED)",
     );
   });
 });
