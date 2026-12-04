@@ -5198,7 +5198,7 @@ export interface Dialog<E = {
     receive(ctx: SlotHolder, event: SessionEvent): DialogPosition;
     reset(ctx: SlotHolder): DialogPosition;
     send(ctx: SlotHolder, event: E): DialogPosition;
-    timeout(ctx: SlotHolder): DialogTimeout | undefined;
+    timeout(ctx: SlotHolder): DialogTimeout<E> | undefined;
     tool<P extends ToolInputSchema | undefined = ToolInputSchema, R = unknown, K extends string = string>(def: DialogToolDef<P, R, E, K> & NoInfer<DialogSendFromGuard<K, R, E>>, options?: DialogSendOptions<R, E, K> & NoInfer<DialogSendFromGuard<K, R, E>>): DialogSendFromChecked<K, R, E, ToolDef<P, Promise<DialogToolResult<R> | ToolFailure>>>;
     voiceConfig(ctx: SlotHolder): DialogVoiceConfig | undefined;
 }
@@ -5309,9 +5309,11 @@ export interface DialogStateSpec {
 }
 
 // @public @input
-export interface DialogTimeout {
+export interface DialogTimeout<E = {
+    type: string;
+}> {
     readonly afterMs: number;
-    readonly event: {
+    readonly event: E & {
         readonly type: string;
     };
 }
@@ -8545,7 +8547,7 @@ interface Dialog<E = {
     receive(ctx: SlotHolder, event: SessionEvent): DialogPosition;
     reset(ctx: SlotHolder): DialogPosition;
     send(ctx: SlotHolder, event: E): DialogPosition;
-    timeout(ctx: SlotHolder): DialogTimeout | undefined;
+    timeout(ctx: SlotHolder): DialogTimeout<E> | undefined;
     tool<P extends ToolInputSchema | undefined = ToolInputSchema, R = unknown, K extends string = string>(def: DialogToolDef<P, R, E, K> & NoInfer<DialogSendFromGuard<K, R, E>>, options?: DialogSendOptions<R, E, K> & NoInfer<DialogSendFromGuard<K, R, E>>): DialogSendFromChecked<K, R, E, ToolDef<P, Promise<DialogToolResult<R> | ToolFailure>>>;
     voiceConfig(ctx: SlotHolder): DialogVoiceConfig | undefined;
 }
@@ -8594,9 +8596,11 @@ interface DialogSendOptions<R, E, K extends string = string> {
 }
 
 // @public @input
-interface DialogTimeout {
+interface DialogTimeout<E = {
+    type: string;
+}> {
     readonly afterMs: number;
-    readonly event: {
+    readonly event: E & {
         readonly type: string;
     };
 }
@@ -12270,7 +12274,7 @@ interface Dialog<E = {
     receive(ctx: SlotHolder, event: SessionEvent): DialogPosition;
     reset(ctx: SlotHolder): DialogPosition;
     send(ctx: SlotHolder, event: E): DialogPosition;
-    timeout(ctx: SlotHolder): DialogTimeout | undefined;
+    timeout(ctx: SlotHolder): DialogTimeout<E> | undefined;
     tool<P extends ToolInputSchema | undefined = ToolInputSchema, R = unknown, K extends string = string>(def: DialogToolDef<P, R, E, K> & NoInfer<DialogSendFromGuard<K, R, E>>, options?: DialogSendOptions<R, E, K> & NoInfer<DialogSendFromGuard<K, R, E>>): DialogSendFromChecked<K, R, E, ToolDef<P, Promise<DialogToolResult<R> | ToolFailure>>>;
     voiceConfig(ctx: SlotHolder): DialogVoiceConfig | undefined;
 }
@@ -12330,9 +12334,11 @@ interface DialogSendOptions<R, E, K extends string = string> {
 }
 
 // @public @input
-interface DialogTimeout {
+interface DialogTimeout<E = {
+    type: string;
+}> {
     readonly afterMs: number;
-    readonly event: {
+    readonly event: E & {
         readonly type: string;
     };
 }
@@ -14159,7 +14165,7 @@ interface Dialog<E = {
     receive(ctx: SlotHolder, event: SessionEvent): DialogPosition;
     reset(ctx: SlotHolder): DialogPosition;
     send(ctx: SlotHolder, event: E): DialogPosition;
-    timeout(ctx: SlotHolder): DialogTimeout | undefined;
+    timeout(ctx: SlotHolder): DialogTimeout<E> | undefined;
     tool<P extends ToolInputSchema | undefined = ToolInputSchema, R = unknown, K extends string = string>(def: DialogToolDef<P, R, E, K> & NoInfer<DialogSendFromGuard<K, R, E>>, options?: DialogSendOptions<R, E, K> & NoInfer<DialogSendFromGuard<K, R, E>>): DialogSendFromChecked<K, R, E, ToolDef<P, Promise<DialogToolResult<R> | ToolFailure>>>;
     voiceConfig(ctx: SlotHolder): DialogVoiceConfig | undefined;
 }
@@ -14208,9 +14214,11 @@ interface DialogSendOptions<R, E, K extends string = string> {
 }
 
 // @public @input
-interface DialogTimeout {
+interface DialogTimeout<E = {
+    type: string;
+}> {
     readonly afterMs: number;
-    readonly event: {
+    readonly event: E & {
         readonly type: string;
     };
 }

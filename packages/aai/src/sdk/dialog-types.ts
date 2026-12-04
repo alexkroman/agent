@@ -452,14 +452,23 @@ export interface DialogTimeoutSpec {
  * arming this deadline hands the result straight back to {@link Dialog.send}
  * and never has to know how `timeout.send` is spelled.
  *
+ * `E` is the dialog's own event union, so that hand-back type-checks with no
+ * cast: `flow.send(ctx, flow.timeout(ctx)!.event)`. It is sound because
+ * `dialog()` already refuses, at declaration, a `timeout.send` naming an event
+ * the state does not handle. The `& { readonly type: string }` keeps the event
+ * readable as an event for an ERASED dialog (`AnyDialog`'s `E` is `unknown`),
+ * which is how the runtime arms every deadline; for a concrete union it adds
+ * nothing.
+ *
+ * @typeParam E - The dialog's event union, as {@link Dialog.send} takes it.
  * @input
  * @public
  */
-export interface DialogTimeout {
+export interface DialogTimeout<E = { type: string }> {
   /** {@link DialogTimeoutSpec.afterMs}, from the state in force. */
   readonly afterMs: number;
-  /** The event to send when the deadline passes. */
-  readonly event: { readonly type: string };
+  /** The event to send when the deadline passes — one of the dialog's own. */
+  readonly event: E & { readonly type: string };
 }
 
 /**

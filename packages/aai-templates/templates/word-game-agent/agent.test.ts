@@ -334,7 +334,7 @@ describeAgent(agentDef, (run) => {
       // What the runtime does when the two minutes elapse.
       const deadline = gameFlow.timeout(ctx);
       if (deadline === undefined) throw new Error("no deadline armed");
-      expect(gameFlow.send(ctx, deadline.event as { type: "TIME_UP" }).state).toBe("over");
+      expect(gameFlow.send(ctx, deadline.event).state).toBe("over");
       // `over`'s `onEnter` closed the round in the move's own window, so the
       // scoreboard stops showing the word without waiting on final_score.
       const closed = gameSlot.get(ctx);

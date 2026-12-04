@@ -7762,7 +7762,7 @@ available. The returned position is what actually happened; compare its
 ##### timeout()
 
 ```ts
-timeout(ctx: SlotHolder): DialogTimeout | undefined;
+timeout(ctx: SlotHolder): DialogTimeout<E> | undefined;
 ```
 
 The deadline declared where the conversation currently is, if any — read
@@ -7772,7 +7772,8 @@ is.
 A READ, not a timer: nothing here is armed, and calling this has no effect
 on the dialog. The runtime asks once per turn and arms its own deadline;
 anything that fires the returned `event` back through [Dialog.send](#send)
-gets the transition the state declared.
+gets the transition the state declared. The event is typed as one of this
+dialog's own `E`, so `send(ctx, timeout.event)` needs no cast.
 
 ###### Parameters
 
@@ -7782,7 +7783,7 @@ gets the transition the state declared.
 
 ###### Returns
 
-[`DialogTimeout`](#dialogtimeout) \| `undefined`
+[`DialogTimeout`](#dialogtimeout)\<`E`\> \| `undefined`
 
 ##### tool()
 
@@ -8435,6 +8436,24 @@ The event is built for the caller rather than left as a name, so a runtime
 arming this deadline hands the result straight back to [Dialog.send](#send)
 and never has to know how `timeout.send` is spelled.
 
+`E` is the dialog's own event union, so that hand-back type-checks with no
+cast: `flow.send(ctx, flow.timeout(ctx)!.event)`. It is sound because
+`dialog()` already refuses, at declaration, a `timeout.send` naming an event
+the state does not handle. The `& { readonly type: string }` keeps the event
+readable as an event for an ERASED dialog (`AnyDialog`'s `E` is `unknown`),
+which is how the runtime arms every deadline; for a concrete union it adds
+nothing.
+
+#### Type Parameters
+
+##### E
+
+`E` = \{
+  `type`: `string`;
+\}
+
+The dialog's event union, as [Dialog.send](#send) takes it.
+
 #### Properties
 
 ##### afterMs
@@ -8448,12 +8467,14 @@ readonly afterMs: number;
 ##### event
 
 ```ts
-readonly event: {
+readonly event: E & {
   type: string;
 };
 ```
 
-The event to send when the deadline passes.
+The event to send when the deadline passes — one of the dialog's own.
+
+###### Type Declaration
 
 ###### type
 

@@ -28,6 +28,7 @@ import type {
   DialogSendFromGuard,
   DialogSendFromMisuse,
   DialogSpec,
+  DialogTimeout,
   DialogToolResult,
 } from "./dialog-types.ts";
 import type { ToolInputSchema } from "./schema.ts";
@@ -155,6 +156,37 @@ test("a spec-declared dialog types send, sendFrom and the tool's own output", ()
     DialogToolResult<{ ok: boolean }> | ToolFailure
   >();
   expectTypeOf(verify).toExtend<ToolDef<ToolInputSchema>>();
+});
+
+test("a deadline's event is one of the dialog's own, so it goes back through send uncast", () => {
+  // The round trip the runtime makes when a state's `timeout` elapses. Typed
+  // `{ type: string }`, the event would not be assignable to `send`'s `E`, and
+  // a spec had to cast it — naming the wrong event in the cast still compiled.
+  const timed = {
+    initial: "playing",
+    states: {
+      playing: {
+        timeout: { afterMs: 1000, send: "TIME_UP" },
+        on: { TIME_UP: "over", GUESS: "playing" },
+      },
+      over: { final: true },
+    },
+  } as const satisfies DialogSpec;
+  const flow = dialog("timed", timed);
+  type Deadline = NonNullable<ReturnType<typeof flow.timeout>>;
+  expectTypeOf<ReturnType<typeof flow.timeout>>().toEqualTypeOf<
+    DialogTimeout<DialogEvent<typeof timed>> | undefined
+  >();
+  // `flow.send(ctx, flow.timeout(ctx)!.event)` compiles, with no cast.
+  expectTypeOf<Deadline["event"]>().toExtend<Parameters<typeof flow.send>[1]>();
+  expectTypeOf<Deadline["event"]["type"]>().toEqualTypeOf<"GUESS" | "TIME_UP">();
+  // Erased to `AnyDialog` — how the runtime holds every dialog — the event still
+  // reads as an event, so arming a deadline needs no cast either.
+  expectTypeOf<
+    NonNullable<ReturnType<AnyDialog["timeout"]>>["event"]["type"]
+  >().toEqualTypeOf<string>();
+  // The default parameter is the shape the type had before it was generic.
+  expectTypeOf<DialogTimeout["event"]>().toExtend<{ readonly type: string }>();
 });
 
 test("an event a spec never declares is not in the union a tool can send", () => {
