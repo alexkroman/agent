@@ -5048,8 +5048,11 @@ readonly speech?: (request: {
 ```
 
 A speech synthesizer to publish, for a flow whose step calls `stepSpeak` —
-nothing by default, so an unpublished slot fails by name. A case supplies
-`installStubSpeech` (`@alexkroman1/aai-runtime/testing/vitest`).
+nothing by default here, so an unpublished slot fails by name. A case
+supplies `installStubSpeech` (`@alexkroman1/aai-runtime/testing/vitest`).
+`describeWorkflowEval` passes the real AssemblyAI synthesizer when its mode
+resolves to LIVE and the suite passed none; this function has no mode to
+read, so a caller of it alone decides.
 
 ###### Parameters
 

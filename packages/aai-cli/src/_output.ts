@@ -11,9 +11,76 @@ import { isRecord } from "@alexkroman1/aai/utils";
 
 export type OutputMode = "json" | "human";
 
+/**
+ * Every `code` a failed command can report — the `--json` contract.
+ *
+ * One catalogue, so a scripted consumer can switch on `code` and the same
+ * condition gets the same code whichever path detects it (a bare `Error`
+ * used to surface as `command_failed`, and "no deployment" had two spellings).
+ * `fail()` and `CliError` are typed against it; `command_failed` is reserved
+ * for an error nothing classified (`runCommand`'s fallback). Adding a code is
+ * adding it here — `_output.test.ts` checks every entry is used somewhere.
+ */
+export const CLI_ERROR_CODES = [
+  "audio_device",
+  "bad_agent_url",
+  "bad_limit",
+  "bad_repeat",
+  "bad_response",
+  "build_failed",
+  "client_plugins_missing",
+  "command_failed",
+  "dir_not_empty",
+  "dotenv_ambiguous",
+  "dotenv_symlink",
+  "entry_not_synced",
+  "incomplete_run",
+  "invalid_agent",
+  "invalid_dir",
+  "invalid_json",
+  "invalid_project",
+  "invalid_project_config",
+  "login_failed",
+  "login_interactive",
+  "login_timeout",
+  "login_unavailable",
+  "login_unreachable",
+  "missing_assemblyai_key",
+  "no_agent",
+  "no_deployment",
+  "no_input",
+  "not_a_voice_agent",
+  "not_built",
+  "not_found",
+  "not_logged_in",
+  "nothing_to_push",
+  "path_conflict",
+  "project_exists",
+  "session_failed",
+  "spawn_failed",
+  "symlink_in_path",
+  "templates_missing",
+  "test_failed",
+  "tunnel_failed",
+  "tunnel_unavailable",
+  "typecheck_failed",
+  "unknown_template",
+  "unsafe_env_file",
+  "unsafe_pull",
+  "untrusted_server",
+  "usage",
+  "workflow_cancel_failed",
+  "workflow_list_failed",
+  "workflow_runs_failed",
+  "workflow_show_failed",
+] as const;
+
+/** A code from {@link CLI_ERROR_CODES}. */
+export type CliErrorCode = (typeof CLI_ERROR_CODES)[number];
+
 export type CommandResult<T> =
   | { ok: true; data: T }
-  | { ok: false; error: string; code: string; hint?: string };
+  | { ok: false; error: string; code: CliErrorCode; hint?: string };
 
 /**
  * Determine output mode from CLI flags and TTY state.
@@ -233,19 +300,28 @@ export function ok<T>(data: T): CommandResult<T> {
  * a type this value can never hold. `never` widens into any `CommandResult<T>`
  * the caller declares, so `return fail(...)` still type-checks everywhere.
  */
-export function fail(code: string, error: string, hint?: string): CommandResult<never> {
+export function fail(code: CliErrorCode, error: string, hint?: string): CommandResult<never> {
   return hint ? { ok: false, error, code, hint } : { ok: false, error, code };
 }
 
 /** Typed CLI error that carries a structured error code and optional hint. */
 export class CliError extends Error {
-  readonly code: string;
+  readonly code: CliErrorCode;
   readonly hint?: string | undefined;
 
-  constructor(code: string, message: string, hint?: string, options?: ErrorOptions) {
+  constructor(code: CliErrorCode, message: string, hint?: string, options?: ErrorOptions) {
     super(message, options);
     this.name = "CliError";
     this.code = code;
     if (hint !== undefined) this.hint = hint;
+  }
+
+  /**
+   * A `CliError` that classifies `cause`, the error being handled. The cause is
+   * the FIRST argument so a `catch` block cannot drop it, which is everything
+   * Biome's `useErrorCause` asks of an error made there.
+   */
+  static wrap(cause: unknown, code: CliErrorCode, message: string, hint?: string): CliError {
+    return new CliError(code, message, hint, { cause });
   }
 }

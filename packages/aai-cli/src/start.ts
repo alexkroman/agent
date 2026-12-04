@@ -62,6 +62,7 @@ import { consoleLogger, withHostCredentialFallback } from "@alexkroman1/aai-runt
 import { startTracing } from "@alexkroman1/aai-runtime/tracing";
 import { defaultClientDir } from "@alexkroman1/aai-ui/client-dir";
 import { CLIENT_ARTIFACT_REL, WORKER_ARTIFACT_REL } from "./_artifacts.ts";
+import { CliError } from "./_output.ts";
 import { resolveDenoRunCode } from "./_run-code-deno.ts";
 import { DEPLOY_ENV_FILES, resolveServerEnv } from "./_server-common.ts";
 import { startLogger, workerLogger } from "./_start-log.ts";
@@ -145,7 +146,10 @@ export interface ProjectServerOptions {
 function builtAgentPath(cwd: string): string {
   const workerPath = path.join(cwd, WORKER_ARTIFACT_REL);
   if (!existsSync(workerPath)) {
-    throw new Error(
+    // The guidance stays in the MESSAGE: `loadBuiltAgent` is published
+    // (`/start`), and a programmatic caller never sees `hint`.
+    throw new CliError(
+      "not_built",
       `No built agent at ${WORKER_ARTIFACT_REL}. ` +
         "Run `aai build` first — the scaffold's `prestart` script normally does it for you.",
     );
@@ -314,7 +318,8 @@ export async function executeStart(options: ProjectServerOptions): Promise<Start
   const logger = tagged?.logger ?? base;
   const workers = options.workers ?? 1;
   if (options.gate !== undefined && workers > 1) {
-    throw new Error(
+    throw new CliError(
+      "usage",
       "`gate` cannot be combined with `workers > 1`: the primary routes by the caller's " +
         "`?client=`, which the gate only replaces inside a worker, so one user's sockets " +
         "would be split across workers. Run one worker per process behind your own balancer.",

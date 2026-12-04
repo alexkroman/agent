@@ -11,6 +11,7 @@ import {
   walkWorkspaceFiles,
 } from "@alexkroman1/aai/workspace-files";
 import { getMonorepoRoot } from "./_agent.ts";
+import { CliError } from "./_output.ts";
 import { refuseUnsafeTarget, writeFileNoFollow } from "./_safe-write.ts";
 import { errorMessage } from "./_utils.ts";
 
@@ -66,10 +67,11 @@ export async function listTemplates(root = resolveTemplatesDir()): Promise<strin
     // A missing templates/ dir means a broken install (or an
     // AAI_TEMPLATES_DIR pointed somewhere wrong), not that the user picked a
     // bad name — say so instead of a raw ENOENT.
-    throw new Error(
+    throw CliError.wrap(
+      err,
+      "templates_missing",
       `Templates directory is missing or unreadable at ${templatesDir} ` +
         `(incomplete @alexkroman1/aai-cli install?): ${errorMessage(err)}`,
-      { cause: err },
     );
   }
   return available
@@ -212,7 +214,11 @@ export async function downloadAndMergeTemplate(
 
   const names = await listTemplates(root);
   if (!names.includes(template)) {
-    throw new Error(`Unknown template "${template}". Available templates: ${names.join(", ")}`);
+    throw new CliError(
+      "unknown_template",
+      `Unknown template "${template}".`,
+      `Available templates: ${names.join(", ")}`,
+    );
   }
 
   // The same set `templateCopyFilter` lets through: ignored directories are

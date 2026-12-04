@@ -31,10 +31,9 @@
 // write — opt-in precisely so a step that stored a file nobody meant it to
 // still fails.
 //
-// The VOICE is faked in every case, live included: `stepSpeak` needs a
-// synthesizer, the engine publishes none by default, and
-// `@alexkroman1/aai-runtime` exports no real one to pass. So the live case's
-// claim is about the transcript and the summary rather than about audible audio.
+// The VOICE needs nothing: a LIVE `describeWorkflowEval` publishes the real
+// AssemblyAI synthesizer, so the live case below really speaks the script, and
+// each scripted case fakes it with `installStubSpeech`.
 //
 // WHAT NO EVAL HERE COVERS: durability. Imported through vitest with no bundler
 // in the path, a workflow body is an ordinary async function — no
@@ -162,15 +161,12 @@ describeWorkflowEval(agentDef, (test) => {
     // plays a file handed to it as octet-stream.
     expect(written.name).toBe("summary.wav");
     expect(written.type).toBe("audio/wav");
-    // Read through the SDK's own parser, which throws on anything it cannot
-    // address by byte offset.
     expect(parseWav(written.bytes, written.bytes.byteLength)).toMatchObject({
       sampleRate: STEP_SPEAK_SAMPLE_RATE,
       dataStart: WAV_HEADER_BYTES,
       dataEnd: WAV_HEADER_BYTES + PCM_BYTES,
     });
-    // The duration the page prints next to the player, measured the way the
-    // step measures it.
+    // The duration the page prints next to the player.
     expect(output.audioDurationMs).toBe(
       pcmDurationMs(PCM_BYTES, { sampleRate: STEP_SPEAK_SAMPLE_RATE }),
     );
@@ -285,13 +281,9 @@ describeWorkflowEval(agentDef, (test) => {
       // stream to the provider, the transcript has to be of THAT recording, and
       // the model has to write a script from that transcript.
       //
-      // The VOICE is faked even here, and that is a harness limit rather than a
-      // choice — `stepSpeak` reads a published synthesizer, the eval engine
-      // publishes none, and no real one is exported to pass it. So what this
-      // case does NOT claim is that the audio is audible; the round trip's
-      // structure (one write, an id in the output, real WAV framing) is what
-      // the first case pins, in memory, where it is a fact rather than a hope.
-      const speech = installStubSpeech({ pcmBytes: 48_000 });
+      // The VOICE is real too: a live suite publishes the real synthesizer, so
+      // a wrong voice id fails here, where the socket opens, and the stored
+      // file is speech a person could play.
       const response = await fetch(LIVE_RECORDING);
       expect(response.ok).toBe(true);
       const mp3 = new Uint8Array(await response.arrayBuffer());
@@ -324,14 +316,16 @@ describeWorkflowEval(agentDef, (test) => {
       expect(output.spoken).toMatch(/[.!?]/);
       expect(output.spoken).not.toMatch(/^\s*[-*\u2022]/m);
       expect(output.spoken.length).toBeGreaterThan(80);
-      // And it is the SCRIPT that was spoken, not the points a page renders.
-      expect(speech.calls[0]?.text).toBe(output.spoken);
 
       // The store really holds what the output names.
       expect(uploads.writes).toHaveLength(1);
       const stored = uploads.read(output.audio);
       assert(stored !== undefined, "the run's `audio` id must name a stored file");
       expect(parseWav(stored.bytes, stored.bytes.byteLength).dataStart).toBe(WAV_HEADER_BYTES);
+      // AUDIBLE: a script of eighty-plus characters takes seconds to say, and
+      // a real voice is not the stub's digital silence.
+      expect(output.audioDurationMs).toBeGreaterThan(2000);
+      expect(stored.bytes.subarray(WAV_HEADER_BYTES).some((byte) => byte !== 0)).toBe(true);
     },
     { live: true },
   );

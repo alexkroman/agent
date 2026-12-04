@@ -325,7 +325,7 @@ async function pushProject(
   const { files, warnings } = await collectSourceFiles(opts.cwd);
   for (const warning of warnings) ui.log.warn(warning);
   if (Object.keys(files).length === 0) {
-    throw new Error("Nothing to push — this directory has no project files.");
+    throw new CliError("nothing_to_push", "Nothing to push — this directory has no project files.");
   }
   refuseUnsyncedEntry(opts.cwd, files, warnings);
 
@@ -344,8 +344,10 @@ async function pushProject(
     // project already in the studio must be an explicit choice to overwrite.
     project = project ?? slug ?? projectNameFromDir(opts.cwd) ?? undefined;
     if (!project) {
-      throw new Error(
-        `Can't derive a project name from ${path.basename(opts.cwd)} — rename the directory or run \`aai pull <project>\` to link an existing one.`,
+      throw new CliError(
+        "invalid_dir",
+        `Can't derive a project name from ${path.basename(opts.cwd)}.`,
+        "Rename the directory, or run `aai pull <project>` to link an existing one.",
       );
     }
     const existing = await fetchStudioProject(serverUrl, apiKey, project, deps.apiRequest);

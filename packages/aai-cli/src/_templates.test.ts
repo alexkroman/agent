@@ -236,9 +236,10 @@ describe("downloadAndMergeTemplate", () => {
   test("error message lists available templates", async ({ tmpDir: dir }) => {
     await useFakeRoot(dir);
     const target = path.join(dir, "output");
-    await expect(downloadAndMergeTemplate("bad-name", target)).rejects.toThrow(
-      "Available templates: quickstart-agent, web-research-agent",
-    );
+    await expect(downloadAndMergeTemplate("bad-name", target)).rejects.toMatchObject({
+      code: "unknown_template",
+      hint: "Available templates: quickstart-agent, web-research-agent",
+    });
   });
 
   test("creates target directory if it does not exist", async ({ tmpDir: dir }) => {

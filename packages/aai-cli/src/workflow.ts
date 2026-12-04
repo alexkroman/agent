@@ -37,7 +37,7 @@ import { createWorkflowApiClient, type WorkflowApi } from "@alexkroman1/aai/work
 import { getServerInfo } from "./_agent.ts";
 import { DEFAULT_REQUEST_TIMEOUT_MS } from "./_api-client.ts";
 import { readProjectConfig } from "./_config.ts";
-import { CliError, type CommandResult, fail, ok } from "./_output.ts";
+import { CliError, type CliErrorCode, type CommandResult, fail, ok } from "./_output.ts";
 import { defaultUi, type Ui } from "./_ui.ts";
 import { stripTrailingSlash } from "./_utils.ts";
 
@@ -213,7 +213,7 @@ type Failure = Extract<CommandResult<never>, { ok: false }>;
  * the result — `if (!res.ok) return res;`.
  */
 async function attempt<T>(
-  code: string,
+  code: CliErrorCode,
   call: () => Promise<T>,
 ): Promise<{ ok: true; value: T } | Failure> {
   try {
