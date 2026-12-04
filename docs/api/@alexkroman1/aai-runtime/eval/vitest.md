@@ -99,6 +99,7 @@ const workflows = createRecordingWorkflows({
 await workflows.start("remind", { text: "flip the laundry" }, { key: "kitchen" });
 console.log(workflows.started("remind").length); // 1
 console.log((await workflows.find("remind", "kitchen")).length); // 2
+console.log(await workflows.cancelAll("remind", "kitchen")); // 2
 ```
 
 ***
@@ -1752,7 +1753,9 @@ type RecordingWorkflows = WorkflowClient & {
   signals: RecordedSignal[];
   starts: RecordedStart[];
   seed(...runs: WorkflowRunSnapshot[]): void;
-  started(workflow?: string | AnyWorkflowDef): RecordedStart[];
+  started<P, R>(workflow: WorkflowDef<P, R>): RecordedStart<InferSchemaOutput<P>>[];
+  started(workflow?: string | AnyWorkflowDef): RecordedStart<unknown>[];
+  startedInput<P, R>(workflow: WorkflowDef<P, R>): InferSchemaOutput<P>;
 };
 ```
 
@@ -1764,7 +1767,10 @@ A `WorkflowClient` that records, plus its log.
 visible to `get`/`find`/`recent` as `running` — so a tool that checks for a
 pending run before starting a second one sees its own first start. `cancel`
 marks a known, unfinished run `cancelled` and resolves `true` (else
-`false`); `wakeUp` resolves `0`; `lastLine` resolves `undefined`. The
+`false`), and `cancelAll(workflow, key)` does that for every unfinished run
+under the key and resolves how many it ended; `findByKey(key)` answers the
+recorded and seeded runs under the key across every workflow, newest first;
+`wakeUp` resolves `0`; `lastLine` resolves `undefined`. The
 progress-channel reads (`stream`, `streamTail`, `signal`,
 `publicWebhookUrl`) REJECT, as `createStubWorkflows`' do — spread over it to
 answer one.
@@ -1777,7 +1783,8 @@ answer one.
 readonly cancelled: string[];
 ```
 
-Every run id `cancel` was called with, in order, whatever it resolved.
+Every run id `cancel` was called with, in order, whatever it resolved —
+`cancelAll` included, one id per run it cancelled.
 
 ##### signals
 
@@ -1815,11 +1822,40 @@ Add runs for the reads to answer from, e.g. inside a case before `say()`.
 
 ##### started()
 
+###### Call Signature
+
 ```ts
-started(workflow?: string | AnyWorkflowDef): RecordedStart[];
+started<P extends ToolInputSchema, R>(workflow: WorkflowDef<P, R>): RecordedStart<InferSchemaOutput<P>>[];
 ```
 
-The starts of one workflow — by declared name or by def — or all of them.
+The starts of one workflow — by def, with `input` typed by the def's
+schema, or by declared name — or all of them.
+
+###### Type Parameters
+
+###### P
+
+`P` *extends* [`ToolInputSchema`](../../aai/index.md#toolinputschema)
+
+###### R
+
+`R`
+
+###### Parameters
+
+###### workflow
+
+[`WorkflowDef`](../../aai/index.md#workflowdef)\<`P`, `R`\>
+
+###### Returns
+
+[`RecordedStart`](../testing.md#recordedstart)\<[`InferSchemaOutput`](../../aai/index.md#inferschemaoutput)\<`P`\>\>[]
+
+###### Call Signature
+
+```ts
+started(workflow?: string | AnyWorkflowDef): RecordedStart<unknown>[];
+```
 
 ###### Parameters
 
@@ -1829,7 +1865,37 @@ The starts of one workflow — by declared name or by def — or all of them.
 
 ###### Returns
 
-[`RecordedStart`](../testing.md#recordedstart)[]
+[`RecordedStart`](../testing.md#recordedstart)\<`unknown`\>[]
+
+##### startedInput()
+
+```ts
+startedInput<P extends ToolInputSchema, R>(workflow: WorkflowDef<P, R>): InferSchemaOutput<P>;
+```
+
+The input of the FIRST start of `workflow`, typed by its schema — or a
+throw naming the workflow and what did start, when nothing started it. The
+one-line read an eval asserting "the tool started this with that" wants.
+
+###### Type Parameters
+
+###### P
+
+`P` *extends* [`ToolInputSchema`](../../aai/index.md#toolinputschema)
+
+###### R
+
+`R`
+
+###### Parameters
+
+###### workflow
+
+[`WorkflowDef`](../../aai/index.md#workflowdef)\<`P`, `R`\>
+
+###### Returns
+
+[`InferSchemaOutput`](../../aai/index.md#inferschemaoutput)\<`P`\>
 
 ***
 

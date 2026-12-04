@@ -363,7 +363,8 @@ describe("the run is DURABLE", () => {
   test("a worker that dies mid-round replays the finished rounds instead of re-writing them", async () => {
     // The claim the module doc makes: "a rate limit in round three replays
     // rounds one and two from the journal for free and re-issues only the call
-    // that failed."
+    // that failed." This is its first-round form; the next test crashes a
+    // later occurrence of the same call site.
     const calls = model(["A draft about 402s.", REVISE, "A better draft.", SHIP]);
     const run = await runWorkflow(
       agentDef,
@@ -389,6 +390,43 @@ describe("the run is DURABLE", () => {
       "reviseDraft#0",
       "writeDraft#0",
     ]);
+  });
+
+  test("a worker that dies in round TWO's revision replays round one and the second critique for free", async () => {
+    // The late-round form of the claim: crash at the SECOND occurrence of the
+    // revise call site, not the first, so a finished critique-and-revise round
+    // is behind the crash when the resume walks the body.
+    const calls = model([
+      "A draft about 402s.",
+      REVISE,
+      "A better draft.",
+      REVISE,
+      "A better draft still.",
+      SHIP,
+    ]);
+    const run = await runWorkflow(
+      agentDef,
+      "redline",
+      { ...BRIEF, rounds: 3 },
+      { crashAt: "reviseDraft#1" },
+    );
+
+    expect(run.crashed).toBe(true);
+    expect(stepKeys(run.steps)).toEqual([
+      "critiqueDraft#0",
+      "critiqueDraft#1",
+      "reviseDraft#0",
+      "writeDraft#0",
+    ]);
+    expect(calls).toHaveLength(4);
+
+    await run.restart();
+    expect(run.status).toBe("completed");
+    expect(run.output).toMatchObject({ shipped: true, roundsRun: 3 });
+    // Two calls on the resume — the lost revision and the third critique. No
+    // call for writeDraft#0, critiqueDraft#0, reviseDraft#0 or critiqueDraft#1:
+    // those came back out of the journal.
+    expect(calls).toHaveLength(6);
   });
 
   test("takes the SAME branch on the walk after a crash, because the verdict is journaled", async () => {

@@ -4784,9 +4784,9 @@ Exactly what the body passed: milliseconds, or a `Date`.
 ### RecordedStart
 
 ```ts
-type RecordedStart = {
+type RecordedStart<I = unknown> = {
   def: AnyWorkflowDef | undefined;
-  input: unknown;
+  input: I;
   options: StartOptions | undefined;
   runId: string;
   workflow: string;
@@ -4796,6 +4796,12 @@ type RecordedStart = {
 **`Sealed`**
 
 One `start` the client recorded.
+
+#### Type Parameters
+
+##### I
+
+`I` = `unknown`
 
 #### Properties
 
@@ -4810,10 +4816,14 @@ The def passed, when one was (`undefined` for a start by name).
 ##### input
 
 ```ts
-readonly input: unknown;
+readonly input: I;
 ```
 
-The input, exactly as the tool passed it — not validated, since nothing runs.
+The input, exactly as the tool passed it — NOT validated, since nothing
+runs. Typed by the def when read through `started(def)`, which is what the
+def's own `input` schema says the tool should have passed; a tool that
+passed something else still records it, so the type is a claim about the
+caller, not a check of it.
 
 ##### options
 
@@ -5072,6 +5082,14 @@ crashAt?: string;
 ```
 
 Kill the first delivery that reaches this step, before its body runs.
+
+A bare step NAME (`"reviseDraft"`) is its first occurrence; a full journal
+KEY (`"reviseDraft#2"`) is exactly that occurrence — the third call at a
+call site inside a loop, which is how a spec crashes a LATE round and
+shows the earlier ones replay from the journal. A run that FINISHES
+without reaching the point throws, naming the point and the step keys it
+did reach, so a typo or an occurrence the body never got to fails loudly
+rather than passing with `crashed: false`.
 
 A worker that died mid-run, which is the one durable-execution failure a
 body cannot be written against without being able to produce it. It fires
