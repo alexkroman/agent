@@ -18,7 +18,7 @@ of it — and want the import.
 
 ## Contents
 
-- [Agent authoring](#agent-authoring) — 658 names
+- [Agent authoring](#agent-authoring) — 660 names
 - [Browser client](#browser-client) — 217 names
 - [Testing and evals](#testing-and-evals) — 286 names
 - [Hosting and tooling](#hosting-and-tooling) — 264 names
@@ -53,6 +53,8 @@ What an `agent.ts`, its tools, its steps and its workflows import.
 | `AgentSessionLifecycle` | interface | `@alexkroman1/aai` |  | The session-bracketing half of an agent declaration — see this module's header. |
 | `AgentSystemPrompt` | type | `@alexkroman1/aai` |  | What `AgentDef.systemPrompt` holds: the text, or a function that answers it per request from the live `AgentSessionContext`. |
 | `AgentVoicePresets` | interface | `@alexkroman1/aai` |  | The opt-in prompt presets, extended by `AgentDef`. |
+| `AnnounceOptions` | type | `@alexkroman1/aai` |  | Options for `SessionSpeech.announce`. |
+| `AnnounceOutcome` | type | `@alexkroman1/aai` |  | How one `SessionSpeech.announce` ended, reported through `AnnounceOptions.onOutcome`. |
 | `AnyDialog` | type | `@alexkroman1/aai` |  | Any dialog, whatever its machine and event union — what `AgentDeclaration.dialogs` holds. |
 | `AnySessionEvent` | interface | `@alexkroman1/aai` | `aai:events` | What a `"*"` handler receives: ANY event, by its envelope alone. |
 | `AnyWorkflowDef` | type | `@alexkroman1/aai/workflow-api` |  | Any workflow definition, for a signature that only needs its OUTPUT type. |

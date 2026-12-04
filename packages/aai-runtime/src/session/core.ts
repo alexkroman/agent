@@ -25,7 +25,7 @@
 
 import type { Message } from "@alexkroman1/aai";
 import { DEFAULT_IDLE_TIMEOUT_MS } from "@alexkroman1/aai/internal";
-import { omitUndefined } from "@alexkroman1/aai/utils";
+import { errorMessage, omitUndefined } from "@alexkroman1/aai/utils";
 import { consoleLogger } from "../logger.ts";
 import { type ClientToolAnswer, ToolCallGuards } from "../tools/index.ts";
 import {
@@ -33,7 +33,7 @@ import {
   estimateConversationTokens,
   HISTORY_RETAIN_TOKENS,
 } from "../transports/pipeline/index.ts";
-import type { TransportEventBody } from "../transports/types.ts";
+import type { InjectedTurnOutcome, TransportEventBody } from "../transports/types.ts";
 import { createCommandDispatcher } from "./commands.ts";
 // Imported as well as re-exported below: a re-export does not bring the names
 // into scope, and `createSessionCore`'s signature needs both. Same trap the
@@ -241,14 +241,32 @@ export function createSessionCore(opts: ServerSessionOptions): ServerSession {
     command: handleCommand,
     say: speech.say,
     interrupt: speech.interrupt,
-    announce(instruction) {
+    announce(instruction, options) {
       // A stopped session's transport may still hold sockets mid-teardown, so
       // the check is the session's own flag rather than the transport's.
       // The flag decides (`capabilities.test.ts` holds it to the verb); `?.`
       // only narrows the optional member.
       if (stopped || !opts.transport.capabilities.announce) return false;
       log.info("Session announcement", { sid: opts.id });
-      opts.transport.injectTurn?.(instruction);
+      // `Promise.resolve` over the result, and a catch, because the outcome
+      // reaches background code with nobody above it to raise to: a transport
+      // breaking the never-rejects contract reads as "dropped", never as an
+      // unhandled rejection.
+      void Promise.resolve(opts.transport.injectTurn?.(instruction))
+        .catch((): InjectedTurnOutcome => "dropped")
+        .then((outcome = "dropped") => {
+          if (outcome !== "told") {
+            log.warn("Session announcement not told", { sid: opts.id, outcome });
+          }
+          try {
+            options?.onOutcome?.(outcome);
+          } catch (err) {
+            log.warn("Session announcement onOutcome threw", {
+              sid: opts.id,
+              error: errorMessage(err),
+            });
+          }
+        });
       return true;
     },
     restoreHistory(messages, toolCalls = []) {

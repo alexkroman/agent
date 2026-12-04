@@ -17,7 +17,12 @@ import {
   withHandoffGate,
 } from "../../tools/index.ts";
 import { createEmitError } from "../emit-error.ts";
-import { resolveSystemPrompt, type Transport } from "../types.ts";
+import {
+  type ChainedTurnKind,
+  type InjectedTurnOutcome,
+  resolveSystemPrompt,
+  type Transport,
+} from "../types.ts";
 import { createPipelineCommands } from "./commands.ts";
 import { createHeardTracker } from "./heard/index.ts";
 import {
@@ -384,23 +389,36 @@ export function createPipelineTransport(opts: PipelineTransportOptions): Transpo
     guards: new ToolCallGuards({ rememberFailures: true }),
   });
 
-  function runChainedTurn(
-    text: string,
-    crashLabel: string,
-    kind?: { isResume?: boolean; synthetic?: boolean; note?: string },
-  ): void {
+  function runChainedTurn(text: string, crashLabel: string, kind?: ChainedTurnKind): void {
     if (kind?.synthetic === true || kind?.isResume === true) {
-      turnChain.chain(async () => {
-        turns.setResumeScope(kind?.isResume === true);
+      // Exactly once, and never into the turn chain: a throwing reporter must
+      // cost the reporter, not the turn behind it.
+      const report = (verdict: InjectedTurnOutcome): void => {
         try {
-          await runTurn(text, {
-            synthetic: kind?.synthetic === true,
-            ...omitUndefined({ note: kind?.note }),
-          }).catch(logTurnCrash(crashLabel));
-        } finally {
-          turns.setResumeScope(false);
+          kind?.reportOutcome?.(verdict);
+        } catch (err) {
+          logTurnCrash("Pipeline injected turn outcome handler threw")(err);
         }
-      });
+      };
+      turnChain.chain(
+        async () => {
+          turns.setResumeScope(kind?.isResume === true);
+          try {
+            const verdict = await runTurn(text, {
+              synthetic: kind?.synthetic === true,
+              ...omitUndefined({ note: kind?.note }),
+            }).catch((err: unknown): InjectedTurnOutcome => {
+              logTurnCrash(crashLabel)(err);
+              return "failed";
+            });
+            report(verdict);
+          } finally {
+            turns.setResumeScope(false);
+          }
+        },
+        // Never started: an interrupt or reset stranded it, or the session ended.
+        () => report("dropped"),
+      );
       return;
     }
     // Something the CALLER said: it joins a caller turn still waiting to start,
