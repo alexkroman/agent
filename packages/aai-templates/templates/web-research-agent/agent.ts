@@ -15,11 +15,10 @@
  * with `web_search`. Its tools join Scout's own and the citation rule covers
  * them unchanged — see the `mcp_` bullet in `system-prompt.md`.
  *
- * Read {@link ARCHIVE} for the three decisions in the declaration.
+ * Read {@link ARCHIVE} for the four decisions in the declaration.
  */
 
 import { agent, type McpServerConfig, type McpServers } from "@alexkroman1/aai";
-import { omitUndefined } from "@alexkroman1/aai/utils";
 
 /**
  * The server KEY, and the first segment of every tool name it contributes.
@@ -33,39 +32,46 @@ import { omitUndefined } from "@alexkroman1/aai/utils";
  */
 export const ARCHIVE_KEY = "archive";
 
-/** Env var naming the archive's streamable-HTTP endpoint. Unset: no archive. */
+/**
+ * Env var naming the archive's streamable-HTTP endpoint. Unset: no archive.
+ *
+ * Set it the way every other agent variable is set — `.env` for `aai dev`,
+ * `aai secret set` for a deploy. It is read from the AGENT env the host hands
+ * the resolver below, never from `process.env`: a deployed guest's agent env
+ * arrives as its boot file and is never merged into `process.env`, so a gate
+ * on `process.env` would turn the archive on under `aai dev` and silently off
+ * on the platform.
+ */
 export const ARCHIVE_URL_ENV = "SCOUT_ARCHIVE_MCP_URL";
 
 /** Env var holding the archive's bearer token — the NAME, never the token. */
 export const ARCHIVE_TOKEN_ENV = "SCOUT_ARCHIVE_MCP_TOKEN";
 
 /**
- * The archive endpoint, read at module scope so the declaration below can be
- * absent rather than empty.
+ * The archive: declared unconditionally, its endpoint and credential RESOLVED
+ * from the agent env each time a host connects it.
  *
- * **A starter must deploy with no credential at all**, and an `mcpServers`
- * entry pointing at a URL nobody configured is a connect attempt on every boot
- * — logged, survivable (a bad server costs its own tools and nothing else),
- * and still noise in the log of an agent whose selling point is that it runs
- * the moment it is deployed. So the whole declaration is gated: out of the box
- * Scout is exactly the two builtins, and pointing this variable at a server is
- * what turns the archive on.
- */
-const archiveUrl = process.env[ARCHIVE_URL_ENV];
-
-/**
- * The archive, when one is configured.
- *
- * Three decisions worth reading, all of them the SDK's rules applied rather
+ * Four decisions worth reading, all of them the SDK's rules applied rather
  * than invented here:
  *
- * 1. **A URL literal, a token NAME.** `url` is not a secret and is what an
- *    author looks at; the token is one, so the config records which variable
- *    holds it. There is no inline `token` field to reach for.
- * 2. **`tokenEnv` is all a deploy needs to check the token.** The preflight
- *    derives it, the way it derives provider credentials, so it is not
- *    repeated in `requiredEnv`.
- * 3. **No `pinnedTools`.** An MCP server owns its own tool descriptions and can
+ * 1. **The URL is a resolver over `{ env }`, not a module-scope read.** The
+ *    host calls it with the agent's own env — on the platform that is the boot
+ *    file, the same record `ctx.env` is built from — so `aai secret set
+ *    SCOUT_ARCHIVE_MCP_URL …` and a deploy is all it takes. Unset, the
+ *    resolver THROWS, which costs this one server its tools and nothing else:
+ *    the host logs one "MCP server "archive" is unavailable" line per
+ *    connection and Scout runs as exactly its two builtins. That line is the
+ *    price of declaring the server in a starter that ships with no archive,
+ *    and it says which variable turns it on.
+ * 2. **The token is a `headers` resolver, not `tokenEnv`.** `tokenEnv` is the
+ *    plainer spelling, and the right one for a server that is always there —
+ *    but the deploy preflight derives every `tokenEnv` into the variables a
+ *    deploy REQUIRES, and a starter must deploy with no credential at all. So
+ *    the bearer is read the same way the URL is, and sent only when set; both
+ *    header spellings are host-only and dropped on a cross-origin redirect.
+ * 3. **The wire records only that the server exists.** `toAgentConfig` strips
+ *    a url resolver and every header, so neither value reaches a stored config.
+ * 4. **No `pinnedTools`.** An MCP server owns its own tool descriptions and can
  *    change them after you trusted it; pinning `remote name -> fingerprint`
  *    freezes the set a human reviewed. A template cannot know a real server's
  *    fingerprints, and inventing one would pin nothing, so this trusts on first
@@ -73,19 +79,32 @@ const archiveUrl = process.env[ARCHIVE_URL_ENV];
  *    fingerprints it discovered so a real deployment can adopt a pin by copying
  *    them in here.
  *
- * The annotation is what makes a mistyped field a compile error at the
- * declaration: assigned to an unannotated `const`, `token:` for `tokenEnv:`
- * widens quietly and only fails further down.
+ * The spec reads it back off the deployed def and resolves it with an env the
+ * way a host does. The annotation is what makes a mistyped field a compile
+ * error at the declaration: assigned to an unannotated `const`, `token:` for
+ * `tokenEnv:` widens quietly and only fails further down.
  */
-const ARCHIVE: McpServerConfig | undefined = archiveUrl
-  ? { url: archiveUrl, tokenEnv: ARCHIVE_TOKEN_ENV }
-  : undefined;
+const ARCHIVE: McpServerConfig = {
+  url: ({ env }) => {
+    const url = env[ARCHIVE_URL_ENV];
+    if (!url) {
+      throw new Error(
+        `${ARCHIVE_URL_ENV} is not set, so Scout has no archive — set it (aai secret set ${ARCHIVE_URL_ENV} <url>) to turn the archive on`,
+      );
+    }
+    return url;
+  },
+  headers: ({ env }): Record<string, string> => {
+    const token = env[ARCHIVE_TOKEN_ENV];
+    return token ? { authorization: `Bearer ${token}` } : {};
+  },
+};
 
 /**
  * Keyed by {@link ARCHIVE_KEY}. A record rather than a list so the key is
  * stated once and cannot drift from the name the model sees.
  */
-const mcpServers: McpServers | undefined = ARCHIVE ? { [ARCHIVE_KEY]: ARCHIVE } : undefined;
+const mcpServers: McpServers = { [ARCHIVE_KEY]: ARCHIVE };
 
 export default agent({
   name: "Scout",
@@ -121,7 +140,5 @@ export default agent({
    * takes the blunt version and says so.
    */
   usageLimits: { totalTokens: 500_000 },
-  // Spread rather than `mcpServers: undefined`: an agent with no archive
-  // declares no server and asks a deploy for no credential.
-  ...omitUndefined({ mcpServers }),
+  mcpServers,
 });

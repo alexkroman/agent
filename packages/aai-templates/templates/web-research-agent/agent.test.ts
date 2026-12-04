@@ -3,7 +3,7 @@ import agentDef from "virtual:aai/agent";
 import { DEFAULT_SYSTEM_PROMPT, MCP_TOOL_PREFIX, mcpToolName } from "@alexkroman1/aai";
 import { expectDeployable, expectPromptBuiltinsDeclared } from "@alexkroman1/aai-runtime/testing";
 import { describeAgent } from "@alexkroman1/aai-runtime/testing/vitest";
-import { afterEach, describe, expect, test, vi } from "vitest";
+import { describe, expect, test, vi } from "vitest";
 import { ARCHIVE_KEY, ARCHIVE_TOKEN_ENV, ARCHIVE_URL_ENV } from "./agent.ts";
 
 /**
@@ -92,17 +92,33 @@ describeAgent(agentDef, () => {
   });
 });
 
-/** A plausible endpoint, only ever read back out of the config this sets. */
+/** A plausible endpoint, only ever read back out of the resolver this feeds. */
 const ARCHIVE_URL = "https://archive.example.com/mcp";
+
+/**
+ * Resolve the archive the way a host connecting it does: the DEPLOYED def's
+ * own declaration, handed an agent env record — on the platform that record is
+ * the boot file, and `process.env` is never merged into it.
+ */
+async function resolveArchive(env: Record<string, string>) {
+  const server = agentDef.mcpServers?.[ARCHIVE_KEY];
+  if (server === undefined) throw new Error(`the deployed def declares no "${ARCHIVE_KEY}" server`);
+  const context = { env, clientId: undefined, signal: new AbortController().signal };
+  const url = typeof server.url === "function" ? await server.url(context) : server.url;
+  const headers =
+    typeof server.headers === "function" ? await server.headers(context) : server.headers;
+  return { url, headers };
+}
 
 /**
  * The archive, Scout's second source.
  *
  * `mcpServers` is the OTHER way an agent gets tools — a third party publishing
- * them over streamable HTTP — and the declaration is GATED on an env var, so
- * these four cases split along that gate. Out of the box a starter must ask a
- * deploy for nothing; configured, it must ask for exactly the token the server
- * needs and hand the model tools it cannot confuse with Scout's own.
+ * them over streamable HTTP — and the archive's endpoint and token are
+ * RESOLVED from the agent env when a host connects it. Out of the box a
+ * starter must ask a deploy for nothing; configured, it must reach exactly the
+ * server the agent env names and hand the model tools it cannot confuse with
+ * Scout's own.
  *
  * The constants come from `./agent.ts` rather than being retyped, which is the
  * one thing this file imports from there: the def still comes from
@@ -111,22 +127,14 @@ const ARCHIVE_URL = "https://archive.example.com/mcp";
  * itself is a spec that keeps passing after somebody renames it.
  */
 describe("the archive MCP server", () => {
-  afterEach(() => {
-    // `unstubEnvs` puts the env back; the module registry is this file's to
-    // reset: the next spec file to load `agent.ts` must not inherit a module
-    // evaluated under a stubbed env, and this file's own top-level `agentDef`
-    // was evaluated before any stubbing.
-    vi.resetModules();
-  });
-
-  test("is absent out of the box, so the starter deploys with no credential", () => {
-    // The whole reason the declaration is gated. An `mcpServers` entry pointing
-    // at a URL nobody configured is a connect attempt on every boot, and its
-    // `tokenEnv` is a credential the deploy preflight would ask for — either
-    // one turns "runs the moment it is deployed" into a support question, in
-    // the template most likely to be somebody's first.
+  test("asks a deploy for no credential, so the starter deploys with none", () => {
+    // The server is declared, but the wire records only that it exists: the
+    // url resolver and the headers are host-only. And no `tokenEnv`, so the
+    // deploy preflight derives no required variable — "runs the moment it is
+    // deployed" must not become a support question in the template most
+    // likely to be somebody's first.
     const config = expectDeployable(agentDef);
-    expect(config.mcpServers).toBeUndefined();
+    expect(config.mcpServers).toEqual({ [ARCHIVE_KEY]: {} });
     expect(config.requiredEnv).toBeUndefined();
   });
 
@@ -140,20 +148,27 @@ describe("the archive MCP server", () => {
     expect(expectDeployable(agentDef).systemPrompt).toContain(MCP_TOOL_PREFIX);
   });
 
-  test("pointing the URL variable at a server declares it, with its token by name", async () => {
-    vi.stubEnv(ARCHIVE_URL_ENV, ARCHIVE_URL);
-    vi.resetModules();
-    const configured = (await import("virtual:aai/agent")).default;
-
-    const config = expectDeployable(configured);
-    // A URL literal and a token NAME: the config records what to read, never
-    // what was read.
-    expect(config.mcpServers).toEqual({
-      [ARCHIVE_KEY]: { url: ARCHIVE_URL, tokenEnv: ARCHIVE_TOKEN_ENV },
+  test("the agent env names the server, and its token rides as a bearer", async () => {
+    // The path a deploy takes: the URL and token come from the env record the
+    // host passes, so `aai secret set` turns the archive on.
+    await expect(
+      resolveArchive({ [ARCHIVE_URL_ENV]: ARCHIVE_URL, [ARCHIVE_TOKEN_ENV]: "t0ken" }),
+    ).resolves.toEqual({ url: ARCHIVE_URL, headers: { authorization: "Bearer t0ken" } });
+    // A server that needs no credential gets no authorization header.
+    await expect(resolveArchive({ [ARCHIVE_URL_ENV]: ARCHIVE_URL })).resolves.toEqual({
+      url: ARCHIVE_URL,
+      headers: {},
     });
-    // The token is NOT repeated in `requiredEnv`: a deploy preflight derives
-    // every `tokenEnv` the way it derives provider credentials.
-    expect(config.requiredEnv).toBeUndefined();
+  });
+
+  test("process.env does not turn it on — a deployed guest never sees it", async () => {
+    // The mistake this declaration replaced: a module-scope `process.env` gate
+    // worked under `aai dev` and was silently off on the platform, where the
+    // agent env is a boot file. With the variable only in `process.env`, the
+    // resolver must refuse — costing the archive its tools, by name — exactly
+    // as a deployed guest would.
+    vi.stubEnv(ARCHIVE_URL_ENV, ARCHIVE_URL);
+    await expect(resolveArchive({})).rejects.toThrow(ARCHIVE_URL_ENV);
   });
 
   test("its tools reach the model namespaced, inside the name length a provider accepts", () => {
