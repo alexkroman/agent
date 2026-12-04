@@ -734,7 +734,11 @@ jobs:
             .turbo
           key: workspace-${{ runner.os }}-node${{ hashFiles('.node-version') }}-${{ github.sha }}
       - run: pnpm install --frozen-lockfile
-      - run: pnpm exec turbo run build
+      # Only what the two filtered packages below need: `...` takes each
+      # package's dependencies with it. That is still most of the workspace
+      # (aai-studio-server reaches nearly every package), but it drops what
+      # no stack suite imports rather than building it by default.
+      - run: pnpm exec turbo run build --filter "./packages/aai-server..." --filter "./packages/aai-studio-server..."
       - uses: supabase/setup-cli@46f7f98c7f948ad727d22c1e67fab04c223a0520 # v3.0.0
         with:
           # PINNED, and pinned to the SAME version `ship.yml`'s migrate job
@@ -808,7 +812,15 @@ jobs:
       # walrus/RLS leak test in the repository — never ran at all. Not
       # `pnpm test:pg`, because the flag must not reach a developer's own
       # invocation, where the narrow arm is a legitimate choice.
-      - run: node scripts/with-test-pg.mjs --require-stack pnpm test:scenario
+      #
+      # **Filtered to the packages that hold a `describeWithStack` suite.**
+      # `integration-and-scenario` already runs the whole scenario tier, so an
+      # unfiltered run here repeated ~70 files (aai-cli's bundler and subprocess
+      # suites among them) to reach the five that need the stack.
+      # `ci-gate-job.test.ts` fails when a stack suite lands in a package these
+      # filters do not name, because AAI_REQUIRE_STACK is set nowhere else: it
+      # would skip in every job and never run.
+      - run: node scripts/with-test-pg.mjs --require-stack pnpm exec node scripts/with-worker-budget.mjs turbo run check:scenario --filter "./packages/aai-server" --filter "./packages/aai-studio-server"
       - if: always()
         run: supabase stop --no-backup
 
