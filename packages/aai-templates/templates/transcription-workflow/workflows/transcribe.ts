@@ -4,7 +4,7 @@
  * every piece, stitch the pieces back together.
  *
  * Read `research-handoff-agent/workflows/research.ts` first. It states the two rules
- * every directive body obeys — replayed from the top, so no live handles and no
+ * every workflow body obeys — replayed from the top, so no live handles and no
  * undurable decisions; step arguments and return values are serialized, so pass
  * an id and not a payload — and both hold here unchanged. What this template
  * adds is the shape a real provider limit forces on a workflow, and it is four
@@ -51,7 +51,7 @@
  *   exactly its own window with `stepReadUpload`. Sixty steps therefore move the
  *   recording once between them, not sixty times.
  * - **The fan-out is bounded by `mapConcurrent`, and the bound is not a detail.**
- *   The DevKit correlates a journal entry to a step call by the ORDER the call
+ *   The engine correlates a journal entry to a step call by the ORDER the call
  *   was issued in, so the primitive keeps a WINDOW over a cursor that only ever
  *   hands out the next index — the Nth call issued is segment N-1 however the
  *   calls settle. Its module doc carries the argument; what matters here is that

@@ -13,9 +13,7 @@
  * all measurement: both flows time each request, because per-part latency is the one
  * number that says which bound is actually binding.
  *
- * No directive, which is what lets it live under `workflows/` beside the bodies: the
- * WDK builder scans this directory and transforms only what carries one (`wav.ts` is
- * the same shape). It is called FROM steps, so it inherits their environment.
+ * It is called FROM steps, so it inherits their environment.
  */
 
 import { stepTranscribeSync } from "@alexkroman1/aai/step";
@@ -60,7 +58,7 @@ export function elapsed(ms: number): string {
  *
  * `orFail(stepTranscribeSync)` — the SDK's own `stepTranscribeSync` plus
  * `throwStepError`, and nothing else — is the whole of what this adds to the SDK
- * call, and it is where the three-way call is made: a `FatalError` stops the DevKit retrying
+ * call, and it is where the three-way call is made: a `FatalError` stops the engine retrying
  * something that will answer the same way, a bare `RetryableError` retries in ONE
  * SECOND (that class's own default), and a `RetryableError` carrying `retryAfter`
  * waits exactly as long as the far side asked. The last matters here because a whole
