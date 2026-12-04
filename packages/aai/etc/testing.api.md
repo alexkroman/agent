@@ -1271,6 +1271,7 @@ export type StubClientTranscriptCall = {
 export interface StubDelegate {
     calls: StubDelegateCall[];
     delegate: DelegateFn;
+    readonly peakInFlight: number;
 }
 
 // @public
@@ -1292,10 +1293,10 @@ export type StubDelegateReply = string | {
     complaint?: string;
 };
 
-// @public
-export type StubDelegateRoute = StubDelegateReply | ((call: StubDelegateCall) => StubDelegateReply);
+// @public @input
+export type StubDelegateRoute = StubDelegateReply | ((call: StubDelegateCall) => StubDelegateReply | Promise<StubDelegateReply>);
 
-// @public
+// @public @input
 export type StubDelegateScript = {
     readonly reply: StubDelegateRoute;
     readonly routes?: never;
@@ -1358,6 +1359,7 @@ export function stubGatewayRoute(replies: string | readonly string[], options?: 
 export interface StubGenerate {
     calls: StubGenerateCall[];
     generate: GenerateFn;
+    readonly peakInFlight: number;
 }
 
 // @public
@@ -1376,10 +1378,10 @@ export type StubGenerateReply = string | {
     object: unknown;
 };
 
-// @public
-export type StubGenerateRoute = StubGenerateReply | ((call: StubGenerateCall) => StubGenerateReply);
+// @public @input
+export type StubGenerateRoute = StubGenerateReply | ((call: StubGenerateCall) => StubGenerateReply | Promise<StubGenerateReply>);
 
-// @public
+// @public @input
 export type StubGenerateScript = {
     readonly reply: StubGenerateRoute;
     readonly routes?: never;

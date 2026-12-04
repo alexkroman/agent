@@ -28,11 +28,11 @@ import { retryOnTransient } from "./_retry.ts";
 import { TtlCache } from "./_ttl-cache.ts";
 import type { AgentRecord, AgentRows } from "./agent-store.ts";
 import type { BlobStorage } from "./blob-storage.ts";
-import { envCount } from "./constants.ts";
 import { assertEnvFits } from "./env-size.ts";
 import { createLogger } from "./logger.ts";
 import { EnvSchema } from "./schemas.ts";
 import { agentEnvSecretName, type SecretStore } from "./secret-store.ts";
+import { SERVER_TUNING } from "./server-env.ts";
 import type { BundleStore } from "./store-types.ts";
 
 const log = createLogger("store.bundle");
@@ -64,7 +64,7 @@ const log = createLogger("store.bundle");
  * every write's retries, so it strictly reduces the number of resets there are
  * retries to spend. Override with `DEPLOY_BLOB_CONCURRENCY`.
  */
-export const DEPLOY_BLOB_CONCURRENCY = envCount(process.env.DEPLOY_BLOB_CONCURRENCY, 12);
+export const DEPLOY_BLOB_CONCURRENCY = SERVER_TUNING.DEPLOY_BLOB_CONCURRENCY;
 
 export type { BundleStore } from "./store-types.ts";
 

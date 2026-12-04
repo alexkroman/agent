@@ -19,9 +19,10 @@ type Script<Route> = {
 export interface ScriptRouter<Reply, Call> {
   /**
    * The reply for `key`, a function route already applied to `call` —
-   * `undefined` when a `{ routes }` table has no such key.
+   * `undefined` when a `{ routes }` table has no such key. A function route may
+   * answer a PROMISE (a spec holding a run open), so the caller awaits it.
    */
-  answer(key: string, call: Call): Reply | undefined;
+  answer(key: string, call: Call): Reply | PromiseLike<Reply> | undefined;
   /** The keys a `{ routes }` table names, for the unrouted-call error. Empty for `{ reply }`. */
   routed: readonly string[];
 }
@@ -33,13 +34,13 @@ export interface ScriptRouter<Reply, Call> {
  */
 /** A computed route: a reply is a string or a plain object, never a function. */
 function isComputed<Reply, Call>(
-  route: Reply | ((call: Call) => Reply),
-): route is (call: Call) => Reply {
+  route: Reply | ((call: Call) => Reply | PromiseLike<Reply>),
+): route is (call: Call) => Reply | PromiseLike<Reply> {
   return typeof route === "function";
 }
 
 export function scriptRouter<Reply, Call>(
-  script: Script<Reply | ((call: Call) => Reply)>,
+  script: Script<Reply | ((call: Call) => Reply | PromiseLike<Reply>)>,
   misuse: string,
 ): ScriptRouter<Reply, Call> {
   const given: unknown = script;
@@ -51,6 +52,32 @@ export function scriptRouter<Reply, Call>(
     answer: (key, call) => {
       const route = routes ? routes[key] : single;
       return isComputed(route) ? route(call) : route;
+    },
+  };
+}
+
+/** A count of calls in flight, and the most there were at once. */
+export interface InFlightCounter {
+  /** Count one call in; the returned function counts it out (call it once, in a `finally`). */
+  enter(): () => void;
+  /** The most calls that were in at once. */
+  readonly peak: number;
+}
+
+/** The in-flight count `stubGenerate` and `stubDelegate` report as `peakInFlight`. */
+export function inFlightCounter(): InFlightCounter {
+  let current = 0;
+  let peak = 0;
+  return {
+    enter: () => {
+      current += 1;
+      peak = Math.max(peak, current);
+      return () => {
+        current -= 1;
+      };
+    },
+    get peak() {
+      return peak;
     },
   };
 }

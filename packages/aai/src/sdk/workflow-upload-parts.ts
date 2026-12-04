@@ -87,6 +87,7 @@ import { withRetries } from "./_upload-retry.ts";
 import { readApiJson, WORKFLOW_API_PREFIX } from "./_workflow-api-envelope.ts";
 import type { UploadInfo, UploadRange } from "./step-uploads.ts";
 import { UPLOAD_PART_ATTEMPTS, UPLOAD_PART_CONCURRENCY } from "./upload-constants.ts";
+import { uploadCovers } from "./upload-coverage.ts";
 import type {
   UploadBody,
   UploadOptions,
@@ -446,9 +447,12 @@ async function storedRanges(
   };
 }
 
-/** Whether one window is wholly inside what has landed. */
+/**
+ * Whether one window is wholly inside what has landed — {@link uploadCovers}'s
+ * answer, so a resume skips exactly the windows a reader may already read.
+ */
 function covers(landed: readonly UploadRange[], part: Part): boolean {
-  return landed.some((range) => range.start <= part.start && range.end >= part.end);
+  return uploadCovers({ size: 0, complete: false, ranges: landed }, part);
 }
 
 /**

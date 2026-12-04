@@ -1621,7 +1621,8 @@ must be a complete brief; `maxSteps` bounds the loop, and a capped run is asked
 for its answer with tools withheld; and say you are looking it up before you
 call. It may name its own `llm` and `tools` map; **delegation is one level
 deep**. In tests, `stubDelegate` (`@alexkroman1/aai-runtime/testing`) fakes it
-by name.
+by name; to check a fan-out starts its runs together, assert `desk.peakInFlight`
+(a route may also answer a promise, to hold a run open).
 
 When the SPEAKER has to change — triage verifies the caller, billing takes over
 with its own instructions and tools, one history — mark them `speaks: true` on a
@@ -3936,6 +3937,12 @@ a microphone and the agent's socket. `createTestSession()` from
 with `session.update({ state: "listening" })` (a custom event is
 `update({ customEvents: [{ id, event, data }] })`), and read what the page
 called from `session.calls`.
+
+Importing `client.tsx` itself runs `mountClient()`, so put the component under
+test in its own module (`order-sidebar.tsx`), import it from both `client.tsx`
+and the spec, and open the spec (`order-sidebar.test.tsx`) with
+`// @vitest-environment jsdom`. `jsdom` and `@testing-library/react` are in the
+scaffold's devDependencies; the `pizza-ordering-agent` template ships this spec.
 
 ```ts
 import { createTestSession } from "@alexkroman1/aai-ui/testing";

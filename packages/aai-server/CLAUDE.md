@@ -93,6 +93,11 @@ a path based on another variable rather than the file's own directory, and an
   the FIRST entry and is right to — it wants what the browser saw.
 - `_semaphore.ts` — counting semaphore with a bounded wait; caps concurrent
   deploy-body buffering (`DEPLOY_BODY_CONCURRENCY`, sized in `constants.ts`).
+- `server-env.ts` — the env catalog: `SERVER_ENV_VARS` generates the repo-root
+  `.env.example` (`pnpm sync:env-example`, `check:env-example`), and
+  `SERVER_TUNING` is every numeric knob parsed ONCE. A new knob goes in its
+  `TUNING` table, never a fresh `process.env` read at import time; a spec tests
+  an override with `parseServerTuning(env)`, not `vi.resetModules()`.
 - `tracing.ts` — OTLP export ([`TRACING-CLAUDE.md`](TRACING-CLAUDE.md)).
 - Workflow queue, webhook, workflow API, telephony, auth and upload modules are
   covered under "Security architecture" below.

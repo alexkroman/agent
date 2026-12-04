@@ -58,6 +58,12 @@ const sharedDepSources = {
   "@tailwindcss/vite": "packages/aai-ui/package.json",
   "@vitejs/plugin-react": "packages/aai-ui/package.json",
   vite: "packages/aai-cli/package.json",
+  // What a `client.tsx` spec renders with (`render(<Page />, { wrapper:
+  // session.wrapper })` under `// @vitest-environment jsdom`), as the shipped
+  // agent guide tells users to write one; the exemplar is
+  // `pizza-ordering-agent/order-sidebar.test.tsx`.
+  jsdom: "packages/aai-ui/package.json",
+  "@testing-library/react": "packages/aai-ui/package.json",
   zod: "packages/aai/package.json",
   // Same shape as the two above, for the same reason: a template's `agent.ts`
   // imports `setup` from `xstate` DIRECTLY (a machine is authored, not wrapped),

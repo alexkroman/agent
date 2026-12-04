@@ -8,7 +8,7 @@ export default defineUnitProject({
   plugins: [aaiAgentPlugin()],
   // Globs, never a filename list: this package's gate specs plus every
   // template's own tests, picked up on creation.
-  include: ["src/*.test.ts", "templates/*/*.test.ts"],
+  include: ["src/*.test.ts", "templates/*/*.test.{ts,tsx}"],
   coverageExclude: ["scaffold/**"],
   // Lower than other packages on purpose: templates are read as examples, and
   // each one's tests cover its own tools rather than every branch.
