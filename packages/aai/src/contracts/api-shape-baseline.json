@@ -145,8 +145,6 @@
     "workflow-readings: WorkflowDefOf",
     "workflow-readings: WorkflowInputOf",
     "workflow-readings: WorkflowNameOf",
-    "workflow-readings: WorkflowOutputOf",
-    "workflow-readings: WorkflowRunOf",
     "workflow-readings: WorkflowsOf"
   ],
   "unexportedShared": [],

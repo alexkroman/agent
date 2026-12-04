@@ -75,6 +75,8 @@ export {
   type EventStreamFrame,
   type FindByKeyOptions,
   type FindOptions,
+  // `isRunOf(run, def)`: a run narrowed to one declared workflow's output.
+  isRunOf,
   isTerminal,
   readEventStream,
   type SignalOptions,

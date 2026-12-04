@@ -36,7 +36,7 @@ import { announceEvalMode, closeEvalSuite, type EvalMode } from "./_announce.ts"
 import type { EvalSteps, EvalStepsOptions } from "./_case-steps.ts";
 import { announceToollessAgent, checkStubReplyTools } from "./_declared-tools.ts";
 import { evalOnlySelects, evalRepeat } from "./_env.ts";
-import { suiteNetwork, wantsNetwork } from "./_network-install.ts";
+import { suiteNetwork, suiteNetworkSource, wantsNetwork } from "./_network-install.ts";
 import { runCase } from "./_run-case.ts";
 import { runRepeats, SuiteSpread } from "./_spread.ts";
 import { resolveEvalMode } from "./eval-mode.ts";
@@ -343,8 +343,17 @@ export type DescribeEvalOptions = Omit<EvalSessionOptions, "agent"> & {
    * use a factory for that — and state carried from one repeat into the next
    * makes the second repeat measure the first. Mutually exclusive with
    * `fetch`, which it replaces.
+   *
+   * **A SCRIPTED run that passes none still gets one**: an empty
+   * `evalNetwork()`, so every request a tool makes is REFUSED, logged on
+   * `ctx.network` and announced naming its host, rather than reaching a real
+   * third party from a keyless CI run. Route the hosts a case needs here, mark
+   * the case `live: true`, or — for the rare suite that wants real egress in a
+   * scripted run — write `network: "real"`, which leaves the global `fetch`
+   * alone in both modes. A LIVE run that passes none is unchanged, and so is a
+   * suite that passes `fetch`, `steps` or `workflowOptions.stepFetch`.
    */
-  readonly network?: EvalNetwork | (() => EvalNetwork);
+  readonly network?: EvalNetwork | (() => EvalNetwork) | "real";
   /**
    * The STEP fetch every case's workflow steps dial, scripted — routes, an
    * optional hold on the first answer, and a drain at case end: the harness
@@ -439,7 +448,7 @@ export function describeEval<
   agent: AgentDef,
   define: (test: EvalTest<Network, Client>) => void,
   options?: Omit<DescribeEvalOptions, "network" | "workflows"> & {
-    readonly network?: Network | (() => Network);
+    readonly network?: Network | (() => Network) | "real";
     /**
      * The `ctx.workflows` every case's session gets, in place of the eval
      * engine `describeEval` otherwise opens for an agent that declares
@@ -478,6 +487,11 @@ export function describeEval<
   // Built up front, installed only if the suite or a case asks for one — see
   // `_network-install.ts` for why the SUITE owns the global.
   const net = suiteNetwork(mode, [agent.llm, options?.llm]);
+  // The suite's network as the cases see it: the declared one, `"real"` read as
+  // none, or — in a scripted run that declared none — an empty fail-closed one.
+  const { source: suiteSource, byDefault } = suiteNetworkSource(mode, options);
+  const { network: _declaredNetwork, ...rest } = options ?? {};
+  const runOptions = { ...rest, ...omitUndefined({ network: suiteSource }) };
   const caseOptionsSeen: (EvalCaseOptions | undefined)[] = [];
 
   describe(agent.name, () => {
@@ -509,7 +523,17 @@ export function describeEval<
       const run = wrongMode || filtered ? test.skip : test;
       run(name, () =>
         runRepeats(
-          (index) => runCase({ agent, mode, options, caseOptions, body, net, repeat: index }),
+          (index) =>
+            runCase({
+              agent,
+              mode,
+              options: runOptions,
+              caseOptions,
+              body,
+              net,
+              repeat: index,
+              defaultNetworkCase: byDefault ? name : undefined,
+            }),
           name,
           repeat,
           spread,
@@ -517,7 +541,7 @@ export function describeEval<
       );
     }) as EvalTest<Network, Client>;
     define(evalTest);
-    if (wantsNetwork(options?.network, caseOptionsSeen)) {
+    if (wantsNetwork(suiteSource, caseOptionsSeen)) {
       beforeAll(() => net.install());
       afterAll(() => net.restore());
     }

@@ -29,7 +29,12 @@
 
 import { workflow, workflowApp } from "@alexkroman1/aai";
 import { z } from "zod";
-import { MAX_DRAFT_CHARS, MIN_DRAFT_CHARS, redlineFlow } from "./workflows/redline.ts";
+import {
+  MAX_DRAFT_CHARS,
+  MIN_BRIEF_CHARS,
+  MIN_DRAFT_CHARS,
+  redlineFlow,
+} from "./workflows/redline.ts";
 
 /** The most rounds one run may spend. Their `should_continue` cap, as an input:
  *  the critic can stop earlier, and nothing can go past this. */
@@ -57,7 +62,16 @@ export const MAX_ROUNDS = 3;
 export const redlineInput = z.object({
   // Short on purpose: it renders as a one-line control, and a brief that
   // needs three paragraphs is the `mustCover` list wearing a disguise.
-  brief: z.string().min(20).max(400).describe("One sentence: what to write, and why"),
+  // `.trim()` BEFORE `.min()`, here and on `source.text`: the length is counted
+  // on the trimmed text, so a brief of spaces is a 400 at `start()` rather than
+  // a run that is created, journaled and then failed by `writeDraft`. Its JSON
+  // Schema is unchanged (`minLength`), so the form renders the same control.
+  brief: z
+    .string()
+    .trim()
+    .min(MIN_BRIEF_CHARS)
+    .max(400)
+    .describe("One sentence: what to write, and why"),
   audience: z
     .enum(["general readers", "engineers", "executives", "customers"])
     .describe("Who it is for"),
@@ -82,7 +96,7 @@ export const redlineInput = z.object({
   source: z
     .object({
       name: z.string().min(1).max(200),
-      text: z.string().min(MIN_DRAFT_CHARS).max(MAX_DRAFT_CHARS),
+      text: z.string().trim().min(MIN_DRAFT_CHARS).max(MAX_DRAFT_CHARS),
     })
     .optional()
     .describe("A draft to redline, instead of writing one from the brief"),

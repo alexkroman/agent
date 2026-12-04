@@ -108,14 +108,14 @@ export const DEFAULT_RUN_TIMEOUT_MS = 300000;
 
 // @public
 export function describeEval<Network extends EvalNetwork = never, Client extends WorkflowClient = never>(agent: AgentDef, define: (test: EvalTest<Network, Client>) => void, options?: Omit<DescribeEvalOptions, "network" | "workflows"> & {
-    readonly network?: Network | (() => Network);
+    readonly network?: Network | (() => Network) | "real";
     readonly workflows?: Client | (() => Client) | undefined;
 }): void;
 
 // @public @input
 export type DescribeEvalOptions = Omit<EvalSessionOptions, "agent"> & {
     readonly workflowOptions?: Omit<EvalWorkflowsOptions, "agent">;
-    readonly network?: EvalNetwork | (() => EvalNetwork);
+    readonly network?: EvalNetwork | (() => EvalNetwork) | "real";
     readonly steps?: EvalStepsOptions;
     readonly settleRuns?: boolean | {
         readonly timeoutMs: number;

@@ -1,5 +1,6 @@
 import { agent, clientRunsRoutes } from "@alexkroman1/aai";
 import { assemblyAITts } from "@alexkroman1/aai/tts";
+import { isRunOf } from "@alexkroman1/aai/workflow-api";
 import { remind, research } from "./shared.ts";
 
 // An Alexa-style home assistant: short spoken answers, plus the two jobs a smart speaker
@@ -36,5 +37,5 @@ export default agent({
   // finished in the last ten minutes), and DELETE /api/tasks/:runId cancels one, but only
   // a run keyed by the asking client, so one speaker can't cancel another's reminder.
   // Only research narrates, so only its runs pay for a progress read on every poll.
-  routes: { ...clientRunsRoutes({ progressFor: (run) => run.workflow === "research" }) },
+  routes: { ...clientRunsRoutes({ progressFor: (run) => isRunOf(run, research) }) },
 });

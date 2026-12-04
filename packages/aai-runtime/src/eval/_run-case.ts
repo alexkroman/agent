@@ -20,10 +20,10 @@ import { omitUndefined } from "@alexkroman1/aai/utils";
 import type { WorkflowClient } from "@alexkroman1/aai/workflow-api";
 import pTimeout from "p-timeout";
 import { createGenerateFn, GenerateSchemaMismatchError, type HostGenerateFn } from "../generate.ts";
-import type { EvalMode } from "./_announce.ts";
+import { announceRefusedByDefault, type EvalMode } from "./_announce.ts";
 import { refuseStepsBeside, withCaseSteps } from "./_case-steps.ts";
 import { hasWorkflows } from "./_declared-tools.ts";
-import { type SuiteNetwork, stepFetchOver } from "./_network-install.ts";
+import { type EvalNetworkSource, type SuiteNetwork, stepFetchOver } from "./_network-install.ts";
 import { noteTranscript } from "./_spread.ts";
 import { isRoutedGenerateScript, routedGenerate } from "./_stub-generate.ts";
 import { stubbedEnv, stubProcessEnv } from "./_stubbed-env.ts";
@@ -42,8 +42,10 @@ export type CaseRun = {
   readonly mode: EvalMode;
   /** The suite's options, `workflows` as `describeEval` takes it: a client or a factory. */
   readonly options:
-    | (Omit<DescribeEvalOptions, "workflows"> & {
+    | (Omit<DescribeEvalOptions, "workflows" | "network"> & {
         readonly workflows?: WorkflowClient | (() => WorkflowClient) | undefined;
+        /** Resolved by `suiteNetworkSource`: never `"real"` by here. */
+        readonly network?: EvalNetworkSource | undefined;
       })
     | undefined;
   readonly caseOptions: EvalCaseOptions | undefined;
@@ -57,6 +59,12 @@ export type CaseRun = {
    * tool call, a case that fails only because it ran twice.
    */
   readonly repeat?: number;
+  /**
+   * The case's name, set only when the suite's network is the harness's
+   * fail-closed DEFAULT (`suiteNetworkSource`): what a refusal is announced
+   * against, so a scripted run says which case's tool reached for which host.
+   */
+  readonly defaultNetworkCase?: string | undefined;
 };
 
 /**
@@ -127,8 +135,12 @@ export async function runCase(run: CaseRun): Promise<void> {
       timeZone: caseOrSuite(caseOptions?.timeZone, timeZone),
       call: caseOrSuite(caseOptions?.call, call),
       workflows: workflowClient,
-      // What the builtins take — the network, when there is one.
-      fetch: net?.fetch,
+      // What the builtins take — the network, when the suite or the case
+      // DECLARED one. Under the harness's default network they keep their own
+      // fetch, which resolves to the same network through the published
+      // builtin fetch but behind the SSRF screen's name check — so a scripted
+      // case about the screen is still refused BY the screen.
+      fetch: isDefaultNetwork(run) ? undefined : net?.fetch,
       // The scripted `ctx.generate`, which the runtime would otherwise build
       // from the agent's own descriptor — a second instance of the TURN's
       // model, walking that script from the start.
@@ -176,10 +188,19 @@ export async function runCase(run: CaseRun): Promise<void> {
     await workflows?.close();
     stub?.release();
     generate?.release();
+    // Before `end`, so a refusal the close itself set off is counted too.
+    if (isDefaultNetwork(run) && net !== undefined) {
+      announceRefusedByDefault(run.defaultNetworkCase ?? "", net.network.refused());
+    }
     // Last: a hook the close set off may still be reaching for the network,
     // and is refused into this case's log rather than let out.
     if (net !== undefined) run.net.end();
   }
+}
+
+/** Is this case on the harness's fail-closed default, not a network anyone declared? */
+function isDefaultNetwork(run: CaseRun): boolean {
+  return run.defaultNetworkCase !== undefined && run.caseOptions?.network === undefined;
 }
 
 /**

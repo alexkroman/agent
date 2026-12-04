@@ -14,9 +14,8 @@ import agentDef from "virtual:aai/agent";
 // resolves `tools/`, still applies the dialog gate and still executes the tool
 // a script names — so a stub run proves the wiring and proves nothing about
 // what the agent chose.
-import { type DialogToolResult, isToolFailure } from "@alexkroman1/aai";
-import type { ToolFailure } from "@alexkroman1/aai/utils";
-import { toolOf } from "@alexkroman1/aai-runtime/testing";
+import { isToolFailure } from "@alexkroman1/aai";
+import { expectDialogOk, toolOf } from "@alexkroman1/aai-runtime/testing";
 import {
   describeEval,
   describeToolCalls,
@@ -37,12 +36,6 @@ import serviceDisclosure from "./tools/service_disclosure.ts";
 /** Whether a call ran its body, rather than being refused by a gate or a check. */
 const succeeded = (call: EvalToolCall) =>
   !isToolFailure(toolResultIn([call], toolOf(agentDef, call.name)));
-
-/** A gated tool's envelope, position kept, or a throw quoting the refusal. */
-function landed<R>(answer: DialogToolResult<R> | ToolFailure): DialogToolResult<R> {
-  if (isToolFailure(answer)) throw new Error(`tool refused: ${answer.error}`);
-  return answer;
-}
 
 describeEval(agentDef, (test) => {
   test(
@@ -68,7 +61,9 @@ describeEval(agentDef, (test) => {
 
       // And the call moved on: the next instruction the model reads is the one
       // about coverage, on every turn, whether or not it calls another tool.
-      expect(landed(toolResultIn(turn.toolCalls, reportLocation)).state).toBe("onCall.verifying");
+      expect(expectDialogOk(toolResultIn(turn.toolCalls, reportLocation)).state).toBe(
+        "onCall.verifying",
+      );
     },
     {
       stubReply: [
@@ -164,7 +159,7 @@ describeEval(agentDef, (test) => {
       // The disclosure as finally handed over: read across the turns, and the
       // LAST one, because a desk that re-read it after an interruption has
       // called this twice and the words the caller heard last are the words.
-      const handed = landed(lastToolResultIn(calls, serviceDisclosure));
+      const handed = expectDialogOk(lastToolResultIn(calls, serviceDisclosure));
       expect(handed.result.readThisVerbatim).toBe(
         disclosureFor({
           policyNumber: "RS-4417",
