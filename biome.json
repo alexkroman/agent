@@ -19,6 +19,7 @@
       "!**/*.md",
       "!**/*.mdx",
       "!**/node_modules",
+      "!!**/node_modules/.vitest-cache",
       "!**/dist",
       "!docs/public/reference",
       "!docs/.astro",
