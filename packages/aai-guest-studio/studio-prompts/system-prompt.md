@@ -1733,6 +1733,39 @@ also returns an error, because `Promise<DrugInfo>` does not accept
 `{ error: "not found" }`. Every such annotation eventually costs a build round
 to widen into a union. Let it infer.
 
+### A missing key is FATAL, not something to retry — `onError`
+
+By default every throw from `execute` goes back to the model as that call's
+result, so a credential nobody set reads as a hiccup: the model calls the tool
+again, gets the same sentence, and spends the reply's whole step budget on it.
+`requireEnv` throws a `MissingEnvError` (carrying `envName`), so `onError` can
+make exactly that throw fatal and keep every other one recoverable.
+`fatalOnMissingEnv` is that handler ready-made; write your own when the
+recoverable half needs its own sentence — re-throw when
+`err instanceof MissingEnvError`, return `toolFailure("…")` otherwise.
+
+```ts
+// tools/lookup_note.ts
+import { fatalOnMissingEnv, requireEnv, tool } from "@alexkroman1/aai";
+import { z } from "zod";
+
+export default tool({
+  description: "Look up a note by id",
+  inputSchema: z.object({ id: z.string() }),
+  async execute({ id }, ctx) {
+    const key = requireEnv(ctx, "NOTES_API_KEY");
+    const res = await fetch(`https://notes.example.com/${id}`, {
+      headers: { authorization: `Bearer ${key}` },
+    });
+    return await res.json();
+  },
+  onError: fatalOnMissingEnv,
+});
+```
+
+A step's `requireStepEnv` throws the same class; `MissingEnvError` is on
+`@alexkroman1/aai/step` too.
+
 ### A tool the BROWSER runs — `clientTool()`
 
 `ctx.send` is fire-and-forget: a tool cannot wait for the page. When the answer

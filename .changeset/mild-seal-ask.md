@@ -1,5 +1,5 @@
 ---
-"@alexkroman1/aai": minor
+"@alexkroman1/aai": patch
 ---
 
 Add `scriptedRandom(draws)` to `@alexkroman1/aai/testing` (re-exported from
