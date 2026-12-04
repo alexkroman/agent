@@ -526,12 +526,7 @@
     "useWorkflows"
   ],
   "@alexkroman1/aai-ui/client-dir": ["defaultClientDir"],
-  "@alexkroman1/aai-ui/testing": [
-    "TestSession",
-    "TestSessionCall",
-    "TestSessionOptions",
-    "createTestSession"
-  ],
+  "@alexkroman1/aai-ui/testing": ["TestSession", "TestSessionCall", "TestSessionOptions"],
   "@alexkroman1/aai/channels": [
     "Channel",
     "ChannelDescriptor",
