@@ -1,6 +1,7 @@
 // Copyright 2026 the AAI authors. MIT license.
 import fc from "fast-check";
 import { describe, expect, test } from "vitest";
+import { omitUndefined } from "./omit-undefined.ts";
 import type { UploadRange } from "./step-uploads.ts";
 import {
   readableEnd,
@@ -12,7 +13,7 @@ import {
 const partial = (size: number, ranges?: UploadRange[]) => ({
   size,
   complete: false,
-  ...(ranges ? { ranges } : {}),
+  ...omitUndefined({ ranges }),
 });
 
 describe("uploadCovers", () => {
