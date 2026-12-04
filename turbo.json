@@ -162,13 +162,29 @@
     // cannot share a cache entry. Only `vitest.slow.config.ts` reads it today;
     // the unit configs pin their own pool.
     //
-    // No `dependsOn`: `@dev/source` resolves workspace imports to source, so a
-    // unit suite needs no `dist` (measured: aai, aai-ui, aai-runtime, aai-evals,
-    // aai-gates, aai-guest-core and aai-studio-client pass with none built).
-    // The packages that READ a built artifact declare `^build` in their own
-    // turbo.json: aai-cli, aai-server, aai-studio-server, aai-guest (+ its own
-    // `build`), aai-guest-studio and aai-templates.
+    // `^transit`, not `^build`: `@dev/source` resolves workspace imports to
+    // source, so a unit suite needs no `dist` (measured: aai, aai-ui,
+    // aai-runtime, aai-evals, aai-gates, aai-guest-core and aai-studio-client
+    // pass with none built). But it still READS its dependencies' source, and
+    // with no `dependsOn` at all that source was in no hash: an SDK-only edit
+    // left `aai-runtime#test` byte-identical and replayed a stale green run.
+    // `transit` — a command-less task no package defines a script for, so it
+    // runs nothing — puts every workspace dependency's files (transitively) in
+    // the hash without building anything. The packages that READ a built artifact
+    // declare `^build` in their own turbo.json instead: aai-cli, aai-server,
+    // aai-studio-server, aai-guest (+ its own `build`), aai-guest-studio and
+    // aai-templates. `turbo-test-tasks.test.ts` (aai-gates) fails a package with
+    // workspace deps whose `test*` task has no `^` edge.
+    //
+    // A package override must EXTEND these lists (`$TURBO_EXTENDS$`) or restate
+    // every entry: an array named in a package turbo.json REPLACES the root's,
+    // which is how four overrides dropped `AAI_FC_SEED` and the seed script.
+    // Same spec.
+    "transit": {
+      "dependsOn": ["^transit"]
+    },
     "test": {
+      "dependsOn": ["^transit"],
       "inputs": [
         "$TURBO_DEFAULT$",
         "!**/*.md",
@@ -178,6 +194,7 @@
       "env": ["CI", "VITEST_POOL", "AAI_FC_SEED"]
     },
     "test:coverage": {
+      "dependsOn": ["^transit"],
       "inputs": [
         "$TURBO_DEFAULT$",
         "!**/*.md",
