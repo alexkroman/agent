@@ -169,6 +169,7 @@ export {
   type McpResolveContext,
   type McpServerConfig,
   type McpServers,
+  type McpServerUrl,
   mcpToolName,
 } from "./sdk/mcp-config.ts";
 export * from "./sdk/metrics-collector.ts";

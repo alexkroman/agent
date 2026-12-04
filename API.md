@@ -1464,7 +1464,7 @@ type McpResolveContext = {
 
 // @public @input
 type McpServerConfig = {
-    url: McpResolvable<string>;
+    url: McpServerUrl;
     headers?: McpResolvable<Readonly<Record<string, string>>>;
     tokenEnv?: string;
     allowedTools?: readonly string[];
@@ -1473,6 +1473,9 @@ type McpServerConfig = {
 
 // @public
 type McpServers = Readonly<Record<string, McpServerConfig>>;
+
+// @public
+type McpServerUrl = string | ((context: McpResolveContext) => string | undefined | Promise<string | undefined>);
 
 // @public
 type Message = {
@@ -3457,7 +3460,7 @@ type McpResolveContext = {
 
 // @public @input
 type McpServerConfig = {
-    url: McpResolvable<string>;
+    url: McpServerUrl;
     headers?: McpResolvable<Readonly<Record<string, string>>>;
     tokenEnv?: string;
     allowedTools?: readonly string[];
@@ -3466,6 +3469,9 @@ type McpServerConfig = {
 
 // @public
 type McpServers = Readonly<Record<string, McpServerConfig>>;
+
+// @public
+type McpServerUrl = string | ((context: McpResolveContext) => string | undefined | Promise<string | undefined>);
 
 // @public
 type Message = {
@@ -5547,7 +5553,7 @@ export type McpResolveContext = {
 
 // @public @input
 export type McpServerConfig = {
-    url: McpResolvable<string>;
+    url: McpServerUrl;
     headers?: McpResolvable<Readonly<Record<string, string>>>;
     tokenEnv?: string;
     allowedTools?: readonly string[];
@@ -5556,6 +5562,9 @@ export type McpServerConfig = {
 
 // @public
 export type McpServers = Readonly<Record<string, McpServerConfig>>;
+
+// @public
+export type McpServerUrl = string | ((context: McpResolveContext) => string | undefined | Promise<string | undefined>);
 
 // @public
 export function mcpToolName(serverKey: string, remoteName: string): string;
@@ -8754,7 +8763,7 @@ type McpResolveContext = {
 
 // @public @input
 type McpServerConfig = {
-    url: McpResolvable<string>;
+    url: McpServerUrl;
     headers?: McpResolvable<Readonly<Record<string, string>>>;
     tokenEnv?: string;
     allowedTools?: readonly string[];
@@ -8763,6 +8772,9 @@ type McpServerConfig = {
 
 // @public
 type McpServers = Readonly<Record<string, McpServerConfig>>;
+
+// @public
+type McpServerUrl = string | ((context: McpResolveContext) => string | undefined | Promise<string | undefined>);
 
 // @public
 type Message = {
@@ -19210,6 +19222,7 @@ export type McpServerStatus = {
     fingerprints: Readonly<Record<string, string>>;
     drift?: McpDrift;
     unavailable?: string;
+    notConfigured?: true;
 };
 
 // @public @input

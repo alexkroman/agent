@@ -165,10 +165,10 @@ describe("the archive MCP server", () => {
     // The mistake this declaration replaced: a module-scope `process.env` gate
     // worked under `aai dev` and was silently off on the platform, where the
     // agent env is a boot file. With the variable only in `process.env`, the
-    // resolver must refuse — costing the archive its tools, by name — exactly
-    // as a deployed guest would.
+    // resolver must answer "not configured" — the archive skipped quietly —
+    // exactly as a deployed guest would.
     vi.stubEnv(ARCHIVE_URL_ENV, ARCHIVE_URL);
-    await expect(resolveArchive({})).rejects.toThrow(ARCHIVE_URL_ENV);
+    await expect(resolveArchive({})).resolves.toEqual({ url: undefined, headers: {} });
   });
 
   test("its tools reach the model namespaced, inside the name length a provider accepts", () => {

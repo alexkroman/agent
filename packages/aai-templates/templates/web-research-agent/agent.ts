@@ -58,11 +58,10 @@ export const ARCHIVE_TOKEN_ENV = "SCOUT_ARCHIVE_MCP_TOKEN";
  *    host calls it with the agent's own env — on the platform that is the boot
  *    file, the same record `ctx.env` is built from — so `aai secret set
  *    SCOUT_ARCHIVE_MCP_URL …` and a deploy is all it takes. Unset, the
- *    resolver THROWS, which costs this one server its tools and nothing else:
- *    the host logs one "MCP server "archive" is unavailable" line per
- *    connection and Scout runs as exactly its two builtins. That line is the
- *    price of declaring the server in a starter that ships with no archive,
- *    and it says which variable turns it on.
+ *    resolver answers `undefined`, which is the SDK's spelling of "not
+ *    configured for this deployment": the host skips the server with one info
+ *    line — no connect attempt, no `unavailable` warning — and Scout runs as
+ *    exactly its two builtins.
  * 2. **The token is a `headers` resolver, not `tokenEnv`.** `tokenEnv` is the
  *    plainer spelling, and the right one for a server that is always there —
  *    but the deploy preflight derives every `tokenEnv` into the variables a
@@ -85,15 +84,7 @@ export const ARCHIVE_TOKEN_ENV = "SCOUT_ARCHIVE_MCP_TOKEN";
  * `tokenEnv:` widens quietly and only fails further down.
  */
 const ARCHIVE: McpServerConfig = {
-  url: ({ env }) => {
-    const url = env[ARCHIVE_URL_ENV];
-    if (!url) {
-      throw new Error(
-        `${ARCHIVE_URL_ENV} is not set, so Scout has no archive — set it (aai secret set ${ARCHIVE_URL_ENV} <url>) to turn the archive on`,
-      );
-    }
-    return url;
-  },
+  url: ({ env }) => env[ARCHIVE_URL_ENV] || undefined,
   headers: ({ env }): Record<string, string> => {
     const token = env[ARCHIVE_TOKEN_ENV];
     return token ? { authorization: `Bearer ${token}` } : {};

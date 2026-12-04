@@ -1202,7 +1202,7 @@ type McpResolveContext = {
 
 // @public @input
 type McpServerConfig = {
-    url: McpResolvable<string>;
+    url: McpServerUrl;
     headers?: McpResolvable<Readonly<Record<string, string>>>;
     tokenEnv?: string;
     allowedTools?: readonly string[];
@@ -1211,6 +1211,9 @@ type McpServerConfig = {
 
 // @public
 type McpServers = Readonly<Record<string, McpServerConfig>>;
+
+// @public
+type McpServerUrl = string | ((context: McpResolveContext) => string | undefined | Promise<string | undefined>);
 
 // @public
 type Message = {

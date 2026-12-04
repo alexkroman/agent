@@ -26,5 +26,6 @@ export {
   type McpResolveContext,
   type McpServerConfig,
   type McpServers,
+  type McpServerUrl,
   mcpToolName,
 } from "../../index.ts";

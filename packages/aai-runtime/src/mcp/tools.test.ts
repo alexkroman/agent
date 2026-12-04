@@ -574,6 +574,29 @@ describe("resolvers, headers and allowedTools", () => {
     expect(surface.servers[0]?.unavailable).toContain("http(s)");
   });
 
+  test("a url resolver answering undefined skips the server quietly, without dialling it", async () => {
+    const logger = makeLogger();
+    const opener = vi.fn(async () => fakeServer());
+    const surface = await withMcpTools(
+      agent({
+        name: "Scout",
+        mcpServers: {
+          archive: { url: ({ env }) => env.ARCHIVE_URL, tokenEnv: "ARCHIVE_TOKEN" },
+        },
+      }),
+      { logger, openSession: opener },
+    );
+    expect(opener).not.toHaveBeenCalled();
+    expect(surface.servers).toEqual([
+      expect.objectContaining({ key: "archive", tools: [], notConfigured: true }),
+    ]);
+    expect(surface.servers[0]?.unavailable).toBeUndefined();
+    expect(logger.warn).not.toHaveBeenCalled();
+    expect(logger.info).toHaveBeenCalledWith(
+      expect.stringContaining('"archive" is not configured'),
+    );
+  });
+
   test("a resolver that never settles costs one budget, not the host", async () => {
     const surface = await withMcpTools(
       agent({
