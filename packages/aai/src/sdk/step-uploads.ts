@@ -103,6 +103,7 @@
 import { globalSlot } from "./_boundary.ts";
 import { FatalError } from "./step-error-classes.ts";
 import { UPLOAD_TOKEN_RE } from "./upload-constants.ts";
+import { readableEnd } from "./upload-coverage.ts";
 
 /**
  * What a STORE answers about an upload: the record as stored, minus its bytes.
@@ -520,34 +521,6 @@ async function openUpload(id: string): Promise<OpenUpload | undefined> {
   const info = await reader.info(id);
   if (!info) return undefined;
   return { info, read: async (start, end) => await reader.read(id, start, end) };
-}
-
-/**
- * How far a read starting at `start` may go: the end of the stored run it falls in.
- *
- * {@link UploadInfo.size} is the CONTIGUOUS PREFIX, and clamping to it alone is
- * why a window that is fully stored can still read as empty. That is the ordinary
- * case for a parts upload rather than an edge one: the browser sends
- * `UPLOAD_PART_CONCURRENCY` windows of `UPLOAD_PART_BYTES` at once, so they share
- * the uplink and land together — the prefix is 0 until the FIRST part completes,
- * which is within a second of the last one. Measured on a deployed agent, a 27 MB
- * recording at 0.9 MB/s: `size` was 0 for 45 of 45 seconds, then the whole file.
- * A run watching that upload sees nothing to work on until it is over, which is
- * exactly the wait streaming exists to remove.
- *
- * So the ceiling is the end of the run CONTAINING `start`, never `end`'s own run:
- * a window that begins inside stored bytes and runs into a hole must still stop at
- * the hole. `Math.max` with `size` keeps every prefix read byte-identical to what
- * it was — the prefix IS a run, and a `start` in no run at all clamps to the
- * prefix and reads nothing, as before.
- *
- * `ranges` is absent for every upload that is not an unfinished parts upload
- * (a whole-file write has no windows; a finished one is covered end to end), so
- * this is a no-op everywhere else.
- */
-function readableEnd(info: UploadRecord, start: number): number {
-  const run = info.ranges?.find((range) => range.start <= start && start < range.end);
-  return Math.max(info.size, run?.end ?? 0);
 }
 
 /**

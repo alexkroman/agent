@@ -1085,6 +1085,9 @@ export class UnsupportedRecordingError extends Error {
 }
 
 // @public
+export function uploadCovers(info: Pick<UploadRecord, "size" | "complete" | "ranges">, range: UploadRange): boolean;
+
+// @public
 export class UploadIncompleteError extends Error {
     constructor(message: string, stored: number);
     readonly retryable = false;
@@ -1095,6 +1098,9 @@ export class UploadIncompleteError extends Error {
 export type UploadInfo = UploadRecord & {
     label: string;
 };
+
+// @public
+export function uploadMissingBytes(info: Pick<UploadRecord, "size" | "complete" | "ranges">, range: UploadRange): number;
 
 // @public @sealed
 export type UploadRange = {
@@ -1119,6 +1125,9 @@ export type UploadSlice = {
     start: number;
     end: number;
 };
+
+// @public
+export function uploadStoredBytes(info: Pick<UploadRecord, "size" | "complete" | "ranges">): number;
 
 // @public @input
 interface UserTurnLimit {
