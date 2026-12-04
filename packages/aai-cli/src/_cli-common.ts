@@ -303,7 +303,11 @@ export async function setup(opts?: { agent?: boolean }): Promise<string> {
   if (opts?.agent) {
     const hasAgent = await fileExists(path.join(cwd, AGENT_ENTRY));
     if (!hasAgent) {
-      throw new Error(`No ${AGENT_ENTRY} found in the current directory. Run \`aai init\` first.`);
+      throw new CliError(
+        "no_agent",
+        `No ${AGENT_ENTRY} found in the current directory.`,
+        "Run `aai init` first.",
+      );
     }
   }
   return cwd;

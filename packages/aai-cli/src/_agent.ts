@@ -11,6 +11,7 @@ import {
   readGlobalConfig,
   readProjectConfig,
 } from "./_config.ts";
+import { CliError } from "./_output.ts";
 import { parseServerFlag, serverOrigin, stripTrailingSlash } from "./_utils.ts";
 
 export const DEFAULT_SERVER = "https://alexkroman--aai-server-web-server.modal.run";
@@ -80,17 +81,18 @@ export function resolveServerUrl(
   const url = stripTrailingSlash(configUrl);
   const origin = serverOrigin(url);
   if (origin === null) {
-    throw new Error(
-      `Invalid serverUrl in .aai/project.json: ${configUrl}\n` +
-        "  Expected an absolute http(s) URL.",
+    throw new CliError(
+      "invalid_project_config",
+      `Invalid serverUrl in .aai/project.json: ${configUrl}`,
+      "Expected an absolute http(s) URL.",
     );
   }
   if (isImplicitlyTrusted(origin) || approvedOrigins.includes(origin)) return url;
-  throw new Error(
-    `Refusing to send your API key to ${origin}.\n` +
-      `  It came from .aai/project.json, which is part of this project's files, ` +
-      "not from you.\n" +
-      `  If you do intend to use that server, re-run with --server ${origin} to approve it.`,
+  throw new CliError(
+    "untrusted_server",
+    `Refusing to send your API key to ${origin}. ` +
+      "It came from .aai/project.json, which is part of this project's files, not from you.",
+    `If you do intend to use that server, re-run with --server ${origin} to approve it.`,
   );
 }
 
@@ -111,9 +113,10 @@ export function resolveServerUrl(
  */
 function assertValidConfigSlug(slug: string | undefined): void {
   if (slug === undefined || VALID_SLUG_RE.test(slug)) return;
-  throw new Error(
-    `Invalid slug in .aai/project.json: ${JSON.stringify(slug)}\n` +
-      "  Expected lowercase letters, digits, `-`, `_` (2-64 chars). " +
+  throw new CliError(
+    "invalid_project_config",
+    `Invalid slug in .aai/project.json: ${JSON.stringify(slug)}`,
+    "Expected lowercase letters, digits, `-`, `_` (2-64 chars). " +
       "Fix or delete the file — `aai publish` will create a fresh deployment.",
   );
 }
@@ -182,7 +185,11 @@ export async function resolveDeployTarget(cwd: string, explicitServer?: string) 
  */
 export function requireDeployedSlug(config: { slug?: string | undefined } | null): string {
   if (!config?.slug) {
-    throw new Error("This project has no deployed agent — run `aai publish` first");
+    throw new CliError(
+      "no_deployment",
+      "This project has no deployed agent.",
+      "Run `aai publish` first.",
+    );
   }
   return config.slug;
 }

@@ -50,7 +50,10 @@ describe("getServerInfo", () => {
   });
 
   test("error message suggests aai publish", async ({ tmpDir: dir }) => {
-    await expect(getServerInfo(dir)).rejects.toThrow("aai publish");
+    await expect(getServerInfo(dir)).rejects.toMatchObject({
+      code: "no_deployment",
+      hint: expect.stringContaining("aai publish"),
+    });
   });
 
   test("returns config with resolved api key", async ({ tmpDir: dir }) => {

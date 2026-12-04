@@ -429,8 +429,10 @@ export async function executeInit(
   const cwd = resolveTargetDir(dir);
 
   if (!opts.force && (await fileExists(path.join(cwd, AGENT_ENTRY)))) {
-    throw new Error(
-      `${AGENT_ENTRY} already exists in this directory. Use ${styleText("cyanBright", "--force")} to overwrite.`,
+    throw new CliError(
+      "project_exists",
+      `${AGENT_ENTRY} already exists in this directory.`,
+      `Use ${styleText("cyanBright", "--force")} to overwrite.`,
     );
   }
   // The same refusal `aai push`/`aai publish` make of the directory name
@@ -438,8 +440,10 @@ export async function executeInit(
   // the studio's orphan-preview sweep, and the author who learns that at
   // publish time learns it days after naming the directory.
   if (projectNameFromDir(cwd) === null) {
-    throw new Error(
-      `Can't derive a project name from ${path.basename(cwd)}, so aai publish would refuse it (a name ending in "-preview" belongs to the studio's preview agents, which are swept hourly). Pick another directory name.`,
+    throw new CliError(
+      "invalid_dir",
+      `Can't derive a project name from ${path.basename(cwd)}, so aai publish would refuse it (a name ending in "-preview" belongs to the studio's preview agents, which are swept hourly).`,
+      "Pick another directory name.",
     );
   }
 
