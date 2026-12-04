@@ -121,8 +121,9 @@ AAI_EVAL_STUB=1 pnpm --filter aai-templates test:eval templates/<name>  # One ev
 `--` before the path: vitest then ignores it and runs every eval file in the
 package.
 
-A root `vitest` run loads every package config, and `aai-templates`' imports the
-SDK's `dist`: run `pnpm --filter @alexkroman1/aai build` first.
+A root `vitest` run leaves out `aai-templates` (and says so) until the SDK's
+`dist` exists, since its config imports the built `testing/vite` entry: run
+`pnpm --filter @alexkroman1/aai build` to include it.
 
 ## Architecture
 

@@ -1,0 +1,33 @@
+name: PR names its issue
+
+# A PR that implements an issue without naming it leaves the issue looking
+# unclaimed: the `pr-workflow` skill finds claims by searching open PR bodies,
+# so another session picked such issues up and did the work twice (#2015). This
+# fails a PR whose body has none of `Fixes #N`, `Closes #N`, `Resolves #N`,
+# `Refs #N`, or an explicit `No issue`. `edited` is in the types so fixing the
+# body re-runs it without a push. Advisory: it is not part of the required `ci`
+# rollup in `check.yml`, whose matrix must not re-run on every body edit.
+on:
+  pull_request:
+    types: [opened, edited, reopened, synchronize]
+
+permissions:
+  contents: read
+
+jobs:
+  issue-link:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          sparse-checkout: |
+            scripts/_pr-issue-link.mjs
+            scripts/pr-issue-link.mjs
+          sparse-checkout-cone-mode: false
+      # Through the environment, never `${{ }}` in the script: the body is
+      # attacker-controlled text (zizmor's template-injection rule).
+      - env:
+          PR_BODY: ${{ github.event.pull_request.body }}
+          PR_HEAD_REF: ${{ github.head_ref }}
+        run: node scripts/pr-issue-link.mjs

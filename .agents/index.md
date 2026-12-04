@@ -22,7 +22,7 @@ when you work in that package:
 <!-- guide-index:packages -->
 | Guide | Covers |
 | --- | --- |
-| `packages/aai-cli/CLAUDE.md` | Subcommands, the studio round-trip (`push`/`pull`/`publish`/`delete`), bundling + Vite rules, credential destinations, `aai dev`'s server and host mode, self-hosting (`npm start`) and `aai build --target` |
+| `packages/aai-cli/CLAUDE.md` | Subcommands, the studio round-trip (`push`/`pull`/`publish`/`delete`), bundling + Vite rules, credential destinations, and pointers to `aai dev`'s server and host mode and to self-hosting (`npm start`, `aai build --target`) |
 | `packages/aai-evals/CLAUDE.md` | Eval tier: recorded assertions, the spread report, why it does not gate, the two levels, and what being a LIBRARY excludes. It is not the only package with `*.eval.test.ts` — most `aai-templates` templates ship one, `aai-guest-studio` has the coding agent's and `aai-studio-server` the starter eval |
 | `packages/aai-gates/CLAUDE.md` | The meta-gate suite: what a gate spec may share, adding a `guard-invariants` rule, `check.yml`'s push list and concurrency group |
 | `packages/aai-guest-core/CLAUDE.md` | Why the shared guest core is its own package (the cycle two packages could not express), where `StudioSession` is declared and why, the un-underscored `test-utils.ts`, and how coverage attribution decides where a test lives |
@@ -105,6 +105,7 @@ auto-loads only `CLAUDE.md`):
 <!-- guide-index:siblings -->
 | Sibling | Covers |
 | --- | --- |
+| `packages/aai-cli/DEV-SERVER-CLAUDE.md` | `aai dev`'s backend: the SDK's own server (loopback bind, `AAI_SESSION_SECRET`, host mode and its credential allowlist), plus `--tunnel`, `AAI_DEV_SOURCE` and `secret put --local` |
 | `packages/aai-cli/SELF-HOSTING-CLAUDE.md` | Self-hosting: `aai start` and the built worker, `aai build --target`'s per-host emits (Vercel, Deno, Modal), the deploy-env warning, and the Node/Deno/Bun certification of the serve half |
 | `packages/aai-cli/TESTING-CLAUDE.md` | Testing the CLI against a dying server (`AAI_FAULT_PROFILE`, the SIGKILL-and-restart fault mode, and how it differs from aai-runtime's socket fault proxy) and the pnpm-only e2e suite (`AAI_TEST_PM`, `AAI_REQUIRE_REGISTRY`) |
 | `packages/aai-guest-studio/CODING-AGENT-TESTS-CLAUDE.md` | Testing the studio coding agent: the agent-level unit spec through `runTextAgent`, and the agent's own EVAL — what is real in a case, the one thing that is per-case (the system prompt), and why it lives in `aai-guest-studio` rather than `aai-evals` |
@@ -125,8 +126,10 @@ auto-loads only `CLAUDE.md`):
 | `packages/aai-templates/STEP-IO-CLAUDE.md` | A template's step I/O |
 | `packages/aai-ui/PLAYBACK-CLAUDE.md` | The browser playback path |
 | `packages/aai/AUTHORING-HELPERS-CLAUDE.md` | The speech boundary both ways, the calendar/zod argument shapes, `ctx.random`, `orFail`/`failable`, `parseWav`, `roundMoney` |
+| `packages/aai/COMPOSIO-CLAUDE.md` | The Composio client on `/experimental`: author-scoped users, session reuse, `execute`'s refusal split, key redaction and the fail-closed read-only gate |
 | `packages/aai/DEFAULTS-CLAUDE.md` | Every numeric default an `agent()` field carries — the value, where it is applied, and the measurement behind it |
 | `packages/aai/S2S-CLAUDE.md` | S2S wire-level: the one sample rate, tool-call captions, in-band errors, `endSession`, abandoning a handshake |
+| `packages/aai/UPLOADS-CLAUDE.md` | The client half of workflow uploads: the upload and parts routes, the contiguous-prefix `size`, the platform claim, coverage, width and resume |
 | `packages/aai/WORKFLOWS-CLAUDE.md` | Workflow apps and the workflow HTTP API from the authoring side: `lastLine`, the input/output readings and the TS7022 escapes, `publicWebhookUrl`, the run-lifecycle helpers (`poll`, `report`, signals, `onFailure`, `sayOnClient`, `transcribeUploadDurably`), the `workflow_*` builtins |
 <!-- /guide-index:siblings -->
 <!-- prettier-ignore-end -->

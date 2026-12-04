@@ -1,6 +1,6 @@
 #!/bin/bash
 # Install dependencies and build the workspace on the Node that
-# session-start.sh provisioned. Usage: session-deps.sh install|build
+# session-start.sh provisioned. Usage: session-deps.sh install|build|lefthook
 #
 # session-start.sh puts its Node on PATH only through CLAUDE_ENV_FILE, which
 # the session's later Bash tool calls read and sibling SessionStart hooks do
@@ -10,6 +10,10 @@
 # sources that file first, and in a cloud session REFUSES to run when the
 # resulting `node -v` is not the major in .node-version — the warning must not
 # come back quietly. Locally your own Node is used and nothing is checked.
+#
+# EVERY SessionStart hook that runs pnpm, npx, node or turbo goes through this
+# script (`claude-hooks-gate.test.ts` fails on one that does not): the bug of a
+# hook quietly running on the image's Node was filed five times (#2000).
 #
 # No `set -e`, for the reason in session-start.sh's header: the env file may
 # have been written after sourcing nvm, and failures are checked explicitly.
@@ -21,9 +25,9 @@ warn() { echo "session-deps: $*" >&2; }
 
 step="${1:-}"
 case "$step" in
-  install | build) ;;
+  install | build | lefthook) ;;
   *)
-    warn "usage: $0 install|build"
+    warn "usage: $0 install|build|lefthook"
     exit 2
     ;;
 esac
@@ -59,7 +63,17 @@ if [ "$remote" = true ]; then
   fi
 fi
 
+# lefthook: install the git hooks — but not in a linked worktree, which shares
+# the main checkout's hooks directory.
+if [ "$step" = lefthook ] \
+  && [ "$(git rev-parse --git-dir 2>/dev/null)" != "$(git rev-parse --git-common-dir 2>/dev/null)" ]; then
+  exit 0
+fi
+
 case "$step" in
+  lefthook)
+    npx lefthook install --force
+    ;;
   install)
     pnpm install --frozen-lockfile 2>/dev/null || pnpm install
     ;;

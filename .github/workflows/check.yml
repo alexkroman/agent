@@ -73,7 +73,8 @@ jobs:
           persist-credentials: false
           fetch-depth: 0
       - uses: pnpm/action-setup@0977fd99725f1db4007ccb2928dbb4e90d06cc86 # v6.0.10
-      - uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020 # v7.0.0
+      - id: node
+        uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020 # v7.0.0
         with:
           node-version-file: .node-version
           cache: pnpm
@@ -91,6 +92,13 @@ jobs:
           key: turbo-${{ runner.os }}-${{ github.sha }}
           restore-keys: turbo-${{ runner.os }}-
       - run: pnpm exec turbo run build
+      # Keyed on the Node that setup-node RESOLVED (`steps.node`), not on a hash
+      # of `.node-version`: the matrix legs run `matrix.node` and never read that
+      # file, so a key hashing it claimed a version check it did not make, and a
+      # bump of `.node-version` past the engine floor would have restored a
+      # `node_modules` installed under one major into a job running another
+      # (#1936). A leg on a different Node now misses and installs fresh, which
+      # the pnpm store cache keeps cheap. `ci-gate-job.test.ts` holds every key.
       - uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: |
@@ -98,7 +106,7 @@ jobs:
             packages/*/node_modules
             packages/*/dist
             .turbo
-          key: workspace-${{ runner.os }}-node${{ hashFiles('.node-version') }}-${{ github.sha }}
+          key: workspace-${{ runner.os }}-node${{ steps.node.outputs.node-version }}-${{ github.sha }}
 
   lint-typecheck-and-checks:
     needs: setup
@@ -109,7 +117,8 @@ jobs:
           persist-credentials: false
           fetch-depth: 0
       - uses: pnpm/action-setup@0977fd99725f1db4007ccb2928dbb4e90d06cc86 # v6.0.10
-      - uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020 # v7.0.0
+      - id: node
+        uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020 # v7.0.0
         with:
           node-version-file: .node-version
           cache: pnpm
@@ -121,7 +130,7 @@ jobs:
             packages/*/node_modules
             packages/*/dist
             .turbo
-          key: workspace-${{ runner.os }}-node${{ hashFiles('.node-version') }}-${{ github.sha }}
+          key: workspace-${{ runner.os }}-node${{ steps.node.outputs.node-version }}-${{ github.sha }}
       - run: pnpm install --frozen-lockfile
       # Beside the only task that writes it (`typecheck`; the build configs set
       # `incremental: false`). Keyed on the tsconfigs and the lockfile — what
@@ -232,7 +241,8 @@ jobs:
           persist-credentials: false
           fetch-depth: 0
       - uses: pnpm/action-setup@0977fd99725f1db4007ccb2928dbb4e90d06cc86 # v6.0.10
-      - uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020 # v7.0.0
+      - id: node
+        uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020 # v7.0.0
         with:
           node-version-file: .node-version
           cache: pnpm
@@ -244,7 +254,7 @@ jobs:
             packages/*/node_modules
             packages/*/dist
             .turbo
-          key: workspace-${{ runner.os }}-node${{ hashFiles('.node-version') }}-${{ github.sha }}
+          key: workspace-${{ runner.os }}-node${{ steps.node.outputs.node-version }}-${{ github.sha }}
       - run: pnpm install --frozen-lockfile
       # Through turbo rather than pnpm directly, for the `^build` ordering.
       # Running the package script straight assumes the workspace cache restore
@@ -298,7 +308,8 @@ jobs:
           persist-credentials: false
           fetch-depth: 0
       - uses: pnpm/action-setup@0977fd99725f1db4007ccb2928dbb4e90d06cc86 # v6.0.10
-      - uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020 # v7.0.0
+      - id: node
+        uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020 # v7.0.0
         with:
           node-version: ${{ matrix.node }}
           cache: pnpm
@@ -310,7 +321,7 @@ jobs:
             packages/*/node_modules
             packages/*/dist
             .turbo
-          key: workspace-${{ runner.os }}-node${{ hashFiles('.node-version') }}-${{ github.sha }}
+          key: workspace-${{ runner.os }}-node${{ steps.node.outputs.node-version }}-${{ github.sha }}
       - run: pnpm install --frozen-lockfile
       - run: pnpm exec turbo run build
       # Through `with-worker-budget.mjs`, like `pnpm test:integration`, and NOT
@@ -368,7 +379,8 @@ jobs:
           persist-credentials: false
           fetch-depth: 0
       - uses: pnpm/action-setup@0977fd99725f1db4007ccb2928dbb4e90d06cc86 # v6.0.10
-      - uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020 # v7.0.0
+      - id: node
+        uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020 # v7.0.0
         with:
           node-version: ${{ matrix.node }}
           # The pnpm STORE, keyed on the OS and the lockfile: what keeps
@@ -383,7 +395,7 @@ jobs:
             packages/*/node_modules
             packages/*/dist
             .turbo
-          key: workspace-${{ runner.os }}-node${{ hashFiles('.node-version') }}-${{ github.sha }}
+          key: workspace-${{ runner.os }}-node${{ steps.node.outputs.node-version }}-${{ github.sha }}
       - run: pnpm install --frozen-lockfile
       - run: pnpm exec turbo run build
       # Postgres for the platform SCENARIO tests: the per-slug advisory lock
@@ -674,7 +686,8 @@ jobs:
           persist-credentials: false
           fetch-depth: 0
       - uses: pnpm/action-setup@0977fd99725f1db4007ccb2928dbb4e90d06cc86 # v6.0.10
-      - uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020 # v7.0.0
+      - id: node
+        uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020 # v7.0.0
         with:
           node-version: ${{ matrix.node }}
           # The pnpm STORE, keyed on the OS and the lockfile: what keeps
@@ -689,7 +702,7 @@ jobs:
             packages/*/node_modules
             packages/*/dist
             .turbo
-          key: workspace-${{ runner.os }}-node${{ hashFiles('.node-version') }}-${{ github.sha }}
+          key: workspace-${{ runner.os }}-node${{ steps.node.outputs.node-version }}-${{ github.sha }}
       - run: pnpm install --frozen-lockfile
       - run: pnpm exec turbo run build
       - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
@@ -762,7 +775,8 @@ jobs:
           persist-credentials: false
           fetch-depth: 0
       - uses: pnpm/action-setup@0977fd99725f1db4007ccb2928dbb4e90d06cc86 # v6.0.10
-      - uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020 # v7.0.0
+      - id: node
+        uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020 # v7.0.0
         with:
           node-version-file: .node-version
           cache: pnpm
@@ -774,7 +788,7 @@ jobs:
             packages/*/node_modules
             packages/*/dist
             .turbo
-          key: workspace-${{ runner.os }}-node${{ hashFiles('.node-version') }}-${{ github.sha }}
+          key: workspace-${{ runner.os }}-node${{ steps.node.outputs.node-version }}-${{ github.sha }}
       - run: pnpm install --frozen-lockfile
       # Only what the two filtered packages below need: `...` takes each
       # package's dependencies with it. That is still most of the workspace
@@ -820,18 +834,42 @@ jobs:
       # backoff outlasts — on every attempt of a 15/45/90s retry, while ghcr.io
       # served every one of the same tags. Two registries throttling at once is
       # the failure left; one throttling for the whole job no longer is.
+      #
+      # **A port-bind failure is retried ONCE, after naming the holder.** On
+      # #1982 (issue #2009) the db container failed with `failed to bind host port
+      # 0.0.0.0:54322/tcp: address already in use` before a test ran, and the
+      # re-run passed — so it is transient, and nothing earlier in the job
+      # starts Postgres. The `ss` line is there so the next occurrence names
+      # what held the port.
+      #
+      # **`-x` takes the CLI's container NAMES** (`supabase start --help`):
+      # `logflare`, `postgres-meta`, `mailpit`, not the service names
+      # `analytics`, `meta`, `inbucket` it rejected with "not valid to
+      # exclude", which started those services anyway. `postgrest` is
+      # deliberately NOT excluded: the invalid `rest` meant it always ran, and
+      # this fix changes which names are valid, not what the stack serves.
+      # `ci-gate-job.test.ts` holds the list to the valid names.
       - name: Start the Supabase stack
         run: |
           set -uo pipefail
           log="$RUNNER_TEMP/supabase-start.log"
           registries=(public.ecr.aws ghcr.io public.ecr.aws ghcr.io)
           attempt=0
+          port_retried=false
           for delay in 15 45 90 0; do
             export SUPABASE_INTERNAL_IMAGE_REGISTRY="${registries[$attempt]}"
             attempt=$((attempt + 1))
             echo "supabase start: attempt ${attempt}/4 from ${SUPABASE_INTERNAL_IMAGE_REGISTRY}"
-            if supabase start -x studio,edge-runtime,analytics,imgproxy,vector,rest,meta,inbucket 2>&1 | tee "$log"; then
+            if supabase start -x studio,edge-runtime,logflare,imgproxy,vector,postgres-meta,mailpit 2>&1 | tee "$log"; then
               exit 0
+            fi
+            if grep -qi 'address already in use' "$log" && [ "$port_retried" = false ] && [ "$delay" != 0 ]; then
+              port_retried=true
+              echo "::warning title=Port in use for supabase start::a stack port was already bound; retrying once"
+              ss -ltnp || true
+              supabase stop --no-backup || true
+              sleep 10
+              continue
             fi
             if ! grep -qiE 'toomanyrequests|rate exceeded|data limit|retry-after' "$log" || [ "$delay" = 0 ]; then
               exit 1

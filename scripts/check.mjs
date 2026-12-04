@@ -7,6 +7,8 @@
  *   node scripts/check.mjs --local          # fast pre-push gate   (pnpm check:local)
  *   node scripts/check.mjs --local --skip-if-passed
  *                                           # the pre-push hook: skip a tree that already passed
+ *   node scripts/check.mjs --local --keep-going
+ *                                           # run turbo even after a ratchet failed
  *   node scripts/check.mjs --fix            # every auto-fixer     (pnpm fix)
  *   node scripts/check.mjs --gates ci       # one phase set, nothing else (CI)
  *   node scripts/check.mjs --turbo ci       # one turbo task set, nothing else (CI)
@@ -26,6 +28,9 @@
  * `fatal: true` stops the run. `fatal: false` records the failure, keeps going,
  * and fails the process at the very end, so a branch that trips three ratchets
  * is told about all three in one run. {@link record} is the only reader of it.
+ * In `--local` mode a failed `ratchets` phase stops the run before turbo
+ * (`--keep-going` overrides), since those failures cost seconds to fix and the
+ * turbo pass costs minutes. Every failed run ends with ONE list of what failed.
  *
  * `fix` names the root script that repairs a failure mechanically — a `sync:*`
  * copy, a regenerated report, or a lower-only baseline `--update`. A failing
@@ -53,7 +58,12 @@ import process from "node:process";
 
 import { parseScriptArgs, USAGE_EXIT } from "./_args.mjs";
 import { checkDepsInSync } from "./_assert-deps-in-sync.mjs";
-import { mayRecordPass, maySkipCheck, passKey } from "./_check-pass.mjs";
+import { mayRecordPass, maySkipCheck } from "./_check-pass.mjs";
+import {
+  passStampPath,
+  currentPassKey as readCurrentPassKey,
+  readPassStamp,
+} from "./_check-pass-state.mjs";
 import { LATER_TURBO, TURBO_SELECTIONS, TURBO_TASKS } from "./_check-turbo-tasks.mjs";
 import { readJson, repoRoot } from "./_fs.mjs";
 import { boundTurboConcurrency, gateConcurrency } from "./_turbo-concurrency.mjs";
@@ -65,6 +75,7 @@ const { values: FLAGS } = parseScriptArgs({
   options: {
     local: { type: "boolean" },
     "skip-if-passed": { type: "boolean" },
+    "keep-going": { type: "boolean" },
     fix: { type: "boolean" },
     gates: { type: "string" },
     turbo: { type: "string" },
@@ -292,7 +303,7 @@ function record(gate, ok) {
   if (gate.fatal) {
     for (const child of children) child.kill("SIGTERM");
     console.error(`\n${RED}${gate.script} failed.${NC}`);
-    process.exit(1);
+    reportDeferred([gate.script]);
   }
   deferred.push(gate);
 }
@@ -398,11 +409,12 @@ function catalogueRow(gate) {
  * failed because its count GREW, which its `:update` refuses to bless; a gate
  * with no fixer points at its catalogue row.
  */
-function reportDeferred() {
-  if (deferred.length === 0) return;
-  console.error(
-    `\n${RED}Quality ratchet(s) failed: ${deferred.map((g) => g.script).join(", ")}${NC}`,
-  );
+function reportDeferred(others = []) {
+  if (deferred.length === 0 && others.length === 0) return;
+  // ONE closing list of everything that failed, whatever phase it came from: a
+  // ratchet that failed ten minutes earlier, above the whole turbo log, was
+  // missed by anyone reading only the tail of the output (#1925, in #1941).
+  console.error(`\n${RED}Failed: ${[...deferred.map((g) => g.script), ...others].join(", ")}${NC}`);
   const ofKind = (kind) => deferred.filter((g) => fixKind(g) === kind);
   const regenerate = [...new Set(ofKind("regenerate").map((g) => `pnpm ${g.fix}`))];
   if (regenerate.length > 0) {
@@ -457,8 +469,10 @@ async function runSelection(selection) {
 
 function turbo(args, env = {}) {
   if (run("pnpm", ["exec", "turbo", "run", ...args], env)) return;
-  console.error(`\n${RED}Some checks failed.${NC}`);
-  process.exit(1);
+  const tasks = args.filter((arg) => !arg.startsWith("-"));
+  reportDeferred([
+    `turbo run ${tasks.length > 3 ? `(${tasks.length} tasks)` : tasks.join(" ")} — its failed tasks are listed in turbo's summary above`,
+  ]);
 }
 
 /**
@@ -479,35 +493,18 @@ function runTurboSelection(name) {
   process.exit(0);
 }
 
-/** Where a passing run records its {@link passKey}; under `node_modules`, so a fresh install forgets it. */
-const PASS_STAMP = join(ROOT, "node_modules/.cache/aai-check/passed");
+/** Where a passing run records its key (`_check-pass-state.mjs`). */
+const PASS_STAMP = passStampPath(ROOT);
 
-/** {@link passKey} for the tree as it is now. */
-function currentPassKey() {
-  const git = (...args) => {
-    const out = spawnSync("git", args, { cwd: ROOT, encoding: "utf8" });
-    return out.status === 0 ? out.stdout.trim() : null;
-  };
-  const status = git("status", "--porcelain");
-  return passKey({
-    dirty: status !== "",
-    tree: git("rev-parse", "HEAD^{tree}"),
-    base: git("rev-parse", "--verify", "--quiet", "origin/main"),
-  });
-}
+/** The pass key for the tree as it is now (`_check-pass-state.mjs`). */
+const currentPassKey = () => readCurrentPassKey(ROOT);
 
 function skipIfAlreadyPassed() {
   if (MODE !== "local") {
     console.error("check: --skip-if-passed only applies with --local.");
     process.exit(USAGE_EXIT);
   }
-  /** @type {string | null} */
-  let recorded = null;
-  try {
-    recorded = readFileSync(PASS_STAMP, "utf8");
-  } catch {
-    // No stamp: nothing has passed yet.
-  }
+  const recorded = readPassStamp(ROOT);
   const force = process.env.AAI_FORCE_CHECK === "1";
   if (!maySkipCheck({ key: PASS_KEY_AT_START, recorded, force })) return;
   console.log(`${GREEN}check: this ${PASS_KEY_AT_START} already passed; skipping.${NC}`);
@@ -638,6 +635,17 @@ boundTurboConcurrency();
 if (FLAGS.gates !== undefined) await runSelection(FLAGS.gates);
 
 await runPhase("ratchets");
+
+// `--local` FAILS FAST on the ratchets (#1941): they are sub-second file scans,
+// and a failure there used to surface only after the ~10-minute turbo pass —
+// then cost another ten after the fix. CI keeps report-everything, and
+// `--keep-going` restores it locally.
+if (MODE === "local" && deferred.length > 0 && FLAGS["keep-going"] !== true) {
+  console.error(
+    `\n${YELLOW}check:local stops before turbo: fix the ratchet(s) below first (seconds), or pass --keep-going.${NC}`,
+  );
+  reportDeferred();
+}
 
 const banner = MODE === "local" ? "Running local checks" : "Running full CI checks";
 console.log(`\n${YELLOW}${banner} (via turbo)${NC}`);

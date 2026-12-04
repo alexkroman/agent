@@ -243,7 +243,7 @@ describe("the gate table and the CI job", () => {
   });
 
   test("the closing summary separates safe fixers, ratchets and gates with no fixer", () => {
-    const start = checkScript.indexOf("function reportDeferred()");
+    const start = checkScript.indexOf("function reportDeferred(");
     expect(start, "scripts/check.mjs no longer declares reportDeferred").not.toBe(-1);
     const body = checkScript.slice(start, checkScript.indexOf("\n}\n", start));
     // Each failure is routed by the classifier, never by `fix !== undefined`
