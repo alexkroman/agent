@@ -18,7 +18,7 @@ of it — and want the import.
 
 ## Contents
 
-- [Agent authoring](#agent-authoring) — 661 names
+- [Agent authoring](#agent-authoring) — 662 names
 - [Browser client](#browser-client) — 217 names
 - [Testing and evals](#testing-and-evals) — 286 names
 - [Hosting and tooling](#hosting-and-tooling) — 264 names
@@ -396,6 +396,8 @@ What an `agent.ts`, its tools, its steps and its workflows import.
 | `WakeUpOptions` | type | `@alexkroman1/aai/workflow-api` |  | Options for `WorkflowClient.wakeUp`. |
 | `WavEncodeOptions` | type | `@alexkroman1/aai/ffmpeg` | `aai:ffmpeg` |  |
 | `WavFormat` | type | `@alexkroman1/aai/step` | `aai:step` | A WAV's `fmt ` chunk plus where its samples actually live. |
+| `WebPage` | type | `@alexkroman1/aai/tools` | `aai:builtins` | One page as `visitWebpage` answers it: the URL asked for and the page reduced to prose. |
+| `WebSearchHit` | type | `@alexkroman1/aai/tools` | `aai:builtins` | One search result as `webSearch` answers it. |
 | `Weekday` | type | `@alexkroman1/aai/experimental` |  | A day of the week, lowercase, as a tool argument carries it. |
 | `WithInstruction` | type | `@alexkroman1/aai/utils` (also `@alexkroman1/aai`) | `aai:utils` | A tool result carrying a per-outcome instruction to the model — what `withInstruction` returns. |
 | `WorkflowApiCallOptions` | type | `@alexkroman1/aai/workflow-api` |  | What every `WorkflowApi` call takes: an abort signal, and nothing else. |
@@ -601,7 +603,6 @@ What an `agent.ts`, its tools, its steps and its workflows import.
 | `stepSpeak` | function | `@alexkroman1/aai/step` | `aai:step` | Speak `text`, and answer with the whole utterance as a WAV. |
 | `stepSpeakToUpload` | function | `@alexkroman1/aai/step-files` | `aai:step-files` | Speak `text`, master it, and store it — answering with the record and the duration. |
 | `stepTextOwner`, `StepTextOwnerOptions` | function | `@alexkroman1/aai/step` | `aai:channels` | Text the owner `text`, choosing the number exactly as the `text_me` builtin does, from the step env (`TEXTBELT_KEY`, `SMS_TO_PHONE`, `SMS_ALLOWED_PHONES`, … |
-| `stepTranscribeDelete` | function | `@alexkroman1/aai/step` | `aai:transcribe` | Delete a transcript job from the provider's account — the compensation for `stepTranscribeSubmit`, and the retention step for a desk holding recordings of … |
 | `stepTranscribePoll` | function | `@alexkroman1/aai/step` | `aai:transcribe` | Ask once whether a job has finished, and read it when it has. |
 | `stepTranscribeSubmit` | function | `@alexkroman1/aai/step` | `aai:transcribe` | Create the transcription job, and answer with the id that outlives this run. |
 | `stepTranscribeSync` | function | `@alexkroman1/aai/step` | `aai:transcribe` | Transcribe one complete audio file. |

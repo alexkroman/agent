@@ -1326,6 +1326,8 @@
     "CallOptions",
     "FetchJsonOptions",
     "UntypedJsonBody",
+    "WebPage",
+    "WebSearchHit",
     "builtinTool",
     "fetchJson",
     "visitWebpage",

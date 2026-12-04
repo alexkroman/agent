@@ -261,9 +261,16 @@ describeAgent(agentDef, (run) => {
 
   describe("the executor's search tool", () => {
     test("renders the hits the model reasons over", async () => {
-      fakeSearch.mockResolvedValueOnce({
-        results: [{ title: "Fares to Lisbon", url: "https://example.test/fares" }],
-      });
+      // A top-level ARRAY, as `webSearch` really answers — the fake once wrapped
+      // it in `{ results }`, which hid that the tool read a field that is
+      // never there and answered "No results." for every real search.
+      fakeSearch.mockResolvedValueOnce([
+        {
+          title: "Fares to Lisbon",
+          url: "https://example.test/fares",
+          description: "Return fares from 180.",
+        },
+      ]);
 
       const rendered = await searchTool.execute({ query: "lisbon flights" }, createToolContext());
 
@@ -288,7 +295,7 @@ describeAgent(agentDef, (run) => {
       // A tool body gets a signal and `CallOptions` takes one; until they were
       // joined, a caller who hung up mid-step left a search running against a
       // third party.
-      fakeSearch.mockResolvedValueOnce({ results: [] });
+      fakeSearch.mockResolvedValueOnce([]);
       const ctx = createToolContext();
 
       await searchTool.execute({ query: "anything" }, ctx);
@@ -297,7 +304,7 @@ describeAgent(agentDef, (run) => {
     });
 
     test("says so when the web really had nothing", async () => {
-      fakeSearch.mockResolvedValueOnce({ results: [] });
+      fakeSearch.mockResolvedValueOnce([]);
       expect(await searchTool.execute({ query: "anything" }, createToolContext())).toBe(
         "No results.",
       );
@@ -306,7 +313,10 @@ describeAgent(agentDef, (run) => {
 
   describe("the executor's read tool", () => {
     test("hands back the page body, capped", async () => {
-      fakeVisit.mockResolvedValueOnce({ content: "x".repeat(MAX_PAGE_CHARS + 500) });
+      fakeVisit.mockResolvedValueOnce({
+        url: "https://example.test/fares",
+        content: "x".repeat(MAX_PAGE_CHARS + 500),
+      });
 
       const body = await readTool.execute(
         { url: "https://example.test/fares" },
@@ -327,7 +337,7 @@ describeAgent(agentDef, (run) => {
     });
 
     test("the caller's signal reaches the fetch here too", async () => {
-      fakeVisit.mockResolvedValueOnce({ content: "anything" });
+      fakeVisit.mockResolvedValueOnce({ url: "https://example.test/fares", content: "anything" });
       const ctx = createToolContext();
 
       await readTool.execute({ url: "https://example.test/fares" }, ctx);

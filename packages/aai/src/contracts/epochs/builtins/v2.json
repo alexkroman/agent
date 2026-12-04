@@ -1,0 +1,19 @@
+{
+  "kind": "aai-authoring-capability-contract",
+  "capability": "builtins",
+  "epoch": 2,
+  "rule": 3,
+  "sha256": "124b1eeb126977c912ea811b3f242bcd5b760121c48c7c571fe56018de3a667c",
+  "exports": [
+    "CallOptions",
+    "FetchJsonOptions",
+    "UntypedJsonBody",
+    "WebPage",
+    "WebSearchHit",
+    "builtinTool",
+    "fetchJson",
+    "visitWebpage",
+    "webSearch"
+  ],
+  "rollup": "65b13aaec27344106eda23efb9e076da10be2a1c9591c59d2f6d848c12c5a49b"
+}

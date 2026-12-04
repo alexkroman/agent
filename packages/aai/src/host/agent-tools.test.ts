@@ -135,6 +135,20 @@ describe("callable builtins", () => {
     await expect(webSearch("anything", { fetch })).resolves.toBeDefined();
   });
 
+  test("each answers the shape its declared type names", async () => {
+    // The types are `WebSearchHit[]` and `WebPage` because these are what the
+    // builtins really write: a search is a top-level ARRAY (there is no
+    // `results` field), and a page is `{ url, content }`.
+    const fetch = vi.fn(
+      async () => new Response("<html><body>hello</body></html>", { status: 200 }),
+    );
+    const hits = await webSearch("anything", { fetch });
+    expect(Array.isArray(hits)).toBe(true);
+    const page = await visitWebpage("https://example.com", { fetch });
+    if (isToolFailure(page)) expect.fail(`unexpected failure: ${page.error}`);
+    expect(page).toEqual({ url: "https://example.com", content: "hello" });
+  });
+
   test("accepts the bag form as well as positional, with ONE name for the cap", () => {
     // `maxResults` lives in the bag and nowhere else. It used to be settable as
     // `max_results` too — the only snake_case identifier on this TypeScript
@@ -209,11 +223,10 @@ describe("callable builtins", () => {
     // The defect this pins: typed `Promise<T>`, three of three callers in this
     // repo wrote `(result.results ?? [])` and turned a live `403` into "the web
     // has nothing". A type-level assertion, because the runtime already passes.
-    expectTypeOf<Awaited<ReturnType<typeof webSearch<{ results: string[] }>>>>().toEqualTypeOf<
+    // `webSearch`/`visitWebpage` answer SDK-owned shapes and are pinned in
+    // `agent-tools.test-d.ts`; `fetchJson` is the one that takes a `T`.
+    expectTypeOf<Awaited<ReturnType<typeof fetchJson<{ results: string[] }>>>>().toEqualTypeOf<
       { results: string[] } | ToolFailure
-    >();
-    expectTypeOf<Awaited<ReturnType<typeof visitWebpage<string>>>>().toEqualTypeOf<
-      string | ToolFailure
     >();
     // And an UNNAMED call is the case that used to escape entirely: `T`
     // defaulted to `DefaultToolResult`, which is `any`, and `any | ToolFailure`

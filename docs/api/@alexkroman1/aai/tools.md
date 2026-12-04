@@ -145,23 +145,17 @@ export async function airQuality(key: string, latitude: number, longitude: numbe
 ### visitWebpage()
 
 ```ts
-function visitWebpage<T = UntypedJsonBody>(url: 
+function visitWebpage(url: 
   | string
   | {
   url: string;
-} & CallOptions, options?: CallOptions): Promise<ToolFailure | T>;
+} & CallOptions, options?: CallOptions): Promise<ToolFailure | WebPage>;
 ```
 
 Fetch a page and return its content as clean text.
 
-Answers `{ error }` for a page it could not read — narrow with
-`isToolFailure`, and see the module doc for why.
-
-#### Type Parameters
-
-##### T
-
-`T` = [`UntypedJsonBody`](#untypedjsonbody)
+Answers a [WebPage](#webpage), or `{ error }` for a page it could not read —
+narrow with `isToolFailure`, and see the module doc for why.
 
 #### Parameters
 
@@ -178,33 +172,28 @@ Answers `{ error }` for a page it could not read — narrow with
 
 #### Returns
 
-`Promise`\<[`ToolFailure`](index.md#toolfailure) \| `T`\>
+`Promise`\<[`ToolFailure`](index.md#toolfailure) \| [`WebPage`](#webpage)\>
 
 ***
 
 ### webSearch()
 
 ```ts
-function webSearch<T = UntypedJsonBody>(query: 
+function webSearch(query: 
   | string
   | {
   maxResults?: number;
   query: string;
-} & CallOptions, options?: CallOptions): Promise<ToolFailure | T>;
+} & CallOptions, options?: CallOptions): Promise<ToolFailure | WebSearchHit[]>;
 ```
 
 Search the web (DuckDuckGo-backed, no API key) and return ranked results.
 
-Answers `{ error }` when both DuckDuckGo endpoints refuse — a `403` or a bot
+Answers a top-level ARRAY of [WebSearchHit](#websearchhit) — not `{ results }` — or
+`{ error }` when both DuckDuckGo endpoints refuse: a `403` or a bot
 challenge, which is a routine outcome rather than an edge case. Narrow with
 `isToolFailure`: an unnarrowed `?? []` reads as "the web has nothing", which is
 a different claim and the one this repo shipped twice.
-
-#### Type Parameters
-
-##### T
-
-`T` = [`UntypedJsonBody`](#untypedjsonbody)
 
 #### Parameters
 
@@ -222,7 +211,7 @@ a different claim and the one this repo shipped twice.
 
 #### Returns
 
-`Promise`\<[`ToolFailure`](index.md#toolfailure) \| `T`\>
+`Promise`\<[`ToolFailure`](index.md#toolfailure) \| [`WebSearchHit`](#websearchhit)[]\>
 
 ## Type Aliases
 
@@ -327,8 +316,110 @@ rather than `DefaultToolResult` (which is `any`, and absorbs the
 `| ToolFailure` the whole contract is carried by) or `unknown` (which
 survives the narrowing and makes every read a cast).
 
-EXPORTED because it is the declared default of all three functions below, so
-it is part of what a caller reads back and part of what they are overriding
-when they pass a `T`. Left unexported it was a name in three public
-signatures that resolved to nothing a reader could follow — which TypeDoc
+EXPORTED because it is the declared default of [fetchJson](#fetchjson), so it is
+part of what a caller reads back and part of what they are overriding when
+they pass a `T`. Left unexported it was a name in public signatures that
+resolved to nothing a reader could follow — which TypeDoc
 reports as a warning and the docs build turns into a failure.
+
+***
+
+### WebPage
+
+```ts
+type WebPage = {
+  content: string;
+  totalChars?: number;
+  truncated?: true;
+  url: string;
+};
+```
+
+**`Sealed`**
+
+One page as [visitWebpage](#visitwebpage) answers it: the URL asked for and the page
+reduced to prose.
+
+The `visit_webpage` builtin writes this shape, so the SDK owns it and the
+call is typed with it rather than with a type parameter. `content` is capped;
+`truncated` and `totalChars` are present only when the cap cut something off.
+
+#### Properties
+
+##### content
+
+```ts
+content: string;
+```
+
+The page's text with the HTML stripped, capped at the builtin's page budget.
+
+##### totalChars?
+
+```ts
+totalChars?: number;
+```
+
+The full text's length, present only when `truncated` is.
+
+##### truncated?
+
+```ts
+truncated?: true;
+```
+
+Present, and `true`, only when `content` was cut at the budget.
+
+##### url
+
+```ts
+url: string;
+```
+
+The URL that was fetched, as passed in.
+
+***
+
+### WebSearchHit
+
+```ts
+type WebSearchHit = {
+  description: string;
+  title: string;
+  url: string;
+};
+```
+
+**`Sealed`**
+
+One search result as [webSearch](#websearch) answers it.
+
+`webSearch` answers a top-level ARRAY of these, never an object with a
+`results` field — so reading `.results` off the answer is a compile error,
+which is the point of naming the shape.
+
+#### Properties
+
+##### description
+
+```ts
+description: string;
+```
+
+The result's snippet.
+
+##### title
+
+```ts
+title: string;
+```
+
+The result's title.
+
+##### url
+
+```ts
+url: string;
+```
+
+The result's URL.

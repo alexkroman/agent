@@ -653,7 +653,7 @@
     "WriteUploadFromFileOptions"
   ],
   "@alexkroman1/aai/stt": ["ProviderCredentialOptions", "fallback"],
-  "@alexkroman1/aai/tools": ["FetchJsonOptions", "UntypedJsonBody"],
+  "@alexkroman1/aai/tools": ["FetchJsonOptions", "UntypedJsonBody", "WebPage", "WebSearchHit"],
   "@alexkroman1/aai/tts": ["ProviderCredentialOptions", "fallback"],
   "@alexkroman1/aai/utils": [
     "FitToolResultOptions",
