@@ -181,14 +181,15 @@ detail; the rules:
 - **`stubSpeech` needs no credential** — it marks its synthesizer
   `keylessSynthesizer` (`step-speak.ts`), so `stepSpeak` hands it `""` rather
   than refusing; `requireApiKey: true` restores the refusal.
-- **`stubFetchRoutes`** — ONE table (or ordered handler list, which is how step
-  fakes COMPOSE) for the global fetch AND the step fetch (`stepFetch: false` /
-  `globalFetch: false` drop one), keys matched by `_route-keys.ts` — the one
-  matcher `evalNetwork` imports too (via `/host-internal`), METHOD prefix
-  included; unmatched THROWS by default, because a 404 nobody set up sends the
-  flow down its error path and the spec passes green. A vitest spec pairs it
-  with `onTestFinished(net.restore)`. `toStepResponse` drops the body of a
-  null-body status (`{ status: 204 }` threw in the `Response` constructor).
+- **`stubFetchRoutes`** — ONE table (or ordered handler list: how step fakes
+  COMPOSE) for the global, step AND builtin fetch (`fetchJson`'s: the
+  `builtinFetch` slot, SSRF-screened; `stepFetch: false` / `globalFetch: false`
+  drop one), keys matched by `_route-keys.ts` — the one matcher `evalNetwork`
+  imports (via `/host-internal`), METHOD prefix included; unmatched THROWS by
+  default, because an unplanned 404 sends the flow down its error path and the
+  spec passes green. A vitest spec pairs it with `onTestFinished(net.restore)`.
+  `toStepResponse` drops the body of a null-body status (`{ status: 204 }` threw
+  in the `Response` constructor).
 - **`createRecordingWorkflows`** records starts and runs nothing; a start is
   readable back as `running`, seeded runs answer `find`/`get`/`recent`. The
   eval's recording client:

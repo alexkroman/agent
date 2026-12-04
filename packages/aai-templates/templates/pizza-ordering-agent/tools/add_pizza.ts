@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { CRUSTS, cartSummary, orderSlot, type Pizza, SIZES } from "../shared.ts";
+import { CRUSTS, cartSummary, offMenuToppings, orderSlot, type Pizza, SIZES } from "../shared.ts";
 
 export default orderSlot.updateTool({
   description: "Add a pizza to the order. Use when the customer has decided on a pizza.",
@@ -13,6 +13,10 @@ export default orderSlot.updateTool({
     quantity: z.number().int().min(1).default(1),
   }),
   execute(args, order) {
+    // An off-menu topping is refused before the cart changes: it has no price.
+    const offMenu = offMenuToppings(args.toppings);
+    if (offMenu) return offMenu;
+
     const pizza: Pizza = {
       id: order.nextId,
       size: args.size,

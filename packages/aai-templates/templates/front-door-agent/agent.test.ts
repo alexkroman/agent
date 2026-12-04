@@ -157,6 +157,7 @@ describeAgent(deployedDef, (run) => {
           agent: deployedDef,
           runs: [
             createRunSnapshot(pair, {
+              runId: "r",
               status: "completed",
               output: { linked: false, phoneId: "phone-1" },
             }),
@@ -170,18 +171,27 @@ describeAgent(deployedDef, (run) => {
       expect(answer).toEqual({ status: "expired" });
     });
 
+    test("an unknown run id, or a run of another workflow, is a 404", async () => {
+      const ctx = createRouteContext({
+        workflows: installStubWorkflows({
+          agent: deployedDef,
+          runs: [createRunSnapshot(announce, { runId: "wrun_announce", status: "running" })],
+        }),
+      });
+      const ask = (runId: string) =>
+        handler("GET /pair/:runId")(request({ params: { runId }, clientId: "phone-1" }), ctx);
+      expect(await refusal(ask("wrun_nope"))).toMatchObject({ status: 404 });
+      expect(await refusal(ask("wrun_announce"))).toMatchObject({ status: 404 });
+    });
+
     /** A workflow client with one phone waiting, under the hash of `code`. */
     async function waitingUnder(code: string) {
       const hash = await hashCode(code);
-      const waiting = createRunSnapshot(pair, { runId: "wrun_pair", key: hash, status: "running" });
-      const workflows = installStubWorkflows({ agent: deployedDef });
-      return {
-        hash,
-        workflows: {
-          ...workflows,
-          live: vi.fn(async (_def: unknown, key?: string) => (key === hash ? waiting : undefined)),
-        },
-      };
+      const workflows = installStubWorkflows({
+        agent: deployedDef,
+        runs: [createRunSnapshot(pair, { runId: "wrun_pair", key: hash, status: "running" })],
+      });
+      return { hash, workflows };
     }
 
     test("link_phone hears the code however it was spoken and signals the waiting phone", async () => {
@@ -198,7 +208,7 @@ describeAgent(deployedDef, (run) => {
         expect(await run(linkPhone, { code: `00000${i}` }, ctx)).toHaveProperty("error");
       }
       // Even the right code is refused now, without a lookup.
-      workflows.live.mockClear();
+      vi.mocked(workflows.live).mockClear();
       expect(await run(linkPhone, { code: "481902" }, ctx)).toHaveProperty("error");
       expect(workflows.live).not.toHaveBeenCalled();
       expect(workflows.signalRun).not.toHaveBeenCalled();
