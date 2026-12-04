@@ -2573,12 +2573,14 @@ came up shorter than its header declared.
 
 #### Example
 
-**Wait for a segment of a streamed upload**
-
+Read a window of a streamed upload only once all of it is stored.
 ```ts
-const info = await stepUploadInfo(id);
-if (uploadCovers(info, { start: 0, end: 64 * 1024 })) {
-  const head = await stepReadUpload(id, { end: 64 * 1024 });
+import { stepReadUpload, stepUploadInfo, uploadCovers } from "@alexkroman1/aai/step";
+
+export async function readHeader(id: string): Promise<Uint8Array | undefined> {
+  const window = { start: 0, end: 64 * 1024 };
+  if (!uploadCovers(await stepUploadInfo(id), window)) return undefined;
+  return (await stepReadUpload(id, window)).bytes;
 }
 ```
 
