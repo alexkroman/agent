@@ -63,11 +63,11 @@
  */
 
 import { spawnSync } from "node:child_process";
-import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 
 import { parseCheckFlag } from "./_args.mjs";
 import { repoRoot } from "./_fs.mjs";
+import { syncFiles } from "./_sync.mjs";
 
 const ROOT = repoRoot(import.meta.url).replace(/\/$/, "");
 const DESTINATION_DIR = join(ROOT, "packages/aai-guest-studio/studio-prompts");
@@ -171,44 +171,16 @@ files.push({
   )}\n`,
 });
 
-const read = (path) => {
-  try {
-    return readFileSync(path, "utf8");
-  } catch (error) {
-    if (!(error instanceof Error && "code" in error && error.code === "ENOENT")) throw error;
-    return null;
-  }
-};
-
-const stale = files.filter((file) => read(file.path) !== file.expected);
-
-if (!CHECK) {
-  if (stale.length === 0) {
-    console.log("sync-studio-prompt: studio prompt copies already current.");
-    process.exit(0);
-  }
-  mkdirSync(DESTINATION_DIR, { recursive: true });
-  for (const file of stale) writeFileSync(file.path, file.expected);
-  console.log(
-    `sync-studio-prompt: wrote ${stale
-      .map((f) => `${f.rel} (${f.expected.length.toLocaleString("en-US")} chars)`)
-      .join(", ")}.`,
-  );
-  process.exit(0);
-}
-
-if (stale.length === 0) {
-  console.log("sync-studio-prompt: studio prompt copies match aai-studio-server. ✓");
-  process.exit(0);
-}
-
-console.error(
-  `\nsync-studio-prompt: ${stale.map((f) => f.rel).join(", ")} ${stale.length === 1 ? "is" : "are"} stale or missing.\n\n` +
+syncFiles({
+  name: "sync-studio-prompt",
+  check: CHECK,
+  targets: files.map((file) => ({ path: file.path, label: file.rel, expected: file.expected })),
+  matches: "match aai-studio-server",
+  why:
     "These are generated copies of the system prompt the studio sends a coding-\n" +
     "agent session. packages/aai-guest's eval runs the shipped prompt from them,\n" +
     "so a stale copy means that eval is grading a prompt nobody deploys — which\n" +
     "is the exact failure the copies exist to prevent, arriving from the other\n" +
-    "direction and reporting green while it happens.\n\n" +
-    "Run `pnpm sync:studio-prompt` and commit the result.\n",
-);
-process.exit(1);
+    "direction and reporting green while it happens.",
+  fix: "pnpm sync:studio-prompt",
+});
