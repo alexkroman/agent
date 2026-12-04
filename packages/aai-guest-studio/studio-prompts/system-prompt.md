@@ -1144,6 +1144,30 @@ export default agent({
 });
 ```
 
+**An opt-in server is decided from the AGENT env, never `process.env`.** On the
+platform the agent env is the deploy's boot file and is never merged into
+`process.env`, so a module-scope `process.env` read in `agent.ts` works under
+`aai dev` and is silently off once deployed. Write the `url` as a resolver over
+`env` instead: answering `undefined` means "not configured for this deployment",
+and the server is skipped with one info line — no connect, no warning. Read its
+token in a `headers` resolver rather than `tokenEnv`, which a deploy always
+requires:
+
+```ts
+import { agent } from "@alexkroman1/aai";
+
+export default agent({
+  name: "Research",
+  mcpServers: {
+    archive: {
+      url: ({ env }) => env.ARCHIVE_MCP_URL || undefined,
+      headers: ({ env }): Record<string, string> =>
+        env.ARCHIVE_MCP_TOKEN ? { authorization: `Bearer ${env.ARCHIVE_MCP_TOKEN}` } : {},
+    },
+  },
+});
+```
+
 `sessionContext` is bounded (1.5 s) and a throw, a timeout or `undefined` starts
 the session without it; `onSessionEnd` is fire-and-forget and at-least-once, so
 key any run it starts, and its `ctx.transcript` is every committed line of the
