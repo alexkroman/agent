@@ -400,10 +400,16 @@ describeAgent(agent({ name: "Mute" }), (run) => {
   });
 });
 
-describe("installStubFetchRoutes", () => {
-  const before = globalThis.fetch;
+// In order: the second test checks what the first one left behind, and the
+// shared config shuffles tests within a file. `before` is read inside the first
+// test, not at collection, where a previous file's `vi.stubGlobal("fetch", …)`
+// can still be installed (`isolate: false`; `unstubGlobals` undoes it only
+// before a test runs).
+describe("installStubFetchRoutes", { shuffle: false }, () => {
+  let before: typeof globalThis.fetch | undefined;
 
   test("routes the global fetch and logs each hit", async () => {
+    before = globalThis.fetch;
     const net = installStubFetchRoutes({ "GET supabase.test": { body: [{ id: 1 }] } });
     const res = await fetch("https://supabase.test/rest/v1/profile");
     await expect(res.json()).resolves.toEqual([{ id: 1 }]);
