@@ -19,7 +19,12 @@
     //
     // Markdown is re-included (the root task drops it) because
     // `scaffold/CLAUDE.md` IS an input here — it ships to users and
-    // `templates.test.ts` asserts on its content.
+    // `templates.test.ts` asserts on its content. That is why `inputs` is
+    // restated rather than opened with `$TURBO_EXTENDS$` (which would pull in
+    // the root's `!**/*.md`); `scripts/**` covers the root's seed script. `env`
+    // and `outputs` are NOT named, so they inherit the root's — an array named
+    // here REPLACES it, which is how this file once dropped `AAI_FC_SEED`
+    // (`turbo-test-tasks.test.ts` in aai-gates holds both halves).
     "test": {
       "dependsOn": ["^build"],
       "inputs": [
@@ -27,8 +32,7 @@
         "../../vitest.shared.ts",
         "$TURBO_ROOT$/biome.json",
         "$TURBO_ROOT$/scripts/**"
-      ],
-      "env": ["CI", "VITEST_POOL"]
+      ]
     },
     "test:coverage": {
       "dependsOn": ["^build"],
@@ -37,9 +41,7 @@
         "../../vitest.shared.ts",
         "$TURBO_ROOT$/biome.json",
         "$TURBO_ROOT$/scripts/**"
-      ],
-      "outputs": ["coverage/**"],
-      "env": ["CI", "VITEST_POOL"]
+      ]
     }
   }
 }

@@ -14,19 +14,12 @@
     // `project-shape.test.ts`, and its inputs went with it — an input glob
     // belongs to whichever package READS the file.
     //
-    // A task named here REPLACES the root's definition rather than merging with
-    // it, so `env` and `outputs` are restated verbatim — dropping either is
-    // silent.
-    "test": {
-      "dependsOn": ["^build", "build"],
-      "inputs": ["$TURBO_DEFAULT$", "!**/*.md", "../../vitest.shared.ts"],
-      "env": ["CI", "VITEST_POOL"]
-    },
-    "test:coverage": {
-      "dependsOn": ["^build", "build"],
-      "inputs": ["$TURBO_DEFAULT$", "!**/*.md", "../../vitest.shared.ts"],
-      "outputs": ["coverage/**"],
-      "env": ["CI", "VITEST_POOL"]
-    }
+    // Only `dependsOn` is named, so `inputs`, `env` and `outputs` come from the
+    // root task. An array named here REPLACES the root's rather than merging
+    // with it, and restating them is how this file once dropped `AAI_FC_SEED`
+    // and `scripts/fast-check-seed.mjs` (`turbo-test-tasks.test.ts` in
+    // aai-gates holds that).
+    "test": { "dependsOn": ["^build", "build"] },
+    "test:coverage": { "dependsOn": ["^build", "build"] }
   }
 }

@@ -303,14 +303,27 @@ export function applyEdit(
   };
 }
 
-/**
- * Consecutive `edit_file` misses per file, for the escape hatch below.
- * Cleared by any successful write to that file.
- */
-const editMisses = new Map<string, number>();
-
 /** Misses before the agent is told to stop matching and rewrite. */
 const MAX_EDIT_MISSES = 2;
+
+/**
+ * Consecutive `edit_file` misses per file, for the escape hatch below. There
+ * is ONE per tool set, never a module-level one: a host builds a tool set per
+ * workspace, and a shared count let one conversation's miss escalate another
+ * conversation's first miss in a different directory.
+ */
+export type EditMisses = {
+  /**
+   * Record a miss on `abs` and return the hint to append ("" below the
+   * threshold). `stamp` identifies the file's on-disk version (inode, size,
+   * mtime): a miss against a file that changed since the last one (through
+   * `bash`, another process, or a delete and recreate) starts the count over,
+   * because the earlier misses were against content that is gone.
+   */
+  miss(abs: string, rel: string, stamp: string): string;
+  /** Forget a file's count after a successful write or delete through the tools. */
+  clear(abs: string): void;
+};
 
 /**
  * After repeated failures to match, tell the agent to stop trying.
@@ -319,20 +332,24 @@ const MAX_EDIT_MISSES = 2;
  * followed by a re-read and another identical failure, until the step cap.
  * Re-reading does not help when the file's real content differs from what
  * the agent believes it wrote — the only way out is a wholesale rewrite, and
- * nothing was saying so.
+ * nothing was saying so. A re-read therefore does NOT reset the count.
  */
-export function rewriteHint(rel: string): string {
-  const misses = (editMisses.get(rel) ?? 0) + 1;
-  editMisses.set(rel, misses);
-  if (misses < MAX_EDIT_MISSES) return "";
-  return (
-    `\n\nThis is ${misses} failed matches on ${rel}. Its real content is not what ` +
-    "you expect, so further edits will keep missing: read it once more and " +
-    "replace the whole file with write_file instead of matching against it."
-  );
-}
-
-/** Forget a file's miss count after a successful write. */
-export function clearEditMisses(rel: string): void {
-  editMisses.delete(rel);
+export function createEditMisses(): EditMisses {
+  const counts = new Map<string, { stamp: string; misses: number }>();
+  return {
+    miss(abs, rel, stamp) {
+      const prior = counts.get(abs);
+      const misses = prior !== undefined && prior.stamp === stamp ? prior.misses + 1 : 1;
+      counts.set(abs, { stamp, misses });
+      if (misses < MAX_EDIT_MISSES) return "";
+      return (
+        `\n\nThis is ${misses} failed matches on ${rel}. Its real content is not what ` +
+        "you expect, so further edits will keep missing: read it once more and " +
+        "replace the whole file with write_file instead of matching against it."
+      );
+    },
+    clear(abs) {
+      counts.delete(abs);
+    },
+  };
 }

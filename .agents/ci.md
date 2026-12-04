@@ -79,6 +79,15 @@ the after-build gates in source order.
   `check.yml`).
 - `typecheck` must keep `**/*.test.ts` in its `inputs`, since every tsconfig
   includes tests.
+- **A `test*` task depends on its workspace deps (`^transit` at the root,
+  `^build` where a suite reads `dist`).** `@dev/source` makes a suite read its
+  deps' SOURCE, which no hash covers without an edge; `transit` is a
+  command-less task that hashes it without building. With no edge an SDK-only
+  edit replayed `aai-runtime#test` green.
+- **A package override REPLACES each array it names** (`inputs`, `env`,
+  `outputs`, `dependsOn`). Omit a field to inherit it, or open the array with
+  `$TURBO_EXTENDS$` to append; restating dropped `AAI_FC_SEED` from four
+  packages. `aai-gates`' `turbo-test-tasks.test.ts` holds both rules.
 - To prove a file is hashed: capture the hash from
   `turbo run <task> --filter <pkg> --dry=json`, touch the file, capture again.
   An identical hash is the bug.

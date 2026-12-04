@@ -19,8 +19,9 @@
  * sweep rather than from an incident, which is the point of running it.
  */
 
+import { BodyTooLargeError } from "@alexkroman1/aai/host-internal";
 import { isRecord } from "@alexkroman1/aai/utils";
-import { BodyTooLargeError, isCallerGone } from "./http.ts";
+import { isCallerGone } from "./http.ts";
 
 /**
  * Postgres SQLSTATE class 53 — "insufficient resources". A retryable CAPACITY

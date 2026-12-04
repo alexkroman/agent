@@ -19,34 +19,30 @@
     // says.
     //
     // `inputs` globs resolve relative to the PACKAGE, so a repo-root file needs
-    // the `$TURBO_ROOT$` prefix. A task named here REPLACES the root's
-    // definition rather than merging with it, so `env` and `outputs` are
-    // restated verbatim — dropping either is silent.
+    // the `$TURBO_ROOT$` prefix. An array named here REPLACES the root's rather
+    // than merging with it, so `inputs` opens with `$TURBO_EXTENDS$` (the root
+    // list, then these two) and `env`/`outputs` are not named at all. Restating
+    // them is how this file once dropped `AAI_FC_SEED` and the seed script, so
+    // `pnpm test:fuzz` ran the `*-fuzz.test.ts` here on the fixed seed
+    // (`turbo-test-tasks.test.ts` in aai-gates holds that).
     //
     // No own `build`: this package has no build script. The harness artifact
     // assertion that needs one is `aai-guest`'s.
     "test": {
       "dependsOn": ["^build"],
       "inputs": [
-        "$TURBO_DEFAULT$",
-        "!**/*.md",
-        "../../vitest.shared.ts",
+        "$TURBO_EXTENDS$",
         "$TURBO_ROOT$/packages/aai-templates/scaffold/package.json",
         "$TURBO_ROOT$/packages/aai-templates/scaffold/tsconfig.json"
-      ],
-      "env": ["CI", "VITEST_POOL"]
+      ]
     },
     "test:coverage": {
       "dependsOn": ["^build"],
       "inputs": [
-        "$TURBO_DEFAULT$",
-        "!**/*.md",
-        "../../vitest.shared.ts",
+        "$TURBO_EXTENDS$",
         "$TURBO_ROOT$/packages/aai-templates/scaffold/package.json",
         "$TURBO_ROOT$/packages/aai-templates/scaffold/tsconfig.json"
-      ],
-      "outputs": ["coverage/**"],
-      "env": ["CI", "VITEST_POOL"]
+      ]
     }
   }
 }

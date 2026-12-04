@@ -76,7 +76,10 @@ export interface GameState {
   words: string[];
   /** Epoch ms when `start_game` ran; `null` until the first round. */
   startedAt: number | null;
-  /** Epoch ms when `final_score` closed the round. */
+  /**
+   * Epoch ms the round closed — stamped by `over`'s `onEnter` ({@link closeRound})
+   * in the window the dialog moves in; `null` while the round runs.
+   */
   endedAt: number | null;
   /** What the describer has said about the current word, in order. */
   descriptions: string[];
@@ -207,6 +210,21 @@ export function requireWord(game: FrozenGameState): ToolFailure | undefined {
 export function secondsLeft(game: FrozenGameState, now: number): number | null {
   if (game.startedAt === null) return null;
   return Math.max(0, Math.ceil((game.startedAt + GAME_SECONDS * 1000 - now) / 1000));
+}
+
+/**
+ * Close the round: stamp `endedAt` and fold the score into `best`. Idempotent,
+ * so `final_score` reading a round `over` already closed changes nothing.
+ *
+ * `now` is capped at the round's deadline, so a round the clock ended reads the
+ * instant the two minutes ran out even when the close lands a beat later.
+ * `over`'s `onEnter` calls it with `Date.now()`: an `onEnter` is handed a bare
+ * `SlotHolder`, which carries no `ctx.now()`.
+ */
+export function closeRound(game: GameState, now: number): void {
+  if (game.startedAt === null) return;
+  game.endedAt ??= Math.min(now, game.startedAt + GAME_SECONDS * 1000);
+  game.best = Math.max(game.best, score(game));
 }
 
 /**

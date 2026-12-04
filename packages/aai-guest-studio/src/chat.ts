@@ -28,7 +28,11 @@
 
 import type { IncomingMessage, ServerResponse } from "node:http";
 import { errorMessage } from "@alexkroman1/aai";
-import { ASSEMBLYAI_LLM_API_KEY_ENV } from "@alexkroman1/aai/host-internal";
+import {
+  ASSEMBLYAI_LLM_API_KEY_ENV,
+  BodyTooLargeError,
+  readBody,
+} from "@alexkroman1/aai/host-internal";
 import { omitUndefined } from "@alexkroman1/aai/utils";
 import { verifyBearer } from "aai-guest-core/auth";
 import { hostRequest } from "aai-guest-core/rpc";
@@ -37,7 +41,7 @@ import { convertToModelMessages, type LanguageModel, type UIMessage } from "ai";
 import { createStudioAgent, STUDIO_TOOL_TIMEOUT_MS } from "./agent.ts";
 import { typecheckWorkspaceDir } from "./build.ts";
 import { compactMessages, needsCompaction } from "./compaction.ts";
-import { CORS_HEADERS, readBody, sendJson } from "./http.ts";
+import { CORS_HEADERS, sendJson } from "./http.ts";
 import { STUDIO_TOOL_LABELS } from "./tools.ts";
 import { createTurnPolicy } from "./turn-continue.ts";
 import { DRAINING_CODE, isDraining, trackTurnWork } from "./turn-drain.ts";
@@ -81,9 +85,11 @@ async function runTurn(
 ): Promise<void> {
   let body: string;
   try {
-    body = await readBody(req, MAX_CHAT_BODY_BYTES);
+    body = (await readBody(req, MAX_CHAT_BODY_BYTES)).toString("utf-8");
   } catch (err) {
-    sendJson(res, 400, { error: errorMessage(err) });
+    // Over the cap is a 413, answered once the upload has arrived rather than
+    // by destroying the socket — the reader's own doc says why.
+    sendJson(res, err instanceof BodyTooLargeError ? 413 : 400, { error: errorMessage(err) });
     return;
   }
   let messages: UIMessage[];

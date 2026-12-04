@@ -1,6 +1,6 @@
+import { readStreamCapped } from "@alexkroman1/aai/host-internal";
 import { omitUndefined } from "@alexkroman1/aai/utils";
 import { context as otelContext, propagation } from "@opentelemetry/api";
-import { readStreamCapped } from "../_read-capped.ts";
 import { TRACEPARENT_HEADER } from "../tracing-propagator.ts";
 // Copyright 2026 the AAI authors. MIT license.
 /**

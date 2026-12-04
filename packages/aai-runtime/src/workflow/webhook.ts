@@ -55,10 +55,10 @@
  * @internal
  */
 
+import { BodyTooLargeError } from "@alexkroman1/aai/host-internal";
 import { errorMessage } from "@alexkroman1/aai/utils";
 import { decodePathSegment } from "../_path-decode.ts";
 import type { Logger } from "../logger.ts";
-import { BodyTooLargeError } from "./api/http.ts";
 import { WORKFLOW_WEBHOOK_PREFIX } from "./serve.ts";
 
 /**

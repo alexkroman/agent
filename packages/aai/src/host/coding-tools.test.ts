@@ -152,6 +152,61 @@ describe("createCodingTools", () => {
     );
   });
 
+  describe("edit_file's rewrite hint", () => {
+    const HINT = /failed matches on src\/index\.ts/;
+    const miss = (tools: Record<string, ToolDef>) =>
+      run(tools, "edit_file", { path: "src/index.ts", oldText: "nope", newText: "x" });
+
+    test("escalates on the second consecutive miss on one file", async () => {
+      await put("src/index.ts", "const x = 1;\n");
+      const tools = createCodingTools({ dir });
+      expect(await miss(tools)).not.toMatch(HINT);
+      expect(await miss(tools)).toMatch(HINT);
+      // A re-read does not reset it: re-reading is what the stuck agent does.
+      await run(tools, "read_file", { path: "src/index.ts" });
+      expect(await miss(tools)).toMatch(/This is 3 failed matches/);
+    });
+
+    test("two tool sets never share a count, even on the same relative path", async () => {
+      const other = await mkdtemp(path.join(tmpdir(), "aai-coding-tools-"));
+      try {
+        await put("src/index.ts", "const x = 1;\n");
+        await mkdir(path.join(other, "src"), { recursive: true });
+        await writeFile(path.join(other, "src/index.ts"), "const x = 1;\n", "utf-8");
+        const a = createCodingTools({ dir });
+        const b = createCodingTools({ dir: other });
+        expect(await miss(a)).not.toMatch(HINT);
+        expect(await miss(b)).not.toMatch(HINT);
+        // Even two sets over ONE directory (two conversations) keep their own.
+        expect(await miss(createCodingTools({ dir }))).not.toMatch(HINT);
+      } finally {
+        await rm(other, { recursive: true, force: true });
+      }
+    });
+
+    test("a write or a delete through the tools starts the count over", async () => {
+      await put("src/index.ts", "const x = 1;\n");
+      const tools = createCodingTools({ dir });
+      await miss(tools);
+      await run(tools, "write_file", { path: "src/index.ts", content: "const x = 2;\n" });
+      expect(await miss(tools)).not.toMatch(HINT);
+      await run(tools, "delete_file", { path: "src/index.ts" });
+      await run(tools, "write_file", { path: "src/index.ts", content: "const x = 3;\n" });
+      expect(await miss(tools)).not.toMatch(HINT);
+    });
+
+    test("a change from outside the tools (bash, a recreated file) starts it over", async () => {
+      await put("src/index.ts", "const x = 1;\n");
+      const tools = createCodingTools({ dir });
+      await miss(tools);
+      // What `bash` or a spec's `beforeEach` does: the file is replaced behind
+      // the tool set's back, so the earlier miss was against content now gone.
+      await rm(path.join(dir, "src/index.ts"));
+      await put("src/index.ts", "const x = 1;\n");
+      expect(await miss(tools)).not.toMatch(HINT);
+    });
+  });
+
   test("validate refuses a write before it lands, on both writers", async () => {
     const tools = createCodingTools({
       dir,

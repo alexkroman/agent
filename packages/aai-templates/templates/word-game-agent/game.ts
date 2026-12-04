@@ -29,9 +29,9 @@
  * also checks the clock itself for that process.
  */
 
-import type { AnyDialog, DialogEvent, ToolContext } from "@alexkroman1/aai";
+import type { AnyDialog, DialogEvent, DialogSpec, ToolContext } from "@alexkroman1/aai";
 import { dialog } from "@alexkroman1/aai";
-import { GAME_SECONDS, gameSlot, wordsPlayed } from "./shared.ts";
+import { closeRound, GAME_SECONDS, gameSlot, wordsPlayed } from "./shared.ts";
 
 const gameSpec = {
   initial: "lobby",
@@ -64,10 +64,14 @@ const gameSpec = {
         "Time is up, or the words ran out. Call final_score, then announce the final score in " +
         "one sentence - the number of points, and their best if this beat it - and offer another " +
         "round. start_game starts one.",
+      // The round closes in the window the dialog moves in, whichever way it
+      // got here — the deadline's `TIME_UP` or a tool's `WORDS_DONE` — so the
+      // scoreboard's phase never trails the position. `final_score` only reads.
+      onEnter: (ctx) => gameSlot.update(ctx, (game) => closeRound(game, Date.now())),
       on: { STARTED: "playing" },
     },
   },
-} as const;
+} as const satisfies DialogSpec;
 
 /** The round's position, on its own slot key beside `gameSlot`. */
 export const gameFlow = dialog("round", gameSpec);
@@ -98,21 +102,23 @@ export const TIME_UP_LINE = "Time's up! Pens down.";
 /**
  * Say {@link TIME_UP_LINE} when THIS round's two minutes are up, cutting the
  * host off if it is mid-remark, and not to be cut off in turn: `playing`'s
- * `bargeIn: { minWords: 1 }` lets the describer talk over every remark, which
+ * `interruption: { minWords: 1 }` lets the describer talk over every remark, which
  * is right for a remark and wrong for the line that ends the round.
  *
  * The round is identified by its `startedAt` — handed in, since `start_game`
  * arms this from inside its window, before the round is stored — so a timer
  * armed by an earlier round says nothing into a later one. It stays silent when
  * the WORDS ran out first (every word settled, `WORDS_DONE` already moved the
- * dialog), since "time's up" would then be false, and once `final_score` has
- * closed the round.
+ * dialog), since "time's up" would then be false.
+ *
+ * It does NOT read `endedAt`: the deadline and this timer fire at the same
+ * instant, and `over`'s `onEnter` stamps `endedAt` in the deadline's window, so
+ * whichever ran first would decide whether the line is said.
  */
 export function armTimeUpLine(ctx: ToolContext, round: number): void {
   setTimeout(() => {
     const game = gameSlot.get(ctx);
-    const clockRanOut =
-      game.startedAt === round && game.endedAt === null && wordsPlayed(game) < game.words.length;
+    const clockRanOut = game.startedAt === round && wordsPlayed(game) < game.words.length;
     if (clockRanOut) ctx.speech.say(TIME_UP_LINE, { interrupt: true, interruptible: false });
   }, GAME_SECONDS * 1000);
 }

@@ -37,6 +37,7 @@
 import type http from "node:http";
 import type { Duplex, Readable } from "node:stream";
 import type { SessionCall } from "@alexkroman1/aai";
+import { BodyTooLargeError, readBody } from "@alexkroman1/aai/host-internal";
 import {
   callParametersFromQuery,
   connectStreamTwiml,
@@ -51,7 +52,6 @@ import { forwardedProto } from "../_forwarded-proto.ts";
 import { consoleLogger, type Logger } from "../logger.ts";
 import type { SessionRuntime } from "../server/index.ts";
 import { asSessionWebSocket, type SessionWebSocket } from "../session/index.ts";
-import { BodyTooLargeError, readBody } from "../workflow/api/http.ts";
 import { type CarrierCodec, type CarrierName, carrierByName } from "./carriers.ts";
 import { MAX_PHONE_WEBHOOK_BODY_BYTES, type PhoneSignatureGate } from "./phone-signature-gate.ts";
 import { type CarrierStart, createTelephonyBridge } from "./telephony-bridge.ts";

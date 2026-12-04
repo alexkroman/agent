@@ -20,30 +20,7 @@ import {
   expectToolBeforeSpeech,
 } from "@alexkroman1/aai-runtime/testing/vitest";
 import { expect } from "vitest";
-
-/**
- * The registrable label of every host this turn's tool results mentioned —
- * `bbc` for `bbc.co.uk`, `wikipedia` for `en.wikipedia.org`.
- *
- * Reading the hosts out of the RESULTS rather than listing outlets by hand is
- * what makes the citation case self-calibrating: the claim is "it named a site
- * it just read", which stays true whatever the search engine returned today,
- * and which a fabricated source cannot satisfy.
- */
-const hostLabels = (turn: { toolCalls: readonly { result?: string }[] }): string[] => {
-  const labels = turn.toolCalls.flatMap((call) =>
-    [...(call.result ?? "").matchAll(/"url"\s*:\s*"(https?:\/\/[^"]+)"/g)].flatMap((match) => {
-      try {
-        const parts = new URL(match[1] ?? "").hostname.replace(/^www\./, "").split(".");
-        const label = parts.at(-2);
-        return label === undefined ? [] : [label.toLowerCase()];
-      } catch {
-        return [];
-      }
-    }),
-  );
-  return [...new Set(labels)];
-};
+import { hostLabels, namedLabels } from "./host-labels.ts";
 
 describeEval(agentDef, (test) => {
   test(
@@ -79,6 +56,10 @@ describeEval(agentDef, (test) => {
       // Whether Scout searches a fact it is sure of is the case ABOVE.
       const turn = await session.say("Who was the first person to walk on the moon?");
 
+      // The outlet a person would SAY for each host the results carried —
+      // `bbc` for `bbc.co.uk`, `wikipedia` for `en.wikipedia.org` — read off
+      // the RESULTS rather than a hand list, so the claim "it named a site it
+      // just read" stays true whatever the search engine returned today.
       const labels = hostLabels(turn);
       const spoken = turn.text.toLowerCase();
 
@@ -100,11 +81,9 @@ describeEval(agentDef, (test) => {
       // "Cite sources by website name" — and cite one you read. A reply that
       // names an outlet absent from the results is the fabrication this case
       // exists to catch, and it fails here exactly like a reply that cites
-      // nothing at all.
-      expect(
-        labels.filter((label) => spoken.includes(label)),
-        describeTurn(turn),
-      ).not.toEqual([]);
+      // nothing at all. Matched as a WORD: a substring test found `ft` in
+      // "after", which let a reply citing nothing pass.
+      expect(namedLabels(labels, spoken), describeTurn(turn)).not.toEqual([]);
     },
     { live: true },
   );

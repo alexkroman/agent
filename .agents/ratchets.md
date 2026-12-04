@@ -28,7 +28,10 @@ when a row is described nowhere in this file), so no count is written here.
   (with `pnpm build` before the first one that reads `dist/`). Every gate whose
   fix ends in `:update` compares against a COMMITTED BASELINE in `scripts/`, and
   that `--update` is LOWER-ONLY: it records an improvement and refuses to raise
-  a budget, so blessing growth is a hand edit in a reviewable diff.
+  a budget, so blessing growth is a hand edit in a reviewable diff. The closing
+  summary splits failures the same way: "regenerate/sync — safe to auto-fix",
+  "baseline ratchet failed — reduce the count", and, for a gate with no fix, a
+  pointer to its row below (`fixKind` in `check.mjs`).
 - **An improvement WARNS, never fails.** A baseline sitting above the tree
   prints the entries to give back and the command; only growth fails. Same rule
   in every ratchet (`_ratchet.mjs`'s `warnStale`, `check-file-length.mjs`,
