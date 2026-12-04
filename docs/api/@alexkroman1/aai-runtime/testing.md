@@ -4512,10 +4512,13 @@ What [stubFetchRoutes](#stubfetchroutes-1) may be told.
 globalFetch?: boolean;
 ```
 
-Install the router as the global `fetch` too (the default). Pass `false`
-to route ONLY the step fetch and leave the global untouched — for an eval
-whose live mode sends the voice model's own traffic over the global while
-its steps stay scripted.
+Install the router as the global `fetch` too (the default) — and as the
+fetch `@alexkroman1/aai/tools` (`fetchJson`, `visitWebpage`, `webSearch`)
+and the network builtins use, which never read the global, so a tool
+calling `fetchJson` lands in the same routes as one calling `fetch`. Pass
+`false` to route ONLY the step fetch and leave both untouched — for an
+eval whose live mode sends the voice model's own traffic over the global
+while its steps stay scripted.
 
 ##### passThrough?
 
