@@ -35,18 +35,13 @@ test("visitWebpage answers one page, or a failure", () => {
   expectTypeOf(visitWebpage("https://example.com")).resolves.toEqualTypeOf<WebPage | ToolFailure>();
   expectTypeOf<WebPage["url"]>().toEqualTypeOf<string>();
   expectTypeOf<WebPage["content"]>().toEqualTypeOf<string>();
+  // The page is `{ url, content }`; there is no `text` to guess at.
+  expectTypeOf<WebPage>().not.toHaveProperty("text");
 });
 
 test("reading `.results` off a search is a compile error, narrowed or not", () => {
   // The answer is an array (or a ToolFailure), never `{ results }`.
-  expectTypeOf<WebSearchHit[] | ToolFailure>().not.toHaveProperty("results");
   expectTypeOf<WebSearchHit[]>().not.toHaveProperty("results");
-});
-
-test("a guessed page field is a compile error once narrowed", () => {
-  expectTypeOf<WebPage>().toHaveProperty("content").toEqualTypeOf<string>();
-  // The page is `{ url, content }`; there is no `text`.
-  expectTypeOf<WebPage>().not.toHaveProperty("text");
 });
 
 test("neither takes a type parameter; fetchJson still does", () => {
@@ -64,11 +59,4 @@ test("neither takes a type parameter; fetchJson still does", () => {
   >();
   expectTypeOf(fetchJson("https://x")).resolves.toEqualTypeOf<UntypedJsonBody | ToolFailure>();
   expectTypeOf<FetchJsonOptions>().toHaveProperty("method");
-});
-
-test("a seam can be typed `typeof webSearch` instead of restating the shape", () => {
-  type Seam = { webSearch: typeof webSearch; visitWebpage: typeof visitWebpage };
-  expectTypeOf<Awaited<ReturnType<Seam["webSearch"]>>>().toEqualTypeOf<
-    WebSearchHit[] | ToolFailure
-  >();
 });

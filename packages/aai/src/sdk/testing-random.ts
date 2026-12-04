@@ -7,7 +7,7 @@
  * @module
  */
 
-import { setBrand } from "./_boundary.ts";
+import { plural } from "./format.ts";
 import type { RandomSource } from "./random.ts";
 
 /**
@@ -92,24 +92,21 @@ export function scriptedRandom(draws: readonly ScriptedDraw[]): ScriptedRandom {
   script.forEach(checkDraw);
   let next = 0;
 
-  const random = (): number => {
+  // `randomInt(n)` passes `n`; a raw `random()` call passes nothing and is
+  // not size-checked.
+  const random = (maxExclusive?: number): number => {
     const draw = script[next];
     if (draw === undefined)
       throw new Error(
-        `scriptedRandom: draw #${next + 1} was requested, but the script has only ${script.length} draw${script.length === 1 ? "" : "s"}.`,
+        `scriptedRandom: draw #${next + 1} was requested, but the script has only ${script.length} ${plural(script.length, "draw")}.`,
+      );
+    if (typeof draw !== "number" && maxExclusive !== undefined && draw.of !== maxExclusive)
+      throw new Error(
+        `scriptedRandom: draw #${next + 1} was scripted as one of ${draw.of} (${describeDraw(draw)}), but the code drew randomInt(${maxExclusive}).`,
       );
     next++;
     return typeof draw === "number" ? draw : (draw.is + 0.5) / draw.of;
   };
-
-  setBrand(random, "randomDrawRange", (maxExclusive: number): void => {
-    const draw = script[next];
-    if (draw === undefined || typeof draw === "number") return; // the draw itself reports a missing one
-    if (draw.of !== maxExclusive)
-      throw new Error(
-        `scriptedRandom: draw #${next + 1} was scripted as one of ${draw.of} (${describeDraw(draw)}), but the code drew randomInt(${maxExclusive}).`,
-      );
-  });
 
   return Object.defineProperty(random, "remaining", {
     get: (): number => script.length - next,

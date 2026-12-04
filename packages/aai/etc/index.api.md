@@ -990,7 +990,7 @@ export function pushCapped<T>(list: T[], item: T, max: number): T[];
 export function randomInt(maxExclusive: number, random?: RandomSource): number;
 
 // @public
-export type RandomSource = () => number;
+export type RandomSource = (maxExclusive?: number) => number;
 
 // @public
 export function readCallBrief(call: {

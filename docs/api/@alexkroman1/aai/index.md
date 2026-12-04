@@ -18122,11 +18122,21 @@ the checks began anyway. Absent when the poll declared no `first`.
 ### RandomSource
 
 ```ts
-type RandomSource = () => number;
+type RandomSource = (maxExclusive?: number) => number;
 ```
 
 A source of uniform floats in `[0, 1)` — `Math.random`'s contract, and the
 one a caller substitutes.
+
+[randomInt](#randomint) passes the draw's `maxExclusive`, which `Math.random` and
+every ordinary source ignore; a test source (`scriptedRandom`) reads it to
+check that a scripted die is the size the code rolled.
+
+#### Parameters
+
+##### maxExclusive?
+
+`number`
 
 #### Returns
 

@@ -30,15 +30,17 @@
  * @module
  */
 
-import { readBrand } from "./_boundary.ts";
-
 /**
  * A source of uniform floats in `[0, 1)` — `Math.random`'s contract, and the
  * one a caller substitutes.
  *
+ * {@link randomInt} passes the draw's `maxExclusive`, which `Math.random` and
+ * every ordinary source ignore; a test source (`scriptedRandom`) reads it to
+ * check that a scripted die is the size the code rolled.
+ *
  * @public
  */
-export type RandomSource = () => number;
+export type RandomSource = (maxExclusive?: number) => number;
 
 /**
  * A {@link RandomSource} that produces the same sequence every run, from a seed.
@@ -107,11 +109,7 @@ export function createSeededRandom(seed: number): RandomSource {
  */
 export function randomInt(maxExclusive: number, random: RandomSource = Math.random): number {
   if (!Number.isFinite(maxExclusive) || maxExclusive <= 0) return 0;
-  // A test source (`scriptedRandom`) checks the range here, before the draw,
-  // so a die of the wrong size fails at the draw that asked for it.
-  const expectRange = readBrand(random, "randomDrawRange");
-  if (typeof expectRange === "function") expectRange(maxExclusive);
-  const n = Math.floor(random() * maxExclusive);
+  const n = Math.floor(random(maxExclusive) * maxExclusive);
   return Math.min(Math.max(n, 0), Math.floor(maxExclusive) - 1);
 }
 

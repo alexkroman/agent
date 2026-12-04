@@ -423,10 +423,8 @@ export const SHAPE_RULES = [
       ],
     },
     remedy:
-      "Use a step of the studio's type scale (`styles.css`'s `@theme`):\n" +
-      "`text-2xs` 10px, `text-xs` 11px, `text-step` 12px, `text-sm` 13px,\n" +
-      "`text-lede` 14px, `text-md` 15px, `text-base` 16px, `text-lg` 18px,\n" +
-      "`text-title` 26px, `text-headline` 28px, `text-hero` 44px.\n" +
+      "Use a named step of the studio's type scale, declared in\n" +
+      "`packages/aai-studio-client/src/styles.css`'s `@theme`.\n" +
       "\n" +
       "An arbitrary `text-[13px]` sets the size and nothing else, so the\n" +
       "element inherits whatever line-height is above it while a `text-sm`\n" +

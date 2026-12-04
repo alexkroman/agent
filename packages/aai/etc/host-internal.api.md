@@ -1442,7 +1442,7 @@ export function publishStepWebhookUrl(mint: StepWebhookMinter | undefined): void
 export function publishUploadReader(reader: UploadAccess | undefined): void;
 
 // @public
-type RandomSource = () => number;
+type RandomSource = (maxExclusive?: number) => number;
 
 // @public
 export const READ_LIMIT: number;

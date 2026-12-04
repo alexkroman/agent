@@ -20,7 +20,7 @@
  */
 
 import { describe, expect, test } from "vitest";
-import { numericConstant, sole } from "./_gate-support.ts";
+import { GATE_WIRING, numericConstant, sole, withoutYamlComments } from "./_gate-support.ts";
 
 const guide: string =
   sole(
@@ -42,19 +42,20 @@ const lefthook: string =
   sole(
     import.meta.glob("../../../lefthook.yml", { query: "?raw", import: "default", eager: true }),
   ) ?? "";
-const rootManifest: string =
-  sole(
-    import.meta.glob("../../../package.json", { query: "?raw", import: "default", eager: true }),
-  ) ?? "";
+const rootManifest: string = GATE_WIRING["package.json"] ?? "";
 /** Every workspace manifest, for `pnpm --filter <name> <script>`. */
 const manifests: Record<string, string> = import.meta.glob("../../*/package.json", {
   query: "?raw",
   import: "default",
   eager: true,
 });
-/** Unit tests, LAZY: only the files the guide names are ever read. */
+/**
+ * The SDK's unit tests, LAZY: only the files the guide names are ever read. An
+ * example naming a file outside this glob fails "is not a unit test file"
+ * rather than passing, so widen it when the guide does.
+ */
 const testFiles: Record<string, () => Promise<string>> = import.meta.glob<string>(
-  "../../*/src/**/*.test.ts",
+  "../../aai/src/**/*.test.ts",
   {
     query: "?raw",
     import: "default",
@@ -201,7 +202,7 @@ describe(".github/CONTRIBUTING.md", () => {
   });
 
   test("`pnpm check:local` is attributed to the hook that runs it", () => {
-    const hook = hookRunning(lefthook, "pnpm check:local");
+    const hook = hookRunning(withoutYamlComments(lefthook), "pnpm check:local");
     expect(hook, "lefthook.yml no longer runs `pnpm check:local`").toBeDefined();
     expect(guide).toContain(`\`pnpm check:local\` is what the ${hook} hook runs`);
     for (const other of ["pre-commit", "pre-push"].filter((h) => h !== hook)) {

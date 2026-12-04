@@ -615,7 +615,7 @@ interface ProviderDescriptor<Kind extends string, Options> {
 export const ProviderDescriptorSchema: z.ZodType<ProviderDescriptor<string, Record<string, unknown>>>;
 
 // @public
-type RandomSource = () => number;
+type RandomSource = (maxExclusive?: number) => number;
 
 // @public
 export type ResolvedAgentDef = AgentDef & {

@@ -18,7 +18,7 @@
  */
 
 import { describe, expect, test } from "vitest";
-import { sole } from "./_gate-support.ts";
+import { GATE_WIRING, sole, withoutYamlComments } from "./_gate-support.ts";
 
 const lefthook =
   sole(
@@ -29,27 +29,23 @@ const lefthook =
     }),
   ) ?? "";
 
-const rootManifest =
-  sole(
-    import.meta.glob("../../../package.json", {
-      query: "?raw",
-      import: "default",
-      eager: true,
-    }),
-  ) ?? "";
+const rootManifest = GATE_WIRING["package.json"] ?? "";
 
-/** The `glob:` list of the `lint-staged` command, as written. */
+/**
+ * The `glob:` list of the `lint-staged` command, as written: its block runs to
+ * the next line indented no deeper than its own key, and every quoted `- "…"`
+ * item in it is a glob, whatever the indentation.
+ */
 function lintStagedGlobs(): string[] {
-  const lines = lefthook.split("\n");
-  const start = lines.indexOf("    lint-staged:");
+  const lines = withoutYamlComments(lefthook).split("\n");
+  const start = lines.findIndex((line) => line.trim() === "lint-staged:");
   if (start === -1) return [];
-  const globs: string[] = [];
-  for (const line of lines.slice(start + 1)) {
-    if (/^ {0,4}\S/.test(line)) break; // the next command, or the next hook
-    const entry = /^ {8}- "(.+)"$/.exec(line);
-    if (entry?.[1]) globs.push(entry[1]);
-  }
-  return globs;
+  const indent = (lines[start] ?? "").search(/\S/);
+  const end = lines.findIndex(
+    (line, i) => i > start && line.trim() !== "" && line.search(/\S/) <= indent,
+  );
+  const block = lines.slice(start + 1, end === -1 ? undefined : end).join("\n");
+  return [...block.matchAll(/^\s*- "([^"]+)"\s*$/gm)].map((m) => m[1] ?? "");
 }
 
 /**
@@ -72,8 +68,8 @@ function globToRegExp(glob: string): RegExp {
   return new RegExp(`^${out}$`);
 }
 
-const selects = (path: string): boolean =>
-  lintStagedGlobs().some((glob) => globToRegExp(glob).test(path));
+const STAGED = lintStagedGlobs().map(globToRegExp);
+const selects = (path: string): boolean => STAGED.some((re) => re.test(path));
 
 /** The targets `lint:root` hands to Biome, flags dropped. */
 function lintRootTargets(): string[] {
@@ -112,7 +108,9 @@ describe("pre-commit formatter glob", () => {
 
   test("the lint-staged command still runs the partial-staging-safe formatter", () => {
     expect(lintStagedGlobs().length, "no glob list under lint-staged").toBeGreaterThan(0);
-    expect(lefthook).toContain("run: node scripts/pre-commit-format.mjs {staged_files}");
+    expect(withoutYamlComments(lefthook)).toContain(
+      "run: node scripts/pre-commit-format.mjs {staged_files}",
+    );
   });
 
   test("every path lint:root checks is formatted at commit time", () => {

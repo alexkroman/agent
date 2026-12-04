@@ -448,7 +448,7 @@ interface ProviderDescriptor<Kind extends string, Options> {
 }
 
 // @public
-type RandomSource = () => number;
+type RandomSource = (maxExclusive?: number) => number;
 
 // @public @input
 type SayOnClientNotice = {
@@ -1555,7 +1555,7 @@ interface ProviderDescriptor<Kind extends string, Options> {
 }
 
 // @public
-type RandomSource = () => number;
+type RandomSource = (maxExclusive?: number) => number;
 
 // @public
 export type Repeat = "daily" | "weekdays" | "weekly";
@@ -3697,7 +3697,7 @@ export function publishStepWebhookUrl(mint: StepWebhookMinter | undefined): void
 export function publishUploadReader(reader: UploadAccess | undefined): void;
 
 // @public
-type RandomSource = () => number;
+type RandomSource = (maxExclusive?: number) => number;
 
 // @public
 export const READ_LIMIT: number;
@@ -5784,7 +5784,7 @@ export function pushCapped<T>(list: T[], item: T, max: number): T[];
 export function randomInt(maxExclusive: number, random?: RandomSource): number;
 
 // @public
-export type RandomSource = () => number;
+export type RandomSource = (maxExclusive?: number) => number;
 
 // @public
 export function readCallBrief(call: {
@@ -7007,7 +7007,6 @@ export const BOUNDARY_KEYS: {
         readonly routeError: "@alexkroman1/aai.routeError";
         readonly stepError: "@alexkroman1/aai.stepError";
         readonly keylessSynthesizer: "@alexkroman1/aai.speechSynthesizer.keyless";
-        readonly randomDrawRange: "@alexkroman1/aai.random.drawRange";
         readonly workflowDef: "@alexkroman1/aai.workflowDef";
     };
     readonly slots: {
@@ -7569,7 +7568,7 @@ interface ProviderDescriptor<Kind extends string, Options> {
 }
 
 // @public
-type RandomSource = () => number;
+type RandomSource = (maxExclusive?: number) => number;
 
 // @internal
 export function rejectingWorkflows(message: string): WorkflowClient;
@@ -8834,7 +8833,7 @@ interface ProviderDescriptor<Kind extends string, Options> {
 export const ProviderDescriptorSchema: z.ZodType<ProviderDescriptor<string, Record<string, unknown>>>;
 
 // @public
-type RandomSource = () => number;
+type RandomSource = (maxExclusive?: number) => number;
 
 // @public
 export type ResolvedAgentDef = AgentDef & {
@@ -10871,7 +10870,7 @@ interface ProviderDescriptor<Kind extends string, Options> {
 }
 
 // @public
-type RandomSource = () => number;
+type RandomSource = (maxExclusive?: number) => number;
 
 // @public @input
 export type ReadUploadOptions = {
@@ -12643,7 +12642,7 @@ interface ProviderDescriptor<Kind extends string, Options> {
 }
 
 // @public
-type RandomSource = () => number;
+type RandomSource = (maxExclusive?: number) => number;
 
 // @public @sealed
 export type RecordedSignal = {
@@ -14495,7 +14494,7 @@ interface ProviderDescriptor<Kind extends string, Options> {
 }
 
 // @public
-type RandomSource = () => number;
+type RandomSource = (maxExclusive?: number) => number;
 
 // @public @sealed
 interface RestoredToolCall {
@@ -15626,7 +15625,7 @@ interface ProviderDescriptor<Kind extends string, Options> {
 }
 
 // @public
-type RandomSource = () => number;
+type RandomSource = (maxExclusive?: number) => number;
 
 // @public @input
 type SayOnClientNotice = {

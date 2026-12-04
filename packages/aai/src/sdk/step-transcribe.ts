@@ -453,16 +453,12 @@ export async function stepTranscribeDelete(
     headers: { Authorization: transcribeKey(options) },
     signal: transcribeSignal(options),
   });
-  if (response.status === 404) {
-    // Drained so the connection is released; the body says nothing we act on.
-    await response.body?.cancel();
-    return { deleted: false };
-  }
-  if (!response.ok) {
+  if (!response.ok && response.status !== 404) {
     throw await transcribeFailure(response, `Deleting transcript ${transcriptId}`);
   }
+  // Drained so the connection is released; the body says nothing we act on.
   await response.body?.cancel();
-  return { deleted: true };
+  return { deleted: response.status !== 404 };
 }
 
 /**

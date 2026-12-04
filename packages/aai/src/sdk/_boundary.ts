@@ -77,12 +77,6 @@ export const BOUNDARY_KEYS = {
     /** `stubSpeech`'s mark on a synthesizer that needs no key: `true`. */
     keylessSynthesizer: "@alexkroman1/aai.speechSynthesizer.keyless",
     /**
-     * `scriptedRandom`'s check on a `RandomSource`: a function `randomInt`
-     * calls with its `maxExclusive` before it draws, so a scripted die of the
-     * wrong size fails AT the draw. Read by the copy that runs the tool.
-     */
-    randomDrawRange: "@alexkroman1/aai.random.drawRange",
-    /**
      * `workflow()`'s mark on the def it answers (and on what `.body()`
      * answers): `true`. What `workflowRegistry` reads to tell a def from a
      * `{ description, run }` helper default-exported beside it — a def is made
