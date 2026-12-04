@@ -86,7 +86,7 @@ export function PublishMenu(props: PublishMenuProps) {
       onClose={props.onClose}
       toggleAttr={PUBLISH_TOGGLE_ATTR}
     >
-      <p className="m-0 text-[13px] leading-5 text-muted">
+      <p className="m-0 text-sm leading-5 text-muted">
         Ships the current workspace to production with <code className="font-mono">aai deploy</code>
         . The preview updates on its own as you edit — only this touches production. Any build or
         deploy error shows up here; third-party keys live in the Secrets pane.
@@ -111,14 +111,14 @@ export function PublishMenu(props: PublishMenuProps) {
         </a>
       )}
       {props.error && (
-        <pre className="m-0 max-h-40 overflow-auto rounded-md border border-line bg-cream p-2 font-mono text-[11px] whitespace-pre-wrap text-err">
+        <pre className="m-0 max-h-40 overflow-auto rounded-md border border-line bg-cream p-2 font-mono text-xs whitespace-pre-wrap text-err">
           {props.error}
         </pre>
       )}
       {props.output && !props.error && (
         <details className="text-xs text-muted">
           <summary className="cursor-pointer select-none">CLI output</summary>
-          <pre className="m-0 mt-2 max-h-40 overflow-auto rounded-md border border-line bg-cream p-2 font-mono text-[11px] whitespace-pre-wrap">
+          <pre className="m-0 mt-2 max-h-40 overflow-auto rounded-md border border-line bg-cream p-2 font-mono text-xs whitespace-pre-wrap">
             {props.output}
           </pre>
         </details>
@@ -264,20 +264,17 @@ export function TopBar(props: TopBarProps) {
           {/* The wordmark is home-screen only: inside a project the logo
               identifies the app, and the bar's room goes to the project. */}
           {!props.project && (
-            <span className="hidden font-serif text-[16px] whitespace-nowrap text-fg md:inline">
+            <span className="hidden font-serif text-base whitespace-nowrap text-fg md:inline">
               AssemblyAI Build
             </span>
           )}
         </button>
         {props.project && (
           <>
-            <span className="flex-none text-[18px] font-light text-line-strong" aria-hidden>
+            <span className="flex-none text-lg font-light text-line-strong" aria-hidden>
               /
             </span>
-            <span
-              className="min-w-0 truncate text-[13px] font-medium text-fg"
-              title={props.project}
-            >
+            <span className="min-w-0 truncate text-sm font-medium text-fg" title={props.project}>
               {props.project}
             </span>
           </>

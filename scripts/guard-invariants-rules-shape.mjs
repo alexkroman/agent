@@ -1,9 +1,10 @@
 /**
- * The SHAPE rules — 2, 17, 18, 22, 28 and 39.
+ * The SHAPE rules — 2, 17, 18, 22, 28, 39 and 40.
  *
  * Each replaces an open-coded expression with a primitive the repo already
  * publishes (39's "expression" is prose: a JSON shape restated in a prompt
- * string beside the schema that already states it).
+ * string beside the schema that already states it; 40's is a font size the
+ * studio's `@theme` type scale already names).
  *
  * Grouped because all of them are about a value's shape being re-derived at a
  * call site rather than asked for once, and because several shipped a
@@ -24,6 +25,7 @@
 
 import {
   AND,
+  ARBITRARY_TEXT_SIZE,
   ARGV_SCAN,
   IS_NULL,
   NOT_NULL,
@@ -37,6 +39,7 @@ import {
 import {
   SCRIPT_PATHSPECS,
   SOURCE_PATHSPECS,
+  STUDIO_CLIENT_SOURCE_PATHSPECS,
   TEMPLATE_SOURCE_PATHSPECS,
 } from "./guard-invariants-scopes.mjs";
 
@@ -396,5 +399,40 @@ export const SHAPE_RULES = [
       "Scoped to the templates' shipped source because that is what a user\n" +
       "copies, and a spec's stubbed reply is JSON by design. Baselined where\n" +
       "the prose still stands; the budget only comes down.",
+  },
+  {
+    id: 40,
+    key: "rule40_arbitraryTextSize",
+    label: "an arbitrary text-[Npx] size in the studio front-end",
+    // A size in brackets; an arbitrary colour or a named step is not one.
+    re: ARBITRARY_TEXT_SIZE,
+    paths: STUDIO_CLIENT_SOURCE_PATHSPECS,
+    skipComments: true,
+    samples: {
+      matches: [
+        '  <p className="text-[13px] text-muted">',
+        '  <span className="text-[11px]">',
+        "  @apply self-start text-[10px];",
+        '  <h1 className="md:text-[1.75rem]">',
+      ],
+      ignores: [
+        '  <p className="text-sm text-muted">',
+        '  <span className="text-2xs">',
+        '  <h1 className="text-[#131210]">',
+        '  <div className="min-h-[84px]">',
+      ],
+    },
+    remedy:
+      "Use a step of the studio's type scale (`styles.css`'s `@theme`):\n" +
+      "`text-2xs` 10px, `text-xs` 11px, `text-step` 12px, `text-sm` 13px,\n" +
+      "`text-lede` 14px, `text-md` 15px, `text-base` 16px, `text-lg` 18px,\n" +
+      "`text-title` 26px, `text-headline` 28px, `text-hero` 44px.\n" +
+      "\n" +
+      "An arbitrary `text-[13px]` sets the size and nothing else, so the\n" +
+      "element inherits whatever line-height is above it while a `text-sm`\n" +
+      "beside it carries the step's own — the same text at two leadings — and\n" +
+      "a change to the scale misses every arbitrary site. Override the leading\n" +
+      "explicitly (`leading-5`) where a step's is wrong; a size the scale lacks\n" +
+      "is a new named step in `@theme`, not a one-off.",
   },
 ];

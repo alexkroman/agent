@@ -54,14 +54,14 @@ const MessageView = memo(function MessageView({
       .trim();
     return (
       <div className="flex justify-end">
-        <div className="max-w-[85%] rounded-2xl rounded-br-md border border-line bg-panel px-3.5 py-2 text-[13px] leading-5 break-words whitespace-pre-wrap">
+        <div className="max-w-[85%] rounded-2xl rounded-br-md border border-line bg-panel px-3.5 py-2 text-sm leading-5 break-words whitespace-pre-wrap">
           {text}
         </div>
       </div>
     );
   }
   return (
-    <div className="text-[13px] leading-[19px] break-words">
+    <div className="text-sm break-words">
       {toSections(message).map((section) =>
         section.kind === "text" ? (
           <Markdown key={section.key} text={section.text} variant="compact" />
@@ -78,7 +78,7 @@ export function EmptyStateBody({ status }: { status: StudioStatus | undefined })
   return (
     <>
       <div className="rounded-xl border border-line bg-panel px-4 py-3.5">
-        <p className="m-0 text-[13px] leading-5">
+        <p className="m-0 text-sm leading-5">
           Welcome to AssemblyAI Build. Tell me what your voice agent should do and I'll build the
           first version.
         </p>

@@ -183,7 +183,7 @@ export function SecretsPane({ bearer, project }: SecretsPaneProps) {
       >
         <div className="flex flex-col gap-3 sm:flex-row sm:items-start">
           <label className="flex min-w-0 flex-1 flex-col gap-1.5">
-            <span className="text-[11px] tracking-[0.6px] text-muted uppercase">Name</span>
+            <span className="text-xs tracking-[0.6px] text-muted uppercase">Name</span>
             <input
               className="field h-9 font-mono text-xs"
               value={name}
@@ -200,7 +200,7 @@ export function SecretsPane({ bearer, project }: SecretsPaneProps) {
             />
           </label>
           <label className="flex min-w-0 flex-1 flex-col gap-1.5">
-            <span className="text-[11px] tracking-[0.6px] text-muted uppercase">Value</span>
+            <span className="text-xs tracking-[0.6px] text-muted uppercase">Value</span>
             <input
               className="field h-9 font-mono text-xs"
               type="password"
@@ -247,12 +247,12 @@ export function SecretsPane({ bearer, project }: SecretsPaneProps) {
                     would misreport as live everywhere. */}
                 <span
                   className={
-                    pending.includes(secret) ? "text-[11px] text-muted" : "text-[11px] text-subtle"
+                    pending.includes(secret) ? "text-xs text-muted" : "text-xs text-subtle"
                   }
                 >
                   {pending.includes(secret) ? "on next deploy" : "live"}
                 </span>
-                <span className="font-mono text-[11px] text-subtle" aria-hidden>
+                <span className="font-mono text-xs text-subtle" aria-hidden>
                   ••••••••
                 </span>
                 <button
@@ -270,7 +270,7 @@ export function SecretsPane({ bearer, project }: SecretsPaneProps) {
           // Distinguishes "nothing attached" from "we haven't asked yet": a
           // failed listing renders its error below instead of this line.
           !(secrets.isLoading || secrets.isError) && (
-            <p className="m-0 text-[13px] text-muted">
+            <p className="m-0 text-sm text-muted">
               No secrets yet. Anything your tools call with a key — a model provider, a CRM, your
               own API — goes here.
             </p>

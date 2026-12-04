@@ -62,7 +62,7 @@ export function PreviewToolbar({
           <ReloadIcon size={13} />
         </button>
         <span
-          className="min-w-0 flex-1 truncate font-mono text-[11px] text-muted max-[1180px]:hidden"
+          className="min-w-0 flex-1 truncate font-mono text-xs text-muted max-[1180px]:hidden"
           title={url ?? undefined}
         >
           {url ? new URL(url).pathname : "No preview yet"}
@@ -281,11 +281,11 @@ function PaneBanner({
   if (!previewError) return null;
   return (
     <div className="flex shrink-0 flex-col gap-1 border-b border-line bg-red-50 px-4 py-2">
-      <span className="text-[11px] text-err">
+      <span className="text-xs text-err">
         The preview build failed — ask the agent in the chat to fix it.
         {framed ? " What's running below is the last good preview." : ""}
       </span>
-      <pre className="m-0 max-h-24 overflow-auto rounded-md border border-line bg-cream p-2 font-mono text-[10px] whitespace-pre-wrap text-err">
+      <pre className="m-0 max-h-24 overflow-auto rounded-md border border-line bg-cream p-2 font-mono text-2xs whitespace-pre-wrap text-err">
         {previewError}
       </pre>
     </div>
@@ -297,10 +297,10 @@ function PaneScreen(props: { title: string; body: string }) {
   return (
     <div className="flex flex-1 flex-col items-center justify-center gap-3 bg-panel p-10">
       <span className="eyebrow self-center">Preview</span>
-      <h2 className="m-0 text-center font-serif text-[28px] leading-[1.15] font-normal text-balance">
+      <h2 className="m-0 text-center font-serif text-headline leading-[1.15] font-normal text-balance">
         {props.title}
       </h2>
-      <p className="m-0 max-w-sm text-center text-[13px] leading-5 text-muted">{props.body}</p>
+      <p className="m-0 max-w-sm text-center text-sm leading-5 text-muted">{props.body}</p>
     </div>
   );
 }

@@ -204,3 +204,14 @@ const ARGV = "process\\.argv\\.";
  */
 const SCANNING_METHODS = ["includes", "indexOf", "find"];
 export const ARGV_SCAN = `${ARGV}(${SCANNING_METHODS.join("|")})\\(`;
+
+/**
+ * Rule 40: a Tailwind ARBITRARY font size — `text-[13px]`, `md:text-[1.5rem]`.
+ *
+ * Only a LENGTH in the brackets, so an arbitrary colour (`text-[#fff]`) and a
+ * named step (`text-sm`) both pass. Composed for `ARGV_SCAN`'s reason: the
+ * literal end to end trips `noSecrets`.
+ */
+const CSS_LENGTH_UNITS = ["px", "rem", "em"];
+const CSS_LENGTH = `[0-9.]+(${CSS_LENGTH_UNITS.join("|")})`;
+export const ARBITRARY_TEXT_SIZE = `text-\\[${CSS_LENGTH}\\]`;

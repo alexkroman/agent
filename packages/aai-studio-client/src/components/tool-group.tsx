@@ -47,7 +47,7 @@ export function ToolGroup({
       <button
         type="button"
         aria-expanded={open}
-        className="group flex w-full min-w-0 cursor-pointer items-center gap-2 rounded-lg border border-line bg-panel px-2.5 py-1.5 text-left text-[12px] text-muted hover:border-line-strong hover:text-fg"
+        className="group flex w-full min-w-0 cursor-pointer items-center gap-2 rounded-lg border border-line bg-panel px-2.5 py-1.5 text-left text-step text-muted hover:border-line-strong hover:text-fg"
         onClick={() => setOpen((v) => !v)}
       >
         {running ? (
@@ -62,7 +62,7 @@ export function ToolGroup({
         {running ? (
           <span className="min-w-0 flex-1 truncate">
             <span className="tool-shimmer font-medium text-fg">{toolTitle(running, labels)}</span>
-            <span className="ml-1.5 font-mono text-[11px] text-subtle">
+            <span className="ml-1.5 font-mono text-xs text-subtle">
               {summarizeArgs(running.input)}
             </span>
           </span>

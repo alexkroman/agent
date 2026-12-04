@@ -82,6 +82,11 @@ in `.eyebrow` section labels.
   32px in the top bar (`h-8`), 36px for `.btn`/`.field` in page content (the
   default), 28px for inline row actions (`.btn-sm`). A `CopyLine`'s code box has
   a 36px floor so its button matches.
+- **Type is a scale too: every font size is a named `@theme` step** (`text-2xs`
+  … `text-hero`, listed in `styles.css`), never `text-[Npx]`, which sets the
+  size but drops the step's line-height. Override leading explicitly where a
+  step's is wrong; a missing size is a new step. `guard-invariants` rule 40
+  enforces it.
 - **The transcript forces `scrollbar-gutter: auto`** (`chat-transcript.tsx`):
   use-stick-to-bottom sets `stable both-edges` inline, which reserves a classic
   scrollbar on both sides and left the transcript 15px inside the composer.

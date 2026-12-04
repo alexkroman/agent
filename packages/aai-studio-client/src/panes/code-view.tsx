@@ -121,10 +121,7 @@ export function FileNav({ paths, currentFile, onSelectFile }: FileNavProps) {
       {dirs.map(([dir, entries]) => (
         <div key={dir || "/"}>
           {dir && (
-            <div
-              className="truncate px-3 pt-2 pb-0.5 font-mono text-[10px] text-subtle"
-              title={dir}
-            >
+            <div className="truncate px-3 pt-2 pb-0.5 font-mono text-2xs text-subtle" title={dir}>
               {dir}/
             </div>
           )}
@@ -137,7 +134,7 @@ export function FileNav({ paths, currentFile, onSelectFile }: FileNavProps) {
                 aria-current={active ? "true" : undefined}
                 title={path}
                 className={clsx(
-                  "block w-full cursor-pointer truncate border-0 px-3 py-1 text-left font-mono text-[11px]",
+                  "block w-full cursor-pointer truncate border-0 px-3 py-1 text-left font-mono text-xs",
                   dir && "pl-5",
                   active ? "bg-panel text-indigo" : "bg-transparent text-subtle hover:text-fg",
                 )}
