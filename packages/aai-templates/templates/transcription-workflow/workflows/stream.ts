@@ -163,7 +163,7 @@
  *
  * Feeding new segments into a running fan-out would remove it and is deliberately
  * not done: which items are in flight would then depend on when bytes arrived, and
- * the DevKit correlates a journal entry to a step call by ISSUE ORDER. A round is
+ * the engine correlates a journal entry to a step call by ISSUE ORDER. A round is
  * what keeps that order a pure function of journaled values.
  */
 
@@ -676,7 +676,7 @@ export function expectedSegments(plan: StreamPlan, size: number): number {
  * Give up on an upload that stopped arriving.
  *
  * A PLAIN throw, not `throwFatalStepError`: this is the BODY, and the
- * fatal/retryable distinction belongs to a step — it is what tells the DevKit
+ * fatal/retryable distinction belongs to a step — it is what tells the engine
  * whether to run that step again. A body that throws fails the run, which is what
  * should happen here, and dressing it up as a step error would suggest a retry
  * policy with nothing to apply to.

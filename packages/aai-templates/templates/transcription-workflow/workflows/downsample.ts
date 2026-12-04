@@ -53,13 +53,11 @@
  * never finishes does not. A desk that cares more about the top octave than
  * about the tail latency should run the classic flow.
  *
- * ## Pure, and deliberately so
+ * ## Pure
  *
- * Nothing here reaches a `node:` builtin or an SDK subpath that does. `stream.ts`
- * is compiled as a `node:vm` Script with no `require` (see `normalize.ts`'s module
- * doc), so a module it imports at module scope may not drag one in — which is why
- * the normalize TARGETS live here, the pure module, and `normalize.ts` imports
- * them rather than the other way round.
+ * Nothing here reaches a `node:` builtin or an SDK subpath that does, so it is
+ * testable without ffmpeg or a filesystem. The normalize TARGETS live here for the
+ * same reason, and `normalize.ts` imports them rather than the other way round.
  */
 
 import type { PcmFormat } from "@alexkroman1/aai/step";

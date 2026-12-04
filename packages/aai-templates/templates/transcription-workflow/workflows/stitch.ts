@@ -13,11 +13,8 @@
  * Two copies of that would drift, and they would drift INVISIBLY: a live
  * transcript that stitches differently from the stored one reads as the model
  * having changed its mind. So the seam logic is here, imported by the run and by
- * the browser, with nothing else in the module — no directive, no I/O, no SDK
- * import — so pulling it into the client bundle costs a few hundred bytes.
- *
- * `wav.ts` and `sync-api.ts` sit under `workflows/` on the same terms: the WDK
- * builder scans this directory and transforms only what carries a directive.
+ * the browser, with nothing else in the module — no I/O, no SDK import — so
+ * pulling it into the client bundle costs a few hundred bytes.
  */
 
 /**
