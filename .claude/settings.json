@@ -7,29 +7,16 @@
         "hooks": [
           {
             "type": "command",
-            "command": "if echo \"$TOOL_INPUT\" | grep -qE '^git (push|commit)'; then echo 'IMPORTANT: Before committing, run pnpm check:local (typecheck + lint + syncpack + tests). This catches version drift in template package.json, lint issues in non-staged files, and test assertion mismatches — the top causes of fix-up commits. If you have not run it yet, abort this action and run pnpm check:local first.'; fi"
-          },
-          {
-            "type": "command",
-            "command": "if echo \"$TOOL_INPUT\" | grep -qE '^git commit' && git diff --cached --name-only 2>/dev/null | grep -q '^packages/' && ! git diff --cached --name-only 2>/dev/null | grep -q '^\\.changeset/'; then echo 'WARNING: You are committing changes to packages/ but no changeset file is staged. Run: pnpm changeset:create --pkg <package> --bump patch --summary \"description\" — or pnpm changeset add --empty if no release is needed.'; fi"
+            "command": "$CLAUDE_PROJECT_DIR/.claude/hooks/before-git-commit.sh"
           }
         ]
       },
       {
-        "matcher": "Edit",
+        "matcher": "Edit|Write",
         "hooks": [
           {
             "type": "command",
-            "command": "if echo \"$TOOL_INPUT\" | grep -q 'pnpm-lock.yaml'; then echo 'BLOCKED: Do not edit pnpm-lock.yaml directly. Run pnpm install instead.' && exit 2; fi"
-          }
-        ]
-      },
-      {
-        "matcher": "Write",
-        "hooks": [
-          {
-            "type": "command",
-            "command": "if echo \"$TOOL_INPUT\" | grep -q 'pnpm-lock.yaml'; then echo 'BLOCKED: Do not write pnpm-lock.yaml directly. Run pnpm install instead.' && exit 2; fi"
+            "command": "$CLAUDE_PROJECT_DIR/.claude/hooks/guard-lockfile.sh"
           }
         ]
       }
@@ -40,7 +27,16 @@
         "hooks": [
           {
             "type": "command",
-            "command": "echo 'IMPORTANT: Subscribe to this PR using subscribe_pr_activity and monitor for CI failures and review comments. If CI fails, investigate the failure, fix the code, commit, and push. Continue monitoring until CI passes.'"
+            "command": "$CLAUDE_PROJECT_DIR/.claude/hooks/pr-reminder.sh"
+          }
+        ]
+      },
+      {
+        "matcher": "Bash",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "$CLAUDE_PROJECT_DIR/.claude/hooks/after-pr-create.sh"
           }
         ]
       },
