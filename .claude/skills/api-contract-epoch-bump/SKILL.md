@@ -42,6 +42,13 @@ pnpm docs:md                              # committed markdown reference
   `scripts/docs-markdown.mjs`), put its exports in a capability (or a reason in
   `NON_AUTHORING_SUBPATHS`, `scripts/_api-contracts-tree.mjs`), and give the
   module an `@module` tag so both renderings name it by its subpath.
+- **A new export also owes a template use or an allowlist entry.**
+  `template-api-coverage.test.ts` fails on an `aai` export no shipped template
+  exercises unless it is listed in
+  `packages/aai-templates/template-api-allowlist.json`, and it runs only inside
+  `aai-templates#test:coverage`, near the END of `pnpm check:local`. Check it
+  now: `pnpm --filter aai-templates test template-api-coverage`. Add the entry
+  by hand — the list is meant to be a conscious choice.
 - A new unmeasured feature can ship on `@alexkroman1/aai/experimental` first: it
   gets a report but no epoch and no reference page.
 

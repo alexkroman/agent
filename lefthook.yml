@@ -33,6 +33,12 @@ pre-commit:
     file-length-headroom:
       glob: "{packages,scripts}/**/*.{ts,tsx,mjs}"
       run: node scripts/check-file-length.mjs --staged
+    # The guard-invariants rules, reported only for the staged files (#1926):
+    # a rule held at zero used to surface a one-line slip only at push time,
+    # after the full gate, as a follow-up commit. Blocks; about 4 s.
+    guard-invariants:
+      glob: "{packages,scripts,examples}/**/*.{ts,tsx,mjs}"
+      run: node scripts/guard-invariants.mjs --staged {staged_files}
 
 # A pull, rebase or branch switch that moves `pnpm-lock.yaml` leaves
 # `node_modules` installed for the OLD commit, and nothing else notices
