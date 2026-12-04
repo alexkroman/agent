@@ -216,6 +216,55 @@ describe("the gate table and the CI job", () => {
     );
   });
 
+  test("a fix's name says whether it regenerates or lowers a baseline", () => {
+    // The closing summary splits failures by `fixKind`, which reads the NAME:
+    // a `:update` fix is a lower-only baseline ratchet (its failure is growth,
+    // so it is NOT offered as safe to auto-fix); anything else regenerates. A
+    // ratchet whose fixer was named without `:update` would be advertised as
+    // safe — the exact advice the summary used to give for every gate — and a
+    // regenerator named `:update` would be reported as growth.
+    const fixes = [...gatesBlock().matchAll(/fix:\s*"([^"]+)"/g)].map((hit) => hit[1] ?? "");
+    const ratchets = fixes.filter((fix) => fix.endsWith(":update"));
+    const regenerators = fixes.filter((fix) => !fix.endsWith(":update"));
+    // Both kinds must exist, or the split below is vacuous on one side.
+    // Measured 2026-12: 11 `:update` fixes, 9 regenerate/sync fixes.
+    expect(ratchets.length, "no `:update` fix parsed out of the GATES table").toBeGreaterThan(4);
+    expect(regenerators.length, "no regenerate/sync fix parsed").toBeGreaterThan(4);
+    for (const fix of ratchets) {
+      expect
+        .soft(rootCommand(fix), `\`${fix}\` is named as a baseline ratchet but runs no --update`)
+        .toContain("--update");
+    }
+    for (const fix of regenerators) {
+      expect
+        .soft(rootCommand(fix), `\`${fix}\` runs --update — name it \`…:update\``)
+        .not.toContain("--update");
+    }
+  });
+
+  test("the closing summary separates safe fixers, ratchets and gates with no fixer", () => {
+    const start = checkScript.indexOf("function reportDeferred()");
+    expect(start, "scripts/check.mjs no longer declares reportDeferred").not.toBe(-1);
+    const body = checkScript.slice(start, checkScript.indexOf("\n}\n", start));
+    // Each failure is routed by the classifier, never by `fix !== undefined`
+    // alone — that is what printed `pnpm file-length:update` as "Auto-fixable".
+    for (const kind of ["regenerate", "ratchet", "none"]) {
+      expect
+        .soft(body, `reportDeferred no longer reports the "${kind}" kind`)
+        .toContain(`ofKind("${kind}")`);
+    }
+    expect(body).toContain("safe to auto-fix");
+    expect(body).toContain("reduce the count");
+    expect(body, "a gate with no fixer no longer points at its catalogue row").toContain(
+      "catalogueRow(gate)",
+    );
+    expect(body, "the old undivided `Auto-fixable` line is back").not.toContain("Auto-fixable");
+    expect(checkScript).toMatch(/function fixKind\(gate\)[\s\S]*?endsWith\(":update"\)/);
+    // The pointer resolves against the GENERATED catalogue's row shape.
+    expect(checkScript).toContain('const RATCHETS_DOC = ".agents/ratchets.md"');
+    expect(checkScript).toContain("line.startsWith(`| \\`$" + "{gate.script}\\``)");
+  });
+
   test("CI runs the table rather than restating it", () => {
     // The derived invocation has to exist at all: without it the whole table is
     // enforced by the pre-push hook alone, which `git push --no-verify` skips.

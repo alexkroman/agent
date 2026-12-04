@@ -276,7 +276,7 @@ function record(gate, ok) {
   const fix =
     gate.fix === undefined
       ? ""
-      : `pnpm ${gate.fix}${gate.fix.endsWith(":update") ? " (records an improvement; never raises a budget)" : ""}`;
+      : `pnpm ${gate.fix}${fixKind(gate) === "ratchet" ? " (records an improvement; never raises a budget)" : ""}`;
   if (ANNOTATE) {
     console.log(
       `::error title=${gate.script}::${gate.script} failed${fix ? ` — fix: ${fix}` : ""}`,
@@ -351,17 +351,70 @@ async function runPhase(phase) {
   for (const gate of gates) record(gate, run("pnpm", ["run", gate.script]));
 }
 
-/** The closing verdict over every deferred failure, naming the fixes. */
+/**
+ * What a gate's `fix` can do about a failure, read off its NAME — the
+ * convention `.agents/ratchets.md` states: a fix ending in `:update` is a
+ * LOWER-ONLY baseline `--update`, which records an improvement and refuses to
+ * raise a budget, so the failure it sits beside is real growth to give back by
+ * hand. Any other fix regenerates or syncs a derived file, which is safe to
+ * run. `gate-wiring.test.ts` holds each name to the command it runs.
+ *
+ * @param {Gate} gate
+ * @returns {"regenerate" | "ratchet" | "none"}
+ */
+function fixKind(gate) {
+  if (gate.fix === undefined) return "none";
+  return gate.fix.endsWith(":update") ? "ratchet" : "regenerate";
+}
+
+const RATCHETS_DOC = ".agents/ratchets.md";
+
+/**
+ * Where a gate's catalogue row sits in {@link RATCHETS_DOC}, as `path:line`, so
+ * a gate with no fixer still points at why it exists. Falls back to the bare
+ * path when the doc or the row cannot be read: a pointer, never a failure.
+ *
+ * @param {Gate} gate
+ */
+function catalogueRow(gate) {
+  try {
+    const lines = readFileSync(join(ROOT, RATCHETS_DOC), "utf8").split("\n");
+    const at = lines.findIndex((line) => line.startsWith(`| \`${gate.script}\``));
+    return at === -1 ? RATCHETS_DOC : `${RATCHETS_DOC}:${at + 1}`;
+  } catch {
+    return RATCHETS_DOC;
+  }
+}
+
+/**
+ * The closing verdict over every deferred failure, split by what clears it
+ * ({@link fixKind}): a regenerate/sync fixer is safe to run; a baseline ratchet
+ * failed because its count GREW, which its `:update` refuses to bless; a gate
+ * with no fixer points at its catalogue row.
+ */
 function reportDeferred() {
   if (deferred.length === 0) return;
   console.error(
     `\n${RED}Quality ratchet(s) failed: ${deferred.map((g) => g.script).join(", ")}${NC}`,
   );
-  const fixes = [...new Set(deferred.flatMap((g) => (g.fix === undefined ? [] : [g.fix])))];
-  if (fixes.length > 0) {
+  const ofKind = (kind) => deferred.filter((g) => fixKind(g) === kind);
+  const regenerate = [...new Set(ofKind("regenerate").map((g) => `pnpm ${g.fix}`))];
+  if (regenerate.length > 0) {
     console.error(
-      `${YELLOW}Auto-fixable: pnpm fix (or ${fixes.map((f) => `pnpm ${f}`).join(", ")})${NC}`,
+      `${YELLOW}Regenerate/sync — safe to auto-fix: ${regenerate.join(", ")} (or pnpm fix for all)${NC}`,
     );
+  }
+  const ratchets = ofKind("ratchet");
+  if (ratchets.length > 0) {
+    console.error(
+      `${YELLOW}Baseline ratchet failed — reduce the count (see above): ${ratchets.map((g) => g.script).join(", ")}${NC}`,
+    );
+    console.error(
+      "  Its :update only records an improvement and never raises a budget; blessing growth is a hand edit.",
+    );
+  }
+  for (const gate of ofKind("none")) {
+    console.error(`${YELLOW}No fixer for ${gate.script} — see ${catalogueRow(gate)}${NC}`);
   }
   process.exit(1);
 }
