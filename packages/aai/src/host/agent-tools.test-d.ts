@@ -12,7 +12,6 @@
 
 import { expectTypeOf, test } from "vitest";
 import type { ToolFailure } from "../sdk/utils.ts";
-import { isToolFailure } from "../sdk/utils.ts";
 import {
   type FetchJsonOptions,
   fetchJson,
@@ -38,29 +37,28 @@ test("visitWebpage answers one page, or a failure", () => {
   expectTypeOf<WebPage["content"]>().toEqualTypeOf<string>();
 });
 
-test("reading `.results` off a search is a compile error, narrowed or not", async () => {
-  const hits = await webSearch("x");
-  // @ts-expect-error — the answer is an array (or a ToolFailure), not `{ results }`.
-  void hits.results;
-  if (isToolFailure(hits)) return;
-  // @ts-expect-error — still an array after the narrowing.
-  void hits.results;
-  expectTypeOf(hits).toEqualTypeOf<WebSearchHit[]>();
+test("reading `.results` off a search is a compile error, narrowed or not", () => {
+  // The answer is an array (or a ToolFailure), never `{ results }`.
+  expectTypeOf<WebSearchHit[] | ToolFailure>().not.toHaveProperty("results");
+  expectTypeOf<WebSearchHit[]>().not.toHaveProperty("results");
 });
 
-test("a guessed page field is a compile error once narrowed", async () => {
-  const page = await visitWebpage("https://example.com");
-  if (isToolFailure(page)) return;
-  expectTypeOf(page.content).toEqualTypeOf<string>();
-  // @ts-expect-error — the page is `{ url, content }`; there is no `text`.
-  void page.text;
+test("a guessed page field is a compile error once narrowed", () => {
+  expectTypeOf<WebPage>().toHaveProperty("content").toEqualTypeOf<string>();
+  // The page is `{ url, content }`; there is no `text`.
+  expectTypeOf<WebPage>().not.toHaveProperty("text");
 });
 
 test("neither takes a type parameter; fetchJson still does", () => {
-  // @ts-expect-error — the result shape is the SDK's, not the caller's.
-  void webSearch<{ results: string[] }>("x");
-  // @ts-expect-error — likewise.
-  void visitWebpage<string>("https://example.com");
+  // A generic signature is not equal to these non-generic ones, so a type
+  // parameter coming back (the result shape is the SDK's, not the caller's)
+  // fails here.
+  expectTypeOf(webSearch).toEqualTypeOf<
+    (...args: Parameters<typeof webSearch>) => Promise<WebSearchHit[] | ToolFailure>
+  >();
+  expectTypeOf(visitWebpage).toEqualTypeOf<
+    (...args: Parameters<typeof visitWebpage>) => Promise<WebPage | ToolFailure>
+  >();
   expectTypeOf(fetchJson<{ price: number }>("https://x")).resolves.toEqualTypeOf<
     { price: number } | ToolFailure
   >();

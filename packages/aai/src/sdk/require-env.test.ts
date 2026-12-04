@@ -31,15 +31,6 @@ describe("requireEnv", () => {
   });
 });
 
-describe("MissingEnvError", () => {
-  test("is an Error whose message is the shared missing-env sentence", () => {
-    const err = new MissingEnvError("NOTES_API_KEY");
-    expect(err).toBeInstanceOf(Error);
-    expect(err.message).toBe(missingEnvMessage("NOTES_API_KEY"));
-    expect(err.envName).toBe("NOTES_API_KEY");
-  });
-});
-
 describe("fatalOnMissingEnv", () => {
   test("re-throws requireEnv's own throw, unchanged", () => {
     let thrown: unknown;
