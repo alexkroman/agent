@@ -60,7 +60,7 @@ const DENO: BinaryGate = {
   requireEnv: "AAI_REQUIRE_DENO",
   howTo:
     "Install Deno (`brew install deno`, or `curl -fsSL https://deno.land/install.sh | sh`).\n" +
-    "CI's integration-and-scenario job pins one via denoland/setup-deno.",
+    "CI's scenario job pins one via denoland/setup-deno.",
 };
 
 /** A built project: the worker the entry loads, and its env declaration. */

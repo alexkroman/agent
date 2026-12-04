@@ -141,7 +141,7 @@ const RUNTIMES: readonly Runtime[] = [
       requireEnv: "AAI_REQUIRE_DENO",
       howTo:
         "Install Deno (`brew install deno`, or `curl -fsSL https://deno.land/install.sh | sh`).\n" +
-        "CI's integration-and-scenario job pins one via denoland/setup-deno.",
+        "CI's scenario job pins one via denoland/setup-deno.",
     },
     // `-A` for the reason `DENO_CONFIG_SOURCE` gives: the server binds a port,
     // reads the client directory and the worker off disk, and reads the
@@ -162,7 +162,7 @@ const RUNTIMES: readonly Runtime[] = [
       minVersion: "1.4.0",
       howTo:
         "Install Bun (`brew install oven-sh/bun/bun`, or `curl -fsSL https://bun.sh/install | bash`).\n" +
-        "CI's integration-and-scenario job pins one via oven-sh/setup-bun.",
+        "CI's scenario job pins one via oven-sh/setup-bun.",
     },
     argv: (file) => [file],
     port: 8823,
