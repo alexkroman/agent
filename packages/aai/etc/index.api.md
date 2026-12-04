@@ -576,6 +576,9 @@ export function failable<A extends readonly unknown[], R>(fn: (...args: A) => Pr
 // @public (undocumented)
 export function failable<A extends readonly unknown[], R>(fn: (...args: A) => R): (...args: A) => R | ToolFailure;
 
+// @public
+export const fatalOnMissingEnv: ToolErrorHandler;
+
 // @public @input
 type FindByKeyOptions = {
     since?: number | Date;
@@ -851,6 +854,12 @@ export interface MintCodeOptions {
 
 // @public
 export function mintDigitCode(digits?: number): string;
+
+// @public @sealed
+export class MissingEnvError extends Error {
+    constructor(envName: string);
+    readonly envName: string;
+}
 
 // @public @sealed
 export type ModeAgentDef<M extends AgentMode> = AgentDef & {

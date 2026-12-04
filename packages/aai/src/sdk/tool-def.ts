@@ -257,18 +257,16 @@ export type ToolDef<
    *
    * @example Fatal on a missing credential, recoverable on a bad lookup
    * ```ts
-   * import { tool, toolFailure } from "@alexkroman1/aai";
+   * import { MissingEnvError, requireEnv, tool, toolFailure } from "@alexkroman1/aai";
    * import { z } from "zod";
-   *
-   * class MissingKeyError extends Error {}
    *
    * export default tool({
    *   description: "Look up an order",
    *   inputSchema: z.object({ id: z.string() }),
    *   execute: async ({ id }, ctx) => {
-   *     if (!ctx.env.ORDERS_API_KEY) throw new MissingKeyError("ORDERS_API_KEY is unset");
+   *     const key = requireEnv(ctx, "ORDERS_API_KEY");
    *     const res = await fetch(`https://api.example.com/orders/${id}`, {
-   *       headers: { authorization: `Bearer ${ctx.env.ORDERS_API_KEY}` },
+   *       headers: { authorization: `Bearer ${key}` },
    *     });
    *     if (res.status === 404) return toolFailure(`No order ${id}.`);
    *     return await res.json();
@@ -276,11 +274,14 @@ export type ToolDef<
    *   // A credential the deploy is missing cannot be fixed by asking the model
    *   // to try again; a flaky upstream can.
    *   onError: (err) => {
-   *     if (err instanceof MissingKeyError) throw err;
+   *     if (err instanceof MissingEnvError) throw err;
    *     return toolFailure("The orders service is unavailable right now.");
    *   },
    * });
    * ```
+   *
+   * When the only sentence for the recoverable half is the error's own message,
+   * `onError: fatalOnMissingEnv` is that handler ready-made.
    */
   onError?: ToolErrorHandler;
   /**

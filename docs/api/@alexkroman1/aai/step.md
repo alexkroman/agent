@@ -644,21 +644,22 @@ The failure a step wants for a credential: an absent key is not transient, so
 it should say which key and how to set it rather than surface three layers
 down as an HTTP 401 the engine then retries.
 
-It throws a plain `Error` rather than a `FatalError` on purpose — that class
-is `/step-errors`' and this module must stay importable from a tool body and a
-spec, neither of which has a workflow around it. A step that wants the retries
+It throws a [MissingEnvError](index.md#missingenverror) — the same class `requireEnv` throws, so a
+catch can tell it from any other failure — rather than a `FatalError` on
+purpose: that class is `/step-errors`' and this module must stay importable
+from a tool body and a spec, neither of which has a workflow around it. A step that wants the retries
 skipped wraps the call:
 
 ```ts
-import { requireStepEnv } from "@alexkroman1/aai/step";
+import { MissingEnvError, requireStepEnv } from "@alexkroman1/aai/step";
 import { FatalError } from "@alexkroman1/aai/step-errors";
-import { errorMessage } from "@alexkroman1/aai/utils";
 
 export function apiKey(): string {
   try {
     return requireStepEnv("ASSEMBLYAI_API_KEY");
   } catch (err) {
-    throw new FatalError(errorMessage(err));
+    if (err instanceof MissingEnvError) throw new FatalError(err.message);
+    throw err;
   }
 }
 ```
@@ -5649,6 +5650,12 @@ const WAV_HEADER_BYTES: number;
 Bytes of WAV header [encodeWav](#encodewav) writes — `RIFF`, `fmt `, and `data`.
 
 ## References
+
+### MissingEnvError
+
+Re-exports [MissingEnvError](index.md#missingenverror)
+
+***
 
 ### PollResult
 

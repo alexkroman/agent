@@ -1,27 +1,14 @@
 import {
   errorMessage,
+  fatalOnMissingEnv,
   isToolFailure,
   requireEnv,
-  type ToolErrorHandler,
   toolFailure,
   withInstruction,
 } from "@alexkroman1/aai";
 import { ChannelDeliveryError, sendToChannel } from "@alexkroman1/aai/channels";
 import { briefingSlot } from "../shared.ts";
 import { briefingChannel, briefingMessage, DESTINATION_ENV } from "../slack.ts";
-
-/**
- * Anything that reaches here is a deploy nobody finished or a bug in this file
- * — see the note on the tool below — and neither is fixed by asking the model
- * to try again, so it goes back up as a fatal failure.
- *
- * Named, with its type spelled, because the type is what says what the two
- * outcomes are: RETURN a `ToolFailure` (or a string) and the model reads it and
- * carries on; THROW and the call ends without an answer.
- */
-const unfinishedDeployIsFatal: ToolErrorHandler = (err) => {
-  throw err;
-};
 
 /**
  * Post the board to the desk's Slack channel, so the briefing outlives the
@@ -50,17 +37,12 @@ const unfinishedDeployIsFatal: ToolErrorHandler = (err) => {
  * webhook nobody configured reads as an ordinary hiccup: the desk apologises,
  * calls `send_briefing` again, gets the same sentence, and spends the reply's
  * whole `maxSteps` budget on a variable that will still be unset on the next
- * attempt. Re-throwing declares the failure FATAL — the call rejects, the model
- * is handed nothing to retry against, and the runtime reports it as a `tool`
- * session error where whoever deployed this can see it.
- *
- * **Blanket, and only because of the shape of this body.** Every failure the
- * desk can talk about is RETURNED above and below — the empty board, a
- * destination that is not Slack, both halves of a `ChannelDeliveryError` — so
- * anything that reaches `onError` here is a deploy that is not finished or a
- * bug in this file, and neither is fixed by asking the model to try again. A
- * tool whose body can throw for a transient reason should classify instead:
- * return a `ToolFailure` for the recoverable throws and re-throw only the rest.
+ * attempt. `fatalOnMissingEnv` re-throws `requireEnv`'s `MissingEnvError` and
+ * ONLY that — the call rejects, the model is handed nothing to retry against,
+ * and the runtime reports it as a `tool` session error where whoever deployed
+ * this can see it. Any other throw still reaches the desk as a `ToolFailure`,
+ * so an awaited call added here later that fails transiently stays
+ * recoverable.
  */
 export default briefingSlot.tool({
   effect: "write",
@@ -106,9 +88,8 @@ export default briefingSlot.tool({
         "the briefing back out — they have it in writing now.",
     );
   },
-  // See the note above: the only throw this body has is `requireEnv`'s, and a
-  // missing webhook is unfixable from inside the call. Re-throwing keeps the
-  // SDK's own message — which names the variable and how to set it — as the
-  // fatal error's `cause`.
-  onError: unfinishedDeployIsFatal,
+  // See the note above: a missing webhook is unfixable from inside the call, so
+  // `requireEnv`'s throw is fatal — with the SDK's own message, which names the
+  // variable and how to set it, as the fatal error's `cause`.
+  onError: fatalOnMissingEnv,
 });

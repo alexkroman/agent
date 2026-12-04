@@ -89,6 +89,9 @@ export { mapConcurrent } from "./map-concurrent.ts";
 // rejection — for a tool on a live call, where one failed item is a name to
 // apologize for rather than the end of the run.
 export { mapSettled, partitionSettled, type Settled } from "./map-settled.ts";
+// What `requireStepEnv` throws — the root's own class, here so a step body can
+// tell a missing key from any other failure without importing the root.
+export { MissingEnvError } from "./missing-env-error.ts";
 // A failed run said on the device, as `workflow({ onFailure })` — the failure
 // half of `ctx.sayOnClient`.
 export { type SayFailureOnClientOptions, sayFailureOnClient } from "./say-failure-on-client.ts";

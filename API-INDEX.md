@@ -18,7 +18,7 @@ of it — and want the import.
 
 ## Contents
 
-- [Agent authoring](#agent-authoring) — 660 names
+- [Agent authoring](#agent-authoring) — 662 names
 - [Browser client](#browser-client) — 217 names
 - [Testing and evals](#testing-and-evals) — 287 names
 - [Hosting and tooling](#hosting-and-tooling) — 264 names
@@ -221,6 +221,7 @@ What an `agent.ts`, its tools, its steps and its workflows import.
 | `MetricsCollector`, `MetricsCollectorOptions` | interface | `@alexkroman1/aai` | `aai:metrics` | A running summary of `metrics.collected` frames — see `createMetricsCollector`. |
 | `MetricsSample` | interface | `@alexkroman1/aai` | `aai:metrics` | What `MetricsCollector.collect` reads off one frame — the measurements without the envelope, so a hook's event and a transport's body both fit. |
 | `MetricsSummary` | interface | `@alexkroman1/aai` | `aai:metrics` | Everything collected so far. |
+| `MissingEnvError` | class | `@alexkroman1/aai/step` (also `@alexkroman1/aai`) |  | The throw of `requireEnv` and `requireStepEnv`: a variable the agent env does not hold, named. |
 | `ModeAgentDef` | type | `@alexkroman1/aai` |  | What `agent()` returns for a declaration in mode `M`: the one definition type, with `mode` known. |
 | `ModelTuning` | interface | `@alexkroman1/aai` |  | The per-REQUEST knobs every model loop this runtime runs takes — the agent's own conversational loop and a `SpeakerDef`'s delegated one alike. |
 | `MultipartBody` | type | `@alexkroman1/aai/step` | `aai:step` | A ready-to-send multipart body, as `multipartBody` returns it. |
@@ -479,6 +480,7 @@ What an `agent.ts`, its tools, its steps and its workflows import.
 | `failable` | function | `@alexkroman1/aai/utils` (also `@alexkroman1/aai`) |  | Wrap a function whose body uses `orFail`, so a failure it hits becomes the function's return value. |
 | `fallback` | function | `@alexkroman1/aai/stt` (also `@alexkroman1/aai/llm`, `@alexkroman1/aai/tts`) | `aai:stt` | Try `providers` in order, failing over to the next when one cannot serve. |
 | `fatalOn` | function | `@alexkroman1/aai/step-errors` |  | Run `fn`, and make the failure `isMatch` recognises FATAL. |
+| `fatalOnMissingEnv` | const | `@alexkroman1/aai` |  | A ready-made `ToolDef.onError`: a `MissingEnvError` is FATAL, every other throw goes back to the model as an ordinary failure. |
 | `fetchJson`, `FetchJsonOptions` | function | `@alexkroman1/aai/tools` | `aai:builtins` | Request a URL (GET unless told otherwise) and return its parsed JSON. |
 | `ffmpegBaseArgs` | function | `@alexkroman1/aai/ffmpeg` | `aai:ffmpeg` | The standing flags every ffmpeg invocation in a guest wants, before anything the caller is actually asking for. |
 | `firstOccurrence` | function | `@alexkroman1/aai/experimental` |  | The first time a repeating schedule fires, given `due` — the first instant asked for (typically `nextClockTime`'s answer). |

@@ -10,7 +10,9 @@
  * one-thing-per-module split is what `tool-def.ts` beside it already does.
  */
 
-import { missingEnvMessage } from "./_missing-env.ts";
+import { MissingEnvError } from "./missing-env-error.ts";
+import type { ToolErrorHandler } from "./tool-def.ts";
+import { errorMessage, toolFailure } from "./utils.ts";
 
 /**
  * Read a variable off {@link ToolContext.env}, failing by NAME when it is not set.
@@ -20,6 +22,10 @@ import { missingEnvMessage } from "./_missing-env.ts";
  * set it rather than surface as a `TypeError` on the first property access —
  * which `aai-runtime/src/tools/executor.ts` serializes and hands to the MODEL, so what a caller
  * hears is the agent apologising for something no log line explains.
+ *
+ * It throws a {@link MissingEnvError}, so a tool's `onError` can tell this
+ * throw from any other and make only it fatal — {@link fatalOnMissingEnv} does
+ * exactly that.
  *
  * ```ts
  * import { requireEnv, tool } from "@alexkroman1/aai";
@@ -45,7 +51,42 @@ export function requireEnv(
 ): string {
   const value = ctx.env[name];
   if (!value) {
-    throw new Error(missingEnvMessage(name));
+    throw new MissingEnvError(name);
   }
   return value;
 }
+
+/**
+ * A ready-made `ToolDef.onError`: a {@link MissingEnvError} is FATAL, every
+ * other throw goes back to the model as an ordinary failure.
+ *
+ * A missing credential cannot be fixed by asking the model to try again — it
+ * would spend the reply's whole `maxSteps` budget on a variable that is still
+ * unset on the next attempt — so it is re-thrown: the call rejects and the
+ * runtime reports a `tool` session error that names the variable. Anything else
+ * is answered with `toolFailure(errorMessage(err))`, which is what the runtime
+ * would have handed the model with no handler at all.
+ *
+ * ```ts
+ * import { fatalOnMissingEnv, requireEnv, tool } from "@alexkroman1/aai";
+ * import { z } from "zod";
+ *
+ * export default tool({
+ *   description: "Look up a note",
+ *   inputSchema: z.object({ id: z.string() }),
+ *   async execute({ id }, ctx) {
+ *     const key = requireEnv(ctx, "NOTES_API_KEY");
+ *     return await fetch(`https://notes.example.com/${id}`, {
+ *       headers: { authorization: `Bearer ${key}` },
+ *     }).then((r) => r.json());
+ *   },
+ *   onError: fatalOnMissingEnv,
+ * });
+ * ```
+ *
+ * @public
+ */
+export const fatalOnMissingEnv: ToolErrorHandler = (err) => {
+  if (err instanceof MissingEnvError) throw err;
+  return toolFailure(errorMessage(err));
+};

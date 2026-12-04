@@ -35,11 +35,14 @@ export {
   clientTool,
   type DefaultToolResult,
   failable,
+  // `requireEnv`'s throw, and the `onError` that makes only it fatal.
+  fatalOnMissingEnv,
   type InferSchemaOutput,
   type InferToolInput,
   type InferToolOutput,
   isToolFailure,
   type Message,
+  MissingEnvError,
   orFail,
   requireEnv,
   // `tool({ requiresClient })`: what `execute`'s third argument carries.

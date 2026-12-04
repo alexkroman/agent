@@ -257,6 +257,12 @@ type Message = {
     toolCallId?: string;
 };
 
+// @public @sealed
+export class MissingEnvError extends Error {
+    constructor(envName: string);
+    readonly envName: string;
+}
+
 // @public @input
 interface ModelTuning {
     maxOutputTokens?: number;
