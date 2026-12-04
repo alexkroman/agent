@@ -56,7 +56,7 @@ import {
   refuseStepsBeside,
   withCaseSteps,
 } from "./_case-steps.ts";
-import { declaredAgentEnv, evalOnlySelects, evalRepeat } from "./_env.ts";
+import { evalOnlySelects, evalRepeat } from "./_env.ts";
 import { runRepeats, SuiteSpread } from "./_spread.ts";
 import { stubbedEnv, stubProcessEnv } from "./_stubbed-env.ts";
 import { resolveWorkflowEvalMode } from "./eval-mode.ts";
@@ -146,9 +146,7 @@ export function describeWorkflowEval(
       ? `eval: ${agent.name} — LIVE workflow run (${reason}). Its steps really call out.`
       : `eval: ${agent.name} — SCRIPTED workflow run (${reason}). Each case fakes its own providers.`,
   );
-  // `aai eval`'s declared env over the placeholders, as `describeEval`'s engine
-  // has it: the placeholders stand in only for what the project has no value for.
-  const env = options?.env ?? { ...stubbedEnv(agent, mode), ...declaredAgentEnv() };
+  const env = options?.env ?? stubbedEnv(agent, mode);
 
   // The same two settings the session door reads, for the same reason: a
   // workflow suite is at least as noisy as a session one — its steps really

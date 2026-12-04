@@ -148,7 +148,7 @@ import { llmProviderEnvVar } from "../providers/_provider-env-var.ts";
 import { withHostCredentialFallback } from "../providers/host-env.ts";
 import { createHostTextAgent } from "../text-agent/index.ts";
 import { credentialVerdict } from "./_credential-verdict.ts";
-import { declaredAgentEnv } from "./_env.ts";
+import { evalEnvs } from "./_env.ts";
 import { measuredToolCalls, measuredTurn } from "./_turn-faults.ts";
 import { type EvalToolCall, saidIn, TURN_ENDS } from "./events.ts";
 import type { EvalCredentials, EvalTurn } from "./session.ts";
@@ -332,9 +332,7 @@ export async function openEvalTextAgent(options: EvalTextAgentOptions): Promise<
 
   const events: SessionEvent[] = [];
   const turnTimeoutMs = options.turnTimeoutMs ?? DEFAULT_TURN_TIMEOUT_MS;
-  // Absent, the env `aai eval` declared for this project (`evalAgentEnv`).
-  const agentEnv = options.env ?? declaredAgentEnv();
-  const providerEnv = options.providerEnv ?? withHostCredentialFallback({ ...agentEnv });
+  const { env: agentEnv, providerEnv } = evalEnvs(options);
   const id = `eval-text-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 8)}`;
 
   const chat = createHostTextAgent({

@@ -72,7 +72,7 @@ import { createRuntimeWithSeams } from "../runtime/index.ts";
 import { SessionRefusedError } from "../session/index.ts";
 import { wrapStart } from "../workflow/_client-wrap.ts";
 import { credentialVerdict } from "./_credential-verdict.ts";
-import { declaredAgentEnv } from "./_env.ts";
+import { declaredAgentEnv, evalEnvs } from "./_env.ts";
 import { type EvalSessionEnd, watchSessionEnd, watchSessionEndHook } from "./_session-end.ts";
 import { checkedIdentity, observeSessionContext, recordIdentity } from "./_session-identity.ts";
 import { assertTurnMeasurable, measuredToolCalls, measuredTurn } from "./_turn-faults.ts";
@@ -250,9 +250,7 @@ async function openWithFakes(
   };
 
   const turnTimeoutMs = options.turnTimeoutMs ?? DEFAULT_TURN_TIMEOUT_MS;
-  // Absent, the env `aai eval` declared for this project (`evalAgentEnv`).
-  const agentEnv = options.env ?? declaredAgentEnv();
-  const providerEnv = options.providerEnv ?? withHostCredentialFallback({ ...agentEnv });
+  const { env: agentEnv, providerEnv } = evalEnvs(options);
   // Every `ctx.workflows.start` a tool makes, so a turn can report the run it
   // started — read off the client the tools reach, like `pressed` below.
   const starts: EvalWorkflowStart[] = [];

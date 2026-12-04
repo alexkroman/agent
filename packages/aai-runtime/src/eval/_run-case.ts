@@ -22,7 +22,6 @@ import { createGenerateFn, GenerateSchemaMismatchError, type HostGenerateFn } fr
 import type { EvalMode } from "./_announce.ts";
 import { refuseStepsBeside, withCaseSteps } from "./_case-steps.ts";
 import { hasWorkflows } from "./_declared-tools.ts";
-import { declaredAgentEnv } from "./_env.ts";
 import { type SuiteNetwork, stepFetchOver } from "./_network-install.ts";
 import { noteTranscript } from "./_spread.ts";
 import { stubbedEnv, stubProcessEnv } from "./_stubbed-env.ts";
@@ -118,8 +117,8 @@ export async function runCase(run: CaseRun): Promise<void> {
     ...suite,
     agent,
     ...omitUndefined({
-      // The suite's own `env`, else the one `aai eval` declared (`declaredAgentEnv`).
-      env: suite.env ?? declaredAgentEnv(),
+      // Absent, `openEvalSession` defaults it to what `aai eval` declared.
+      env: suite.env,
       // The case's identity over the suite's, field by field: a case naming
       // only a `call` still runs as the suite's client.
       clientId: caseOrSuite(caseOptions?.clientId, clientId),
@@ -169,9 +168,7 @@ export async function runCase(run: CaseRun): Promise<void> {
       // In a `try` so the engine and the stubs are given back whatever it did.
       try {
         const settle = run.options?.settleRuns;
-        if (settle !== undefined && settle !== false) {
-          await settleCaseRuns(workflows, bodyFailed, settleTimeoutMs(settle));
-        }
+        if (settle) await settleCaseRuns(workflows, bodyFailed, settle);
       } finally {
         await closeCase();
       }
@@ -198,20 +195,15 @@ export async function runCase(run: CaseRun): Promise<void> {
 async function settleCaseRuns(
   workflows: EvalWorkflows | undefined,
   bodyFailed: boolean,
-  timeoutMs: number | undefined,
+  settle: true | { readonly timeoutMs: number },
 ): Promise<void> {
   if (workflows === undefined) return;
-  const settling = settleWithin(workflows, timeoutMs);
+  const settling = settleWithin(workflows, settle === true ? undefined : settle.timeoutMs);
   if (bodyFailed) {
     await settling.catch(() => undefined);
     return;
   }
   await settling;
-}
-
-/** The bound `settleRuns: { timeoutMs }` names, or none for `true`. */
-function settleTimeoutMs(settle: true | { readonly timeoutMs: number }): number | undefined {
-  return settle === true ? undefined : settle.timeoutMs;
 }
 
 /**
@@ -307,7 +299,7 @@ function caseWorkflows(
     // case was never going to use.
     // `aai eval`'s declared env goes OVER it: the placeholders stand in only
     // for what the project has no value for.
-    env: options?.env ?? { ...stubbedEnv(agent, mode), ...declaredAgentEnv() },
+    env: options?.env ?? stubbedEnv(agent, mode),
     ...(options?.workflowOptions ?? {}),
     // The engine publishes this and unpublishes the slot on close; handed the
     // network's, a step's HTTP is routed or refused like a tool's.

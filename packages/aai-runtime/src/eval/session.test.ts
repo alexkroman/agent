@@ -13,7 +13,7 @@
 import { agent, tool } from "@alexkroman1/aai";
 import { sendDtmf } from "@alexkroman1/aai/experimental";
 import { withTools } from "@alexkroman1/aai/manifest";
-import { describe, expect, onTestFinished, test, vi } from "vitest";
+import { describe, expect, test, vi } from "vitest";
 import { z } from "zod";
 import { createFakeLanguageModel } from "../_fake-llm.ts";
 import { registerLlmKind, requiredProviderEnvVars } from "../providers/resolve.ts";
@@ -420,14 +420,12 @@ describe("a scripted tool call", () => {
 describe("evalAgentEnv", () => {
   test("is undefined outside `aai eval`", () => {
     vi.stubEnv(EVAL_AGENT_ENV_VAR, undefined);
-    onTestFinished(() => void vi.unstubAllEnvs());
     expect(evalAgentEnv()).toBeUndefined();
   });
 
   test("is what `aai eval` declared, and a session's `ctx.env` defaults to it", async () => {
     vi.stubEnv(EVAL_AGENT_ENV_VAR, "DB_URL");
     vi.stubEnv("DB_URL", "postgres://eval.example/db");
-    onTestFinished(() => void vi.unstubAllEnvs());
     expect(evalAgentEnv()).toEqual({ DB_URL: "postgres://eval.example/db" });
 
     const readEnv = tool({

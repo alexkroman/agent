@@ -30,9 +30,8 @@ import type { AgentDef } from "@alexkroman1/aai";
 import type { ProviderEnv } from "@alexkroman1/aai/host-internal";
 import { ASSEMBLYAI_LLM_DEFAULT_MODEL, type LlmProvider, llm } from "@alexkroman1/aai/llm";
 import { omitUndefined } from "@alexkroman1/aai/utils";
-import { withHostCredentialFallback } from "../providers/host-env.ts";
 import type { EvalMode } from "./_announce.ts";
-import { declaredAgentEnv } from "./_env.ts";
+import { evalEnvs } from "./_env.ts";
 import { type CallVerdict, type JudgeInput, judgeCall, runJudge } from "./judge.ts";
 import {
   END_CALL_TOOL,
@@ -145,8 +144,7 @@ const DEFAULT_STUB_CALLER: StubScript = [
  */
 export function evalSimulation(settings: EvalSimulationOptions): EvalSimulationContext {
   const { agent, mode, target } = settings;
-  const liveEnv = (): ProviderEnv =>
-    settings.providerEnv ?? withHostCredentialFallback({ ...(settings.env ?? declaredAgentEnv()) });
+  const liveEnv = (): ProviderEnv => evalEnvs(settings).providerEnv;
   const agentModel = (): LlmProvider =>
     settings.llm ??
     agent.llm ??

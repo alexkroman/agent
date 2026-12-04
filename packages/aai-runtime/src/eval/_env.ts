@@ -59,6 +59,9 @@ function envValue(env: Record<string, string | undefined>, name: string): string
  * `NaN`, `NaN` repeats read as zero repeats, and a suite that silently ran
  * nothing is the outcome this whole tier is built to make impossible.
  */
+import type { ProviderEnv } from "@alexkroman1/aai/host-internal";
+import { withHostCredentialFallback } from "../providers/host-env.ts";
+
 export function evalRepeat(env: Record<string, string | undefined> = process.env): number {
   const raw = envValue(env, "AAI_EVAL_REPEAT");
   if (raw === undefined) return 1;
@@ -115,4 +118,19 @@ export function declaredAgentEnv(
     if (value !== undefined) declared[name] = value;
   }
   return declared;
+}
+
+/**
+ * The two envs an eval opener runs on, from what its caller passed: the agent
+ * env (else what `aai eval` declared, {@link declaredAgentEnv}) and the
+ * provider env (else that agent env with this machine's credentials filled in).
+ * One place, so `openEvalSession`, `openEvalTextAgent` and `evalSimulation`
+ * cannot drift apart on either default.
+ */
+export function evalEnvs(options: {
+  readonly env?: Record<string, string> | undefined;
+  readonly providerEnv?: ProviderEnv | undefined;
+}): { readonly env: Record<string, string> | undefined; readonly providerEnv: ProviderEnv } {
+  const env = options.env ?? declaredAgentEnv();
+  return { env, providerEnv: options.providerEnv ?? withHostCredentialFallback({ ...env }) };
 }
