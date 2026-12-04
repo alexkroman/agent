@@ -139,7 +139,7 @@ export function assertNoDelayedTransitions(key: string, machine: AnyStateMachine
 }
 
 /**
- * Refuse a {@link DialogSpec} state declaring `after`.
+ * Refuse a {@link DialogSpec} state declaring `after` or `voice`.
  *
  * Separate from the machine walk because the spec form DROPS it: `toNodes`
  * copies the six fields it knows and nothing else, so an `after` here reaches
@@ -161,10 +161,44 @@ export function assertNoSpecDelays(key: string, spec: DialogSpec): void {
           `Dialog "${key}" declares \`after\` on state "${path}", which a dialog can never fire: its actor lives for one synchronous window, so no timer of the machine's ever runs. Use \`timeout: { afterMs, send }\` on that state instead — the runtime arms that deadline outside the actor and sends the event you name.`,
         );
       }
+      if ("voice" in state) throw new Error(stateVoiceMessage(key, path));
       if (state.states !== undefined) walk(state.states, path);
     }
   };
   walk(spec.states, "");
+}
+
+/**
+ * Why a per-state `voice` is refused, naming what to do instead.
+ *
+ * No transport can apply it: the TTS voice is fixed when the provider stream
+ * opens, so changing it mid-call means closing the socket and dialling a new
+ * one — a gap in the agent's own sentence. A knob that is typed, accepted and
+ * then does nothing is not allowed on the contracted surface, and it was worse
+ * than inert: `toVoiceConfig` takes the whole config from the deepest state
+ * declaring ANY knob, so a child declaring only `voice` silently shadowed its
+ * parent's live `interruption: "off"`.
+ */
+function stateVoiceMessage(key: string, path: string): string {
+  return `Dialog "${key}" declares \`voice\` on state "${path}", and no transport can apply it: the TTS voice is fixed when the provider stream opens, so it cannot change mid-call. Set it once for the agent with \`agent({ tts: assemblyAITts({ voice }) })\` (or your TTS descriptor's own \`voice\` option) and remove it from the state.`;
+}
+
+/**
+ * Refuse a machine whose state `meta` carries `voice`. See
+ * {@link stateVoiceMessage}.
+ *
+ * The machine form's copy of the check in {@link assertNoSpecDelays}: a spec's
+ * `voice` never reaches `meta` (`toStateMeta` does not copy it), so on a spec
+ * machine this finds nothing and the spec walk's message is the one an author
+ * gets.
+ */
+export function assertNoStateVoice(key: string, machine: AnyStateMachine): void {
+  for (const node of allNodes(machine)) {
+    const meta: unknown = node.meta;
+    if (isRecord(meta) && meta.voice !== undefined) {
+      throw new Error(stateVoiceMessage(key, pathOf(node)));
+    }
+  }
 }
 
 /**

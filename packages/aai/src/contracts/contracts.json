@@ -49,9 +49,11 @@
     "dropped": {}
   },
   "dialog": {
-    "current": 1,
-    "supported": [1],
-    "dropped": {}
+    "current": 2,
+    "supported": [2],
+    "dropped": {
+      "1": "DialogStateSpec.voice and DialogVoiceConfig.voice are removed: no transport ever applied a per-state TTS voice, and a child state declaring only voice shadowed its parent's live interruption/toolChoice. dialog() now refuses voice at declaration; an author who set it moves it to the TTS descriptor (agent({ tts: assemblyAITts({ voice }) }))."
+    }
   },
   "events": {
     "current": 1,

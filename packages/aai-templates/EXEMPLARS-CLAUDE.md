@@ -184,7 +184,7 @@ nested confirmation gate), `tabletop-rpg-agent` (nested, plus `final`),
   disclosure is spoken under `interruption: "off"`. `toolChoice` is pinned on
   `onCall.dispatching`, not on `verifying`; `dispatch_truck` is idempotent. The
   hang-up (`@session.timedOut` → final `abandoned`) is declared once on the
-  `onCall` parent. `agent.test.ts` asserts no state declares `voice`/`keyterms`.
+  `onCall` parent.
 - **`retail-orders-agent`**: the seven changing tools are STAGERS writing a
   `PendingAction`; `confirm_change` is the only store writer, gated on
   `serving.awaitingConfirmation`; `cancel_change` drops unconditionally.

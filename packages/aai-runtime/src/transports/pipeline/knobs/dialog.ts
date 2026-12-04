@@ -2,22 +2,19 @@
 /**
  * The per-STATE voice knobs a `dialog()` declares, as the PIPELINE applies them.
  *
- * A dialog state may declare four (see `DialogVoiceConfig`). Three of them reach
- * this module and one never does, and the split is a property of where each
- * setting is fixed rather than a decision anyone made here:
+ * A dialog state may declare three (see `DialogVoiceConfig`), and all three
+ * reach this module:
  *
  * | Knob | Where it takes effect | Per state? |
  * | --- | --- | --- |
  * | `interruption` | the two interim gates in `../speech/user-speech.ts`, read at the moment a partial is classified | yes |
  * | `toolChoice` | the `streamText` request | yes, per STEP, until a step obeys a demand |
  * | `temperature` | the `streamText` request | yes, per STEP |
- * | `voice` | `TtsOpenOptions` — the voice is baked into the DESCRIPTOR that produced the opener, and the open happens once per session | **no** |
  *
- * The last one is refused where an author can see it rather than dropped here —
- * see `reportDialogKnobs` in `../../../runtime/dialog-knobs.ts`, which warns naming the
- * state and the knob. A knob that silently does nothing is worse than one that
- * is absent, and "the TTS voice changes mid-disclosure" is exactly the claim a
- * reader would believe on finding the field accepted.
+ * A per-state TTS `voice` is not among them: `TtsOpenOptions` carries none — the
+ * voice is baked into the DESCRIPTOR that produced the opener, and the open
+ * happens once per session — so `dialog()` refuses it at declaration rather than
+ * accepting a knob nothing here could apply.
  *
  * ## Per STEP, not per turn
  *

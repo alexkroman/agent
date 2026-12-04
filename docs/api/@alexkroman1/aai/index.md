@@ -8328,8 +8328,8 @@ restated every name already written in the `on` maps, and a
 `meta: { instruction }` wrapper around every line of guidance.
 
 The six became eleven when a dialog had to be able to describe a CALL rather
-than a form: a deadline (`timeout`) and the five per-phase voice knobs
-(`voice`, `interruption`, `toolChoice`, `temperature`). Every one of
+than a form: a deadline (`timeout`) and the per-phase voice knobs
+(`interruption`, `toolChoice`, `temperature`). Every one of
 them is plain JSON and rides in the same `meta` the instruction does, so the
 constraint above is untouched and a `durable: true` dialog written before any
 of this resumes byte-identically — a state declaring none of them compiles to
@@ -8340,6 +8340,12 @@ timers owned by a running actor, and a dialog's actor is created, sent to,
 persisted and stopped inside one synchronous window, so a dialog can never
 fire one. Declaring it throws at declaration and the message names `timeout`,
 which is the deadline a runtime can actually arm.
+
+**Nor is a per-state `voice`.** The TTS voice is fixed when the provider
+stream opens, so no transport can change it mid-call, and a knob nothing
+applies is not allowed on the contracted surface. Declaring one throws at
+declaration and the message names the agent-level setting,
+`agent({ tts: assemblyAITts({ voice }) })`.
 
 **The reason to type it is a SILENT failure, not the line count.** The
 instruction is read back out of `meta` untyped (`_dialog-snapshot.ts`), and
@@ -8498,15 +8504,6 @@ toolChoice?: ToolChoice;
 ```
 
 The model's tool-choice policy while this state is active.
-
-##### voice?
-
-```ts
-voice?: string;
-```
-
-The TTS voice for this phase of the call — a different voice for the
-disclosure than for the chat, say. See [DialogVoiceConfig](#dialogvoiceconfig).
 
 ***
 
@@ -9196,14 +9193,6 @@ readonly toolChoice?: ToolChoice;
 ```
 
 The model's tool-choice policy while this state is active.
-
-##### voice?
-
-```ts
-readonly voice?: string;
-```
-
-The TTS voice for this phase of the call.
 
 ***
 

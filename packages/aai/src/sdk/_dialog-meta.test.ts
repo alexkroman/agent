@@ -109,7 +109,6 @@ describe("voiceConfig", () => {
     states: {
       disclosure: {
         instruction: "Read the disclosure in full.",
-        voice: "michael",
         interruption: "off",
         on: { READ: "collecting" },
       },
@@ -125,7 +124,6 @@ describe("voiceConfig", () => {
 
   test("answers the active state's declared knobs, and only those", () => {
     expect(dialog("call", callSpec).voiceConfig(createToolContext())).toEqual({
-      voice: "michael",
       interruption: "off",
     });
   });
@@ -150,15 +148,15 @@ describe("voiceConfig", () => {
   });
 
   test("the DEEPEST declaring state wins WHOLE — a parent's knobs are not merged in", () => {
-    // Per declaration rather than per field: a phase that pins `voice` and
+    // Per declaration rather than per field: a phase that pins `toolChoice` and
     // `interruption` together means them together, and a merge would hand a
     // disclosure state its parent's interruptible barge-in while honouring its
-    // own voice.
+    // own tool pin.
     const call = dialog("call", {
       initial: "serving",
       states: {
         serving: {
-          voice: "amy",
+          toolChoice: "required",
           temperature: 0.9,
           initial: "disclosing",
           on: { BAIL: "done" },
@@ -174,18 +172,18 @@ describe("voiceConfig", () => {
     expect(call.voiceConfig(ctx)).toEqual({ interruption: "off" });
     // The parent's is what applies once the child declares nothing.
     call.send(ctx, { type: "READ" });
-    expect(call.voiceConfig(ctx)).toEqual({ voice: "amy", temperature: 0.9 });
+    expect(call.voiceConfig(ctx)).toEqual({ toolChoice: "required", temperature: 0.9 });
   });
 
   test("a knob of the wrong shape is dropped, not passed through", () => {
     // Same reasoning as `afterMs`: on the machine form `meta` is untyped, and a
-    // TTS voice of `42` is a value no provider can be handed.
+    // temperature of `"hot"` is a value no provider can be handed.
     const machine = setup({ types: {} as { events: { type: "GO" } } }).createMachine({
       id: "call",
       initial: "greeting",
       states: {
         greeting: {
-          meta: { voice: 42, keyterms: ["policy", 7], interruption: "off" },
+          meta: { temperature: "hot", keyterms: ["policy", 7], interruption: "off" },
           on: { GO: "done" },
         },
         done: { type: "final" },
@@ -234,7 +232,7 @@ describe("backward compatibility", () => {
       states: {
         verifying: {
           instruction: "Verify the policy number.",
-          voice: "amy",
+          temperature: 0.4,
           timeout: { afterMs: 30_000, send: "VERIFIED" },
           on: { VERIFIED: "quoting" },
         },
@@ -256,7 +254,7 @@ describe("backward compatibility", () => {
         verifying: { instruction: "Verify the policy number.", on: { VERIFIED: "quoting" } },
         quoting: {
           instruction: "Quote it.",
-          voice: "michael",
+          temperature: 0.3,
           timeout: { afterMs: 45_000, send: "QUOTED" },
           on: { QUOTED: "done" },
         },
@@ -265,6 +263,6 @@ describe("backward compatibility", () => {
     });
     expect(enriched.position(ctx)).toMatchObject({ state: "quoting", instruction: "Quote it." });
     expect(enriched.timeout(ctx)).toEqual({ afterMs: 45_000, event: { type: "QUOTED" } });
-    expect(enriched.voiceConfig(ctx)).toEqual({ voice: "michael" });
+    expect(enriched.voiceConfig(ctx)).toEqual({ temperature: 0.3 });
   });
 });

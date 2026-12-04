@@ -200,10 +200,9 @@ export type BuildTransportArgs = {
    * prompt thunk has for the same reason: two of the three knobs are `streamText`
    * request settings, and the two S2S services assemble their own requests
    * service-side. A dialog's `interruption` is likewise a decision the host makes only
-   * in pipeline mode — both S2S services own turn-taking. `reportDialogKnobs`
-   * warns for a knob nothing applies; it does not know the transport, so an
-   * agent that declares one and runs on S2S is warned at session start from the
-   * transport's `capabilities` instead (`transports/capabilities.ts`).
+   * in pipeline mode — both S2S services own turn-taking. An agent that
+   * declares one of these knobs and runs on S2S is warned at session start from
+   * the transport's `capabilities` (`transports/capabilities.ts`).
    */
   dialogTurn?: DialogTurnSource | undefined;
   /**

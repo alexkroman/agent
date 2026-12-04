@@ -2,7 +2,6 @@ import agentDef from "virtual:aai/agent";
 import type {
   DialogPosition,
   DialogSessionEventName,
-  DialogStateSpec,
   DialogTimeout,
   DialogVoiceConfig,
   PipelineTuning,
@@ -24,7 +23,7 @@ import {
 } from "@alexkroman1/aai-runtime/testing";
 import { describeAgent } from "@alexkroman1/aai-runtime/testing/vitest";
 import { beforeEach, describe, expect, test } from "vitest";
-import { CALL_SPEC, roadsideCall } from "./call.ts";
+import { roadsideCall } from "./call.ts";
 import {
   disclosureFor,
   LOG_CAP,
@@ -98,27 +97,6 @@ const WIRED: readonly { declared: DialogSessionEventName; event: SessionEvent }[
 
 const HEARD_SOMETHING = WIRED[0]!.event;
 const CALLER_GONE = WIRED[1]!.event;
-
-/**
- * Every state in a dialog spec, parents included, as `<parent>.<child>` paths.
- *
- * Typed with {@link DialogStateSpec} rather than read off the `as const`
- * literal: the annotation is what makes the recursion legal (a state's
- * `states` is the same shape) and what says the two fields audited below are
- * ones the SDK really accepts — a spec that dropped `voice` from the type
- * would fail here rather than leave the audit passing over a field nothing
- * can declare any more.
- */
-function eachState(
-  states: Readonly<Record<string, DialogStateSpec>>,
-  prefix = "",
-): [string, DialogStateSpec][] {
-  return Object.entries(states).flatMap(([name, spec]) => {
-    const path = prefix === "" ? name : `${prefix}.${name}`;
-    const here: [string, DialogStateSpec] = [path, spec];
-    return [here, ...eachState(spec.states ?? {}, path)];
-  });
-}
 
 const A_LOCATION = {
   where: "eastbound route nine, just past the exit for Millfield",
@@ -461,33 +439,6 @@ describeAgent(agentDef, (run) => {
       const ctx = createToolContext();
       await accept(ctx, "RS-4417");
       expect(knobsAt(ctx)?.toolChoice).toEqual({ type: "tool", toolName: "dispatch_truck" });
-    });
-
-    test("no state declares a knob the runtime cannot apply", () => {
-      // `voice` and `keyterms` are accepted by `DialogStateSpec` and implemented
-      // by NEITHER transport — the runtime warns at the first session and applies
-      // nothing. A template that declared one would be documenting a promise the
-      // SDK does not keep, which is worse than leaving the knob unexercised.
-      //
-      // Read off the SPEC rather than walked by sending events, which is what
-      // makes the claim cover `abandoned` — a final state no walk can reach and
-      // the one a sixth phase would be added beside.
-      const audited = eachState(CALL_SPEC.states);
-      for (const [path, spec] of audited) {
-        expect({ at: path, voice: spec.voice }).toEqual({ at: path, voice: undefined });
-      }
-
-      // Non-vacuity, and the reason the walk is structural: every state in the
-      // tree, parents included, and a new one joins this list or fails here.
-      expect(audited.map(([path]) => path)).toEqual([
-        "onCall",
-        "onCall.locating",
-        "onCall.quiet",
-        "onCall.verifying",
-        "onCall.disclosure",
-        "onCall.dispatching",
-        "abandoned",
-      ]);
     });
   });
 

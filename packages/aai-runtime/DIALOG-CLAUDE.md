@@ -26,7 +26,7 @@ when no tool is running, which is why none of it could work from inside one:
 | the active instruction reaches the model on EVERY turn  | `SessionSystemPrompt.setSuffix`                          | pipeline, OpenAI Realtime (see the package guide's per-turn prompt table) |
 | a per-state `timeout` is armed and fired                | `createRestartableTimer` per dialog                      | every transport                                                           |
 | `interruption` / `toolChoice` / `temperature` per state | `PipelineTransportOptions.dialogTurn`                    | **pipeline only**                                                         |
-| `voice` per state                                       | nothing                                                  | **nothing — warned at the first session**                                 |
+| `voice` per state                                       | refused by `dialog()` at declaration                     | **nothing — no transport can apply it**                                   |
 
 An UNDECLARED dialog is unchanged: its tool gate, `send`, `position` and
 `projection` all work exactly as they did, and an author can still drive one by
@@ -63,7 +63,7 @@ placeholder — and when no dialog contributes, the suffix is `""` and
 
 The VOICE KNOBS merge on a different rule, per KEY with the last declaration
 winning, and the asymmetry is not an oversight. Inside one dialog the states are
-NESTED, so a phase that pins a voice and a barge-in together means them together
+NESTED, so a phase that pins a tool and a barge-in together means them together
 and `toVoiceConfig` is deepest-DECLARATION for that reason. Two dialogs have no
 containment relation — neither is a special case of the other — so there is no
 "together" to preserve and per-key is the only merge with a meaning. Last writer
@@ -104,7 +104,7 @@ own slot view). At fire time the position is re-read: a mismatch re-arms from
 where the dialog actually is instead of firing a transition the conversation has
 left.
 
-### Three of the five voice knobs are live; two are impossible
+### All three voice knobs are live; a per-state `voice` is refused
 
 `transports/pipeline/knobs/dialog.ts` carries the table. The short version:
 
@@ -130,10 +130,13 @@ left.
   compliant model nothing to do but call it again until `forceFinalAnswer`. Only
   a step SENT with the pin counts, so the call that moved the dialog into a
   `"required"` state does not satisfy it; each reply re-arms it.
-- **`voice`** — impossible. `TtsOpenOptions` carries no voice: it is baked into
-  the DESCRIPTOR that produced the opener, and the open happens once per
-  session. Changing it mid-call means closing the socket and dialling a new one,
-  which is a gap in the agent's own sentence.
+- **`voice`** — impossible, so not a knob. `TtsOpenOptions` carries no voice: it
+  is baked into the DESCRIPTOR that produced the opener, and the open happens
+  once per session; changing it mid-call means closing the socket and dialling a
+  new one, a gap in the agent's own sentence. `dialog()` refuses it at
+  declaration in both forms (`assertNoSpecDelays`/`assertNoStateVoice`,
+  `aai/src/sdk/_dialog-events.ts`), and `toVoiceConfig` never reads it, so it
+  cannot shadow a parent's live knobs.
 - **The dialogs are PRIMED on the first session event, not when they are
   bound.** A resume hydrates the slot store inside `core.start()`, which runs
   after `createSession` returns. Reading a dialog before that stores the
@@ -201,13 +204,12 @@ transport holding its prompt as session state.
   and a dialog's mutation window is not — and not a gap to paper over at a call
   site.
 
-- **`voice` on the AssemblyAI S2S transport.** That service takes both in
-  `session.update` and the handle already exposes the verb, so the knobs is
-  reachable there in a way it is not on the pipeline (it is live there now — see
-  above). Wiring them means deciding what a mid-call `session.update` costs (the
-  service re-derives VAD state, the same reason `refreshSystemPrompt` is
-  change-gated) and moving them out of `INERT_KNOBS` for that branch only —
-  which is a transport-aware check, where today's is transport-blind.
+- **`voice` on the AssemblyAI S2S transport.** That service takes `voice` in
+  `session.update`, so a per-state voice is reachable there in a way it is not
+  on the pipeline. Wiring it means deciding what a mid-call `session.update`
+  costs (the service re-derives VAD state, the same reason `refreshSystemPrompt`
+  is change-gated), re-admitting the field on `DialogStateSpec` (on
+  `/experimental` first), and a transport-aware warning for the pipeline.
 - **A dialog's deadline does not survive a process restart.** It is a
   `setTimeout` in this process; a session that resumes onto a replacement
   process re-arms from the state it hydrates into, with the elapsed window lost.

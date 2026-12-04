@@ -61,6 +61,7 @@ import {
   assertDialogTimeouts,
   assertNoDelayedTransitions,
   assertNoSpecDelays,
+  assertNoStateVoice,
   toDialogEventType,
 } from "./_dialog-events.ts";
 import { compileDialogGate } from "./_dialog-gate.ts";
@@ -293,6 +294,8 @@ export function dialog(
   // INTO and would therefore call a delay-only state perfectly healthy — the
   // exact reason a dialog could declare a transition that can never fire.
   assertNoDelayedTransitions(key, machine);
+  // A per-state `voice` no transport applies; the spec form was refused above.
+  assertNoStateVoice(key, machine);
   const valid = statePaths(machine);
   assertDialogGraph(key, machine, valid);
   // After the graph, because an unreachable or wedged state is the more

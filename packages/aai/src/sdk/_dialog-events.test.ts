@@ -219,6 +219,52 @@ describe("delayed transitions", () => {
   });
 });
 
+describe("a per-state `voice`", () => {
+  /**
+   * Named rather than inline for the same reason as `waiting` above: `voice` is
+   * not a field of `DialogStateSpec`, so a fresh literal is a compile error, and
+   * this is about the RUNTIME guard a JavaScript author meets.
+   */
+  const disclosure = { instruction: "Read it.", voice: "michael", on: { READ: "done" } };
+
+  test("a spec declaring it is refused, and the message names the agent-level setting", () => {
+    expect(() =>
+      dialog("call", { initial: "disclosure", states: { disclosure, done: { final: true } } }),
+    ).toThrow(/`voice` on state "disclosure".*agent\(\{ tts: assemblyAITts\(\{ voice \}\) \}\)/s);
+  });
+
+  test("a nested state's is refused too — the shape that used to shadow a parent's knobs", () => {
+    // A child declaring only `voice` used to be the deepest declaration and
+    // hand back `{ voice }`, dropping the parent's live `interruption: "off"`.
+    expect(() =>
+      dialog("call", {
+        initial: "outer",
+        states: {
+          outer: {
+            interruption: "off",
+            initial: "inner",
+            on: { BAIL: "done" },
+            states: { inner: disclosure },
+          },
+          done: { final: true },
+        },
+      }),
+    ).toThrow(/`voice` on state "outer.inner"/);
+  });
+
+  test("a machine carrying it in `meta` is refused the same way", () => {
+    const machine = setup({ types: {} as { events: { type: "GO" } } }).createMachine({
+      id: "call",
+      initial: "greeting",
+      states: {
+        greeting: { meta: { voice: "michael" }, on: { GO: "done" } },
+        done: { type: "final" },
+      },
+    });
+    expect(() => dialog("call", machine)).toThrow(/`voice` on state "greeting".*mid-call/s);
+  });
+});
+
 describe("declared timeouts", () => {
   test("a `timeout.send` naming an event nothing handles is refused", () => {
     expect(() =>
