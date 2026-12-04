@@ -23,7 +23,7 @@ const DENO: BinaryGate = {
   minVersion: "2.0.0",
   howTo:
     "Install Deno (`brew install deno`, or `curl -fsSL https://deno.land/install.sh | sh`).\n" +
-    "CI's integration-and-scenario job pins one via denoland/setup-deno.",
+    "CI's scenario job pins one via denoland/setup-deno.",
 };
 
 describeWithBinary(DENO, "run_code in a zero-permission deno", () => {

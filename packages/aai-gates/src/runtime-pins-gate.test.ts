@@ -76,7 +76,7 @@ const matrixSuite = sole(
  * `setup-bun` and both flags in prose — so a scan of the raw text finds the
  * EXPLANATION and passes over a step that is gone.
  */
-const SCENARIO_JOB = "integration-and-scenario";
+const SCENARIO_JOB = "scenario";
 const jobSteps = (): string[] => {
   const body = withoutYamlComments(workflowJobs(workflow ?? "", "check.yml").body(SCENARIO_JOB));
   // One entry per `- ` step, in order. Splitting on the step bullet is enough
@@ -183,10 +183,7 @@ describe("the runtime matrix's CI pins", () => {
       }),
     );
     expect(files, "the matrix suite is not named as a scenario-tier file").toHaveLength(1);
-    expect(
-      stepAt(/turbo run check:integration check:scenario/),
-      "the tier is not run",
-    ).toBeGreaterThanOrEqual(0);
+    expect(stepAt(/turbo run check:scenario\b/), "the tier is not run").toBeGreaterThanOrEqual(0);
   });
 
   for (const { flag, bin } of gatedRuntimes()) {
@@ -252,7 +249,7 @@ describe("the runtime matrix's CI pins", () => {
       test("turns a SKIP into a failure, only after the binary answered", () => {
         const install = stepAt(new RegExp(`uses: [\\w-]+/setup-${bin}@`));
         const requires = stepAt(new RegExp(`${flag}=1`));
-        const tier = stepAt(/turbo run check:integration check:scenario/);
+        const tier = stepAt(/turbo run check:scenario\b/);
 
         expect(
           requires,
