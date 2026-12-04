@@ -5,6 +5,8 @@
  * Usage:
  *   node scripts/check.mjs                  # full CI check        (pnpm check)
  *   node scripts/check.mjs --local          # fast pre-push gate   (pnpm check:local)
+ *   node scripts/check.mjs --local --skip-if-passed
+ *                                           # the pre-push hook: skip a tree that already passed
  *   node scripts/check.mjs --fix            # every auto-fixer     (pnpm fix)
  *   node scripts/check.mjs --gates ci       # one phase set, nothing else (CI)
  *   node scripts/check.mjs --turbo ci       # one turbo task set, nothing else (CI)
@@ -45,11 +47,13 @@
  */
 
 import { spawn, spawnSync } from "node:child_process";
-import { readFileSync } from "node:fs";
+import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import process from "node:process";
 
 import { parseScriptArgs, USAGE_EXIT } from "./_args.mjs";
+import { checkDepsInSync } from "./_assert-deps-in-sync.mjs";
+import { mayRecordPass, maySkipCheck, passKey } from "./_check-pass.mjs";
 import { LATER_TURBO, TURBO_SELECTIONS, TURBO_TASKS } from "./_check-turbo-tasks.mjs";
 import { readJson, repoRoot } from "./_fs.mjs";
 import { boundTurboConcurrency, gateConcurrency } from "./_turbo-concurrency.mjs";
@@ -60,6 +64,7 @@ const { values: FLAGS } = parseScriptArgs({
   script: import.meta.url,
   options: {
     local: { type: "boolean" },
+    "skip-if-passed": { type: "boolean" },
     fix: { type: "boolean" },
     gates: { type: "string" },
     turbo: { type: "string" },
@@ -474,6 +479,53 @@ function runTurboSelection(name) {
   process.exit(0);
 }
 
+/** Where a passing run records its {@link passKey}; under `node_modules`, so a fresh install forgets it. */
+const PASS_STAMP = join(ROOT, "node_modules/.cache/aai-check/passed");
+
+/** {@link passKey} for the tree as it is now. */
+function currentPassKey() {
+  const git = (...args) => {
+    const out = spawnSync("git", args, { cwd: ROOT, encoding: "utf8" });
+    return out.status === 0 ? out.stdout.trim() : null;
+  };
+  const status = git("status", "--porcelain");
+  return passKey({
+    dirty: status !== "",
+    tree: git("rev-parse", "HEAD^{tree}"),
+    base: git("rev-parse", "--verify", "--quiet", "origin/main"),
+  });
+}
+
+function skipIfAlreadyPassed() {
+  if (MODE !== "local") {
+    console.error("check: --skip-if-passed only applies with --local.");
+    process.exit(USAGE_EXIT);
+  }
+  /** @type {string | null} */
+  let recorded = null;
+  try {
+    recorded = readFileSync(PASS_STAMP, "utf8");
+  } catch {
+    // No stamp: nothing has passed yet.
+  }
+  const force = process.env.AAI_FORCE_CHECK === "1";
+  if (!maySkipCheck({ key: PASS_KEY_AT_START, recorded, force })) return;
+  console.log(`${GREEN}check: this ${PASS_KEY_AT_START} already passed; skipping.${NC}`);
+  console.log("  AAI_FORCE_CHECK=1 runs it again.");
+  process.exit(0);
+}
+
+/** Record a pass, unless the tree moved while the run read it. Full mode covers local. */
+function recordPass() {
+  if (!mayRecordPass(PASS_KEY_AT_START, currentPassKey())) return;
+  try {
+    mkdirSync(join(PASS_STAMP, ".."), { recursive: true });
+    writeFileSync(PASS_STAMP, `${PASS_KEY_AT_START}\n`);
+  } catch {
+    // A cache, not a gate: failing to write it only costs the next run.
+  }
+}
+
 /** Does the Node on PATH reach the major `.node-version` pins? Exits otherwise. */
 function assertNodeMajor() {
   let wanted = "";
@@ -566,6 +618,16 @@ if (FLAGS.catalogue !== undefined) {
 // let through: `engines` admits a range, and pnpm already warns past it.
 assertNodeMajor();
 
+// And refuse a `node_modules` installed for another commit (#2018): its first
+// symptom is otherwise a test failing to resolve an import, ten minutes in. In a
+// cloud session it re-installs instead (`_assert-deps-in-sync.mjs`).
+if (checkDepsInSync(ROOT) === "drifted") process.exit(1);
+
+// `--skip-if-passed` (the pre-push hook): a clean tree that already passed
+// against this `origin/main` is not checked twice (`_check-pass.mjs`).
+const PASS_KEY_AT_START = currentPassKey();
+if (FLAGS["skip-if-passed"] === true) skipIfAlreadyPassed();
+
 if (FLAGS.fix === true) runFixes();
 if (FLAGS.turbo !== undefined) runTurboSelection(FLAGS.turbo);
 
@@ -593,3 +655,4 @@ if (MODE === "local") {
 reportDeferred();
 
 console.log(`\n${GREEN}All checks passed.${NC}`);
+recordPass();

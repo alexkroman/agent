@@ -52,6 +52,8 @@
  */
 
 import { parseLeadingFlags } from "./_args.mjs";
+import { checkDepsInSync } from "./_assert-deps-in-sync.mjs";
+import { repoRoot } from "./_fs.mjs";
 import { runChild } from "./_run-child.mjs";
 import { boundTurboConcurrency } from "./_turbo-concurrency.mjs";
 
@@ -67,6 +69,10 @@ if (command.length === 0) {
   console.error("\nUsage: node scripts/with-worker-budget.mjs turbo run <task>…");
   process.exit(USAGE_EXIT);
 }
+
+// A `node_modules` installed for another commit fails as an unresolvable import
+// in whichever suite first needs the missing package (#2018); say so up front.
+if (checkDepsInSync(repoRoot(import.meta.url)) === "drifted") process.exit(1);
 
 const concurrency = boundTurboConcurrency();
 

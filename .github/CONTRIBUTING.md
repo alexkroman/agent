@@ -52,9 +52,9 @@ not seconds, and prints what it skipped.
    Biome on staged files; the pre-push hook blocks a push to `main`, a branch
    behind or conflicting with `origin/main`, a missing changeset and a failing
    check (`lefthook.yml` has the exact list).
-3. **Add a changeset** (see below), rebase on `origin/main`, push, and open a PR
-   against `main`. Fill out the PR template; CI's `check` job must pass, and PRs
-   are squash-merged.
+3. **Add a changeset** (see below), merge or rebase `origin/main`, push, and
+   open a PR against `main`. Fill out the PR template; CI's `check` job must
+   pass, and PRs are squash-merged.
 
 ## Packages
 

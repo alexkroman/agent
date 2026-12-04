@@ -105,6 +105,11 @@
     // here and not in a task's `env` — putting it there would fragment every
     // task's cache between local and CI runs for a formatting difference.
     "GITHUB_ACTIONS",
+    // Read by `scripts/_assert-deps-in-sync.mjs`, which no turbo task runs (its
+    // callers wrap turbo): in a Claude Code cloud session a drifted
+    // `node_modules` is re-installed rather than reported. Declared so the
+    // declaration matches what the code reads; it never changes a verdict.
+    "CLAUDE_CODE_REMOTE",
     // The local/deployed Supabase stack: a developer's own `supabase start`
     // values, read by `scripts/dev-server.mjs` and by `aai-server`'s runtime
     // config. Ambient machine config in the same sense as the proxy vars above
