@@ -501,7 +501,10 @@ describeAgent(agentDef, (run) => {
     });
   });
 
-  describe("a caller who hangs up", () => {
+  // The IDLE path only: a real hang-up or disconnect sends the dialog no event
+  // and leaves the staged change in place — the known gap documented on
+  // `abandoned` in `shared.ts`.
+  describe("an idle timeout", () => {
     /** The event the runtime hands a declared dialog when a session times out. */
     const CALLER_GONE = sessionEvent("session.timedOut");
 

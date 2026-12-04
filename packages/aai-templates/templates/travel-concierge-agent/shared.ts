@@ -493,7 +493,19 @@ const gateSpec = {
       on: { SETTLED: "browsing", "@session.timedOut": "abandoned" },
     },
     /**
-     * The caller hung up, or the session timed out under them.
+     * The session hit its IDLE TIMEOUT — `"@session.timedOut"`, silence past
+     * `idleTimeoutMs` — and is the only way in.
+     *
+     * **Known gap: a real hang-up or disconnect does not reach this state.** No
+     * session event reports one to a dialog, so the gate stays where it was,
+     * `pending` included, and a session resumed with `?sessionId=` rehydrates
+     * that position — in `awaitingConfirmation`, `confirm_action` is legal
+     * again and can apply the change staged before the drop. The runtime gives
+     * a template no sound way to close it yet: `history.restored` goes to the
+     * client without passing the dialogs or `events` hooks, and
+     * `session.configured` is emitted before a resume's slot hydrate, so a
+     * handler on it reads (and writes) the wrong state. When the platform gains
+     * a session-ended event, add its transition here.
      *
      * What the move does NOT do is settle the staged action: a session event
      * sends an event, it does not run a tool, so `pending` is still whatever
