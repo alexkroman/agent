@@ -1,16 +1,18 @@
 import { withInstruction } from "@alexkroman1/aai";
 import { plural } from "@alexkroman1/aai/utils";
 import { gameFlow } from "../game.ts";
-import { gameSlot, score, tally } from "../shared.ts";
+import { closeRound, gameSlot, score, tally } from "../shared.ts";
 
 /**
  * Close the round and read the score — their `GameTimer`'s "Time's up! ... Your
  * final score is N points" line, from the number the tools kept rather than
  * from one the host was asked to remember.
  *
- * Legal only in `over`, which the clock (or the last word) reaches. Calling it
- * is also what stamps `endedAt`, so the scoreboard's phase and the dialog's
- * position agree.
+ * Legal only in `over`, which the clock (or the last word) reaches. It only
+ * READS the result: `over`'s `onEnter` already stamped `endedAt` and folded the
+ * score into `best` in the window the dialog moved in (`closeRound`), so the
+ * scoreboard's phase and the dialog's position agree even if this is never
+ * called. The `closeRound` here is a no-op on a round that is already closed.
  */
 export default gameSlot.updateTool({
   description:
@@ -19,9 +21,8 @@ export default gameSlot.updateTool({
   dialog: gameFlow,
   when: "over",
   execute: (_args, game, ctx) => {
-    game.endedAt ??= ctx.now();
+    closeRound(game, ctx.now());
     const points = score(game);
-    game.best = Math.max(game.best, points);
     const solved = game.rounds.filter((r) => r.outcome === "solved").map((r) => r.word);
     return withInstruction(
       {

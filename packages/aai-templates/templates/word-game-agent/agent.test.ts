@@ -327,17 +327,40 @@ describeAgent(agentDef, (run) => {
 
     test("the clock firing is a dialog move, and the scoreboard follows the slot", async () => {
       const player = scriptedPlayer();
-      const ctx = player.ctx();
+      // The round started two minutes ago, so the deadline is due now. (`onEnter`
+      // is handed no `ctx.now()`; the host clock is what it caps at the deadline.)
+      const ctx = player.ctx({ now: () => Date.now() - GAME_SECONDS * 1000 });
       await startRound(ctx);
       // What the runtime does when the two minutes elapse.
       const deadline = gameFlow.timeout(ctx);
       if (deadline === undefined) throw new Error("no deadline armed");
       expect(gameFlow.send(ctx, deadline.event as { type: "TIME_UP" }).state).toBe("over");
-      // The projection still reads `playing` until final_score stamps the end — the
-      // client's own countdown is what shows the describer the clock ran out.
-      expect(gameView(gameSlot.get(ctx)).phase).toBe("playing");
+      // `over`'s `onEnter` closed the round in the move's own window, so the
+      // scoreboard stops showing the word without waiting on final_score.
+      const closed = gameSlot.get(ctx);
+      expect(gameView(closed)).toMatchObject({ phase: "over", word: null });
+      // Stamped at the deadline, not later: the clock is what ended it.
+      expect(closed.endedAt).toBe((closed.startedAt ?? 0) + GAME_SECONDS * 1000);
+      // final_score only reads the result: the stamp does not move.
       expectToolOk(await run(finalScore, ctx));
+      expect(gameSlot.get(ctx).endedAt).toBe(closed.endedAt);
       expect(gameView(gameSlot.get(ctx)).phase).toBe("over");
+    });
+
+    test("the last word folds the score into best on the move, before final_score", async () => {
+      const player = scriptedPlayer();
+      const ctx = player.ctx();
+      await startRound(ctx);
+      gameSlot.update(ctx, (game) => {
+        game.words = ["lantern"];
+      });
+      player.guess("lantern");
+      expectToolOk(
+        await run(relayDescription, { description: "you carry it to light the way" }, ctx),
+      );
+      expect(at(ctx)).toBe("over");
+      expect(gameView(gameSlot.get(ctx))).toMatchObject({ phase: "over", score: 1, best: 1 });
+      expect(gameSlot.get(ctx).endedAt).not.toBeNull();
     });
 
     test("an untouched session projects the idle frame the client renders first", () => {
@@ -441,6 +464,20 @@ describeAgent(agentDef, (run) => {
         await startRound(ctx);
         await vi.advanceTimersByTimeAsync(GAME_SECONDS * 1000 - 1);
         expect(ctx.said).toEqual([]);
+        await vi.advanceTimersByTimeAsync(1);
+        expect(ctx.said).toEqual([
+          { text: TIME_UP_LINE, interrupt: true, interruptible: false, record: true },
+        ]);
+      }));
+
+    test("is said even when the deadline's move closed the round first", () =>
+      onFakeTimers(async () => {
+        const ctx = scriptedPlayer().ctx();
+        await startRound(ctx);
+        await vi.advanceTimersByTimeAsync(GAME_SECONDS * 1000 - 1);
+        // The runtime's deadline lands a beat before this timer: `onEnter` stamps `endedAt`.
+        gameFlow.send(ctx, { type: "TIME_UP" });
+        expect(gameSlot.get(ctx).endedAt).not.toBeNull();
         await vi.advanceTimersByTimeAsync(1);
         expect(ctx.said).toEqual([
           { text: TIME_UP_LINE, interrupt: true, interruptible: false, record: true },
