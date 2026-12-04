@@ -123,10 +123,10 @@ Setup:
    (`brew install supabase/tap/supabase`, or `npx supabase`) and Docker, then
    run `supabase start` from the repo root for the durable tier (it is never
    started for you).
-2. Copy `packages/aai-server/.env.example` to **`.env` at the repo root** (the
-   file `scripts/dev-server.mjs` loads) and fill in what you need — provider
-   keys, or a scratch Supabase project. Shell variables beat the file, and the
-   file beats the resolved local stack.
+2. Copy `.env.example` to **`.env` at the repo root** (the file
+   `scripts/dev-server.mjs` loads) and fill in what you need — provider keys, or
+   a scratch Supabase project. Shell variables beat the file, and the file beats
+   the resolved local stack.
 3. `pnpm dev:aai-server`. `node scripts/dev-server.mjs --print` shows what it
    would resolve, and why.
 
