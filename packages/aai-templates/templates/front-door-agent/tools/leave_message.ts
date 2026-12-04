@@ -5,7 +5,8 @@ import announce from "../workflows/announce.ts";
 // A visitor's message for the owner. The run (workflows/announce.ts) delivers it to the
 // door's linked phone, and keeps trying until the phone takes it; this answers at once so
 // the visitor hears it was passed on. The arguments are also what the day's digest reads
-// back out of the door's log, so a message is never stored twice.
+// back out of the door's log, so a message is never stored twice; the digest reads only
+// calls that succeeded ({ passed_on: true }), so a refused call is never quoted.
 
 export default tool({
   effect: "write",

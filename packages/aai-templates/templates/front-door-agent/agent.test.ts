@@ -251,7 +251,8 @@ describeAgent(deployedDef, (run) => {
       expect(workflows.start).toHaveBeenCalledWith(
         announce,
         { doorId: "door-1", notice: { kind: "ring" } },
-        { key: "door-1", label: "The bell rang" },
+        // A redelivery carries the same webhook-id, so it resolves to the run this started.
+        { key: "door-1", label: "The bell rang", dedupeKey: "ring:msg_1" },
       );
 
       const forged = await signedRing({ door: "door-1" }, "whsec_b3RoZXItc2VjcmV0");
@@ -300,6 +301,28 @@ describeAgent(deployedDef, (run) => {
           ],
         }),
       ).toBe('2 visits today. Messages: Sam: "Parcel by the bin"; Ana: "Call me".');
+    });
+
+    test("quotes only a message that was passed on, not a refused attempt", () => {
+      const tooLong = "x".repeat(300);
+      expect(
+        digestOf({
+          sessions: [
+            session(
+              ["Hello", "Delivery"],
+              [
+                {
+                  name: "leave_message",
+                  args: { name: "Sam", message: tooLong },
+                  result: '{"error":"message: Too big"}',
+                  at: 0,
+                },
+                left("Sam", "Parcel by the bin"),
+              ],
+            ),
+          ],
+        }),
+      ).toBe('One visit today. Messages: Sam: "Parcel by the bin".');
     });
 
     test("says so when the day was quiet", () => {

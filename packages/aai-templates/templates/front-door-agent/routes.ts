@@ -76,6 +76,10 @@ export const askDigest = route({
  * as a Standard Webhooks delivery signed with DOORBELL_WEBHOOK_SECRET. webhookRoute
  * answers 401 to an unsigned or stale delivery before this runs, and 500 naming the
  * variable when it is unset, so a ring can only come from something holding the secret.
+ *
+ * The hardware retries a delivery it saw no 2xx for, and every attempt carries the same
+ * `webhook-id`. Keying the start by it means a redelivery resolves to the run the first
+ * attempt started, so one press of the bell is announced once, not once per attempt.
  */
 export const ring = webhookRoute({ secretEnv: "DOORBELL_WEBHOOK_SECRET" }, async (req, ctx) => {
   const door = (req.body as { door?: unknown } | undefined)?.door;
@@ -85,7 +89,8 @@ export const ring = webhookRoute({ secretEnv: "DOORBELL_WEBHOOK_SECRET" }, async
   const runId = await ctx.workflows.start(
     announce,
     { doorId: door, notice: { kind: "ring" } },
-    { key: door, label: "The bell rang" },
+    // The signature check above has already required the webhook-id header.
+    { key: door, label: "The bell rang", dedupeKey: `ring:${req.headers["webhook-id"]}` },
   );
   return { runId };
 });
