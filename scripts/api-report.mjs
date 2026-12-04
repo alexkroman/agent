@@ -98,6 +98,7 @@ import {
 import { capabilityOwners, INDEX_FILE, indexFile, packageDirsOf } from "./_api-index.mjs";
 import { collectExports, reportTsdocOptions, typedEntryPoints } from "./_api-surface.mjs";
 import { parseCheckFlag } from "./_args.mjs";
+import { ensureDistFresh } from "./_assert-dist-fresh.mjs";
 import { publishablePackages, readManifest, repoRoot } from "./_fs.mjs";
 
 const require = createRequire(import.meta.url);
@@ -234,6 +235,10 @@ if (packages.length === 0) {
   process.exit(1);
 }
 
+// It reads the emitted declarations, so a stale `dist` would report the
+// surface as it was before the edit being reviewed.
+ensureDistFresh(ROOT, "api-report");
+
 const stale = [];
 const missingDts = [];
 const sections = [];
@@ -272,7 +277,7 @@ for (const packageDir of packages) {
 if (missingDts.length > 0) {
   console.error("\napi-report: missing declaration files:\n");
   for (const entry of missingDts) console.error(`  ${entry}`);
-  console.error("\nBuild first: `pnpm exec turbo run build`.\n");
+  console.error("\nBuild first: `pnpm build`.\n");
   process.exit(1);
 }
 

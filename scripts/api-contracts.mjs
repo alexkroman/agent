@@ -95,6 +95,8 @@ import {
   writeTable,
 } from "./_api-contracts-tree.mjs";
 import { parseScriptArgs } from "./_args.mjs";
+import { ensureDistFresh } from "./_assert-dist-fresh.mjs";
+import { repoRoot } from "./_fs.mjs";
 
 /**
  * Strict, because every one of these flags decides what gets WRITTEN.
@@ -124,6 +126,10 @@ const { values: FLAGS } = parseScriptArgs({
 });
 
 if (FLAGS.base !== undefined) useBase(FLAGS.base);
+
+// Every mode extracts reports from the emitted declarations: a stale `dist`
+// would hash, probe and mint against the surface before the edit.
+ensureDistFresh(repoRoot(import.meta.url).replace(/\/$/, ""), "api-contracts");
 
 const packages = contractPackages();
 if (packages.length === 0) {
