@@ -2536,6 +2536,113 @@ export async function transcribe(input: { recording: string }, ctx: WorkflowCont
 
 ***
 
+### uploadCovers()
+
+```ts
+function uploadCovers(info: Pick<UploadRecord, "size" | "complete" | "ranges">, range: UploadRange): boolean;
+```
+
+Whether every byte of `range` is stored, so a `stepReadUpload` of it comes back
+whole.
+
+Covered by the contiguous prefix, or by ONE landed run: a window straddling a
+hole is not covered even when both of its halves are stored, because a read
+stops at the hole. An empty range is always covered.
+
+Takes only `size`, `complete` and `ranges`, so a caller holding its own
+journaled view of an upload can ask the same question.
+
+Once the upload is `complete`, a range that STARTS inside the file is covered
+even if it ends past it: `size` is then the true total, the read clamps to it,
+and there are no more bytes to wait for. That is the case of a recording that
+came up shorter than its header declared.
+
+#### Parameters
+
+##### info
+
+`Pick`\<[`UploadRecord`](#uploadrecord), `"size"` \| `"complete"` \| `"ranges"`\>
+
+##### range
+
+[`UploadRange`](#uploadrange)
+
+#### Returns
+
+`boolean`
+
+#### Example
+
+**Wait for a segment of a streamed upload**
+
+```ts
+const info = await stepUploadInfo(id);
+if (uploadCovers(info, { start: 0, end: 64 * 1024 })) {
+  const head = await stepReadUpload(id, { end: 64 * 1024 });
+}
+```
+
+***
+
+### uploadMissingBytes()
+
+```ts
+function uploadMissingBytes(info: Pick<UploadRecord, "size" | "complete" | "ranges">, range: UploadRange): number;
+```
+
+How many more bytes must land before [uploadCovers](#uploadcovers) answers `true` for
+`range`, assuming the upload keeps growing from where it is.
+
+`0` exactly when `uploadCovers` is `true`. Otherwise the smaller of two
+distances: the PREFIX growing to `range.end`, or a run that starts at or before
+`range.start` growing to the same place. A run starting after `range.start` can
+never cover the window on its own, so it is not a candidate.
+
+An estimate of distance, not a promise of arrival order: it is what a poll
+should size its sleep on, and `uploadCovers` is what decides.
+
+#### Parameters
+
+##### info
+
+`Pick`\<[`UploadRecord`](#uploadrecord), `"size"` \| `"complete"` \| `"ranges"`\>
+
+##### range
+
+[`UploadRange`](#uploadrange)
+
+#### Returns
+
+`number`
+
+***
+
+### uploadStoredBytes()
+
+```ts
+function uploadStoredBytes(info: Pick<UploadRecord, "size" | "complete" | "ranges">): number;
+```
+
+How many bytes have landed in total, the prefix and every window ahead of it.
+
+Not `size` (a fan-out lands windows out of order, so the prefix can sit at zero
+through an upload moving at full speed) and not `size + sum(ranges)`: `ranges`
+includes the prefix's run whenever it is present, so adding the two
+double-counts it and a stalled upload reads as one still growing. The larger of
+the two is the count.
+
+#### Parameters
+
+##### info
+
+`Pick`\<[`UploadRecord`](#uploadrecord), `"size"` \| `"complete"` \| `"ranges"`\>
+
+#### Returns
+
+`number`
+
+***
+
 ### wavHeader()
 
 ```ts

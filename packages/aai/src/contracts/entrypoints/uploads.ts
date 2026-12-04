@@ -39,5 +39,10 @@ export {
   // the store, so it is this capability's whichever subpath re-exports it.
   type UploadRecord,
   type UploadSlice,
+  // What `size` and `ranges` say about a window. A claim about the store's
+  // clamp, so they are this capability's: `stepReadUpload` reads with the same rule.
+  uploadCovers,
+  uploadMissingBytes,
+  uploadStoredBytes,
   type WriteUploadOptions,
 } from "../../sdk/step-barrel.ts";

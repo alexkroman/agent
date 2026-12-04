@@ -207,6 +207,9 @@ export {
 export { stepRequireCompleteUpload, UploadIncompleteError } from "./step-uploads-complete.ts";
 export { stepWriteUpload, type WriteUploadOptions } from "./step-uploads-write.ts";
 export { stepWebhookUrl } from "./step-webhook.ts";
+// What `size` and `ranges` say about a window — the same rule `stepReadUpload`
+// clamps with, so a body's readiness test cannot disagree with the read.
+export { uploadCovers, uploadMissingBytes, uploadStoredBytes } from "./upload-coverage.ts";
 export { encodeWav, type PcmFormat, pcmDurationMs, WAV_HEADER_BYTES, wavHeader } from "./wav.ts";
 export {
   blockAlign,

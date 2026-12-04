@@ -23,6 +23,7 @@ import {
   stepReadUpload,
   TRANSCRIBE_DURABLY_STEPS,
   type UploadRange,
+  uploadStoredBytes,
   WAV_HEADER_BYTES,
 } from "@alexkroman1/aai/step";
 import { DEFAULT_RETRY_DELAY_MS, FatalError, RetryableError } from "@alexkroman1/aai/step-errors";
@@ -60,8 +61,6 @@ import {
   planStreamed,
   probeUpload,
   type StreamPlan,
-  segmentStored,
-  storedBytes,
   type UploadProgressView,
 } from "./workflows/stream.ts";
 import {
@@ -1079,89 +1078,6 @@ describe("the streaming flow", () => {
     });
   });
 
-  /**
-   * A poll of a parts upload: `landed` windows of a `declared`-byte file.
-   *
-   * Built by hand rather than through `stubUploads`, which models an upload as one
-   * contiguous buffer and so cannot express a HOLE — which is the entire state under
-   * test. These two functions are pure over a poll's result, so a literal is the
-   * whole fixture.
-   */
-  function poll(landed: readonly [number, number][], declared: number): UploadProgressView {
-    const ranges = landed.map(([start, end]) => ({ start, end }));
-    const prefix = ranges.find((range) => range.start === 0)?.end ?? 0;
-    return {
-      size: prefix,
-      complete: prefix >= declared,
-      stored: storedBytes(prefix, ranges),
-      ranges,
-      // Fixed rather than `Date.now()`: these fixtures feed pure functions, and a
-      // real clock would make `nextPollDelay`'s arithmetic depend on how long the
-      // suite took to get here.
-      observedAt: 0,
-    };
-  }
-
-  test("segmentStored reads a landed window the PREFIX cannot see", () => {
-    // The state the browser's default fan-out produces and the reason this flow
-    // was a no-op against it: eight windows go up at once, share the uplink, and
-    // finish together — so nothing starts at byte zero until the very end. Measured
-    // on a deployed agent, a 27 MB recording at 0.9 MB/s reported `size: 0` at every
-    // poll for 45 seconds and then the whole file.
-    const at = poll([[8000, 24_000]], 32_000);
-    expect(at.size).toBe(0);
-    expect(segmentStored({ index: 1, start: 8000, end: 16_000, startMs: 0, endMs: 0 }, at)).toBe(
-      true,
-    );
-    // And the prefix arm still answers on its own, which is what keeps a whole-file
-    // upload (no windows at all) behaving exactly as it did.
-    expect(segmentStored({ index: 0, start: 0, end: 4000, startMs: 0, endMs: 0 }, at)).toBe(false);
-  });
-
-  test("segmentStored refuses a window that STRADDLES a hole", () => {
-    // A run is contiguous, so containment in one is the whole test — and it has to
-    // be, because `stepReadUpload` clamps to the run a read starts in. A segment
-    // spanning two runs would come back short and be transcribed as a fragment,
-    // which is a wrong transcript rather than a failed one.
-    const at = poll(
-      [
-        [0, 8000],
-        [16_000, 24_000],
-      ],
-      32_000,
-    );
-    expect(segmentStored({ index: 1, start: 4000, end: 20_000, startMs: 0, endMs: 0 }, at)).toBe(
-      false,
-    );
-    expect(segmentStored({ index: 2, start: 16_000, end: 24_000, startMs: 0, endMs: 0 }, at)).toBe(
-      true,
-    );
-  });
-
-  test("storedBytes counts the WINDOWS, so a moving upload never reads as stalled", () => {
-    // The other half of the fix. Judge a stall on the prefix and a parts upload
-    // running at full speed reports the same number at every poll — so the run
-    // abandons it after MAX_IDLE_POLLS with the bytes still arriving.
-    const first = poll([[8000, 16_000]], 32_000);
-    const later = poll(
-      [
-        [8000, 16_000],
-        [24_000, 32_000],
-      ],
-      32_000,
-    );
-    expect(first.size).toBe(later.size);
-    expect(later.stored).toBeGreaterThan(first.stored);
-  });
-
-  test("storedBytes does not double-count the prefix", () => {
-    // `ranges` COVERS the prefix rather than sitting beside it, so summing the two
-    // would report a growing total for an upload that had stopped.
-    expect(storedBytes(8000, [{ start: 0, end: 8000 }])).toBe(8000);
-    // And an upload with no windows at all is its prefix.
-    expect(storedBytes(8000, undefined)).toBe(8000);
-  });
-
   test("probeUpload reports complete once it is", async () => {
     publishPartial(320_000, 320_000, true);
     await expect(probeUpload(UPLOAD_ID)).resolves.toMatchObject({ complete: true });
@@ -1692,7 +1608,7 @@ describe("nextPollDelay", () => {
   const landed = (ranges: readonly UploadRange[], observedAt: number): UploadProgressView => ({
     size: 0,
     complete: false,
-    stored: storedBytes(0, ranges),
+    stored: uploadStoredBytes({ size: 0, complete: false, ranges }),
     ranges,
     observedAt,
   });
@@ -1711,7 +1627,7 @@ describe("nextPollDelay", () => {
 
   test("measures a segment against the RANGES its readiness is decided on", () => {
     // The other half of the prefix rule above, and the one that decides this
-    // flow's whole cadence: `segmentStored` reads `ranges`, so the work still
+    // flow's whole cadence: `uploadCovers` reads `ranges`, so the work still
     // outstanding is what that test needs and not what the prefix is short by.
     // Under the fan-out the prefix stays at 0 for the length of the upload, so a
     // remainder measured against it is the WHOLE segment at every poll — which
