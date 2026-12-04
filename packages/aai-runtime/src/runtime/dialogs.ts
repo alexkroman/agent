@@ -80,7 +80,7 @@ import { createRestartableTimer, type RestartableTimer } from "../_timer.ts";
 import type { Logger } from "../logger.ts";
 import type { DialogTurnSource } from "../transports/pipeline/index.ts";
 import type { Transport } from "../transports/types.ts";
-import { mergeTurnKnobs, reportDialogKnobs } from "./dialog-knobs.ts";
+import { declaresLiveKnobs, mergeTurnKnobs } from "./dialog-knobs.ts";
 import type { SessionSystemPrompt } from "./system-prompt.ts";
 
 /**
@@ -205,7 +205,7 @@ export function openSessionDialogs(
   const { prompt, transport, logger, commit } = deps;
   if (dialogs === undefined || dialogs.length === 0) return noDialogs(prompt);
   const list = dialogs;
-  const live = reportDialogKnobs(list, logger);
+  const live = declaresLiveKnobs(list);
 
   /**
    * The slot view, counting writes.

@@ -5305,7 +5305,6 @@ export interface DialogStateSpec {
     temperature?: number;
     timeout?: DialogTimeoutSpec;
     toolChoice?: ToolChoice;
-    voice?: string;
 }
 
 // @public @input
@@ -5339,7 +5338,6 @@ export interface DialogVoiceConfig {
     readonly interruption?: PipelineTuning["interruption"];
     readonly temperature?: number;
     readonly toolChoice?: ToolChoice;
-    readonly voice?: string;
 }
 
 // @public
@@ -8631,7 +8629,6 @@ interface DialogVoiceConfig {
     readonly interruption?: PipelineTuning["interruption"];
     readonly temperature?: number;
     readonly toolChoice?: ToolChoice;
-    readonly voice?: string;
 }
 
 // @public
@@ -12382,7 +12379,6 @@ interface DialogVoiceConfig {
     readonly interruption?: PipelineTuning["interruption"];
     readonly temperature?: number;
     readonly toolChoice?: ToolChoice;
-    readonly voice?: string;
 }
 
 // @public
@@ -14278,7 +14274,6 @@ interface DialogVoiceConfig {
     readonly interruption?: PipelineTuning["interruption"];
     readonly temperature?: number;
     readonly toolChoice?: ToolChoice;
-    readonly voice?: string;
 }
 
 // @public

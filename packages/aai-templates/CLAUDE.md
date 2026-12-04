@@ -284,7 +284,8 @@ the wiring; `roadside-assistance-agent` is the example.
   sentence must not advance the dialog; advance with a second tool a turn later.
 - Pin `toolChoice` only where the tool needs nothing the caller has not said,
   and only on idempotent tools — a pin fires on every later step.
-- Do not declare `voice` or `keyterms` on a state: no transport implements them.
+- A per-state `voice` is refused by `dialog()`: set it once on the TTS
+  descriptor.
 - Declare shared exits (the hang-up) once on a parent state.
 
 ### A rule the model can skip is not a rule

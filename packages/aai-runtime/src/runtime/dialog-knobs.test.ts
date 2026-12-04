@@ -1,10 +1,9 @@
 // Copyright 2026 the AAI authors. MIT license.
 
-import { type AnyDialog, type DialogStateSpec, dialog, type SlotHolder } from "@alexkroman1/aai";
+import { type DialogStateSpec, dialog, type SlotHolder } from "@alexkroman1/aai";
 import { createDetachedSlotStore } from "@alexkroman1/aai/host-internal";
 import { describe, expect, test } from "vitest";
-import { makeLogger } from "../_logger-test-utils.ts";
-import { mergeTurnKnobs, reportDialogKnobs } from "./dialog-knobs.ts";
+import { declaresLiveKnobs, mergeTurnKnobs } from "./dialog-knobs.ts";
 
 const ctx = (): SlotHolder => ({ slots: createDetachedSlotStore(), sessionId: "s-knobs" });
 
@@ -19,39 +18,6 @@ function knobbed(key: string, knobs: Partial<DialogStateSpec>) {
   });
 }
 
-describe("the two knobs nothing applies", () => {
-  test("a per-state `voice` is warned about, naming the dialog and the state", () => {
-    const logger = makeLogger();
-
-    const live = reportDialogKnobs([knobbed("disclosure", { voice: "michael" })], logger);
-
-    expect(live).toBe(false);
-    const [message] = logger.warn.mock.calls[0] ?? [];
-    expect(message).toContain('Dialog "disclosure" declares `voice` on state "here"');
-    // The message has to say what to do instead, or it is a complaint.
-    expect(message).toContain("agent({ voice })");
-  });
-
-  test("it is reported ONCE per agent definition, not once per session", () => {
-    const logger = makeLogger();
-    // The same ARRAY twice is the same `agent.dialogs` across two sessions.
-    const dialogs: readonly AnyDialog[] = [knobbed("once", { voice: "michael" })];
-
-    reportDialogKnobs(dialogs, logger);
-    reportDialogKnobs(dialogs, logger);
-
-    expect(logger.warn).toHaveBeenCalledTimes(1);
-  });
-
-  test("a dialog carrying neither is silent", () => {
-    const logger = makeLogger();
-
-    reportDialogKnobs([knobbed("plain", { instruction: "Say hello." })], logger);
-
-    expect(logger.warn).not.toHaveBeenCalled();
-  });
-});
-
 describe("whether any state declares a knob the pipeline CAN apply", () => {
   // `satisfies` rather than a bare literal: `test.each` widens a table's
   // members to their union, and `interruption: string` is not `PipelineTuning["interruption"]` — the
@@ -63,7 +29,7 @@ describe("whether any state declares a knob the pipeline CAN apply", () => {
   ] satisfies readonly (readonly [string, Partial<DialogStateSpec>])[];
 
   test.each(LIVE)("%s counts as live", (name, knobs) => {
-    expect(reportDialogKnobs([knobbed(`live-${name}`, knobs)], makeLogger())).toBe(true);
+    expect(declaresLiveKnobs([knobbed(`live-${name}`, knobs)])).toBe(true);
   });
 
   test("instructions and deadlines alone are NOT live, so the transport is untouched", () => {
@@ -79,7 +45,7 @@ describe("whether any state declares a knob the pipeline CAN apply", () => {
       },
     });
 
-    expect(reportDialogKnobs([quiet], makeLogger())).toBe(false);
+    expect(declaresLiveKnobs([quiet])).toBe(false);
   });
 });
 

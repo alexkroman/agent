@@ -382,9 +382,9 @@ module doc owns it, `packages/aai-runtime/DIALOG-CLAUDE.md` owns the knobs.
   machine. Two type traps are argued in `dialog-types.ts`.
 - **An `on` key starting with `@` is a SESSION event** (`"@session.timedOut"`),
   kept out of the author's `send` union. A state may carry
-  `timeout: { afterMs, send }` and `voice`/`interruption`/`toolChoice`/
-  `temperature`, read deepest-first, riding in `meta`. **`after` is REFUSED** —
-  the actor is stopped inside its window, so a delay never fires.
+  `timeout: { afterMs, send }` and `interruption`/`toolChoice`/`temperature`,
+  read deepest-first, riding in `meta`. **`after` and `voice` are REFUSED** —
+  the actor stops inside its window, and no transport swaps a TTS voice.
 - **`tool()`, `dialog.tool`, `slot.tool`, `slot.updateTool` all thread `R` out**
   (`ToolDef<P, Promise<DialogToolResult<R> | ToolFailure>>`, `ToolDef<P, R>`),
   still assignable to the registry.

@@ -208,7 +208,6 @@ interface DialogVoiceConfig {
     readonly interruption?: PipelineTuning["interruption"];
     readonly temperature?: number;
     readonly toolChoice?: ToolChoice;
-    readonly voice?: string;
 }
 
 // @public

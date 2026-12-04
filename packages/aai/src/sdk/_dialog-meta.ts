@@ -4,8 +4,8 @@
  *
  * A state node's `meta` was one string — the `instruction` a refusal quotes —
  * and reading it was four lines in `_dialog-snapshot.ts`. It carries a voice
- * call's per-phase settings now (a deadline, a TTS voice, a barge-in policy,
- * the two model knobs), and every one of them is read back by the
+ * call's per-phase settings now (a deadline, a barge-in policy, the two model
+ * knobs), and every one of them is read back by the
  * SAME rule from the SAME place, so the rule and the field list belong in one
  * module rather than repeated per getter.
  *
@@ -37,10 +37,13 @@
  *
  * {@link toVoiceConfig} applies that per DECLARATION rather than per field: the
  * deepest state that declares ANY voice knob supplies the whole config. A phase
- * that pins `voice` and `interruption` together means them together — a per-field
- * merge would hand a disclosure state its parent's interruptible barge-in while
- * honouring its own voice, which is the half-applied policy this is here to
- * avoid.
+ * that pins `interruption` and `toolChoice` together means them together — a
+ * per-field merge would hand a disclosure state its parent's interruptible
+ * barge-in while honouring its own tool pin, which is the half-applied policy
+ * this is here to avoid. Only LIVE knobs take part: a per-state `voice` is
+ * refused at declaration in both forms (`_dialog-events.ts`), and it is never
+ * read here either, so even a `meta` that slipped past that check could not make
+ * a state the "deepest declaration" and shadow a parent's live knobs.
  *
  * Internal (`_`-prefixed, per the repo's file-naming rules): nothing outside
  * this package may import it. `dialog()` is the public surface.
@@ -72,7 +75,6 @@ export function toStateMeta(state: DialogStateSpec): Record<string, unknown> | u
   const meta = omitUndefined({
     instruction: state.instruction,
     timeout: state.timeout,
-    voice: state.voice,
     interruption: state.interruption,
     toolChoice: state.toolChoice,
     temperature: state.temperature,
@@ -114,7 +116,7 @@ export function declaredPersonas(machine: { states: Record<string, unknown> }): 
  * `read` is handed each active node's own `meta` record and answers `undefined`
  * for "this node does not declare it", which is what makes the depth rule apply
  * to the DECLARING node rather than to the deepest node overall: a leaf with no
- * `voice` does not shadow the parent that set one.
+ * `interruption` does not shadow the parent that set one.
  *
  * Ties keep the LAST entry seen. `getMeta()` has one key per active node and no
  * two of them are the same length unless they are in different parallel
@@ -217,7 +219,6 @@ function toToolChoice(value: unknown): ToolChoice | undefined {
 /** One state's voice knobs, or `undefined` when it declares none of them. */
 function declaredVoiceConfig(declared: Record<string, unknown>): DialogVoiceConfig | undefined {
   const config = omitUndefined({
-    voice: typeof declared.voice === "string" ? declared.voice : undefined,
     interruption: toInterruption(declared.interruption),
     toolChoice: toToolChoice(declared.toolChoice),
     temperature: typeof declared.temperature === "number" ? declared.temperature : undefined,
