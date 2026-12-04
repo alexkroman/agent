@@ -389,6 +389,7 @@
     "pinnedFetch",
     "planDelayedLadder",
     "pollWorkflow",
+    "publishBuiltinFetch",
     "publishChannelOutbox",
     "publishClientInboxDefaults",
     "publishClientNotifier",

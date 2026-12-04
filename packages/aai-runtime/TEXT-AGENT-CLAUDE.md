@@ -416,6 +416,21 @@ did not recognize, because the live model's requests share the global — and
 stubbed the three fetches (global, builtin, step) separately, so a hole in one
 was invisible. The rules, each argued in `eval/_network-install.ts`:
 
+- **A SCRIPTED suite that declares none still gets one** — an empty
+  `evalNetwork()` (`suiteNetworkSource`): its model makes no request, so the
+  only traffic is the agent's tools, and a keyless CI run reaching a third party
+  was slow or flaky with nothing naming why. Each refusal is announced against
+  its case (`announceRefusedByDefault`). `network: "real"` is the written-down
+  escape hatch; LIVE mode, and a suite passing `fetch`, `steps` or
+  `workflowOptions.stepFetch`, are left alone. Under the default the builtins
+  are not handed the network as the session `fetch`, so they reach it through
+  the published builtin fetch BEHIND the SSRF name check.
+- **The builtin fetch is a FOURTH fetch**: `fetchJson`/`visitWebpage`/
+  `webSearch` and the network builtins dial undici, never the global, so the
+  dispatcher is also published as the builtin fetch (`publishBuiltinFetch`,
+  `aai/src/sdk/_builtin-fetch-slot.ts`), and `stubFetchRoutes` does the same.
+  `builtinFetch()` answers a published fetch behind the screen's DNS-free half
+  (protocol, reserved names, literal private IPs).
 - **One dispatcher per SUITE**, swapped in at `beforeAll`: `onSessionEnd` is
   fire-and-forget, so a per-case restore let a late write reach the real
   network. Between cases a request is refused into the last case's log.

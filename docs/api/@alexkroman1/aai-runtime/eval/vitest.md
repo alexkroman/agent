@@ -111,7 +111,7 @@ function describeEval<Network extends EvalNetwork = never, Client extends Workfl
    agent: AgentDef, 
    define: (test: EvalTest<Network, Client>) => void, 
    options?: Omit<DescribeEvalOptions, "workflows" | "network"> & {
-  network?: Network | (() => Network);
+  network?: "real" | Network | (() => Network);
   workflows?: Client | (() => Client);
 }
 ): void;
@@ -160,7 +160,7 @@ describeEval(agentDef, (test) => {
 ##### options?
 
 `Omit`\<[`DescribeEvalOptions`](#describeevaloptions), `"workflows"` \| `"network"`\> & \{
-  `network?`: `Network` \| (() => `Network`);
+  `network?`: `"real"` \| `Network` \| (() => `Network`);
   `workflows?`: `Client` \| (() => `Client`);
 \}
 
@@ -909,7 +909,8 @@ Every call, in order — the same log [stubDelegate](../testing.md#stubdelegate-
 ```ts
 type DescribeEvalOptions = Omit<EvalSessionOptions, "agent"> & {
   network?:   | EvalNetwork
-     | (() => EvalNetwork);
+     | (() => EvalNetwork)
+     | "real";
   settleRuns?:   | boolean
      | {
      timeoutMs: number;
@@ -946,7 +947,8 @@ the old default.
 ```ts
 readonly network?: 
   | EvalNetwork
-  | (() => EvalNetwork);
+  | (() => EvalNetwork)
+  | "real";
 ```
 
 A fake network for every case — an `evalNetwork(...)`, or a FACTORY
@@ -970,6 +972,15 @@ rebuilt per case and per repeat, and the case reads it, typed, as
 use a factory for that — and state carried from one repeat into the next
 makes the second repeat measure the first. Mutually exclusive with
 `fetch`, which it replaces.
+
+**A SCRIPTED run that passes none still gets one**: an empty
+`evalNetwork()`, so every request a tool makes is REFUSED, logged on
+`ctx.network` and announced naming its host, rather than reaching a real
+third party from a keyless CI run. Route the hosts a case needs here, mark
+the case `live: true`, or — for the rare suite that wants real egress in a
+scripted run — write `network: "real"`, which leaves the global `fetch`
+alone in both modes. A LIVE run that passes none is unchanged, and so is a
+suite that passes `fetch`, `steps` or `workflowOptions.stepFetch`.
 
 ##### settleRuns?
 

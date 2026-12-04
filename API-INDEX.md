@@ -22,7 +22,7 @@ of it — and want the import.
 - [Browser client](#browser-client) — 217 names
 - [Testing and evals](#testing-and-evals) — 290 names
 - [Hosting and tooling](#hosting-and-tooling) — 264 names
-- [Framework internals](#framework-internals) — 557 names
+- [Framework internals](#framework-internals) — 558 names
 
 ## Agent authoring
 
@@ -1839,6 +1839,7 @@ trace or a type error can be traced back to something.
 | `platformSessionSecret` | function · `@internal` | `@alexkroman1/aai-runtime/internal` |  |  |
 | `platformSocketUrl` | function | `@alexkroman1/aai-runtime/internal` |  | `<base>/platform-socket` with a WebSocket scheme. |
 | `pollWorkflow` | function · `@internal` | `@alexkroman1/aai/host-internal` |  |  |
+| `publishBuiltinFetch` | function · `@internal` | `@alexkroman1/aai/host-internal` |  |  |
 | `publishChannelOutbox` | function · `@internal` | `@alexkroman1/aai/host-internal` |  |  |
 | `publishClientInboxDefaults` | function · `@internal` | `@alexkroman1/aai-runtime/internal` (also `@alexkroman1/aai/host-internal`) |  |  |
 | `publishClientNotifier` | function · `@internal` | `@alexkroman1/aai/host-internal` |  |  |
