@@ -16,7 +16,7 @@
 
 import type { CallOptions } from "@alexkroman1/aai/tools";
 import { describe, expect, test, vi } from "vitest";
-import { fetchFdaLabel, first, sectionText, toDrugInfo } from "./fda.ts";
+import { fetchFdaLabel, first, MAX_CACHED_LABELS, sectionText, toDrugInfo } from "./fda.ts";
 
 /** `CallOptions` whose `fetch` answers one JSON body; its `mock.calls` are the requests. */
 function stubFetch(body: unknown, status = 200) {
@@ -73,20 +73,62 @@ describe("fetchFdaLabel", () => {
     expect(options.fetch).toHaveBeenCalledTimes(2);
   });
 
-  test("the caller's signal reaches the request", async () => {
+  test("a caller's abort answers that caller null at once", async () => {
     // What `CallOptions.signal` buys this template: `check_drug_interaction`
-    // fires one of these per drug, and a hang-up mid-check has to take them all
-    // down. The signal the request sees is a COMBINED one — `fetchJson` folds
-    // its own deadline in — so the claim is that aborting the caller's aborts it.
-    const options = stubFetch({ results: [{ purpose: ["Statin"] }] });
+    // fires one of these per drug, and a hang-up mid-check must not wait on any.
+    let answer: (response: Response) => void = () => {};
+    const fetch = vi.fn<typeof globalThis.fetch>(
+      () =>
+        new Promise<Response>((resolve) => {
+          answer = resolve;
+        }),
+    );
     const controller = new AbortController();
 
-    await fetchFdaLabel("rosuvastatin", { ...options, signal: controller.signal });
-    const seen = options.fetch.mock.calls[0]?.[1]?.signal;
-    expect(seen?.aborted).toBe(false);
-
+    const pending = fetchFdaLabel("rosuvastatin", { fetch, signal: controller.signal });
     controller.abort();
-    expect(seen?.aborted).toBe(true);
+
+    expect(await pending).toBeNull();
+    answer(new Response(JSON.stringify({ results: [{ purpose: ["Statin"] }] })));
+  });
+
+  test("one session's abort does not answer another session's lookup null", async () => {
+    // The cache is per SANDBOX: session A and session B can both be waiting on
+    // the one request for a drug. A's hang-up must not tell B the drug does not
+    // exist, so the shared request carries neither caller's signal.
+    let answer: (response: Response) => void = () => {};
+    const fetch = vi.fn<typeof globalThis.fetch>(
+      () =>
+        new Promise<Response>((resolve) => {
+          answer = resolve;
+        }),
+    );
+    const a = new AbortController();
+    const b = new AbortController();
+
+    const forA = fetchFdaLabel("warfarin", { fetch, signal: a.signal });
+    const forB = fetchFdaLabel("warfarin", { fetch, signal: b.signal });
+    expect(fetch).toHaveBeenCalledTimes(1);
+    expect(fetch.mock.calls[0]?.[1]?.signal?.aborted).toBe(false);
+
+    a.abort();
+    expect(await forA).toBeNull();
+    // The shared request is still running for B.
+    expect(fetch.mock.calls[0]?.[1]?.signal?.aborted).toBe(false);
+
+    answer(new Response(JSON.stringify({ results: [{ purpose: ["Anticoagulant"] }] })));
+    expect(await forB).toMatchObject({ purpose: ["Anticoagulant"] });
+  });
+
+  test("the cache holds at most MAX_CACHED_LABELS names, dropping the oldest", async () => {
+    const options = stubFetch({ results: [{ purpose: ["Filler"] }] });
+    await fetchFdaLabel("cap-first", options);
+    for (let i = 0; i < MAX_CACHED_LABELS; i++) await fetchFdaLabel(`cap-${i}`, options);
+    const calls = options.fetch.mock.calls.length;
+
+    // The first name was evicted to make room, so asking again goes back out.
+    await fetchFdaLabel("cap-first", options);
+    expect(options.fetch).toHaveBeenCalledTimes(calls + 1);
   });
 });
 

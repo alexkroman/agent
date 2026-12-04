@@ -66,8 +66,15 @@ function sectionLines(value: unknown): string[] {
  * about the same drugs, and labels are static, so repeats skip the network
  * round-trip. A null result (not found, or a transient network failure) is
  * NOT cached, so the next call retries instead of pinning the failure.
+ *
+ * The map is module state, so it is shared by EVERY session in the sandbox,
+ * not just one tool call's lookups — which is why the shared request below
+ * carries no caller's signal, and why the map is capped.
  */
 const labelCache = new Map<string, Promise<FdaLabel | null>>();
+
+/** How many drug names the cache holds before it drops the oldest. */
+export const MAX_CACHED_LABELS = 500;
 
 /**
  * Fetch a drug's FDA label (generic OR brand name match) from openFDA.
@@ -75,28 +82,66 @@ const labelCache = new Map<string, Promise<FdaLabel | null>>();
  *
  * `options` is the SDK's own `CallOptions`, and a tool passes `ctx.signal`
  * through it: `check_drug_interaction` fans one request out per drug the caller
- * named, and without a signal the only bound on any of them is the builtin's
- * own deadline — a caller who hangs up or barges in mid-check leaves every one
- * of those requests running. Passing the signal is also why the type is the
- * SDK's rather than a local `{ signal?: AbortSignal }`: the option belongs to
- * `fetchJson`, and restating it here is how the two drift.
+ * named, and a caller who hangs up or barges in mid-check must not wait on any
+ * of them. Passing the signal is also why the type is the SDK's rather than a
+ * local `{ signal?: AbortSignal }`: the option belongs to `fetchJson`, and
+ * restating it here is how the two drift.
  *
- * The signal the FIRST caller passes governs the shared request, which is the
- * right answer for the shape this template actually has — the concurrent
- * lookups all come from one tool call, so they abort together — and an aborted
- * lookup is evicted below like any other failure, so the next turn retries.
+ * The cache is per-SANDBOX, so two sessions can wait on one request. That
+ * request therefore starts WITHOUT any caller's signal (`fetchJson`'s own
+ * deadline still bounds it), and each caller races its own signal against it:
+ * an abort answers null to THAT caller only, and another session's lookup of
+ * the same drug still gets the label.
  */
 export function fetchFdaLabel(name: string, options?: CallOptions): Promise<FdaLabel | null> {
   const key = name.toLowerCase();
+  const { signal, ...shared } = options ?? {};
+  if (signal?.aborted) return Promise.resolve(null);
   let p = labelCache.get(key);
   if (!p) {
-    p = fetchFdaLabelUncached(key, options).then((label) => {
-      if (label === null) labelCache.delete(key);
+    const started = fetchFdaLabelUncached(key, shared).then((label) => {
+      if (label === null) release();
       return label;
     });
-    labelCache.set(key, p);
+    const release = claimLabel(key, started);
+    p = started;
+    if (labelCache.size > MAX_CACHED_LABELS) {
+      const oldest = labelCache.keys().next().value;
+      if (oldest !== undefined) labelCache.delete(oldest);
+    }
   }
-  return p;
+  return signal ? untilAborted(p, signal) : p;
+}
+
+/**
+ * Cache `label` under `key`, and answer the ONLY way to drop it again: by
+ * ownership, so a lookup settling null after its name was evicted and asked
+ * again cannot drop the newer entry. The same claim/release shape as the SDK's
+ * `createOwnedMap`, which lives on `/internal` and so is not a template's to
+ * import.
+ */
+function claimLabel(key: string, label: Promise<FdaLabel | null>): () => void {
+  labelCache.set(key, label);
+  return () => {
+    if (labelCache.get(key) !== label) return;
+    labelCache.delete(key);
+  };
+}
+
+/** `shared`'s answer, or null as soon as `signal` aborts — whichever comes first. */
+function untilAborted(
+  shared: Promise<FdaLabel | null>,
+  signal: AbortSignal,
+): Promise<FdaLabel | null> {
+  return new Promise((resolve) => {
+    const onAbort = () => resolve(null);
+    signal.addEventListener("abort", onAbort, { once: true });
+    // `shared` never rejects: the uncached lookup folds every failure into null.
+    void shared.then((label) => {
+      signal.removeEventListener("abort", onAbort);
+      resolve(label);
+    });
+  });
 }
 
 /**
