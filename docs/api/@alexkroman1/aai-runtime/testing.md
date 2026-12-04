@@ -3721,6 +3721,17 @@ delegate: DelegateFn;
 
 Pass as `delegate` to `createToolContext`.
 
+##### peakInFlight
+
+```ts
+readonly peakInFlight: number;
+```
+
+The most runs that were in flight at once — counted from the call to its
+settling, rejections included. A tool that starts N runs before awaiting
+any reads `N`; one that awaits each in turn reads `1`, even when every
+route answers synchronously.
+
 ***
 
 ### StubDelegateCall
@@ -3902,6 +3913,16 @@ generate: GenerateFn;
 ```
 
 Pass as `generate` to `createToolContext`.
+
+##### peakInFlight
+
+```ts
+readonly peakInFlight: number;
+```
+
+The most calls that were in flight at once — counted from the call to its
+settling, rejections included. A tool that fires N calls before awaiting
+any reads `N`; one that awaits each in turn reads `1`.
 
 ***
 
@@ -5660,12 +5681,20 @@ toolCalls?: readonly DelegateToolCall[];
 ```ts
 type StubDelegateRoute = 
   | StubDelegateReply
-  | ((call: StubDelegateCall) => StubDelegateReply);
+  | ((call: StubDelegateCall) => 
+  | StubDelegateReply
+  | Promise<StubDelegateReply>);
 ```
+
+**`Input`**
 
 How a route answers: a fixed reply, or a function of the call — the function
 form being what a route asked more than once (a subagent run per document)
 needs in order to shift its own script.
+
+The function may answer a PROMISE, which holds that run open until it
+settles: what a spec uses to see a fan-out's runs overlap (read
+[StubDelegate.peakInFlight](#peakinflight)) or to finish them out of order.
 
 ***
 
@@ -5682,6 +5711,8 @@ type StubDelegateScript =
   routes: Readonly<Record<string, StubDelegateRoute>>;
 };
 ```
+
+**`Input`**
 
 Everything [stubDelegate](#stubdelegate-1) and [stubStepDelegate](#stubstepdelegate) accept: ONE route
 answering every delegation, or a table of routes keyed by subagent name —
@@ -5871,13 +5902,19 @@ would differ from production in the one place a caller might read it.
 ```ts
 type StubGenerateRoute = 
   | StubGenerateReply
-  | ((call: StubGenerateCall) => StubGenerateReply);
+  | ((call: StubGenerateCall) => 
+  | StubGenerateReply
+  | Promise<StubGenerateReply>);
 ```
+
+**`Input`**
 
 How a route answers: a fixed reply, or a function of the call.
 
 The function form is what a route with a QUEUE needs — a grader asked once per
 document, an executor asked once per turn — since it can shift its own script.
+It may answer a PROMISE, which holds that call open until it settles (see
+[StubGenerate.peakInFlight](#peakinflight-1)).
 
 ***
 
@@ -5894,6 +5931,8 @@ type StubGenerateScript =
   routes: Readonly<Record<string, StubGenerateRoute>>;
 };
 ```
+
+**`Input`**
 
 Everything [stubGenerate](#stubgenerate-1) accepts: ONE route answering every call, or a
 table of routes keyed by system prompt — each under a key that says which.

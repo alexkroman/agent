@@ -17,7 +17,7 @@
  * RETURNS.
  */
 
-import { scriptRouter } from "./_testing-script.ts";
+import { inFlightCounter, scriptRouter } from "./_testing-script.ts";
 import { settleDelegateReply } from "./delegate-shape.ts";
 import type {
   DelegateFn,
@@ -82,9 +82,16 @@ export type StubDelegateReply =
  * form being what a route asked more than once (a subagent run per document)
  * needs in order to shift its own script.
  *
+ * The function may answer a PROMISE, which holds that run open until it
+ * settles: what a spec uses to see a fan-out's runs overlap (read
+ * {@link StubDelegate.peakInFlight}) or to finish them out of order.
+ *
+ * @input
  * @public
  */
-export type StubDelegateRoute = StubDelegateReply | ((call: StubDelegateCall) => StubDelegateReply);
+export type StubDelegateRoute =
+  | StubDelegateReply
+  | ((call: StubDelegateCall) => StubDelegateReply | Promise<StubDelegateReply>);
 
 /**
  * Everything {@link stubDelegate} and {@link stubStepDelegate} accept: ONE route
@@ -96,6 +103,7 @@ export type StubDelegateRoute = StubDelegateReply | ((call: StubDelegateCall) =>
  * shape, so a subagent named `text` could never be routed and a reply object
  * could be read as a table. Named, there is nothing to guess.
  *
+ * @input
  * @public
  */
 export type StubDelegateScript =
@@ -123,6 +131,13 @@ export interface StubDelegate {
   delegate: DelegateFn;
   /** Every call, in order. */
   calls: StubDelegateCall[];
+  /**
+   * The most runs that were in flight at once — counted from the call to its
+   * settling, rejections included. A tool that starts N runs before awaiting
+   * any reads `N`; one that awaits each in turn reads `1`, even when every
+   * route answers synchronously.
+   */
+  readonly peakInFlight: number;
 }
 
 /**
@@ -169,20 +184,34 @@ export function stubDelegate(script: StubDelegateScript): StubDelegate {
   // declaring a `schema` answers with `object` — and TypeScript cannot check an
   // overloaded type against a single implementation. `envelope` is what really
   // delivers the narrowing, by parsing the scripted text against that schema.
+  // The in-flight count rises BEFORE the first `await`, so a caller that
+  // starts every run before awaiting any is seen at full width.
+  const width = inFlightCounter();
   const run = async (subagent: SpeakerDef, options: DelegateOptions): Promise<DelegateResult> => {
     const call: StubDelegateCall = { subagent, task: options.task, options };
     calls.push(call);
-    const reply = router.answer(subagent.name, call);
-    if (reply === undefined) {
-      throw new Error(
-        `stubDelegate: no route for subagent ${JSON.stringify(subagent.name)}. ` +
-          `Routed subagents: ${router.routed.join(", ") || "(none)"}.`,
-      );
+    const done = width.enter();
+    try {
+      const reply = await router.answer(subagent.name, call);
+      if (reply === undefined) {
+        throw new Error(
+          `stubDelegate: no route for subagent ${JSON.stringify(subagent.name)}. ` +
+            `Routed subagents: ${router.routed.join(", ") || "(none)"}.`,
+        );
+      }
+      return await envelope(subagent, reply);
+    } finally {
+      done();
     }
-    return await envelope(subagent, reply);
   };
 
-  return { delegate: run as DelegateFn, calls };
+  return {
+    delegate: run as DelegateFn,
+    calls,
+    get peakInFlight() {
+      return width.peak;
+    },
+  };
 }
 
 /**

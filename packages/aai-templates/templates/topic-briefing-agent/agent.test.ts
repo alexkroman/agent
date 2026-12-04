@@ -1,5 +1,4 @@
 import agentDef from "virtual:aai/agent";
-import type { DelegateOptions, SpeakerDef } from "@alexkroman1/aai";
 import {
   DELEGATE_TOOL_NAME,
   instructionOf,
@@ -190,34 +189,17 @@ describeAgent(agentDef, (run) => {
     });
 
     test("starts the runs concurrently rather than one after another", async () => {
-      let inFlight = 0;
-      let peak = 0;
-      const model = stubDelegate({
-        routes: {
-          researcher: () => {
-            inFlight += 1;
-            peak = Math.max(peak, inFlight);
-            return "found";
-          },
-        },
-      });
-      // The fake answers synchronously, so `inFlight` is only ever 1 unless the
-      // tool really did start every run before awaiting any — which is the claim.
-      // Parameters ANNOTATED rather than inferred: `DelegateFn` is overloaded
-      // (a subagent with a `schema` answers with a parsed `object`), and a bare
-      // arrow has no single signature to contextually type itself against.
-      const delegate = ((sub: SpeakerDef, options: DelegateOptions) =>
-        model.delegate(sub, options).finally(() => {
-          inFlight -= 1;
-        })) as typeof model.delegate;
+      const model = stubDelegate({ routes: { researcher: "found" } });
 
       await run(
         researchTopic,
         { topic: "t", angles: ["a", "b", "c"] },
-        createToolContext({ delegate }),
+        createToolContext({ delegate: model.delegate }),
       );
 
-      expect(peak).toBe(3);
+      // Counted from each call to its settling: a tool that awaited each run
+      // before starting the next would read 1.
+      expect(model.peakInFlight).toBe(3);
     });
 
     test("records what each angle concluded, and only that", async () => {
