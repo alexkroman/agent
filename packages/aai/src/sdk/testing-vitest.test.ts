@@ -207,6 +207,64 @@ describe("installStubWorkflows", () => {
   });
 });
 
+describe("installStubWorkflows answers each read the way the real client filters", () => {
+  const pair = workflow({ description: "pair", run: async () => "paired" });
+  const announce = workflow({ description: "announce", run: async () => "said" });
+  const agent = { workflows: { pair, announce } };
+  const runs = [
+    createRunSnapshot(pair, {
+      workflow: "pair",
+      runId: "p2",
+      key: "hash-2",
+      status: "completed",
+      output: "paired",
+    }),
+    createRunSnapshot(pair, { workflow: "pair", runId: "p1", key: "hash-1", status: "running" }),
+    createRunSnapshot(announce, {
+      workflow: "announce",
+      runId: "a1",
+      key: "hash-1",
+      status: "pending",
+    }),
+  ];
+
+  test("get matches the run id, and the def when one is passed", async () => {
+    const workflows = installStubWorkflows({ agent, runs });
+    await expect(workflows.get("p1")).resolves.toMatchObject({ runId: "p1" });
+    await expect(workflows.get("nope")).resolves.toBeUndefined();
+    await expect(workflows.get("a1", pair)).resolves.toBeUndefined();
+    await expect(workflows.get("a1", announce)).resolves.toMatchObject({ runId: "a1" });
+  });
+
+  test("find, latest, live and cancelAll filter by workflow and key", async () => {
+    const workflows = installStubWorkflows({ agent, runs });
+    await expect(workflows.live(pair, "hash-1")).resolves.toMatchObject({ runId: "p1" });
+    await expect(workflows.live(pair, "wrong-code")).resolves.toBeUndefined();
+    await expect(workflows.live(pair, "hash-2")).resolves.toBeUndefined();
+    await expect(workflows.latest(pair, "hash-2")).resolves.toMatchObject({ runId: "p2" });
+    await expect(workflows.find("announce", "hash-1")).resolves.toEqual([runs[2]]);
+    await expect(workflows.recent(pair)).resolves.toHaveLength(2);
+    await expect(workflows.cancelAll(pair, "hash-1")).resolves.toBe(1);
+    await expect(workflows.cancelAll(pair, "hash-2")).resolves.toBe(0);
+  });
+
+  test("findByKey crosses workflows under one key, statuses applied", async () => {
+    const workflows = installStubWorkflows({ agent, runs });
+    await expect(workflows.findByKey("hash-1")).resolves.toHaveLength(2);
+    await expect(workflows.findByKey("hash-1", { statuses: ["pending"] })).resolves.toEqual([
+      runs[2],
+    ]);
+  });
+
+  test("they stay spies a spec can assert on and re-point", async () => {
+    const workflows = installStubWorkflows({ agent, runs });
+    await workflows.live(pair, "hash-1");
+    expect(vi.mocked(workflows.live).mock.calls[0]).toEqual([pair, "hash-1"]);
+    vi.mocked(workflows.live).mockResolvedValueOnce(undefined);
+    await expect(workflows.live(pair, "hash-1")).resolves.toBeUndefined();
+  });
+});
+
 describe("installStubGateway seeds the credential", () => {
   test("seeds ASSEMBLYAI_API_KEY when the process holds none", () => {
     vi.stubEnv("ASSEMBLYAI_API_KEY", undefined);

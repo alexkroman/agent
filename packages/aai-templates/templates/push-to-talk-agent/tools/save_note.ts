@@ -16,10 +16,12 @@ export default notebookSlot.updateTool({
     "Save a note the caller dictated. Call it once per note, with the note as they said it, tidied only for punctuation.",
   ui: { icon: "\u{1F4DD}", label: "Saving the note" },
   inputSchema: z.object({
-    text: z.string().min(1).describe("The note, in the caller's own words."),
+    // `.trim()` BEFORE `.min(1)`: the length is checked on the trimmed note, so
+    // a blank call (spaces, a stray newline) is refused instead of saved as "".
+    text: z.string().trim().min(1).describe("The note, in the caller's own words."),
   }),
   execute: ({ text }, notebook) => {
-    const note = { id: notebook.nextId, text: text.trim() };
+    const note = { id: notebook.nextId, text };
     notebook.nextId += 1;
     notebook.notes.push(note);
     return { saved: note.id, total: notebook.notes.length };
