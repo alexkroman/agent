@@ -112,7 +112,14 @@ pnpm vitest run packages/aai/src/sdk/types.test.ts  # Single file
 pnpm vitest run session                         # All files matching "session"
 pnpm vitest run --project aai -t "rejects"      # Tests whose NAME matches
 pnpm --filter @alexkroman1/aai test             # Single package via pnpm filter
+AAI_EVAL_STUB=1 pnpm --filter aai-templates test:eval templates/<name>  # One eval file, keyless
 ```
+
+**One eval file runs through its package's `test:eval`**, the same way for
+`aai-evals`, `aai-guest-studio` and `aai-studio-server` (`src/<file>`).
+`AAI_EVAL_STUB=1` swaps in the scripted model, so no key is needed. Do not put
+`--` before the path: vitest then ignores it and runs every eval file in the
+package.
 
 A root `vitest` run loads every package config, and `aai-templates`' imports the
 SDK's `dist`: run `pnpm --filter @alexkroman1/aai build` first.
@@ -315,13 +322,14 @@ largest sections.
 ## PR workflow
 
 When a branch is done, push it and open a PR without asking. Run
-`pnpm check:local` before the first commit and rebase on `origin/main` before
-pushing. The pre-push hook blocks pushes to `main`, a branch behind or
-conflicting with `origin/main`, a missing changeset and a failing
-`pnpm check:local`. In a worktree, `unset GIT_DIR` before
-`pnpm changeset status` and install with `--frozen-lockfile`; never edit
-`pnpm-lock.yaml` directly. Full procedure: the `pr-workflow` skill; changesets:
-the `changeset-release` skill.
+`pnpm check:local` before the first commit and merge (or, on a branch only you
+pushed, rebase) `origin/main` before pushing. Before STARTING an issue, check
+that no open PR already fixes it (step 0 of the skill). The pre-push hook stops
+at its first failure and blocks pushes to `main`, a branch behind or conflicting
+with `origin/main`, a missing changeset and a failing `pnpm check:local`. In a
+worktree, `unset GIT_DIR` before `pnpm changeset status` and install with
+`--frozen-lockfile`; never edit `pnpm-lock.yaml` directly. Full procedure: the
+`pr-workflow` skill; changesets: the `changeset-release` skill.
 
 ## A new guest route must declare how the PLATFORM exposes it
 

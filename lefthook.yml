@@ -34,16 +34,41 @@ pre-commit:
       glob: "{packages,scripts}/**/*.{ts,tsx,mjs}"
       run: node scripts/check-file-length.mjs --staged
 
-pre-push:
+# A pull, rebase or branch switch that moves `pnpm-lock.yaml` leaves
+# `node_modules` installed for the OLD commit, and nothing else notices
+# (`verifyDepsBeforeRun: false` in pnpm-workspace.yaml): the first symptom is a
+# suite failing to resolve an import (#2018). Re-install when the installed
+# lockfile copy differs; otherwise this is two file reads. A hook of this kind
+# cannot block, so a failed install is reported and exits 0.
+post-checkout:
   commands:
-    no-push-main:
+    deps-in-sync:
+      run: node scripts/deps-in-sync.mjs --install
+
+post-merge:
+  commands:
+    deps-in-sync:
+      run: node scripts/deps-in-sync.mjs --install
+
+# `piped: true` stops at the FIRST failing job, in list order, so a 0.4 s
+# freshness failure no longer pays for the several-minute `check` (#1993). Keep
+# the cheap jobs first. `jobs` (a list) rather than `commands` (a map) is what
+# makes the order the one written here.
+pre-push:
+  piped: true
+  jobs:
+    - name: no-push-main
       run: |
         branch=$(git rev-parse --abbrev-ref HEAD)
         if [ "$branch" = "main" ] || [ "$branch" = "master" ]; then
           echo "Error: Direct pushes to $branch are not allowed. Use a PR."
           exit 1
         fi
-    up-to-date-with-main:
+    # Both freshness jobs say MERGE first: a PR branch often carries merge
+    # commits pushed from GitHub's "Update branch", and rebasing those then
+    # force-pushing rewrites history someone else pushed. `merge-base
+    # --is-ancestor` is satisfied by a merge just as well as by a rebase.
+    - name: up-to-date-with-main
       run: |
         branch=$(git rev-parse --abbrev-ref HEAD)
         if [ "$branch" = "main" ] || [ "$branch" = "master" ]; then
@@ -55,15 +80,15 @@ pre-push:
         }
         if ! git merge-base --is-ancestor origin/main HEAD 2>/dev/null; then
           echo ""
-          echo "Error: Your branch is behind origin/main."
-          echo "Please rebase before pushing:"
+          echo "Error: Your branch is behind origin/main. Merge it (or rebase, if"
+          echo "nobody else has pushed to this branch) before pushing:"
           echo ""
           echo "  git fetch origin main"
-          echo "  git rebase origin/main"
+          echo "  git merge origin/main      # or: git rebase origin/main"
           echo ""
           exit 1
         fi
-    no-conflicts-with-main:
+    - name: no-conflicts-with-main
       run: |
         branch=$(git rev-parse --abbrev-ref HEAD)
         if [ "$branch" = "main" ] || [ "$branch" = "master" ]; then
@@ -82,17 +107,17 @@ pre-push:
         merge_result=$(git merge-tree "$base" HEAD origin/main 2>/dev/null)
         if echo "$merge_result" | grep -q "^<<<<<<<"; then
           echo ""
-          echo "Error: This branch has merge conflicts with main."
-          echo "Please rebase or merge main into your branch before pushing:"
+          echo "Error: This branch has merge conflicts with main. Merge main into"
+          echo "your branch (or rebase, if nobody else has pushed to it):"
           echo ""
           echo "  git fetch origin main"
-          echo "  git rebase origin/main"
+          echo "  git merge origin/main      # or: git rebase origin/main"
           echo ""
           echo "Then resolve any conflicts and try again."
           exit 1
         fi
         echo "No conflicts with main detected."
-    changeset-status:
+    - name: changeset-status
       run: |
         branch=$(git rev-parse --abbrev-ref HEAD)
         if [ "$branch" = "main" ] || [ "$branch" = "master" ]; then
@@ -128,5 +153,10 @@ pre-push:
     # docs site, attw, dedupe, markdownlint and shellcheck stay with CI, which
     # runs every one of them on the PR. `check:local` names what it skipped as
     # it finishes; `pnpm check` runs everything when you want it before a push.
-    check:
-      run: pnpm check:local
+    #
+    # `--skip-if-passed`: a clean tree that already passed `pnpm check:local`
+    # (or `pnpm check`) against the same `origin/main` is not checked again —
+    # the documented flow runs it before the first commit (#1966, in #1993).
+    # `AAI_FORCE_CHECK=1 git push` forces the run.
+    - name: check
+      run: pnpm check:local --skip-if-passed

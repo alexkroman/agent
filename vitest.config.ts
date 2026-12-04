@@ -11,6 +11,8 @@ export default defineConfig({
   ...sharedConfig,
   test: {
     ...sharedConfig.test,
+    // Refuse a `node_modules` installed for another commit (#2018).
+    globalSetup: ["./scripts/vitest-deps-in-sync.mjs"],
     coverage: {
       provider: "v8",
       include: ["packages/*/"],

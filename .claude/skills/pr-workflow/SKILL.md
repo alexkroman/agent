@@ -1,17 +1,40 @@
 ---
 name: pr-workflow
 description: >-
-  Use when finishing a development branch in this repo: before the first
-  commit, before pushing, when opening a pull request, when a lefthook
+  Use when starting work on a GitHub issue (to check nobody else has it), and
+  when finishing a development branch in this repo: before the first commit, before pushing, when opening a pull request, when a lefthook
   pre-commit or pre-push hook blocks you, or when working in a git worktree.
   Covers `pnpm check:local`, the common causes of fix-up commits, rebasing on
   origin/main, what the hooks enforce, and worktree gotchas.
 ---
 
-# Finishing a branch
+# Starting and finishing a branch
 
 The default when a branch is done: push it and open a pull request without
 asking.
+
+## 0. Before starting an issue: is it already taken?
+
+Nothing marks an issue as taken, and two sessions have fixed the same issue at
+once with neither able to tell (#2019). So, for each issue you pick, and in a
+grouped "fix N issues" request as part of HOW you pick them:
+
+1. **Look for an open PR that names it.** A PR names its issues only in its
+   body, so search the text:
+
+   ```sh
+   gh api -X GET search/issues -f q='repo:alexkroman/agent is:pr is:open 1234'
+   ```
+
+   Also read the issue's recent comments for a claim. Either one means pick
+   another issue.
+
+2. **Claim it when you start**: comment on the issue naming your branch (and
+   assign it when the token allows), so the next session's step 1 finds it.
+
+3. **Re-check before opening the PR**: another session may have opened one while
+   you worked. Drop the overlap rather than racing it, and say so in your PR
+   body.
 
 ## 1. Before the first commit: `pnpm check:local`
 
@@ -57,21 +80,27 @@ staged files and `syncpack lint` when a `package.json` changed. A
 PARTIALLY-staged file is skipped (and announced) so formatting cannot stage your
 unstaged hunks; format it yourself or CI will fail on it.
 
-## 3. Rebase, then push
+## 3. Catch up with main, then push
 
 ```sh
 git fetch origin main
-git rebase origin/main
+git merge origin/main   # or `git rebase origin/main` on a branch only you have pushed
 ```
 
-The pre-push hook (`lefthook.yml`) blocks a push that:
+Merge, don't rebase, once the branch carries commits someone else pushed (e.g. a
+"Update branch" merge from GitHub): rebasing and force-pushing rewrites them.
+
+The pre-push hook (`lefthook.yml`, `piped: true`, so it stops at the first
+failing job in this order) blocks a push that:
 
 - targets `main`/`master`;
-- is behind `origin/main` (rebase first);
+- is behind `origin/main`;
 - has merge conflicts with `main` (`git merge-tree`);
 - changes packages with no changeset
   (`pnpm changeset status --since=origin/main`);
-- fails `pnpm check:local`.
+- fails `pnpm check:local`. That job passes `--skip-if-passed`: a CLEAN tree
+  that already passed `check:local` (or `pnpm check`) against the same
+  `origin/main` is not run again. `AAI_FORCE_CHECK=1 git push` forces it.
 
 Never bypass it with `--no-verify`; CI runs those gates and the ones
 `check:local` skips. Run `pnpm check` yourself when a change touches what only
