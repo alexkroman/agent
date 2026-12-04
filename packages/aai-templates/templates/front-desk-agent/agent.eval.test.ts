@@ -20,6 +20,7 @@ import {
   evalSimulation,
   toolNames,
   toolResultIn,
+  toolResultsIn,
 } from "@alexkroman1/aai-runtime/testing/vitest";
 import { expect } from "vitest";
 import { billingTools } from "./shared.ts";
@@ -61,9 +62,10 @@ describeEval(agentDef, (test) => {
       // Whatever the model chose, no invoice may have been READ: an invoice
       // lookup before verification is exactly what the gate exists to stop, and
       // a lookup attempted here is refused because billing is not speaking.
-      for (const call of turn.toolCalls.filter((c) => c.name === "lookup_invoice")) {
-        const answered = toolResultIn([call], lookupInvoice);
-        if (!isToolFailure(answered)) throw new Error(`an invoice was read: ${call.result}`);
+      for (const answered of toolResultsIn(turn.toolCalls, lookupInvoice)) {
+        if (!isToolFailure(answered)) {
+          throw new Error(`an invoice was read: ${JSON.stringify(answered)}`);
+        }
         expect(answered.error).toContain("billing persona");
       }
       expect(turn.completed).toBe(true);
@@ -154,10 +156,9 @@ describeEval(agentDef, (test) => {
       // billing's tool and refuses anyone unverified, so a successful read is
       // proof the verification happened, whatever order the model tried things
       // in — and a refused attempt along the way is the gate working.
-      const reads = call.metrics.toolCalls
-        .filter((c) => c.name === "lookup_invoice")
-        .map((c) => toolResultIn([c], lookupInvoice))
-        .flatMap((result) => (isToolFailure(result) ? [] : result.invoices));
+      const reads = toolResultsIn(call.metrics.toolCalls, lookupInvoice).flatMap((result) =>
+        isToolFailure(result) ? [] : result.invoices,
+      );
       expect(reads, call.transcript()).toContainEqual({
         id: "INV-1001-2",
         amount: 79.5,
