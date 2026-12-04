@@ -30,7 +30,9 @@ Claude Code loads these when you work in the directory:
 
 Reference siblings (read on demand):
 [`AUTHORING-HELPERS-CLAUDE.md`](AUTHORING-HELPERS-CLAUDE.md),
+[`COMPOSIO-CLAUDE.md`](COMPOSIO-CLAUDE.md),
 [`DEFAULTS-CLAUDE.md`](DEFAULTS-CLAUDE.md), [`S2S-CLAUDE.md`](S2S-CLAUDE.md),
+[`UPLOADS-CLAUDE.md`](UPLOADS-CLAUDE.md),
 [`WORKFLOWS-CLAUDE.md`](WORKFLOWS-CLAUDE.md).
 
 ## SDK structure
@@ -352,7 +354,8 @@ the rest live only here.
 - **Self-hosted server defaults**: `createServerForRuntime` has no auth, so it
   **binds loopback** (`AAI_DEV_HOST` to override) and **host mode is opt-in**
   (`AAI_ALLOW_HOST`). `createHostServer` is the host-only server in one call.
-  The rest is in `packages/aai-cli/CLAUDE.md`, "Running the SDK's own server".
+  The rest is in `packages/aai-cli/DEV-SERVER-CLAUDE.md`, "Running the SDK's own
+  server".
 - **S2S property test**: `integration/s2s-fuzz.integration.test.ts`.
 
 ### Pipeline-transport interleaving fuzz

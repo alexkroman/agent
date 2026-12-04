@@ -466,37 +466,13 @@ stays for non-file registries (the studio's coding agent).
   `connectMcpServers` core as `withMcpTools`. It REJECTS on an unavailable
   server (a step can retry), where host start degrades (a session cannot wait).
 
-## Composio (`composio.ts`, `composio-api.ts`, `composio-webhook.ts`, on `/experimental`)
+## Composio (on `/experimental`)
 
-`composio({ sessions, sessionStore })` is the Composio Platform client over
-`jsonClient`; the webhook half is `composioWebhookRoute` (over `webhookRoute`)
-and `ensureComposioWebhook` (a setup script's, not an agent's).
-
-- **The `user` is always the AUTHOR's id**, never a model argument, and
-  `disconnect` resolves the account among that user's own; `listApps` re-filters
-  `connected_accounts` to the user and `ACTIVE` because a filter Composio
-  ignores must not leak another user's account.
-- **Sessions: one promise per `(kind, user)` in a `createOwnedMap`, then the
-  store; made WITHOUT the caller's signal** (a barge-in must not kill the create
-  others wait on). A 404 whose message names the session is remade ONCE, and
-  only by the caller still owning the lost id — so concurrent callers do not
-  delete a successor. A failed create is not remembered.
-- **`execute`'s refusal split is the contract**: a 4xx other than 401/403/429 is
-  `{ ok: false }`; those three and 5xx THROW (key, project, rate — not the
-  request's fault).
-- **No error may carry the key**: `composioApi` rebuilds an `HttpError` that
-  echoes it WITHOUT a `cause` (the cause is the unredacted original). The base
-  URL is an author literal, `https://` only, so it is not SSRF-screened; the
-  session's MCP url is screened by the MCP client like any other.
-- **The read-only gate fails CLOSED** (`composio-actions.ts`):
-  `isReadAction`/`readOnlyTools` treat an unknown action, a malformed slug or a
-  failed catalog lookup as a write. Inputs are walked at every depth; the
-  execute forwards only the checked slugs and arguments.
-  `composioActionOnlyReads` also refuses a "read" with a destination input or a
-  web toolkit, because those are how an injected instruction carries data out.
-- App policy (tables, connect hints, watch limits, what an event means) stays in
-  the app. `composio.test.ts` / `composio-webhook.test.ts` pin all of it with
-  `stubFetchRoutes`.
+Its rules — the `user` is the author's id, one session promise per
+`(kind, user)`, `execute`'s refusal split, no error carries the key, and the
+read-only gate that fails CLOSED — are in
+[`packages/aai/COMPOSIO-CLAUDE.md`](../../COMPOSIO-CLAUDE.md). Read it before
+touching `composio*.ts`.
 
 ## `ToolDef.messages` — what a tool SAYS
 
@@ -599,31 +575,7 @@ author-facing half is "Workflow apps" in `packages/aai-ui/src/CLAUDE.md`.
 
 ## Uploads (the client half)
 
-The store and why record and bytes pair off one `DATABASE_URL` are in
-`packages/aai-runtime/src/CLAUDE.md`, "An upload's bytes are OBJECTS".
-
-- **`POST /workflows/uploads`** answers once every byte is stored.
-  **`PUT /workflows/uploads/:id`** lets the caller name the id first; the record
-  exists from the first byte with `complete: false` and a growing `size`.
-  **`complete` is the only field a body may exit on** (a stalled `size` is a
-  slow link or a dead client). Reader: `step-uploads.ts`.
-- **Parts** (`POST …/parts?total=`, `PUT …/parts?offset=`) are the DEFAULT for
-  `api.upload(file)` unless `parallel: false`. A part starts on an
-  `UPLOAD_CHUNK_BYTES` boundary, and **`size` is the CONTIGUOUS prefix, never
-  the sum** — else a reader reads a hole. `complete` = prefix reaches the
-  declared total.
-- **On the platform the bytes go to a platform route** and a bodyless
-  `PUT …&stored=1` claim tells the agent; the store asks the BUCKET for the
-  size, never the caller. The claim (`directParts`) picks the path. Batched
-  receipts: `UPLOAD_CLAIM_BATCH` / `UploadCreated.claimBatch`.
-- **`UploadInfo.ranges` coverage is ONE rule**, `upload-coverage.ts`:
-  `uploadCovers` & co. and the read clamp.
-- **Width 8 × 8 MiB** — `UPLOAD_PART_CONCURRENCY`'s doc owns why; read it and
-  `scripts/upload-sweep.mjs` (`pnpm bench:uploads`) before moving either.
-- **An outage-shaped failure RE-ENTERS the upload with `resume: true`**
-  (`_upload-resume.ts`), except an abort (also how PAUSE arrives), a refusal
-  status, or an acknowledged-never-written record.
-- **The parts path DECLINES rather than fails** (uncuttable body, one-part file
-  for `upload`, 404 on declaration), and is the only path that may RETRY — a
-  retried single `POST` mints a second upload. `workflow-upload-parts.ts` and
-  `aai-runtime/src/uploads/store.ts` carry backoff and `Retry-After`.
+The upload routes, parts, the contiguous-prefix `size`, the platform claim,
+coverage (`upload-coverage.ts`), width and resume rules are in
+[`packages/aai/UPLOADS-CLAUDE.md`](../../UPLOADS-CLAUDE.md). Read it before
+touching `workflow-upload*.ts`, `step-uploads.ts` or `upload-coverage.ts`.

@@ -118,4 +118,11 @@ fi
   echo "$SUMMARY"
 } >"$FILENAME"
 
+# Format it the way check:prettier will judge it: a summary longer than
+# Prettier's print width otherwise fails that gate minutes into check:local
+# (#1947, in #1941).
+if ! pnpm exec prettier --write --log-level warn "$FILENAME"; then
+  echo "Warning: could not run Prettier on $FILENAME; run pnpm format before committing." >&2
+fi
+
 echo "Created changeset: $FILENAME"

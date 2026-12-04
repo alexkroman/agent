@@ -337,6 +337,60 @@ describe("the Postgres image pull", () => {
     );
   });
 
+  test("every workspace cache is keyed on the Node its own job set up", () => {
+    // The key hashed `.node-version`, which the matrix legs never read (#1936):
+    // a bump past the engine floor would restore one major's node_modules into
+    // a job running another. Each job's key must name ITS setup-node's output.
+    const keyed = jobNames().filter((name) => jobBody(name).includes("key: workspace-"));
+    expect(keyed.length, "no job reads the workspace cache any more").toBeGreaterThan(1);
+    const offenders = (bodyOf: (name: string) => string) =>
+      keyed.filter((name) => {
+        const body = withoutYamlComments(bodyOf(name));
+        const keys = [...body.matchAll(/key: (workspace-[^\n]+)/g)].map((m) => m[1] ?? "");
+        const setsUpNode = /- id: node\n\s+uses: actions\/setup-node@/.test(body);
+        return !setsUpNode || keys.some((key) => !key.includes("steps.node.outputs.node-version"));
+      });
+    expect(offenders(jobBody)).toEqual([]);
+    // The shape that shipped is caught.
+    const old = (name: string) =>
+      jobBody(name).replace(/steps\.node\.outputs\.node-version/g, "hashFiles('.node-version')");
+    expect(offenders(old)).toEqual(keyed);
+  });
+
+  test("the Supabase stack excludes only container names the CLI accepts", () => {
+    // `analytics`, `rest`, `meta` and `inbucket` are service names the CLI
+    // rejects ("not valid to exclude"), so those services started anyway (#2009).
+    // The valid set is `supabase start --help`'s, CLI 2.x.
+    const valid = new Set([
+      "gotrue",
+      "realtime",
+      "storage-api",
+      "imgproxy",
+      "kong",
+      "mailpit",
+      "postgrest",
+      "postgres-meta",
+      "studio",
+      "edge-runtime",
+      "logflare",
+      "vector",
+      "supavisor",
+    ]);
+    const stack = withoutYamlComments(jobBody("platform-stack"));
+    const excluded = /supabase start -x (\S+)/.exec(stack)?.[1]?.split(",") ?? [];
+    expect(excluded.length, "`supabase start` no longer excludes anything").toBeGreaterThan(0);
+    expect(excluded.filter((name) => !valid.has(name))).toEqual([]);
+    expect(["analytics", "rest"].filter((name) => !valid.has(name))).toHaveLength(2);
+  });
+
+  test("the Supabase stack retries a port-bind failure", () => {
+    const stack = withoutYamlComments(jobBody("platform-stack"));
+    expect(stack, "a port-bind failure is no longer classified").toContain(
+      "address already in use",
+    );
+    expect(stack, "the port-bind retry no longer names the holder").toMatch(/\bss -ltnp\b/);
+  });
+
   test("exhausting the retries FAILS the job", () => {
     // The trap this guards is a loop that falls out and carries on, leaving
     // `docker run` to fail later with an error naming the container rather than

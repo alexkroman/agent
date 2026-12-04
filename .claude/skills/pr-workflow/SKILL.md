@@ -35,6 +35,11 @@ grouped "fix N issues" request as part of HOW you pick them:
 3. **Re-check before opening the PR**: another session may have opened one while
    you worked. Drop the overlap rather than racing it, and say so in your PR
    body.
+4. **Name every issue in the PR body** — `Fixes #N` / `Closes #N`, `Refs #N` for
+   a partial fix, or a line saying `No issue`. Before opening a PR with no issue
+   in mind, search open issues for the change and link any match. Step 1 only
+   finds a claim in a PR BODY, and `pr-issue-link.yml` fails a body that names
+   none.
 
 ## 1. Before the first commit: `pnpm check:local`
 
@@ -43,8 +48,14 @@ syncpack, sherif, knip, prettier, polyglot, markdownlint and `test:coverage` in
 one turbo call with `--continue`, the stubbed template evals, and the
 after-build gates, then NAMES what it skipped (`check:attw`, `check:dedupe`,
 `check:shell`, `check:integration`, `check:scenario`, `docs`, `check:e2e`) — a
-green subset is not a green branch; CI runs them all. `pnpm check:affected`
-limits it to packages changed since `main`.
+green subset is not a green branch; CI runs them all. It takes several minutes,
+so an agent runs it in the BACKGROUND rather than against a 2-minute foreground
+timeout. A failed ratchet stops it before turbo (seconds instead of ten minutes;
+`--keep-going` runs on), and every failed run ENDS with one `Failed:` line
+naming each failed gate, so `| tail` is enough to read the verdict. A run over
+staged work with no unstaged change records the tree you are about to commit, so
+the pre-push job (and the commit reminder) skip it afterwards.
+`pnpm check:affected` limits it to packages changed since `main`.
 
 A failing gate prints its fix command; **`pnpm fix`** runs every auto-fixer
 (`pnpm format`, the `sync:*` copies, `api-report`, `docs:md`, and the lower-only

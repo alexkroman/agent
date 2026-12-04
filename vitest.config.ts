@@ -1,3 +1,5 @@
+import { existsSync } from "node:fs";
+import process from "node:process";
 import { defineConfig } from "vitest/config";
 import { sharedConfig, sharedCoverageExclude } from "./vitest.shared.ts";
 
@@ -7,6 +9,25 @@ import { sharedConfig, sharedCoverageExclude } from "./vitest.shared.ts";
  * glob, so `--project <name>` and `pnpm --filter <pkg> test` load the same
  * file. Never re-declare a suite here: copies drift.
  */
+/**
+ * `aai-templates`' config imports the SDK's BUILT `testing/vite` entry (a config
+ * file loads without the `@dev/source` condition), and vitest loads every
+ * project's config before `--project` filters them — so without a built SDK a
+ * root run of ANY project died with `ERR_MODULE_NOT_FOUND` naming neither the
+ * culprit nor the fix (#2022). Leave that one project out, and say how to get
+ * it back, rather than fail the projects that need no build.
+ */
+const SDK_TEST_ENTRY = "packages/aai/dist/host/testing-vite-barrel.js";
+const sdkBuilt = existsSync(new URL(SDK_TEST_ENTRY, import.meta.url));
+// Workers re-load this file; say it once per run.
+if (!sdkBuilt && process.env.AAI_VITEST_TEMPLATES_SKIP_NOTED !== "1") {
+  process.env.AAI_VITEST_TEMPLATES_SKIP_NOTED = "1";
+  console.warn(
+    `vitest: skipping the aai-templates project — ${SDK_TEST_ENTRY} is missing. ` +
+      "Run `pnpm --filter @alexkroman1/aai build` to include it.",
+  );
+}
+
 export default defineConfig({
   ...sharedConfig,
   test: {
@@ -26,6 +47,7 @@ export default defineConfig({
     },
     projects: [
       "packages/*",
+      ...(sdkBuilt ? [] : ["!packages/aai-templates"]),
       // One typecheck-only project per package with `.test-d.ts` files, each
       // under its own tsconfig (aai-ui's needs `lib: DOM` and `jsx`). A local
       // shortcut only: `turbo run typecheck` is what gates a `.test-d.ts`.

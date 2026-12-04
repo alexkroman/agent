@@ -11,15 +11,17 @@
  * for one push (#1966, merged into #1993). A passing run now records a KEY, and
  * `--skip-if-passed` (the pre-push job) skips when the key is unchanged.
  *
- * The key is the committed tree plus the `origin/main` it was checked against,
- * and only exists for a CLEAN working tree: then the files the run read are
- * exactly `HEAD^{tree}`. Any edit, commit, rebase, merge or newer `origin/main`
- * changes it, so a stale pass is never reused. `AAI_FORCE_CHECK=1` forces a run.
+ * The key is the index tree plus the `origin/main` it was checked against, and
+ * only exists with no unstaged or untracked change: then the files the run read
+ * are exactly that tree, which is `HEAD^{tree}` once it is committed — so a run
+ * over STAGED work is recognised after the commit (`_check-pass-state.mjs`).
+ * Any edit, rebase, merge or newer `origin/main` changes it, so a stale pass is
+ * never reused. `AAI_FORCE_CHECK=1` forces a run.
  */
 
 /**
  * The key a run of this tree records or looks up, or `null` when there is none:
- * a dirty tree (the run did not read what is committed) or an unreadable `git`.
+ * a dirty tree (the run did not read the tree it would record) or an unreadable `git`.
  *
  * @param {{ dirty: boolean, tree: string | null, base: string | null }} state
  * @returns {string | null}

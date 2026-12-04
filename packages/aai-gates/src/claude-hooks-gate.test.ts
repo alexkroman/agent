@@ -10,6 +10,14 @@
  * nothing. So this spec fails on any `$TOOL_INPUT` in the settings, and on a
  * hook command that names a `.claude/hooks/` script that does not exist (a
  * missing script is a hook that errors and is ignored).
+ *
+ * It also fails on a SessionStart hook that runs `pnpm`, `npx`, `node` or
+ * `turbo` without going through `session-deps.sh` (#2000): sibling
+ * SessionStart hooks do not see the Node `session-start.sh` provisions, so a
+ * direct call quietly runs on the image's older Node — filed five times. And a
+ * Bash hook must classify its command through `claude-hook-command.mjs`, never
+ * grep the raw string, which fired on text that only MENTIONED `git commit`
+ * (#2017).
  */
 
 import { describe, expect, test } from "vitest";
@@ -50,6 +58,28 @@ const missingScripts = (commands: string[], present: string[]) =>
       .filter((name) => !present.includes(name)),
   );
 
+/** SessionStart commands that run a Node tool without going through `session-deps.sh`. */
+function bypassesSessionDeps(text: string): string[] {
+  const parsed = JSON.parse(text) as { hooks?: { SessionStart?: HookEntry[] } };
+  return (parsed.hooks?.SessionStart ?? [])
+    .flatMap((entry) => (entry.hooks ?? []).map((hook) => hook.command ?? ""))
+    .filter((command) => !command.includes(".claude/hooks/session-start.sh"))
+    .filter((command) => /(^|[\s;&|(])(pnpm|npx|node|turbo)(\s|$)/.test(command))
+    .filter((command) => !command.includes(".claude/hooks/session-deps.sh"));
+}
+
+const hookSources = import.meta.glob<string>("../../../.claude/hooks/*.sh", {
+  query: "?raw",
+  import: "default",
+  eager: true,
+});
+
+/** Hook scripts that grep a raw `git commit`/`git push`/`pulls` pattern instead of classifying. */
+const grepsRawCommand = (sources: Record<string, string>) =>
+  Object.entries(sources)
+    .filter(([, source]) => /grep[^\n]*(commit|push|\/pulls)/.test(source))
+    .map(([key]) => key.slice(key.lastIndexOf("/") + 1));
+
 describe("claude-hooks gate", () => {
   test("reads the real settings and hook scripts", () => {
     expect(settings).toContain('"hooks"');
@@ -89,5 +119,31 @@ describe("claude-hooks gate", () => {
     expect(missingScripts(named, hookScripts)).toEqual(["nope.sh"]);
     const real = hookCommands(sample("$CLAUDE_PROJECT_DIR/.claude/hooks/guard-lockfile.sh"));
     expect(missingScripts(real, hookScripts)).toEqual([]);
+  });
+
+  test("every SessionStart hook runs Node tools through session-deps.sh", () => {
+    expect(bypassesSessionDeps(settings)).toEqual([]);
+    const sample = (command: string) =>
+      JSON.stringify({ hooks: { SessionStart: [{ matcher: "", hooks: [{ command }] }] } });
+    // The shape that shipped, beside its routed twin and the provisioner itself.
+    expect(bypassesSessionDeps(sample("[ a != b ] || npx lefthook install --force"))).toHaveLength(
+      1,
+    );
+    expect(bypassesSessionDeps(sample("pnpm install --frozen-lockfile"))).toHaveLength(1);
+    expect(
+      bypassesSessionDeps(sample("$CLAUDE_PROJECT_DIR/.claude/hooks/session-deps.sh lefthook")),
+    ).toEqual([]);
+    expect(
+      bypassesSessionDeps(sample("$CLAUDE_PROJECT_DIR/.claude/hooks/session-start.sh")),
+    ).toEqual([]);
+  });
+
+  test("no hook script greps the raw command for git or PR calls", () => {
+    expect(Object.keys(hookSources).length).toBeGreaterThan(0);
+    expect(grepsRawCommand(hookSources)).toEqual([]);
+    expect(
+      grepsRawCommand({ "x/old.sh": `echo "$command" | grep -qE 'git (push|commit)'` }),
+    ).toEqual(["old.sh"]);
+    expect(grepsRawCommand({ "x/new.sh": `grep -q '^packages/'` })).toEqual([]);
   });
 });

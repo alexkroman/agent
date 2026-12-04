@@ -4,7 +4,8 @@
 
 ## Why
 
-<!-- Why is this change needed? Link to issue: Fixes #123 -->
+<!-- Why is this change needed? Name the issue — Fixes #123, Refs #123 for a
+partial fix, or "No issue". pr-issue-link.yml fails a body that names none. -->
 
 ## How to test
 

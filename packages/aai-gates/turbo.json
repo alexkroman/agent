@@ -36,6 +36,15 @@
     // `*.scenario.test.ts`: which packages hold a `describeWithStack` suite,
     // and which `AAI_REQUIRE_*` flags the suites consult.
     //
+    // The whole-repo entries (`packages/*/**/*.ts` and siblings, the docs
+    // site's markdown, the root configs) are what the specs that walk the
+    // repo — the doc-example corpus, the layout and typecheck-coverage gates,
+    // `guard-invariants-scanner-rules.test.ts` — really read. They were
+    // missing, so those specs replayed from cache when their subject changed.
+    // `turbo-inputs-gate.test.ts` now derives every `import.meta.glob` pattern
+    // and fails on one no entry here covers (#1948): add the entry, never a
+    // narrower glob in the spec to dodge it.
+    //
     // `contributing-guide-gate.test.ts` reads `.github/CONTRIBUTING.md`
     // against the scripts, manifests, `lefthook.yml` and unit tests it names.
     //
@@ -93,7 +102,24 @@
         "$TURBO_ROOT$/packages/aai/agent-guide/*.md",
         "$TURBO_ROOT$/packages/aai/skills/**",
         "$TURBO_ROOT$/packages/aai/package.json",
-        "$TURBO_ROOT$/packages/*/src/**/*.scenario.test.ts"
+        "$TURBO_ROOT$/packages/*/src/**/*.scenario.test.ts",
+        "$TURBO_ROOT$/packages/*/**/*.ts",
+        "$TURBO_ROOT$/packages/*/**/*.tsx",
+        "$TURBO_ROOT$/packages/*/**/*.json",
+        "$TURBO_ROOT$/packages/*/**/*.md",
+        "$TURBO_ROOT$/README.md",
+        "$TURBO_ROOT$/.gitignore",
+        "$TURBO_ROOT$/.markdownlint-cli2.jsonc",
+        "$TURBO_ROOT$/turbo.json",
+        "$TURBO_ROOT$/tsconfig.*.json",
+        "$TURBO_ROOT$/vitest*.config.ts",
+        "$TURBO_ROOT$/docs/CLAUDE.md",
+        "$TURBO_ROOT$/docs/home.md",
+        "$TURBO_ROOT$/docs/typedoc.markdown.json",
+        "$TURBO_ROOT$/docs/api/**/*.md",
+        "$TURBO_ROOT$/docs/src/content/docs/**/*.md",
+        "$TURBO_ROOT$/docs/src/content/docs/**/*.mdx",
+        "$TURBO_ROOT$/examples/*/README.md"
       ]
     },
     "test:coverage": {
@@ -126,7 +152,24 @@
         "$TURBO_ROOT$/packages/aai/agent-guide/*.md",
         "$TURBO_ROOT$/packages/aai/skills/**",
         "$TURBO_ROOT$/packages/aai/package.json",
-        "$TURBO_ROOT$/packages/*/src/**/*.scenario.test.ts"
+        "$TURBO_ROOT$/packages/*/src/**/*.scenario.test.ts",
+        "$TURBO_ROOT$/packages/*/**/*.ts",
+        "$TURBO_ROOT$/packages/*/**/*.tsx",
+        "$TURBO_ROOT$/packages/*/**/*.json",
+        "$TURBO_ROOT$/packages/*/**/*.md",
+        "$TURBO_ROOT$/README.md",
+        "$TURBO_ROOT$/.gitignore",
+        "$TURBO_ROOT$/.markdownlint-cli2.jsonc",
+        "$TURBO_ROOT$/turbo.json",
+        "$TURBO_ROOT$/tsconfig.*.json",
+        "$TURBO_ROOT$/vitest*.config.ts",
+        "$TURBO_ROOT$/docs/CLAUDE.md",
+        "$TURBO_ROOT$/docs/home.md",
+        "$TURBO_ROOT$/docs/typedoc.markdown.json",
+        "$TURBO_ROOT$/docs/api/**/*.md",
+        "$TURBO_ROOT$/docs/src/content/docs/**/*.md",
+        "$TURBO_ROOT$/docs/src/content/docs/**/*.mdx",
+        "$TURBO_ROOT$/examples/*/README.md"
       ]
     }
   }
