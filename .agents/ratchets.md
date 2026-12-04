@@ -59,6 +59,7 @@ and `git push --no-verify` skipped them entirely.
 | `check:gate-catalogue`     | ratchets    | reported at the end | both | `node scripts/check.mjs --catalogue check`        | `pnpm sync:gate-catalogue`    |
 | `check:guest-toolchain`    | ratchets    | reported at the end | both | `node scripts/sync-guest-toolchain.mjs --check`   | `pnpm sync:guest-toolchain`   |
 | `check:agent-guide`        | ratchets    | reported at the end | both | `node scripts/sync-agent-guide.mjs --check`       | `pnpm sync:agent-guide`       |
+| `check:env-example`        | ratchets    | reported at the end | both | `node scripts/sync-env-example.mjs --check`       | `pnpm sync:env-example`       |
 | `check:provider-table`     | ratchets    | reported at the end | both | `node scripts/sync-provider-table.mjs --check`    | `pnpm sync:provider-table`    |
 | `check:studio-prompt`      | ratchets    | reported at the end | both | `node scripts/sync-studio-prompt.mjs --check`     | `pnpm sync:studio-prompt`     |
 | `check:scaffold`           | ratchets    | reported at the end | both | `node scripts/sync-scaffold-versions.mjs --check` | `pnpm sync:scaffold`          |
@@ -118,6 +119,9 @@ The gates with a section of their own further down (`check:hatches`,
 - **`check:agent-guide`** — the authoring guide ships INSIDE the
   `@alexkroman1/aai` tarball, so a project reads guidance matching the SDK it
   resolved; the copy must match `scaffold/CLAUDE.md`.
+- **`check:env-example`** — the repo-root `.env.example` is generated from
+  `SERVER_ENV_VARS` (`aai-server/src/server-env.ts`); a hand edit there is how
+  it came to list variables nothing read and omit one boot required.
 - **`check:studio-prompt`** — `aai-guest`'s coding-agent eval runs the studio's
   shipped system prompt from committed copies (importing `aai-studio-server`
   would close a package cycle). A stale copy grades a prompt nobody deploys and

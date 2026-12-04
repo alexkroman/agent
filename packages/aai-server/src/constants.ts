@@ -2,29 +2,24 @@
 // Server-specific constants. SDK-level constants live in aai.
 
 import { createRequire } from "node:module";
+import { countSetting, msSetting, SERVER_TUNING } from "./server-env.ts";
 
 /** 64 KB. */
 export const MAX_ENV_SIZE = 65_536;
 
 /**
- * Parse a millisecond env override where `0` is meaningful (so `|| default`
- * would swallow it): unset/empty or unparseable falls back to `fallback`,
- * an explicit non-negative number — including 0 — is honored. Without the
- * finite check, `SANDBOX_RETIRE_DRAIN_MS="10m"` becomes NaN, every
- * comparison against the deadline is false, and the drain window silently
- * collapses to zero — cutting live calls on every redeploy, which is the
- * exact failure the window exists to prevent.
+ * Parse a millisecond env override: {@link msSetting}'s rule (unset, blank or
+ * malformed falls back; an explicit non-negative number, 0 included, is
+ * honored), for readers that take an injected `env` rather than living in
+ * `SERVER_TUNING`.
  */
 export function envMs(raw: string | undefined, fallback: number): number {
-  if (raw === undefined || raw.trim() === "") return fallback;
-  const ms = Number(raw);
-  return Number.isFinite(ms) && ms >= 0 ? ms : fallback;
+  return msSetting(fallback).parse(raw);
 }
 
-/** A positive-integer env override (a count, not a duration) — {@link envMs}'s companion. */
+/** A positive-integer env override (a count, not a duration) — {@link countSetting}'s rule. */
 export function envCount(raw: string | undefined, fallback: number): number {
-  const value = Number(raw);
-  return Number.isInteger(value) && value >= 1 ? value : fallback;
+  return countSetting(fallback).parse(raw);
 }
 
 export const DEFAULT_PORT = 8080;
@@ -58,7 +53,7 @@ export const MAX_WORKER_SIZE = 30_000_000;
  * **`gzip-request.ts` carries the rest**: which allocation the 28 KB makes worth
  * attacking, and the synchronous parse stall this bounds the OVERLAP of.
  */
-export const DEPLOY_BODY_CONCURRENCY = envCount(process.env.DEPLOY_BODY_CONCURRENCY, 2);
+export const DEPLOY_BODY_CONCURRENCY = SERVER_TUNING.DEPLOY_BODY_CONCURRENCY;
 
 /**
  * How long a deploy waits for one of those slots before answering 503.
@@ -70,7 +65,7 @@ export const DEPLOY_BODY_CONCURRENCY = envCount(process.env.DEPLOY_BODY_CONCURRE
  * it does. `Retry-After` rides the 503, and the CLI already retries them.
  * Override with `DEPLOY_BODY_WAIT_MS`.
  */
-export const DEPLOY_BODY_WAIT_MS = envMs(process.env.DEPLOY_BODY_WAIT_MS, 15_000);
+export const DEPLOY_BODY_WAIT_MS = SERVER_TUNING.DEPLOY_BODY_WAIT_MS;
 
 /**
  * How long a sandbox superseded by a deploy/secret/storage mutation keeps
@@ -90,7 +85,7 @@ export const DEPLOY_BODY_WAIT_MS = envMs(process.env.DEPLOY_BODY_WAIT_MS, 15_000
  * it) without letting one long call pin an old bundle indefinitely.
  * Override with `SANDBOX_RETIRE_DRAIN_MS`; 0 restores immediate termination.
  */
-export const SANDBOX_RETIRE_DRAIN_MS = envMs(process.env.SANDBOX_RETIRE_DRAIN_MS, 600_000);
+export const SANDBOX_RETIRE_DRAIN_MS = SERVER_TUNING.SANDBOX_RETIRE_DRAIN_MS;
 
 /**
  * How long a BROKER call waits for a booting sandbox before answering 503.
@@ -112,7 +107,7 @@ export const SANDBOX_RETIRE_DRAIN_MS = envMs(process.env.SANDBOX_RETIRE_DRAIN_MS
  * Override with `BROKER_READY_TIMEOUT_MS`; 0 disables the cap and restores
  * waiting for the full boot budget.
  */
-export const BROKER_READY_TIMEOUT_MS = envMs(process.env.BROKER_READY_TIMEOUT_MS, 20_000);
+export const BROKER_READY_TIMEOUT_MS = SERVER_TUNING.BROKER_READY_TIMEOUT_MS;
 
 /**
  * After sandbox teardown, how long to wait for the HTTP server's remaining
@@ -153,7 +148,7 @@ export const SHUTDOWN_CLOSE_FALLBACK_MS = 3000;
  * 0 is NOT a distinct behaviour here — it is clamped to 1ms at the call site,
  * since giving up on a pending boot is what any small value already does.
  */
-export const SANDBOX_TEARDOWN_READY_MS = envMs(process.env.SANDBOX_TEARDOWN_READY_MS, 5000);
+export const SANDBOX_TEARDOWN_READY_MS = SERVER_TUNING.SANDBOX_TEARDOWN_READY_MS;
 
 /**
  * How long one `/manage/*` request to a guest may take.
@@ -190,7 +185,7 @@ export const MANAGE_REQUEST_TIMEOUT_MS = 5000;
  * live-streams.ts). Raising `SHUTDOWN_GRACE_MS` means raising this too.
  * Override with `SHUTDOWN_TEARDOWN_TIMEOUT_MS`; 0 disables the net.
  */
-export const SHUTDOWN_TEARDOWN_TIMEOUT_MS = envMs(process.env.SHUTDOWN_TEARDOWN_TIMEOUT_MS, 20_000);
+export const SHUTDOWN_TEARDOWN_TIMEOUT_MS = SERVER_TUNING.SHUTDOWN_TEARDOWN_TIMEOUT_MS;
 
 // ── Guest harness resolution ─────────────────────────────────────────────────
 

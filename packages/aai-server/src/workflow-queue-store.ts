@@ -55,8 +55,8 @@
 
 import { isRecord } from "@alexkroman1/aai/utils";
 import { queueNameKind } from "@alexkroman1/aai-runtime/internal";
-import { envMs } from "./constants.ts";
 import { createLogger } from "./logger.ts";
+import { SERVER_TUNING } from "./server-env.ts";
 import type { SqlExec } from "./sql-exec.ts";
 
 const log = createLogger("workflow.queue");
@@ -153,14 +153,12 @@ export type EnqueueParams = {
  */
 /**
  * The longest delay whose arrival is still worth ANNOUNCING — the sweep's own
- * `WORKFLOW_QUEUE_INTERVAL_MS`, read from the same variable with the same
- * default.
+ * `WORKFLOW_QUEUE_INTERVAL_MS`.
  *
- * DECLARED rather than imported, and the duplication is deliberate: the sweep
- * imports this module, so importing it back would make a cycle out of a constant
- * both ends only read. The expression is identical, so the two cannot drift by
- * configuration; `workflow-queue-due-soon.test.ts` pins them equal so they cannot
- * drift by edit either.
+ * Named here rather than imported from the sweep, which imports this module, so
+ * importing it back would make a cycle. Both read the one parsed
+ * `SERVER_TUNING.WORKFLOW_QUEUE_INTERVAL_MS` (`server-env.ts`), so they cannot
+ * drift by configuration; `workflow-queue-due-soon.test.ts` pins them equal.
  *
  * Why the interval is the right ceiling, from both sides. AT OR UNDER it, a row
  * can become due before the next tick and the tick is therefore the wrong
@@ -168,7 +166,7 @@ export type EnqueueParams = {
  * before the row is due, so an announcement buys nothing and costs every replica
  * a wakeup.
  */
-export const QUEUE_DUE_SOON_MS = envMs(process.env.WORKFLOW_QUEUE_INTERVAL_MS, 1000);
+export const QUEUE_DUE_SOON_MS = SERVER_TUNING.WORKFLOW_QUEUE_INTERVAL_MS;
 
 /**
  * Tell a listening replica to look, when the message is due NOW or SOON.
