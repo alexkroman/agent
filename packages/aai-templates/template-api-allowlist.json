@@ -357,7 +357,6 @@
     "dialogResultSchema",
     "evalAgentEnv",
     "evalCredentials",
-    "evalNetwork",
     "evalTextCredentials",
     "evalWorkflowCredentials",
     "eventsOf",

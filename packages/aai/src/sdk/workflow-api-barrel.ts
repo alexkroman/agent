@@ -174,8 +174,9 @@ export {
   type WorkflowStreamOutputOptions,
 } from "./workflow-api-client.ts";
 export type { WorkflowClient } from "./workflow-client.ts";
-// The declared name read back off a def — see `workflow-names.ts`.
-export { workflowNameOf } from "./workflow-names.ts";
+// The declared name read back off a def, and the guard matching a run to it —
+// see `workflow-names.ts`.
+export { isRunOf, workflowNameOf } from "./workflow-names.ts";
 export {
   // How long `signalRun` holds a payload for a wait the run has not reached —
   // a value, so a caller sizing its own `holdMs` reads it rather than copying it.

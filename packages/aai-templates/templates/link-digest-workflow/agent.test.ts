@@ -27,7 +27,11 @@ import {
   stubStepInfo,
   type WorkflowTestStep,
 } from "@alexkroman1/aai-runtime/testing";
-import { installStubStepFetch, installStubWorld } from "@alexkroman1/aai-runtime/testing/vitest";
+import {
+  installStubFetchRoutes,
+  installStubStepFetch,
+  installStubWorld,
+} from "@alexkroman1/aai-runtime/testing/vitest";
 import { describe, expect, onTestFinished, test, vi } from "vitest";
 import agentDef, { digest } from "./agent.ts";
 import { connect, digestLink, pastDigests } from "./api-client.ts";
@@ -251,7 +255,6 @@ describe("summarize", () => {
   test("fails FATALLY with no API key rather than retrying", async () => {
     // `apiKey: false`: the world seeds the key by default, and this is the one
     // case whose subject is its absence.
-    vi.stubEnv("ASSEMBLYAI_API_KEY", "");
     installStubWorld({ model: '{"headline":"H","points":["a"]}', apiKey: false });
     await expect(summarize(ARTICLE)).rejects.toThrow(/ASSEMBLYAI_API_KEY/);
   });
@@ -451,43 +454,34 @@ function frame(event: string, data: unknown): string {
  * answering `client-config` differently.
  */
 function stubAgent(options: { page?: string; runs?: unknown[]; events?: string } = {}) {
-  const fetchStub = vi.fn<typeof fetch>(async (input, init) => {
-    const url = String(input);
-    const method = init?.method ?? "GET";
-    if (url === `${BASE}/client-config`) {
-      return Response.json({ name: "Link Digest", page: options.page ?? "static" });
-    }
-    if (url === `${BASE}/workflows/runs` && method === "POST") {
-      return Response.json({ runId: RUN_ID });
-    }
-    if (url === `${BASE}/workflows/runs/${RUN_ID}/events`) {
-      return new Response(options.events ?? frame("run", COMPLETED), {
+  // An unmatched request THROWS (the default), so a mistyped path fails here
+  // rather than answering a 404 the client would then have to interpret. The
+  // most specific key answers: the `/events` URL beats the `/workflows/runs`
+  // prefix, and the list (`/workflows/runs?…`) falls to the prefix's GET.
+  return installStubFetchRoutes({
+    [`GET ${BASE}/client-config`]: {
+      body: { name: "Link Digest", page: options.page ?? "static" },
+    },
+    [`POST ${BASE}/workflows/runs`]: { body: { runId: RUN_ID } },
+    [`GET ${BASE}/workflows/runs/${RUN_ID}/events`]: () =>
+      new Response(options.events ?? frame("run", COMPLETED), {
         headers: { "Content-Type": "text/event-stream" },
-      });
-    }
-    if (url.startsWith(`${BASE}/workflows/runs?`)) {
-      return Response.json({ runs: options.runs ?? [] });
-    }
-    return Response.json({ error: `no route for ${method} ${url}` }, { status: 404 });
+      }),
+    [`GET ${BASE}/workflows/runs`]: { body: { runs: options.runs ?? [] } },
   });
-  // `unstubGlobals` (set by `defineAgentTestConfig`) puts `fetch` back.
-  vi.stubGlobal("fetch", fetchStub);
-  return fetchStub;
 }
 
-/** The JSON body of the first POST the stub received. */
-function postedBody(fetchStub: ReturnType<typeof stubAgent>): unknown {
-  const post = fetchStub.mock.calls.find(([, init]) => init?.method === "POST");
-  return JSON.parse(String(post?.[1]?.body));
+/** The JSON body of the run the client started. */
+function postedBody(net: ReturnType<typeof stubAgent>): unknown {
+  return net.to(`POST ${BASE}/workflows/runs`)[0]?.json;
 }
 
 test("connect reads the agent's own description before anything else", async () => {
-  const fetchStub = stubAgent();
+  const net = stubAgent();
   const agent = await connect({ baseUrl: BASE });
 
-  const [url, init] = fetchStub.mock.calls[0] ?? [];
-  expect(String(url)).toBe(`${BASE}/client-config`);
-  expect(init?.method ?? "GET").toBe("GET");
+  expect(net.hits[0]?.url).toBe(`${BASE}/client-config`);
+  expect(net.hits[0]?.method).toBe("GET");
   // The normalized base is on the client, which is what the error messages quote
   // — a caller should never have to keep the string it was built from.
   expect(agent.baseUrl).toBe(BASE);
@@ -505,13 +499,13 @@ test("connect refuses a base URL pointing at a VOICE agent, naming it", async ()
 test("connect drops a trailing slash rather than asking for //client-config", async () => {
   // A platform routing `/:slug/client-config` answers the doubled path with a
   // 404, so the normalization is load-bearing rather than cosmetic.
-  const fetchStub = stubAgent();
+  const net = stubAgent();
   await connect({ baseUrl: `${BASE}/` });
-  expect(String(fetchStub.mock.calls[0]?.[0])).toBe(`${BASE}/client-config`);
+  expect(net.hits[0]?.url).toBe(`${BASE}/client-config`);
 });
 
 test("digestLink starts the run under the caller's key and follows it to the end", async () => {
-  const fetchStub = stubAgent();
+  const net = stubAgent();
   const agent = await connect({ baseUrl: BASE });
 
   const run = await digestLink(agent, "https://example.com/otters", "nightly-job");
@@ -524,7 +518,7 @@ test("digestLink starts the run under the caller's key and follows it to the end
   expect(run.output.headline).toBe("Otters use stones");
   expect(run.output.filedAt).toBeTruthy();
 
-  expect(postedBody(fetchStub)).toEqual({
+  expect(postedBody(net)).toEqual({
     workflow: "digest",
     input: { url: "https://example.com/otters" },
     key: "nightly-job",
@@ -534,11 +528,11 @@ test("digestLink starts the run under the caller's key and follows it to the end
 test("digestLink sends NO key when the caller named none", async () => {
   // `omitUndefined` rather than `{ key: undefined }`: the request body is what
   // the agent indexes the run under, and a null key is not the same as no key.
-  const fetchStub = stubAgent();
+  const net = stubAgent();
   const agent = await connect({ baseUrl: BASE });
   await digestLink(agent, "https://example.com/otters");
 
-  expect(postedBody(fetchStub)).not.toHaveProperty("key");
+  expect(postedBody(net)).not.toHaveProperty("key");
 });
 
 test("digestLink refuses to answer for a run the agent never knew", async () => {
@@ -551,16 +545,15 @@ test("digestLink refuses to answer for a run the agent never knew", async () => 
 });
 
 test("pastDigests asks for this caller's runs by KEY, with the limit it was given", async () => {
-  const fetchStub = stubAgent({ runs: [COMPLETED] });
+  const net = stubAgent({ runs: [COMPLETED] });
   const agent = await connect({ baseUrl: BASE });
 
   const runs = await pastDigests(agent, "nightly-job", { limit: 5 });
 
   expect(runs).toHaveLength(1);
   expect(runs[0]?.status).toBe("completed");
-  const listed = fetchStub.mock.calls.find(([url]) => String(url).includes("/runs?"));
-  const query = new URL(String(listed?.[0])).searchParams;
-  expect(query.get("workflow")).toBe("digest");
-  expect(query.get("key")).toBe("nightly-job");
-  expect(query.get("limit")).toBe("5");
+  const query = net.to(`GET ${BASE}/workflows/runs`)[0]?.searchParams;
+  expect(query?.get("workflow")).toBe("digest");
+  expect(query?.get("key")).toBe("nightly-job");
+  expect(query?.get("limit")).toBe("5");
 });

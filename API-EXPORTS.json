@@ -389,6 +389,7 @@
     "pinnedFetch",
     "planDelayedLadder",
     "pollWorkflow",
+    "publishBuiltinFetch",
     "publishChannelOutbox",
     "publishClientInboxDefaults",
     "publishClientNotifier",
@@ -1464,6 +1465,7 @@
     "createAgentClient",
     "createWorkflowApiClient",
     "describeRun",
+    "isRunOf",
     "isTerminal",
     "readEventStream",
     "workflowNameOf"

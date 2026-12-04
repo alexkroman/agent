@@ -97,6 +97,17 @@ describe("the input schema", () => {
     ).toBeDefined();
   });
 
+  test("refuses a brief or a draft that is only whitespace, so no run is created", async () => {
+    // `.trim()` before `.min()`: the length is counted on the trimmed text.
+    expect(await issues({ ...INPUT, brief: " ".repeat(25) })).toBeDefined();
+    expect(
+      await issues({
+        ...INPUT,
+        source: { name: "empty.md", text: " ".repeat(MIN_DRAFT_CHARS + 5) },
+      }),
+    ).toBeDefined();
+  });
+
   test("and omitting it is the ordinary run rather than a validation error", async () => {
     // Nothing chosen contributes no key at all, so absence has to be the
     // default, not a special case.
@@ -137,10 +148,10 @@ describe("the steps", () => {
       expect(calls[0]?.prompt).toContain("how to raise the cap");
     });
 
-    test("fails FATALLY on a brief that is only whitespace", async () => {
-      // The schema's `.min(20)` counts CHARACTERS, so twenty spaces validate at
-      // `start()` and arrive here as nothing to write from. No number of
-      // attempts makes a brief longer, so it is fatal rather than retryable.
+    test("fails FATALLY on a brief that is only whitespace, called directly", async () => {
+      // The schema refuses this at `start()` (see the schema block); the guard
+      // is defense in depth for a direct call. No number of attempts makes a
+      // brief longer, so it is fatal rather than retryable.
       model("unused");
       await expect(writeDraft({ ...INPUT, brief: " ".repeat(25) })).rejects.toThrow(/too short/);
     });
@@ -169,10 +180,9 @@ describe("the steps", () => {
     });
 
     test("fails FATALLY on a file with nothing in it to grade", async () => {
-      // The same layering as `writeDraft`: the schema's `.min()` counts
-      // CHARACTERS, so a file of nothing but whitespace validates at `start()`
-      // and arrives here as nothing to critique. The message names the file,
-      // since a desk that took three attachments cannot say which.
+      // The same layering as `writeDraft`: the schema refuses this at
+      // `start()`, and the guard covers a direct call. The message names the
+      // file, since a desk that took three attachments cannot say which.
       const failure = await acceptDraft({
         name: "empty.md",
         text: " ".repeat(MIN_DRAFT_CHARS + 5),
@@ -319,19 +329,17 @@ describe("the run is DURABLE", () => {
     ]);
   });
 
-  test("a file with nothing in it fails the run rather than quietly writing one", async () => {
-    // `acceptDraft` asks for ONE attempt, so a fatal guard is the whole story:
-    // the run fails, and the journal shows the desk never fell back to writing.
+  test("a file with nothing in it is refused at start, before any step runs", async () => {
+    // The schema trims before it counts, so the run is never created: no
+    // `acceptDraft#0`, no fallback to writing, no model call.
     const calls = model(["nothing should ask for this"]);
-    const run = await runWorkflow(agentDef, "redline", {
-      ...BRIEF,
-      rounds: 3,
-      source: { name: "empty.md", text: " ".repeat(MIN_DRAFT_CHARS + 5) },
-    });
-
-    expect(run.status).toBe("failed");
-    expect(run.error).toContain("empty.md");
-    expect(stepKeys(run.steps)).toEqual(["acceptDraft#0"]);
+    await expect(
+      runWorkflow(agentDef, "redline", {
+        ...BRIEF,
+        rounds: 3,
+        source: { name: "empty.md", text: " ".repeat(MIN_DRAFT_CHARS + 5) },
+      }),
+    ).rejects.toThrow(/refused that input: source.text/);
     expect(calls).toHaveLength(0);
   });
 
@@ -363,7 +371,8 @@ describe("the run is DURABLE", () => {
   test("a worker that dies mid-round replays the finished rounds instead of re-writing them", async () => {
     // The claim the module doc makes: "a rate limit in round three replays
     // rounds one and two from the journal for free and re-issues only the call
-    // that failed."
+    // that failed." This is its first-round form; the next test crashes a
+    // later occurrence of the same call site.
     const calls = model(["A draft about 402s.", REVISE, "A better draft.", SHIP]);
     const run = await runWorkflow(
       agentDef,
@@ -389,6 +398,43 @@ describe("the run is DURABLE", () => {
       "reviseDraft#0",
       "writeDraft#0",
     ]);
+  });
+
+  test("a worker that dies in round TWO's revision replays round one and the second critique for free", async () => {
+    // The late-round form of the claim: crash at the SECOND occurrence of the
+    // revise call site, not the first, so a finished critique-and-revise round
+    // is behind the crash when the resume walks the body.
+    const calls = model([
+      "A draft about 402s.",
+      REVISE,
+      "A better draft.",
+      REVISE,
+      "A better draft still.",
+      SHIP,
+    ]);
+    const run = await runWorkflow(
+      agentDef,
+      "redline",
+      { ...BRIEF, rounds: 3 },
+      { crashAt: "reviseDraft#1" },
+    );
+
+    expect(run.crashed).toBe(true);
+    expect(stepKeys(run.steps)).toEqual([
+      "critiqueDraft#0",
+      "critiqueDraft#1",
+      "reviseDraft#0",
+      "writeDraft#0",
+    ]);
+    expect(calls).toHaveLength(4);
+
+    await run.restart();
+    expect(run.status).toBe("completed");
+    expect(run.output).toMatchObject({ shipped: true, roundsRun: 3 });
+    // Two calls on the resume — the lost revision and the third critique. No
+    // call for writeDraft#0, critiqueDraft#0, reviseDraft#0 or critiqueDraft#1:
+    // those came back out of the journal.
+    expect(calls).toHaveLength(6);
   });
 
   test("takes the SAME branch on the walk after a crash, because the verdict is journaled", async () => {

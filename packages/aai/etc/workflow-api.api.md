@@ -72,6 +72,9 @@ export type FindOptions = {
 type InferSchemaOutput<S> = S extends StandardSchemaV1<unknown, infer O> ? O : S extends undefined ? Record<string, never> : never;
 
 // @public
+export function isRunOf<D extends AnyWorkflowDef>(run: WorkflowRunSnapshot | undefined, workflow: D): run is WorkflowRunOf<D>;
+
+// @public
 export function isTerminal<R>(run: WorkflowRunSnapshot<R> | undefined): run is TerminalWorkflowRun<R>;
 
 // @internal

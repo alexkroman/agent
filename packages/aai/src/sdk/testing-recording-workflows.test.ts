@@ -168,4 +168,57 @@ describe("createRecordingWorkflows: meta and statuses", () => {
     expect(ended.map((r) => r.runId)).toEqual(["done"]);
     expect(await workflows.find(remind, "k")).toHaveLength(2);
   });
+
+  test("cancelAll cancels every unfinished run under the key and counts what it ended", async () => {
+    const workflows = createRecordingWorkflows({
+      workflows: declared,
+      runs: [
+        createRunSnapshot({
+          workflow: "remind",
+          key: "kitchen",
+          runId: "done",
+          status: "completed",
+          output: undefined,
+        }),
+        createRunSnapshot({ workflow: "remind", key: "hall", runId: "other" }),
+      ],
+    });
+    await workflows.start(remind, { text: "a" }, { key: "kitchen" });
+    await workflows.start(remind, { text: "b" }, { key: "kitchen" });
+
+    await expect(workflows.cancelAll(remind, "kitchen")).resolves.toBe(2);
+    expect(workflows.cancelled).toEqual(["wrun_rec_2", "wrun_rec_1"]);
+    await expect(workflows.find(remind, "kitchen", { statuses: ["running"] })).resolves.toEqual([]);
+    await expect(workflows.cancelAll("remind", "kitchen")).resolves.toBe(0);
+    await expect(workflows.live("remind", "hall")).resolves.toMatchObject({ runId: "other" });
+  });
+
+  test("findByKey answers recorded and seeded runs under the key, newest first", async () => {
+    const workflows = createRecordingWorkflows({
+      workflows: declared,
+      runs: [createRunSnapshot({ workflow: "call", key: "k", runId: "seeded", createdAt: 1 })],
+    });
+    await workflows.start(remind, { text: "a" }, { key: "k" });
+    await workflows.start(remind, { text: "b" }, { key: "elsewhere" });
+
+    const found = await workflows.findByKey("k");
+    expect(found.map((run) => run.runId)).toEqual(["wrun_rec_1", "seeded"]);
+    await expect(workflows.findByKey("k", { since: 2 })).resolves.toHaveLength(1);
+    await expect(workflows.findByKey("k", { limit: 1 })).resolves.toHaveLength(1);
+    await expect(workflows.findByKey("k", { statuses: ["completed"] })).resolves.toEqual([]);
+  });
+
+  test("started(def) and startedInput(def) read the input typed by the def's schema", async () => {
+    const workflows = createRecordingWorkflows({ workflows: declared });
+    expect(() => workflows.startedInput(remind)).toThrow(
+      /no start of "remind".*nothing was started/,
+    );
+    await workflows.start(call, {});
+    expect(() => workflows.startedInput(remind)).toThrow(/started: call/);
+
+    await workflows.start(remind, { text: "laundry" });
+    const text: string | undefined = workflows.started(remind)[0]?.input.text;
+    expect(text).toBe("laundry");
+    expect(workflows.startedInput(remind).text).toBe("laundry");
+  });
 });
