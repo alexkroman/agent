@@ -248,7 +248,7 @@ describe("the ci gate job", () => {
  * happened three times across two PRs on 2026-08-18, all cleared by a rerun.
  */
 describe("the Postgres image pull", () => {
-  const pgStep = jobBody("integration-and-scenario");
+  const pgStep = jobBody("scenario");
 
   test("the pull is its own command, so it can be retried", () => {
     // `docker run` pulls implicitly and cannot be retried without also
@@ -434,7 +434,7 @@ describe("the platform-stack job's package filter", () => {
   }
 
   test("the stack run is filtered, not the whole scenario tier", () => {
-    // `integration-and-scenario` already runs every scenario file; an
+    // The `scenario` job already runs every scenario file; an
     // unfiltered run here repeated ~70 of them to reach the five that need
     // the stack (#1892).
     expect(filteredPackages().length, "the stack run names no package filter").toBeGreaterThan(0);

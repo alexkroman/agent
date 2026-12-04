@@ -274,10 +274,79 @@ jobs:
       # named, so a broken matrix reddens the job instead.
       - run: node scripts/check-coverage-per-file.mjs --package "${{ matrix.package }}"
 
-  # Both middle tiers. Named for both because it runs both: the integration tier
-  # (in-memory, no real resource) and the scenario tier (a real subprocess, port,
-  # bundler, or the Postgres started below).
-  integration-and-scenario:
+  # The two middle tiers, as two PARALLEL jobs. They used to share one job, on
+  # the argument that splitting would pay for checkout, install and build twice
+  # for ~20s of work. The cost that argument left out is the critical path: the
+  # integration tier (in-memory, no real resource) waited behind everything the
+  # scenario tier needs first — the Postgres pull and its registry retries, the
+  # apt install, Deno and Bun — and then the two fan-outs shared one runner's
+  # cores. Each job now restores the workspace cache `setup` saved, so its
+  # install and `turbo run build` are cache hits, and the integration tier no
+  # longer waits on a registry.
+  integration:
+    needs: setup
+    # Linux only, on the engine floor — see the `scenario` job below for both.
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        # The SDK's engine FLOOR; the argument is on the `scenario` job's matrix.
+        node: [24]
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+      - uses: pnpm/action-setup@0977fd99725f1db4007ccb2928dbb4e90d06cc86 # v6.0.10
+      - uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020 # v7.0.0
+        with:
+          node-version: ${{ matrix.node }}
+      - id: workspace-cache
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: |
+            node_modules
+            packages/*/node_modules
+            packages/*/dist
+            .turbo
+          key: workspace-${{ runner.os }}-node${{ hashFiles('.node-version') }}-${{ github.sha }}
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm exec turbo run build
+      # Through `with-worker-budget.mjs`, like `pnpm test:integration`, and NOT
+      # a bare `turbo run`: one task across every package is still a workspace
+      # fan-out, and unbounded each package's vitest pool sizes itself from a
+      # core count nobody is dividing. Measured on 3 cores when this tier shared
+      # a job with the scenario tier: `pipeline-history-rollback`'s one property
+      # took 5,896 ms unbounded against 2,994 ms bounded, and on a smaller runner
+      # the unbounded copy crossed this tier's 30s ceiling. A longer timeout is
+      # not the fix; the budget is.
+      - run: pnpm exec node scripts/with-worker-budget.mjs turbo run check:integration
+      # The TEMPLATE evals, against a SCRIPTED model — and this is not the eval
+      # tier arriving in CI by the back door. In this job because it is in-memory
+      # like the tier above: it needs none of the scenario job's resources.
+      #
+      # The eval tier reports and does not gate, because a live model is a noisy
+      # instrument and a flaky required check is worse than a number nobody is
+      # forced to believe. `AAI_EVAL_STUB=1` is the other mode: the real runtime,
+      # the real pipeline, the real tool executor and the real event stream, with
+      # the model scripted — deterministic, free, ~1s, and no key involved. What
+      # it gates is WIRING, which is what silently rots in a suite that skips:
+      # a template whose `agent.ts` no longer boots, whose tools no longer
+      # resolve, or whose eval file no longer drives anything would otherwise
+      # ship green. Nothing here asserts what a model SAYS.
+      #
+      # Set EXPLICITLY rather than relied upon being absent: a key reaching this
+      # environment one day must not silently turn the required check into a paid,
+      # flaky job. `--filter` for the same reason — `aai-evals`' own tier is the
+      # live one and stays out of CI entirely.
+      - run: pnpm exec turbo run check:eval --filter aai-templates
+        env:
+          AAI_EVAL_STUB: "1"
+
+  # The scenario tier: a real subprocess, port, bundler, or the Postgres started
+  # below. The slow one, and the only one that needs Postgres, ffmpeg, Deno and
+  # Bun.
+  scenario:
     needs: setup
     # Linux only. The macOS leg was dropped because its runners queued and ran
     # far longer than everything else in this workflow; Windows was already out
@@ -397,9 +466,17 @@ jobs:
           # while the same digest was a clean pull from ghcr.io and Docker Hub.
           # Pulling by digest is what makes a fallback safe: a registry cannot
           # hand back a different database under the same reference.
+          #
+          # **ghcr.io FIRST, public.ecr.aws second.** public.ecr.aws led this
+          # list, and its throttles are the ones this note keeps recording —
+          # per-IP rate limits on 2026-08-18, the per-IP DATA cap on
+          # 2026-09-30 — so the common case paid a failed pull, and sometimes a
+          # backoff, before reaching a registry that answered. ghcr.io throttles
+          # too (`retry-after`, below), which is why public.ecr.aws and Docker
+          # Hub stay behind it rather than going away.
           delay=5
           for attempt in 1 2 3 4; do
-            for registry in public.ecr.aws ghcr.io docker.io; do
+            for registry in ghcr.io public.ecr.aws docker.io; do
               if out=$(docker pull "$registry/$PG_REF" 2>&1); then
                 # Announced on SUCCESS too, and not as noise: the output is
                 # captured so it can be classified, so a green log would
@@ -590,44 +667,12 @@ jobs:
           set -euo pipefail
           bun --version | sed -n 1p
           echo "AAI_REQUIRE_BUN=1" >> "$GITHUB_ENV"
-      # Both slow tiers below e2e, in one job. They are separate TASKS — the
-      # integration tier is in-memory only and the scenario tier is what needs the
-      # Postgres started above — but they share this job's checkout and build, and
-      # splitting them into two jobs would pay for that twice for ~20s of work.
-      #
-      # Through `with-worker-budget.mjs`, like `pnpm test:integration` and
-      # `pnpm test:scenario`, and NOT a bare `turbo run` — running the two tiers
-      # together is exactly the case that wrapper exists for. Unbounded, turbo
-      # starts both fan-outs at once and each task sizes its own vitest pool from
-      # a core count nobody is dividing, so the scenario tier's harness spawns,
-      # bundlers and servers land on top of the integration tier's CPU-bound
-      # property tests. That is not a slow test, it is oversubscription: measured
-      # on 3 cores over this exact command, `pipeline-history-rollback`'s one
-      # property took 5,896 ms unbounded against 2,994 ms bounded (2,740 ms run
-      # alone), and the tier 30.5s against 22.5s. On a smaller runner the
-      # unbounded copy crossed the integration tier's 30s ceiling and failed the
-      # job. A longer timeout is not the fix; the budget is.
-      - run: pnpm exec node scripts/with-worker-budget.mjs turbo run check:integration check:scenario
-      # The TEMPLATE evals, against a SCRIPTED model — and this is not the eval
-      # tier arriving in CI by the back door.
-      #
-      # The eval tier reports and does not gate, because a live model is a noisy
-      # instrument and a flaky required check is worse than a number nobody is
-      # forced to believe. `AAI_EVAL_STUB=1` is the other mode: the real runtime,
-      # the real pipeline, the real tool executor and the real event stream, with
-      # the model scripted — deterministic, free, ~1s, and no key involved. What
-      # it gates is WIRING, which is what silently rots in a suite that skips:
-      # a template whose `agent.ts` no longer boots, whose tools no longer
-      # resolve, or whose eval file no longer drives anything would otherwise
-      # ship green. Nothing here asserts what a model SAYS.
-      #
-      # Set EXPLICITLY rather than relied upon being absent: a key reaching this
-      # environment one day must not silently turn the required check into a paid,
-      # flaky job. `--filter` for the same reason — `aai-evals`' own tier is the
-      # live one and stays out of CI entirely.
-      - run: pnpm exec turbo run check:eval --filter aai-templates
-        env:
-          AAI_EVAL_STUB: "1"
+      # Through `with-worker-budget.mjs`, like `pnpm test:scenario`, and NOT a
+      # bare `turbo run`: one task across every package is a workspace fan-out,
+      # and this tier's harness spawns, bundlers and servers are exactly the
+      # load that oversubscribes a runner whose vitest pools each size
+      # themselves from the full core count.
+      - run: pnpm exec node scripts/with-worker-budget.mjs turbo run check:scenario
 
   e2e:
     needs: setup
@@ -730,7 +775,7 @@ jobs:
       # registry-proxy flake, on a predicate over error TEXT — a guess, and this is
       # the one job where a broken published `exports` map surfaces, so on a
       # runner with real egress the excuse has to be off. Same shape and same
-      # reason as AAI_REQUIRE_PG in the integration-and-scenario job. It stays available
+      # reason as AAI_REQUIRE_PG in the scenario job. It stays available
       # locally, where a developer behind a proxy cannot make the passthrough work.
       - run: pnpm exec turbo run check:e2e --concurrency=1
         env:
@@ -801,8 +846,10 @@ jobs:
       # and on 2026-09-23 ghcr.io answered `toomanyrequests` to six consecutive
       # runs across two PRs, before a test had run: logged in or not, and
       # through a 15/45/90s retry that left three of ~10 images unpulled. The
-      # Postgres pull in `integration-and-scenario` comes from public.ecr.aws
-      # and passed in the same runs. Supabase publishes the same tags to both.
+      # Postgres pull in the `scenario` job, then led by public.ecr.aws, passed
+      # in the same runs. (That pull now tries ghcr.io first — a single image,
+      # against this step's ~10, so ghcr.io's per-minute throttle is far less
+      # likely to bite it; this step keeps public.ecr.aws first.) Supabase publishes the same tags to both.
       #
       # The retry stays, because public.ecr.aws throttles anonymous pulls too
       # (see that job's note): only on a throttle message, with growing delays
@@ -854,7 +901,7 @@ jobs:
       # invocation, where the narrow arm is a legitimate choice.
       #
       # **Filtered to the packages that hold a `describeWithStack` suite.**
-      # `integration-and-scenario` already runs the whole scenario tier, so an
+      # The `scenario` job already runs the whole scenario tier, so an
       # unfiltered run here repeated ~70 files (aai-cli's bundler and subprocess
       # suites among them) to reach the five that need the stack.
       # `ci-gate-job.test.ts` fails when a stack suite lands in a package these
@@ -868,7 +915,7 @@ jobs:
   #
   # `setup` MUST be in `needs`, and `"skipped"` MUST NOT be accepted. Both
   # halves were missing, and together they made this gate green on a failing
-  # build: all five real jobs declare `needs: setup`, so a broken lockfile or a
+  # build: all six real jobs declare `needs: setup`, so a broken lockfile or a
   # failing `turbo run build` fails `setup`, GitHub reports every downstream job
   # as `skipped`, and a loop that accepts `skipped` under `if: always()` printed
   # "All CI jobs passed" and exited 0 — on the one check protecting main.
@@ -880,11 +927,11 @@ jobs:
   ci:
     runs-on: ubuntu-latest
     if: always()
-    needs: [setup, lint-typecheck-and-checks, test, integration-and-scenario, platform-stack, e2e]
+    needs: [setup, lint-typecheck-and-checks, test, integration, scenario, platform-stack, e2e]
     steps:
       - name: Check results
         run: |
-          results="${{ needs.setup.result }} ${{ needs.lint-typecheck-and-checks.result }} ${{ needs.test.result }} ${{ needs.integration-and-scenario.result }} ${{ needs.platform-stack.result }} ${{ needs.e2e.result }}"
+          results="${{ needs.setup.result }} ${{ needs.lint-typecheck-and-checks.result }} ${{ needs.test.result }} ${{ needs.integration.result }} ${{ needs.scenario.result }} ${{ needs.platform-stack.result }} ${{ needs.e2e.result }}"
           for r in $results; do
             if [ "$r" != "success" ]; then
               echo "CI failed: one or more jobs did not succeed ($results)"
