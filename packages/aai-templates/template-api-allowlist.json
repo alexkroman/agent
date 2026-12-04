@@ -14,8 +14,6 @@
     "AgentSystemPrompt",
     "AgentTranscriptRecovery",
     "AgentVoicePresets",
-    "AnnouncementHandle",
-    "AnnouncementOutcome",
     "AnySessionEvent",
     "ApiKeyRouteOptions",
     "AssemblyAIGatewayModel",
