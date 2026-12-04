@@ -163,4 +163,40 @@ describe("createToolContext", () => {
     const ctx = createToolContext({ delegate: desk.delegate });
     expect((await ctx.delegate(researcher, { task: "look" })).text).toBe("Found it.");
   });
+
+  it("holds a run open while an async route is pending, and counts the overlap", async () => {
+    let release: (reply: string) => void = () => undefined;
+    const gate = new Promise<string>((resolve) => {
+      release = resolve;
+    });
+    const desk = stubDelegate({ routes: { researcher: () => gate } });
+
+    const runs = [
+      desk.delegate(researcher, { task: "a" }),
+      desk.delegate(researcher, { task: "b" }),
+    ];
+    let settled = false;
+    void Promise.all(runs).then(() => {
+      settled = true;
+    });
+    await Promise.resolve();
+    expect(settled).toBe(false);
+    expect(desk.peakInFlight).toBe(2);
+
+    release("Found it.");
+    expect((await Promise.all(runs)).map((r) => r.text)).toEqual(["Found it.", "Found it."]);
+  });
+
+  it("reads a peak of 1 for runs awaited one after another, failures included", async () => {
+    const desk = stubDelegate({ routes: { researcher: "Found it." } });
+    await desk.delegate(researcher, { task: "a" });
+    await expect(desk.delegate(checker, { task: "b" })).rejects.toThrow(/fact-checker/);
+    await desk.delegate(researcher, { task: "c" });
+    expect(desk.peakInFlight).toBe(1);
+  });
+
+  it("reports a rejecting async route as a rejected run", async () => {
+    const desk = stubDelegate({ reply: () => Promise.reject(new Error("search down")) });
+    await expect(desk.delegate(researcher, { task: "a" })).rejects.toThrow("search down");
+  });
 });

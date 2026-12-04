@@ -1621,7 +1621,8 @@ must be a complete brief; `maxSteps` bounds the loop, and a capped run is asked
 for its answer with tools withheld; and say you are looking it up before you
 call. It may name its own `llm` and `tools` map; **delegation is one level
 deep**. In tests, `stubDelegate` (`@alexkroman1/aai-runtime/testing`) fakes it
-by name.
+by name; to check a fan-out starts its runs together, assert `desk.peakInFlight`
+(a route may also answer a promise, to hold a run open).
 
 When the SPEAKER has to change — triage verifies the caller, billing takes over
 with its own instructions and tools, one history — mark them `speaks: true` on a

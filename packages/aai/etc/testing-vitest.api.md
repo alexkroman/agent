@@ -832,10 +832,10 @@ type StubDelegateReply = string | {
     complaint?: string;
 };
 
-// @public
-type StubDelegateRoute = StubDelegateReply | ((call: StubDelegateCall) => StubDelegateReply);
+// @public @input
+type StubDelegateRoute = StubDelegateReply | ((call: StubDelegateCall) => StubDelegateReply | Promise<StubDelegateReply>);
 
-// @public
+// @public @input
 type StubDelegateScript = {
     readonly reply: StubDelegateRoute;
     readonly routes?: never;
