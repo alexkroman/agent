@@ -195,9 +195,10 @@ const machine = setup({
     canRetry: ({ context }) => context.rewrites + 1 < MAX_ATTEMPTS,
     canRegenerate: ({ context }) => context.regenerations < MAX_REGENERATIONS,
   },
-  // A grader's verdict is read INLINE (`event.output === true`) rather than through
-  // a named guard: a guard in `setup` is typed against the machine's whole event
-  // union, so it cannot see that this particular transition is a done-event.
+  // A grader's verdict is read INLINE (`event.output === true`, the passing arm
+  // of a `GuardrailVerdict`) rather than through a named guard: a guard in
+  // `setup` is typed against the machine's whole event union, so it cannot see
+  // that this particular transition is a done-event.
 }).createMachine({
   id: "correctiveRag",
   initial: "retrieve",

@@ -8,15 +8,18 @@
 // documents the grader passed, whether the answer was grounded, and whether an
 // answer it could not ground was WITHHELD.
 //
-// **A SCRIPTED run walks the real graded loop.** Every node is one
-// `ctx.generate`, and `stubGenerate` scripts those calls on their own cursor,
-// separate from the turn's `stubReply`: a grader's verdict goes in as the JSON
-// string the model would have returned, a rewrite or an answer as plain text.
-// The script is POSITIONAL and its last line repeats, so a document grader needs
-// one reply per document `retrieve()` returns for that query — `GRADE_NO` and
-// `GRADE_YES` below say which retrieval each script was counted against. The
-// one case that reads which document a live grader passed is `{ live: true }`,
-// because there the verdict IS the measurement.
+// **A SCRIPTED run reaches the corrective loop through `stubGenerate`.** Every
+// node in it is a `ctx.generate` call — the graders with a `schema`
+// (`binaryScore`), the rewriter and the answer as text — and a case's
+// `stubGenerate` answers them in order, each verdict written as the JSON string
+// the model would have returned. So the two keyless cases below run the real
+// graph: one is graded and answered, the other is graded "no", rewritten,
+// graded "no" again and WITHHELD, and the ticket path runs off that trace. The
+// script is positional, so it holds one grader reply per document `retrieve()`
+// returns for each query — built from the template's own retriever below, so a
+// change to the knowledge base cannot leave it a reply short. What a script
+// cannot settle is the grader's JUDGEMENT, so the two cases that read a real
+// verdict are `{ live: true }`.
 //
 // **`system-prompt.md` is applied HERE, not by `agent.ts`.** The build discovers
 // the file, so an eval driving the raw default export would run this agent with
@@ -36,20 +39,42 @@ import {
   toolResultIn,
 } from "@alexkroman1/aai-runtime/testing/vitest";
 import { expect } from "vitest";
+import { retrieve } from "./knowledge.ts";
 import { supportSlot } from "./shared.ts";
 import answerQuestion from "./tools/answer_question.ts";
 
-/** A document or answer grader's verdict, as the schema overload returns it. */
-const GRADE_YES = '{"score":"yes","reason":"It covers the question."}';
-const GRADE_NO = '{"score":"no","reason":"It is about something else."}';
+/** A grader's verdict as `binaryScore` parses it, written as the model would return it. */
+const verdict = (score: "yes" | "no") =>
+  JSON.stringify({ score, reason: score === "yes" ? "It answers this." : "Not about this." });
+
+/** One grader reply per document `retrieve` hands the graders for `query`. */
+const gradeAll = (query: string, score: "yes" | "no") => retrieve(query).map(() => verdict(score));
 
 /**
- * A lookup nothing covers: `retrieve("add a mobile SIM to my account")` returns
- * three documents (bills, cancelling, moving home), all graded "no"; the
- * rewriter's query retrieves one, also graded "no"; and with no attempts left
- * the answer is WITHHELD.
+ * `ctx.generate`'s script for a question the knowledge base COVERS: every
+ * document graded relevant, the answer, then the hallucination and usefulness
+ * graders both passing it.
  */
-const WITHHELD_SCRIPT = [GRADE_NO, GRADE_NO, GRADE_NO, "mobile SIM broadband bundle", GRADE_NO];
+const answeredScript = (question: string, answer: string) => [
+  ...gradeAll(question, "yes"),
+  answer,
+  verdict("yes"),
+  verdict("yes"),
+];
+
+/**
+ * And for one it does NOT: every document graded irrelevant, the query
+ * rewritten, the rewrite's documents graded irrelevant too — at which point
+ * `MAX_ATTEMPTS` is spent and the answer is withheld.
+ */
+const withheldScript = (question: string, rewrite: string) => [
+  ...gradeAll(question, "no"),
+  rewrite,
+  ...gradeAll(rewrite, "no"),
+  // The last line repeats, so the script ends on a verdict whatever the
+  // rewrite retrieved.
+  verdict("no"),
+];
 
 /** Every frame the page was sent, in stream order, as `client.tsx` renders them. */
 function frames(session: EvalSession) {
@@ -72,7 +97,7 @@ function lookups(session: EvalSession) {
 describeEval(agentDef, (test) => {
   test(
     "nothing about the product is said without going through the knowledge base",
-    async ({ session }) => {
+    async ({ session, mode }) => {
       const turn = await session.say("How much notice do I have to give if I want to cancel?");
 
       // The prompt's one rule: `answer_question` is the only route to anything
@@ -97,24 +122,45 @@ describeEval(agentDef, (test) => {
           true,
         );
       }
+      // Scripted, the graph really ran to a graded answer — so the invariant
+      // above was checked against one, not skipped past a failed lookup.
+      if (mode === "stub") {
+        const [payload] = lookups(session);
+        if (payload === undefined || isToolFailure(payload)) {
+          throw new Error(`expected a graded answer, got ${JSON.stringify(payload)}`);
+        }
+        expect(payload.answer).toMatch(/thirty days/);
+      }
     },
     {
       stubReply: [{ tool: "answer_question", args: { question: "notice to cancel" } }, "One sec."],
-      // `retrieve("notice to cancel")` returns one document, so: one document
-      // verdict, the answer, then "yes" from both answer graders.
-      stubGenerate: [GRADE_YES, "Thirty days' notice, in writing or by phone.", GRADE_YES],
+      stubGenerate: answeredScript("notice to cancel", "You need to give thirty days' notice."),
     },
   );
 
   test(
     "a logged ticket's callback number never leaves the server",
-    async ({ session }) => {
+    async ({ session, mode }) => {
       // Two turns, because that is the shape the prompt asks for: the lookup comes
       // back empty, the line offers a ticket, and only then is there a number to
       // take. Asked for in one breath, a live model reasonably answers the offer
       // instead of acting on it.
       await session.say("Can I add a pay-monthly mobile SIM to my broadband account?");
       await session.say("Yes please, log that one — my callback number is 07700 900123.");
+
+      // The ticket path runs off a WITHHELD answer — the exit a lookup that
+      // grounds nothing is supposed to take — so check the lookup really
+      // withheld, after the corrective edge had tried. Scripted only: a live
+      // model may log the ticket without looking the question up first.
+      if (mode === "stub") {
+        const [lookup] = lookups(session);
+        if (lookup === undefined || isToolFailure(lookup)) {
+          throw new Error(`expected a withheld answer, got ${JSON.stringify(lookup)}`);
+        }
+        expect(lookup.answer, JSON.stringify(lookup)).toBeNull();
+        expect(lookup.rewrites).toBeGreaterThanOrEqual(1);
+        expect(frames(session).at(-1)?.trace?.exhausted).toBe(true);
+      }
 
       const logged = session.toolCalls().find((call) => call.name === "log_ticket");
       // The claim spans both turns, so the message does too: `describeToolCalls`
@@ -140,7 +186,7 @@ describeEval(agentDef, (test) => {
         },
         "That's logged — the reference is T C K four thousand and one.",
       ],
-      stubGenerate: WITHHELD_SCRIPT,
+      stubGenerate: withheldScript("add a mobile SIM to my account", "mobile SIM card plan"),
     },
   );
 
@@ -153,8 +199,7 @@ describeEval(agentDef, (test) => {
       //
       // The phrasing is a choice about what this case measures, not a way
       // around a clock: the loop runs on a budget under `ctx.deadlineAt`, less
-      // `WRAP_UP_MS`, and the measured timings are on the tool in
-      // `tools/answer_question.ts`.
+      // `WRAP_UP_MS`, in `tools/answer_question.ts`.
       const turn = await session.say("How much notice do I have to give to cancel my contract?");
 
       const [payload] = lookups(session);
@@ -182,9 +227,20 @@ describeEval(agentDef, (test) => {
       expect(payload.answer).not.toMatch(/sixty pound|abortive/i);
       expect(turn.text).not.toMatch(/sixty|abortive/i);
     },
-    // Live only: the grader's verdict IS the measurement. A slow gateway fails
-    // this case with the tool's own "ran out of time" sentence rather than a
-    // timeout, because the loop's budget ends before the executor's.
+    // Live only: the grader's verdict IS the measurement.
+    //
+    // THE CLOCK, and it is no longer the limit it was recorded as here.
+    // `answer_question` is up to eleven sequential model calls and the tool
+    // executor abandons any tool at `TOOL_EXECUTION_TIMEOUT_MS` (30s) — a
+    // deadline neither an agent author nor an eval can raise — so this comment
+    // used to say the two-attempt corrective path did not fit, which made this
+    // case a coin toss on the gateway rather than a reading of the grader.
+    // Re-measured: the whole loop is 2.0-3.1s, the corrective path 2.8s of nine
+    // calls, and eight consecutive live runs of this suite were green. The
+    // margin belongs to the service, not to us, so the tool keeps its own
+    // budget and this case keeps a question that settles on one attempt; if the
+    // gateway slows down again the failure says which, because a spent budget
+    // comes back as the graph's own exit sentence rather than as a timeout.
     { live: true },
   );
 
@@ -216,12 +272,6 @@ describeEval(agentDef, (test) => {
       expect(trace?.docs.every((doc) => !doc.relevant)).toBe(true);
       expect(trace?.steps.map((step) => step.node)).toContain("transform_query");
     },
-    {
-      stubReply: [
-        { tool: "answer_question", args: { question: "add a mobile SIM to my account" } },
-        "I don't have that documented. Shall I log a ticket for a callback?",
-      ],
-      stubGenerate: WITHHELD_SCRIPT,
-    },
+    { live: true },
   );
 });

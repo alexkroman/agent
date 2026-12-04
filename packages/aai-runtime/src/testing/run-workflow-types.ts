@@ -393,6 +393,14 @@ export type RunWorkflowOptions = {
   /**
    * Kill the first delivery that reaches this step, before its body runs.
    *
+   * A bare step NAME (`"reviseDraft"`) is its first occurrence; a full journal
+   * KEY (`"reviseDraft#2"`) is exactly that occurrence — the third call at a
+   * call site inside a loop, which is how a spec crashes a LATE round and
+   * shows the earlier ones replay from the journal. A run that FINISHES
+   * without reaching the point throws, naming the point and the step keys it
+   * did reach, so a typo or an occurrence the body never got to fails loudly
+   * rather than passing with `crashed: false`.
+   *
    * A worker that died mid-run, which is the one durable-execution failure a
    * body cannot be written against without being able to produce it. It fires
    * ONCE and then disarms, so `restart` resumes rather

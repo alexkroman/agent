@@ -30,6 +30,7 @@
  * @module testing-fetch-routes
  */
 
+import { publishBuiltinFetch, publishedBuiltinFetch } from "./_builtin-fetch-slot.ts";
 import {
   parseJsonText,
   parseRouteKey,
@@ -126,10 +127,13 @@ export type FetchRoutesOptions = {
    */
   stepFetch?: boolean | undefined;
   /**
-   * Install the router as the global `fetch` too (the default). Pass `false`
-   * to route ONLY the step fetch and leave the global untouched — for an eval
-   * whose live mode sends the voice model's own traffic over the global while
-   * its steps stay scripted.
+   * Install the router as the global `fetch` too (the default) — and as the
+   * fetch `@alexkroman1/aai/tools` (`fetchJson`, `visitWebpage`, `webSearch`)
+   * and the network builtins use, which never read the global, so a tool
+   * calling `fetchJson` lands in the same routes as one calling `fetch`. Pass
+   * `false` to route ONLY the step fetch and leave both untouched — for an
+   * eval whose live mode sends the voice model's own traffic over the global
+   * while its steps stay scripted.
    */
   globalFetch?: boolean | undefined;
 };
@@ -314,7 +318,13 @@ export function stubFetchRoutes(
   }) as typeof globalThis.fetch;
 
   const ownsGlobal = options.globalFetch ?? true;
-  if (ownsGlobal) globalThis.fetch = routed;
+  // The builtins' fetch beside the global: `fetchJson` dials undici directly
+  // and would otherwise skip every route here (`_builtin-fetch-slot.ts`).
+  const priorBuiltin = publishedBuiltinFetch();
+  if (ownsGlobal) {
+    globalThis.fetch = routed;
+    publishBuiltinFetch(routed);
+  }
   const unpublishStep =
     (options.stepFetch ?? true)
       ? publishAnsweringStepFetch((recorded) =>
@@ -342,6 +352,7 @@ export function stubFetchRoutes(
       // Only if it is still ours: a later stub replaced it and owns putting
       // the global back.
       if (ownsGlobal && globalThis.fetch === routed) globalThis.fetch = original;
+      if (ownsGlobal && publishedBuiltinFetch() === routed) publishBuiltinFetch(priorBuiltin);
       unpublishStep?.();
     },
   };
