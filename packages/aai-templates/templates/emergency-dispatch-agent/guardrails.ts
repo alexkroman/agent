@@ -41,8 +41,9 @@ export const DISPATCH_GUARDRAILS: readonly AgentGuardrail[] = [
     // The STATE half, and it is what keeps this from being a keyword filter: an
     // `AgentSessionContext` carries `slots`, so the check can ask the board
     // whether the claim is true rather than whether the sentence looks bad.
-    // `callInHand` is the same reading of "which incident" that `events.ts`
-    // uses for a dropped call — the most recently touched open one.
+    // `callInHand` is the same reading of "which incident" that the
+    // `session.timedOut` hook in `agent.ts` uses for a dropped call — the most
+    // recently touched open one.
     const incident = callInHand(dispatchSlot.get(ctx));
     if (incident !== undefined && incident.assignedResources.length > 0) return true;
     if (!claimsUnitsMoving(text)) return true;

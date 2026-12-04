@@ -21,10 +21,8 @@ function PizzaIcon({ size }: { size: string }) {
 }
 
 function OrderSidebar() {
-  // The agent's own cart, projected by `syncState` and pushed after every
-  // tool call. This replaced ~45 lines that rebuilt the cart by diffing
-  // added/removed/updated events — where one missed event desynced the view
-  // for the rest of the session.
+  // The agent's own cart, projected by `orderSlot`'s `view` and pushed after
+  // every tool call (`sync: true`) — read it, never rebuild it from events.
   const order = useAgentState(orderSlot.projected);
 
   if (order.orderPlaced) {
@@ -33,8 +31,7 @@ function OrderSidebar() {
         <div className="text-5xl">&#10003;</div>
         <h2 className="text-lg font-bold">Order Placed</h2>
         <p className="font-bold text-xl text-aai-primary">{order.total}</p>
-        {/* Two conditional `<p>`s with two hand-picked mutings, replaced by the
-            SDK's own run-facts line: it owns the separator and DROPS a fact the
+        {/* The SDK's run-facts line owns the separator and DROPS a fact the
             projection did not carry, so neither absence leaves a stray `·`. */}
         <Facts
           items={[
@@ -68,7 +65,7 @@ function OrderSidebar() {
             </p>
             <p className="opacity-60 text-xs truncate">
               {p.toppings.length > 0
-                ? p.toppings.map((t) => t.replace("_", " ")).join(", ")
+                ? p.toppings.map((t) => t.replaceAll("_", " ")).join(", ")
                 : "cheese only"}
             </p>
           </div>

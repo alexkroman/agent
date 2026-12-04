@@ -35,11 +35,10 @@ import {
 /**
  * `to_<specialist>_assistant` — push a desk onto the dialog stack.
  *
- * The result IS the specialist's brief. A voice session's system prompt is
- * fixed at connect, so there is no swapping it the way their graph swaps the
- * runnable; handing the brief back as the tool result puts it in the last thing
- * the model reads before it speaks, which is the same effect by a route that
- * works on a live call. `request` exists for the same reason theirs does: the
+ * The result IS the specialist's brief: handing it back as the tool result puts
+ * it in the last thing the model reads before it speaks, the effect their graph
+ * gets by swapping the runnable. (`roster()`'s `handoff` swaps a prompt section
+ * instead; `shared.ts` says why this port keeps its own stack.) `request` exists for the same reason theirs does: the
  * specialist needs what the caller actually asked for, not just that they were
  * transferred.
  */

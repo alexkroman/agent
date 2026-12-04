@@ -39,12 +39,12 @@
  * ## Batch polling, which is this file's one genuinely new mechanism
  *
  * `spoken-summary-workflow` and `transcription-workflow` each wait for ONE transcript,
- * so their poll loop is `for (…) { if (done) return; await ctx.sleep(…) }`. Here N
+ * so their wait is `transcribeUploadDurably` — a `ctx.poll` over one job. Here N
  * episodes are in flight at once and they finish out of order, so the loop has
  * to carry a shrinking pending set and let the finished ones drop out — see
- * {@link waitForTranscripts}. It is the same idea one dimension up, and the
- * reason it stays in the template rather than moving to the SDK is that the SDK
- * owns what is INSIDE a step and never the body's control flow.
+ * {@link waitForTranscripts}. It stays in the template because `ctx.poll` is one
+ * job, and a batch with a shrinking pending set has no SDK composition yet
+ * (`mapConcurrent` allows one step per item, so the poll cannot go inside it).
  *
  * @module digest
  */
@@ -79,7 +79,7 @@ export const POLL_DELAY_MS = 20_000;
 /**
  * 180 rounds x 20s = an hour, which is far past any podcast episode.
  *
- * Exported for the same reason as {@link POLL_DELAY}: the eval drives a job past
+ * Exported for the same reason as {@link POLL_DELAY_MS}: the eval drives a job past
  * this budget and reads the degraded entry, and a restated 180 in two files is a
  * second place for the number to be wrong.
  */
@@ -190,7 +190,7 @@ const SummaryReply = z.object({
  * The body.
  *
  * Everything it does is a step call or a `sleep`, which is what makes it legal
- * to replay: the DevKit re-runs this function from the top after any crash, and
+ * to replay: the engine re-runs this function from the top after any crash, and
  * each step it reaches is either replayed from the journal or executed for the
  * first time. Nothing here reads a clock, generates an id, or touches anything
  * that would answer differently on the second pass: the one clock read goes
@@ -367,10 +367,8 @@ function gaveUpOn(job: TranscriptJob): TranscriptState {
  *
  * The verdict itself is the SDK's: `orFail(stepTranscribeSubmit)` reads
  * `TranscribeError`'s own `retryable` AND its `retryAfter`, and throws a
- * `FatalError` or a `RetryableError` accordingly. The hand-written
- * `err instanceof TranscribeError && err.retryable` this replaces read only the
- * first of those, so a provider that named a delay was retried on the DevKit's
- * one-second default instead.
+ * `FatalError` or a `RetryableError` accordingly, so a delay the provider
+ * names is the delay the engine retries after.
  */
 export async function submitTranscript(episode: Episode): Promise<TranscriptJob> {
   await stepReport(`Submitting ${episode.title} for transcription.`);
@@ -411,7 +409,7 @@ export async function pollTranscript(job: TranscriptJob): Promise<TranscriptStat
     return { ...job, transcriptStatus: "done", transcript: progress.transcript };
   } catch (err) {
     // Same policy as {@link submitTranscript}: the SDK classified it, a
-    // retryable verdict goes back to the DevKit, a terminal one degrades.
+    // retryable verdict goes back to the engine, a terminal one degrades.
     if (!FatalError.is(err)) throw err;
     return { ...job, transcriptStatus: "unavailable", reason: errorMessage(err) };
   }
@@ -484,12 +482,8 @@ export function formatScheduleInterval(every: number, unit: IntervalUnit): strin
 }
 
 /**
- * The interval in milliseconds, which is one of the three things `sleep` takes.
- *
- * `sleep` also accepts a duration STRING (`"20 seconds"`, as `POLL_DELAY`
- * above), and building one here would look tidier — but that overload is typed
- * as a template-literal union, so a value assembled from two variables does not
- * satisfy it without a cast. A number needs no cast and no trust.
+ * The interval in milliseconds — `ctx.sleep` takes a number of milliseconds or a
+ * `Date`, as {@link POLL_DELAY_MS} is.
  */
 export function scheduleIntervalMs(every: number, unit: IntervalUnit): number {
   const multiplier = unit === "minutes" ? 60_000 : unit === "hours" ? 3_600_000 : 86_400_000;

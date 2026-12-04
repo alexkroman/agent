@@ -30,7 +30,7 @@
  * That is not a general "avoid dependencies" position, it is what a TEMPLATE
  * is: a starter is scaffolded against `scaffold/package.json`, so an import it
  * does not list resolves to nothing and the project fails to build the moment
- * somebody runs it. A template may import the SDK, `workflow`, `zod` and React.
+ * somebody runs it. A template may import the three SDK packages, `zod`, `xstate` and React.
  * Anything else has to earn a place in the scaffold manifest first.
  *
  * ## A real parse, once the SDK could offer one
@@ -559,7 +559,7 @@ function appleResults(body: unknown): AppleResult[] {
  * things come with it that a bare `fetch` here would each have to re-derive:
  * HTTP/1.1 (so a rate limit arrives as a `503` with `Retry-After` rather than
  * an h2 stream reset carrying no status), the transient/terminal verdict the
- * DevKit reads, and the far side's own error text in the message — which for
+ * engine reads, and the far side's own error text in the message — which for
  * the iTunes endpoints is the difference between "403" and a sentence.
  */
 async function fetchText(url: string): Promise<string> {

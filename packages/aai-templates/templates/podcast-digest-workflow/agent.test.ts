@@ -785,7 +785,7 @@ describe("transcribing one episode", () => {
     expect(job).toMatchObject({ reason: expect.stringContaining("audio_url") });
   });
 
-  /** The other half: a transport problem is the DevKit's to retry. */
+  /** The other half: a transport problem is the engine's to retry. */
   test("re-throws a retryable submit failure instead of degrading it", async () => {
     provider({ failure: { leg: "submit", status: 503 } });
     await expect(submitTranscript(EPISODE_IN)).rejects.toThrow();
@@ -888,7 +888,7 @@ describe("posting the digest", () => {
   /**
    * The 4xx/5xx split is the reason this is not a one-line `orFail(stepFetch)`: a
    * revoked webhook answers 4xx identically on every retry, so retrying it
-   * burns the DevKit's attempts and delays the real error by minutes.
+   * burns the engine's attempts and delays the real error by minutes.
    */
   test("makes a 4xx FATAL, with advice a person can act on", async () => {
     stub({ status: 403, body: { error: "invalid_token" } });

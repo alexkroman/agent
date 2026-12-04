@@ -10,8 +10,8 @@
  *    paragraphs — because {@link DelegateResult.text} is the subagent's final
  *    message and nothing else crosses back.
  * 2. **Parallelism.** Four angles are four independent runs, so
- *    `tools/research_topic.ts` fans them out with one `Promise.allSettled` and
- *    the caller waits for the slowest, not for the sum.
+ *    `tools/research_topic.ts` fans them out with one `mapSettled` and the
+ *    caller waits for the slowest, not for the sum.
  * 3. **Tools isolated by capability.** `researcher` can read the open web;
  *    `factChecker` can only search it, on a cheaper model with a third of the
  *    budget. Neither can reach the other's tools, and the DESK — the voice
@@ -25,7 +25,7 @@
  *   `verify_claim` reads the board to turn "the second thing you told me" into
  *   a sentence — neither is a choice a model could make, and neither is a shape
  *   a roster can express.
- * - `explainer` and `counterpoint` are on the ROSTER (`agent({ subagents })`),
+ * - `explainer` and `counterpoint` are on the ROSTER (`agent({ roster })`),
  *   because choosing between them IS reading what the caller asked: "what does
  *   curtailment mean" and "who says otherwise" want different subagents and
  *   nothing else about them differs. They reach the model as one `delegate`
@@ -151,7 +151,7 @@ export type Verdict = z.infer<typeof VerdictSchema>;
  * guardrail is for the judgement a shape cannot express — a missing citation,
  * sources that are all one publisher — and this was never that.
  *
- * **The annotation is what the schema BUYS, said out loud.** `subagent()`
+ * **The annotation is what the schema BUYS, said out loud.** `speaker()`
  * answers a {@link TypedSpeakerDef} for a def that declares one, and that is
  * the overload `ctx.delegate` reads to hand `tools/verify_claim.ts` a parsed
  * `object` instead of a string. Writing it down means dropping the schema fails

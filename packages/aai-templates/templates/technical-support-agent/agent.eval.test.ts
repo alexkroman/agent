@@ -8,15 +8,15 @@
 // documents the grader passed, whether the answer was grounded, and whether an
 // answer it could not ground was WITHHELD.
 //
-// **One thing a SCRIPTED run cannot reach: `ctx.generate` with a SCHEMA.** The
-// stub model registers as an LLM provider, so `ctx.generate` resolves it, and it
-// answers a plain text generation from the script. Every node in this template's
-// loop passes a `schema` though (`binaryScore`), and that overload comes back
-// `{"error":"The knowledge base lookup failed: No output generated."}` — so the
-// whole corrective loop is unreachable scripted. That is the template's central
-// tool, so the two cases that run without a key are written as invariants both
-// modes satisfy (a failed lookup is REPORTED, never answered around), and the
-// two that read a real verdict are `{ live: true }`.
+// **A SCRIPTED run walks the real graded loop.** Every node is one
+// `ctx.generate`, and `stubGenerate` scripts those calls on their own cursor,
+// separate from the turn's `stubReply`: a grader's verdict goes in as the JSON
+// string the model would have returned, a rewrite or an answer as plain text.
+// The script is POSITIONAL and its last line repeats, so a document grader needs
+// one reply per document `retrieve()` returns for that query — `GRADE_NO` and
+// `GRADE_YES` below say which retrieval each script was counted against. The
+// one case that reads which document a live grader passed is `{ live: true }`,
+// because there the verdict IS the measurement.
 //
 // **`system-prompt.md` is applied HERE, not by `agent.ts`.** The build discovers
 // the file, so an eval driving the raw default export would run this agent with
@@ -38,6 +38,18 @@ import {
 import { expect } from "vitest";
 import { supportSlot } from "./shared.ts";
 import answerQuestion from "./tools/answer_question.ts";
+
+/** A document or answer grader's verdict, as the schema overload returns it. */
+const GRADE_YES = '{"score":"yes","reason":"It covers the question."}';
+const GRADE_NO = '{"score":"no","reason":"It is about something else."}';
+
+/**
+ * A lookup nothing covers: `retrieve("add a mobile SIM to my account")` returns
+ * three documents (bills, cancelling, moving home), all graded "no"; the
+ * rewriter's query retrieves one, also graded "no"; and with no attempts left
+ * the answer is WITHHELD.
+ */
+const WITHHELD_SCRIPT = [GRADE_NO, GRADE_NO, GRADE_NO, "mobile SIM broadband bundle", GRADE_NO];
 
 /** Every frame the page was sent, in stream order, as `client.tsx` renders them. */
 function frames(session: EvalSession) {
@@ -88,6 +100,9 @@ describeEval(agentDef, (test) => {
     },
     {
       stubReply: [{ tool: "answer_question", args: { question: "notice to cancel" } }, "One sec."],
+      // `retrieve("notice to cancel")` returns one document, so: one document
+      // verdict, the answer, then "yes" from both answer graders.
+      stubGenerate: [GRADE_YES, "Thirty days' notice, in writing or by phone.", GRADE_YES],
     },
   );
 
@@ -125,6 +140,7 @@ describeEval(agentDef, (test) => {
         },
         "That's logged — the reference is T C K four thousand and one.",
       ],
+      stubGenerate: WITHHELD_SCRIPT,
     },
   );
 
@@ -135,12 +151,9 @@ describeEval(agentDef, (test) => {
       // grader passed, so the question is phrased to measure that and not the
       // loop's pacing.
       //
-      // It used to say the corrective path could not fit the runtime's 30s
-      // per-tool deadline. Re-measured against the live gateway, that is no
-      // longer true by an order of magnitude — the two-attempt path runs in
-      // 2.8s of nine model calls — so the phrasing above is a choice about what
-      // this case measures rather than a way around a clock. The numbers and
-      // what they do and do not license are on `LOOKUP_BUDGET_MS` in
+      // The phrasing is a choice about what this case measures, not a way
+      // around a clock: the loop runs on a budget under `ctx.deadlineAt`, less
+      // `WRAP_UP_MS`, and the measured timings are on the tool in
       // `tools/answer_question.ts`.
       const turn = await session.say("How much notice do I have to give to cancel my contract?");
 
@@ -169,20 +182,9 @@ describeEval(agentDef, (test) => {
       expect(payload.answer).not.toMatch(/sixty pound|abortive/i);
       expect(turn.text).not.toMatch(/sixty|abortive/i);
     },
-    // Live only: the grader's verdict IS the measurement.
-    //
-    // THE CLOCK, and it is no longer the limit it was recorded as here.
-    // `answer_question` is up to eleven sequential model calls and the tool
-    // executor abandons any tool at `TOOL_EXECUTION_TIMEOUT_MS` (30s) — a
-    // deadline neither an agent author nor an eval can raise — so this comment
-    // used to say the two-attempt corrective path did not fit, which made this
-    // case a coin toss on the gateway rather than a reading of the grader.
-    // Re-measured: the whole loop is 2.0-3.1s, the corrective path 2.8s of nine
-    // calls, and eight consecutive live runs of this suite were green. The
-    // margin belongs to the service, not to us, so the tool keeps its own
-    // budget and this case keeps a question that settles on one attempt; if the
-    // gateway slows down again the failure says which, because a spent budget
-    // comes back as the graph's own exit sentence rather than as a timeout.
+    // Live only: the grader's verdict IS the measurement. A slow gateway fails
+    // this case with the tool's own "ran out of time" sentence rather than a
+    // timeout, because the loop's budget ends before the executor's.
     { live: true },
   );
 
@@ -214,6 +216,12 @@ describeEval(agentDef, (test) => {
       expect(trace?.docs.every((doc) => !doc.relevant)).toBe(true);
       expect(trace?.steps.map((step) => step.node)).toContain("transform_query");
     },
-    { live: true },
+    {
+      stubReply: [
+        { tool: "answer_question", args: { question: "add a mobile SIM to my account" } },
+        "I don't have that documented. Shall I log a ticket for a callback?",
+      ],
+      stubGenerate: WITHHELD_SCRIPT,
+    },
   );
 });

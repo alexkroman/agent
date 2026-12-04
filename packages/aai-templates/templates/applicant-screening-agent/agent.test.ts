@@ -423,29 +423,35 @@ describeAgent(agentDef, (run) => {
       expect(stateOf(ctx).rounds).toBe(2);
     });
 
-    test("two re-scores in the same step count TWO rounds, and neither loses its feedback", async () => {
-      const { ctx, model } = await screened();
+    test("two re-scores in the same step: the stored scores come from briefs carrying BOTH pieces of feedback", async () => {
+      const both = ["more TypeScript", "less weight on years of experience"];
+      const { model } = scriptedDesk();
+      // Each stored score's reason records how many of the two entries its brief
+      // carried, so the table says which fan-out it came from.
+      const generate = (async (options: GenerateOptions) => {
+        const answer = await model.generate(options);
+        if (options.system !== EVALUATOR_SYSTEM) return answer;
+        const carried = both.filter((entry) => options.prompt.includes(`- ${entry}`)).length;
+        const scored = answer.object as CandidateScore;
+        return { ...answer, object: { ...scored, reason: `briefed with ${carried}` } };
+      }) as GenerateFn;
+      const ctx = createToolContext({ generate });
+      await run(screenCandidates, {}, ctx);
+      model.calls.length = 0;
 
-      await Promise.all([
-        run(rescoreWithFeedback, { feedback: "more TypeScript" }, ctx),
-        run(rescoreWithFeedback, { feedback: "less weight on years of experience" }, ctx),
-      ]);
+      await Promise.all(both.map((feedback) => run(rescoreWithFeedback, { feedback }, ctx)));
 
-      // Read-modify-write across a fan-out: without the lock both read
-      // `rounds: 0`, both write `rounds: 1`, and one round of twelve model calls
-      // the caller was charged for is uncounted — which also unbounds the bound.
+      // Without the lock both fan-outs build their briefs from the empty trail,
+      // each carrying one entry, and whichever finishes last overwrites `scores`
+      // — a ranking out of step with a trail that lists both.
       const state = stateOf(ctx);
-      expect(state.rounds).toBe(2);
-      expect(state.feedback).toHaveLength(2);
-      expect(state.feedback).toEqual(
-        expect.arrayContaining(["more TypeScript", "less weight on years of experience"]),
-      );
+      expect(state.feedback).toEqual(expect.arrayContaining(both));
       expect(model.calls).toHaveLength(LEADS.length * 2);
-      // The second round's briefs carry BOTH pieces of feedback, which is only
-      // true if it read the trail the first round had already written.
-      const last = model.calls.at(-1)?.prompt ?? "";
-      expect(last).toContain("- more TypeScript");
-      expect(last).toContain("- less weight on years of experience");
+      const reasons = Object.values(state.scores).map((score) => score.reason);
+      expect(reasons).toHaveLength(LEADS.length);
+      expect(new Set(reasons)).toEqual(new Set(["briefed with 2"]));
+      // Both rounds are counted either way; the lock is not what bounds them.
+      expect(state.rounds).toBe(2);
     });
 
     test("says so when the same three people are still on top", async () => {

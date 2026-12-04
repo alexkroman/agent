@@ -90,10 +90,11 @@ describeAgent(dispatchAgent, (run) => {
     test("concurrent tool calls are serialized — no lost updates", async () => {
       const ctx = createToolContext();
 
-      // Parallel tool calls in one LLM turn run concurrently. The per-session
-      // mutex in updateState makes each one run against the previous one's
-      // finished state, so neither incident's changes are half-applied when
-      // the other's mutator runs.
+      // Parallel tool calls in one LLM turn run concurrently. Each
+      // `dispatchSlot.updateTool` body runs inside the slot's `update`, a
+      // synchronous read-modify-write with no await in it, so one call's
+      // mutation always sees the other's finished state and neither
+      // incident's changes are half-applied.
       const [a, b] = await Promise.all([
         run(incidentCreate, { location: "1 First St", description: "gas leak" }, ctx),
         run(incidentCreate, { location: "2 Second St", description: "vehicle crash" }, ctx),

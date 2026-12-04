@@ -23,15 +23,13 @@
  * narrow brief. The specialist's brief arrives as the DELEGATION TOOL'S RESULT,
  * which is the last thing the model reads before it answers.
  *
- * That used to be stated here as a hard limit — "a voice agent cannot swap its
- * system prompt mid-session" — and it is no longer true in general: a state's
- * `instruction` reaches the model on EVERY turn now, on the pipeline and on
- * OpenAI Realtime (AssemblyAI S2S still resolves once). It stays true for THIS
- * template, for a different reason: the desks are a STACK in a session slot,
- * not a dialog position, and a dialog holds one position per session where a
- * stack holds several. Reaching for the new mechanism here would mean modelling
- * the desks as states, which is the port's own design question rather than a
- * fix. The stack itself is real state either way, which is what
+ * **Why not `roster()`.** A roster's `handoff` does most of this already: the
+ * speaker on the line has its prompt section re-rendered every step, and
+ * another speaker's tools refuse at execution. This port keeps its own stack
+ * for two things a roster does not have: a STACK — `complete_or_escalate` pops
+ * back to the desk below, where a handoff only moves to a named speaker — and
+ * gates over tools that live in `tools/` files, which belong to the agent
+ * rather than to any one speaker. The stack is real state, which is what
  * `complete_or_escalate` pops and what the sidebar renders — and what
  * {@link deskGate} makes binding, so the position is never merely a label on
  * work that happened somewhere else.
@@ -51,6 +49,7 @@ import {
   type DialogSpec,
   dialog,
   isClockTime,
+  type SlotDraftOf,
   type SlotValueOf,
   sessionSlot,
   type ToolFailure,
@@ -418,12 +417,10 @@ export function activeAssistant(state: FrozenTripState): DialogState {
  * The `require` every desk tool declares: is the call at `id`'s desk? A
  * {@link ToolFailure} naming the way in if not.
  *
- * This is the narrowing their graph gets from binding a tool set per node. A
- * voice session has ONE model with ONE tool list for its whole life, so for a
- * long time the stack was real state the model was merely ASKED to respect —
- * measured live, the prompt lost 0 of 5 runs, the model searching hotels from
- * the concierge desk every time. A tool list cannot be narrowed mid-session,
- * but a tool can REFUSE, and a refusal is a thing the model recovers from
+ * This is the narrowing their graph gets from binding a tool set per node, done
+ * the way `roster()` does it for its speakers: the session's tool list stays
+ * whole and the tool REFUSES. Asking in the prompt is not enough — the model
+ * reaches past the stack — and a refusal is a thing the model recovers from
  * inside the same turn: it reads the failure, calls `to_hotel_assistant`, gets
  * the desk's brief, and searches. So the brief is guaranteed to have been read
  * before any of that desk's work happens, at the cost of one wasted round trip
@@ -625,7 +622,10 @@ export type StagedReadBack = {
  * gate. Refusing names the sentence already waiting, which is what lets the
  * model ask about that one first and restage the rest afterwards.
  */
-export function stageAction(state: TripState, action: PendingAction): StagedReadBack | ToolFailure {
+export function stageAction(
+  state: SlotDraftOf<typeof tripSlot>,
+  action: PendingAction,
+): StagedReadBack | ToolFailure {
   const described = describeAction(action);
   if (typeof described !== "string") return described;
   if (state.pending) {
@@ -656,7 +656,7 @@ export function stageAction(state: TripState, action: PendingAction): StagedRead
  * throwing, because a live call is the wrong place to find out.
  */
 export function applyPending(
-  state: TripState,
+  state: SlotDraftOf<typeof tripSlot>,
 ): { applied: string; reference?: string } | ToolFailure {
   const action = state.pending;
   if (!action) {
@@ -751,7 +751,7 @@ export interface TripView {
 
 /**
  * What the browser sees. A projection rather than the raw state, for the reason
- * `syncState` takes one: the caller's ticket reference is theirs, the staged
+ * `sessionSlot({ sync, view })` takes one: the caller's ticket reference is theirs, the staged
  * action has to be rendered as PROSE rather than as a union the client would
  * have to re-switch on, and the stack top is the one field the sidebar is
  * actually built around.

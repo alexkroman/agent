@@ -31,13 +31,12 @@
 // measure that against a real recording already.
 //
 // WHAT NO EVAL HERE COVERS: durability — which for THIS template is most of
-// what it is for. Imported through vitest with no bundler in the path, a
-// workflow body is an ordinary async function, so the multi-day
-// suspension that makes a digest arrive tomorrow is not exercised; the sleep is
-// RECORDED and skipped. `run.slept` below is that admission written as an
-// assertion, and it is the only way to check a seven-day schedule without
-// waiting a week. `aai-cli`'s `dev-workflow.scenario.test.ts` is the tier that
-// really suspends and resumes a run.
+// what it is for. An eval runs the body straight through: each sleep is
+// RECORDED and skipped, so `run.slept` below is how a seven-day schedule is
+// checked without waiting a week. The suspension itself — parking on the
+// sleep, waking it, crashing mid-run and replaying — is `agent.test.ts`'s
+// "the run is DURABLE" block, which drives the body with `runWorkflow` on the
+// real replay engine.
 import { TRANSCRIBE_API } from "@alexkroman1/aai/step";
 import {
   describeWorkflowEval,

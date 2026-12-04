@@ -42,20 +42,6 @@
  * printed last, so a capped tail holds it) and the pauses arrive in a **file**
  * (one event per pause, so their size grows with the recording and a tail would
  * silently drop the earliest ones). Both are read here.
- *
- * ## Everything ffmpeg-shaped is named from inside the step BODY
- *
- * `@alexkroman1/aai/ffmpeg` and `@alexkroman1/aai/step-files` both reach a
- * `node:` builtin, and a name this module holds at MODULE scope keeps its import
- * in the workflow bundle — which is compiled as a `node:vm` Script with no
- * `require`. The import statements are at the top, as the SDK's own examples
- * write them, and every name they bind is referenced only inside
- * {@link ingestRecording}'s body, which the workflow transform removes along
- * with the imports it is the only user of. A module-scope FUNCTION naming one is
- * what breaks a run at replay; this template used to carry a whole
- * `ffmpeg-verdict.ts` because of it, and `throwFfmpegStepError` — which reaches
- * no `node:` builtin at all — is what dissolved the boundary.
- *
  */
 
 import { readFile, stat } from "node:fs/promises";

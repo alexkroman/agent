@@ -117,7 +117,7 @@ export interface OrderState {
   /**
    * The confirmation, once checkout happens. In state rather than only in
    * `place_order`'s return value because the UI has to keep showing it after
-   * the cart is cleared — and `syncState` can only project what state holds.
+   * the cart is cleared — and `orderSlot.projected` can only project what state holds.
    */
   placed?: { orderNumber: number; total: string; estimatedMinutes: number };
 }
@@ -127,7 +127,7 @@ const EMPTY_ORDER: OrderState = { pizzas: [], nextId: 1, customerName: null };
 /**
  * The session's cart, as one typed slot. The default is a plain value — the
  * slot clones it per session — and `view` is what the browser sees: the cart
- * and its total, since `syncState` is where you decide what leaves the server.
+ * and its total, since `view` is where you decide what leaves the server.
  */
 export const orderSlot = sessionSlot("order", EMPTY_ORDER, {
   // Synced to the page as `view` projects it, after every tool call.
@@ -148,10 +148,8 @@ export const orderSlot = sessionSlot("order", EMPTY_ORDER, {
 /**
  * The running cart, as every tool that touches it reports it back.
  *
- * All five spelled the total as `formatMoney(calculateTotal(order.pizzas))`
- * themselves — one price formatter per file to keep in step with the one the
- * sidebar renders and the one `menuText()` quotes — and two counted the items
- * beside it. Spread it (`{ added, ...cartSummary(order.pizzas) }`) so a tool's
+ * One spelling of the total, so it stays in step with the one the sidebar
+ * renders and the one `menuText()` quotes. Spread it (`{ added, ...cartSummary(order.pizzas) }`) so a tool's
  * own field stays the thing you read first.
  */
 export function cartSummary(pizzas: readonly ReadonlyPizza[]): {
@@ -164,9 +162,8 @@ export function cartSummary(pizzas: readonly ReadonlyPizza[]): {
 /**
  * The pizza an id names, or the failure the model should hear.
  *
- * `remove_pizza` and `update_pizza` each opened with the same `findIndex`, the
- * same `=== -1`, and the same sentence written out twice — two spellings of one
- * rule, which is how the two drift apart. Returning `Pizza | ToolFailure` is the
+ * One lookup shared by `remove_pizza` and `update_pizza`, so the two cannot
+ * drift apart. Returning `Pizza | ToolFailure` is the
  * SDK's propagation shape: the caller narrows with `isToolFailure` and forwards
  * the failure unchanged rather than re-wording it.
  *
@@ -193,11 +190,9 @@ export type ReadonlyPizza = DeepReadonly<Pizza>;
  * it — clearing the pizzas is what "reset" means here, not forgetting the
  * order that was just submitted.
  *
- * It takes the DRAFT, not the context, and that is the shape to copy. It used to
- * call `orderSlot.set(ctx, …)` — which is a second write to the same slot from
- * inside a mutating tool body, so the draft stored on the way out overwrote it
- * and the cart was never cleared. `slot.set` refuses that outright now; a helper
- * called from inside a mutation mutates what it was handed.
+ * It takes the DRAFT, not the context, and that is the shape to copy: a helper
+ * called from inside a mutation mutates what it was handed. `orderSlot.set(ctx, …)`
+ * there would be a second write to the same slot, which `slot.set` refuses.
  */
 export function resetOrder(
   order: SlotDraftOf<typeof orderSlot>,
