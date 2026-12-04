@@ -8,16 +8,15 @@
 // documents the grader passed, whether the answer was grounded, and whether an
 // answer it could not ground was WITHHELD.
 //
-// **One thing a SCRIPTED run cannot reach: `ctx.generate` with a SCHEMA.** The
-// stub model registers as an LLM provider, so `ctx.generate` resolves it, and it
-// answers a plain text generation from the script. Every node in this template's
-// loop passes a `schema` though (`binaryScore`), and that overload comes back
-// `{"error":"The knowledge base lookup failed: No output generated."}` — so the
-// whole corrective loop is unreachable scripted. That is the template's central
-// tool, so the two cases that run without a key are written as invariants both
-// modes satisfy (a failed lookup is REPORTED, never answered around), and the
-// two that read a real verdict are `{ live: true }`.
-//
+// **A SCRIPTED run drives the whole corrective loop too.** Every node is one
+// `ctx.generate` call told apart by its SYSTEM PROMPT, and how many calls there
+// are depends on what the retriever returned — so the cases script it with
+// `stubGenerate: { routes }`, keyed by the node's system prompt exactly as
+// `agent.test.ts` does. Each route answers its own node whatever the count or
+// order. Without a key that proves the WIRING of the grounded and withheld paths
+// through a real session — the real tool executor, the slot, the synced frames;
+// against a live model the same assertions measure the graders themselves.
+
 // **`system-prompt.md` is applied HERE, not by `agent.ts`.** The build discovers
 // the file, so an eval driving the raw default export would run this agent with
 // the FRAMEWORK DEFAULT prompt — and the discipline that prompt imposes is the
@@ -36,6 +35,13 @@ import {
   toolResultIn,
 } from "@alexkroman1/aai-runtime/testing/vitest";
 import { expect } from "vitest";
+import {
+  ANSWER_SYSTEM,
+  ANSWERS_SYSTEM,
+  DOC_GRADER_SYSTEM,
+  GROUNDED_SYSTEM,
+  REWRITE_SYSTEM,
+} from "./prompts.ts";
 import { supportSlot } from "./shared.ts";
 import answerQuestion from "./tools/answer_question.ts";
 
@@ -55,6 +61,29 @@ function lookups(session: EvalSession) {
     .toolCalls()
     .filter((call) => call.name === "answer_question")
     .map((call) => toolResultIn([call], answerQuestion));
+}
+
+/**
+ * The corrective loop's model, one route per NODE — what `stubGenerate` answers
+ * a stub run with. `relevant` names the documents the grader passes (by id, read
+ * off the `[D5]` the grader's prompt carries); every other route says yes.
+ */
+function scriptedGraph(relevant: readonly string[], answer: string) {
+  const yes = { object: { score: "yes", reason: "scripted" } };
+  return {
+    routes: {
+      [DOC_GRADER_SYSTEM]: (call: { prompt: string }) => {
+        const id = /\[(D\d+)\]/.exec(call.prompt)?.[1] ?? "?";
+        return relevant.includes(id)
+          ? { object: { score: "yes", reason: `graded ${id}` } }
+          : { object: { score: "no", reason: `graded ${id}` } };
+      },
+      [REWRITE_SYSTEM]: "mobile SIM unlimited data",
+      [ANSWER_SYSTEM]: answer,
+      [GROUNDED_SYSTEM]: yes,
+      [ANSWERS_SYSTEM]: yes,
+    },
+  };
 }
 
 describeEval(agentDef, (test) => {
@@ -169,7 +198,8 @@ describeEval(agentDef, (test) => {
       expect(payload.answer).not.toMatch(/sixty pound|abortive/i);
       expect(turn.text).not.toMatch(/sixty|abortive/i);
     },
-    // Live only: the grader's verdict IS the measurement.
+    // Scripted, the graders pass D5 alone, so this proves the GROUNDED path's
+    // wiring; live, the grader's verdict IS the measurement.
     //
     // THE CLOCK, and it is no longer the limit it was recorded as here.
     // `answer_question` is up to eleven sequential model calls and the tool
@@ -183,7 +213,16 @@ describeEval(agentDef, (test) => {
     // budget and this case keeps a question that settles on one attempt; if the
     // gateway slows down again the failure says which, because a spent budget
     // comes back as the graph's own exit sentence rather than as a timeout.
-    { live: true },
+    {
+      stubReply: [
+        {
+          tool: "answer_question",
+          args: { question: "How much notice do I have to give to cancel my contract?" },
+        },
+        "You need to give thirty days' notice.",
+      ],
+      stubGenerate: scriptedGraph(["D5"], "You need to give thirty days' notice to cancel."),
+    },
   );
 
   test(
@@ -214,6 +253,16 @@ describeEval(agentDef, (test) => {
       expect(trace?.docs.every((doc) => !doc.relevant)).toBe(true);
       expect(trace?.steps.map((step) => step.node)).toContain("transform_query");
     },
-    { live: true },
+    // Scripted, the document grader passes nothing, which is the WITHHELD path.
+    {
+      stubReply: [
+        {
+          tool: "answer_question",
+          args: { question: "Can I add a pay-monthly mobile SIM with unlimited data?" },
+        },
+        "I don't have that documented. Shall I log a ticket for a callback?",
+      ],
+      stubGenerate: scriptedGraph([], "unused: nothing is graded relevant"),
+    },
   );
 });

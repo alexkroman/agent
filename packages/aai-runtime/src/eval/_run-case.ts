@@ -15,6 +15,7 @@
 
 import type { AgentDef } from "@alexkroman1/aai";
 import type { StepFetch } from "@alexkroman1/aai/host-internal";
+import type { StubGenerateScript } from "@alexkroman1/aai/testing";
 import { omitUndefined } from "@alexkroman1/aai/utils";
 import type { WorkflowClient } from "@alexkroman1/aai/workflow-api";
 import pTimeout from "p-timeout";
@@ -24,10 +25,11 @@ import { refuseStepsBeside, withCaseSteps } from "./_case-steps.ts";
 import { hasWorkflows } from "./_declared-tools.ts";
 import { type SuiteNetwork, stepFetchOver } from "./_network-install.ts";
 import { noteTranscript } from "./_spread.ts";
+import { isRoutedGenerateScript, routedGenerate } from "./_stub-generate.ts";
 import { stubbedEnv, stubProcessEnv } from "./_stubbed-env.ts";
 import type { DescribeEvalOptions, EvalCaseOptions, EvalTestContext } from "./describe.ts";
 import { openEvalSessionWithSeams } from "./session.ts";
-import { installStubLlm } from "./stub-llm.ts";
+import { installStubLlm, type StubScript } from "./stub-llm.ts";
 import { transcriptOf } from "./transcript.ts";
 import { type EvalWorkflows, openEvalWorkflows } from "./workflows.ts";
 
@@ -94,11 +96,9 @@ export async function runCase(run: CaseRun): Promise<void> {
   stubProcessEnv(agent, mode);
   const stub =
     mode === "stub" ? installStubLlm(caseOptions?.stubReply ?? DEFAULT_STUB_REPLY) : undefined;
-  // Its own kind, so its own cursor: see `EvalCaseOptions.stubGenerate`.
-  const generateStub =
-    mode === "stub" && caseOptions?.stubGenerate !== undefined
-      ? installStubLlm(caseOptions.stubGenerate)
-      : undefined;
+  // Its own kind, so its own cursor: see `EvalCaseOptions.stubGenerate`. The
+  // ROUTED form registers nothing — it answers by system prompt, no model.
+  const generate = mode === "stub" ? stubGenerateFn(caseOptions?.stubGenerate) : undefined;
   // Opened BEFORE the session, because the session is handed its client.
   const { engine: workflows, client: workflowClient } = caseWorkflows(run, net?.stepFetch);
   // The suite's identity comes OUT of the spread, so a case's `null` can
@@ -133,10 +133,7 @@ export async function runCase(run: CaseRun): Promise<void> {
       // from the agent's own descriptor — a second instance of the TURN's
       // model, walking that script from the start.
       historySince,
-      generate:
-        generateStub === undefined
-          ? undefined
-          : checkedGenerate(createGenerateFn({ llm: generateStub.llm, env: generateStub.env })),
+      generate: generate?.fn,
     }),
     ...(stub === undefined
       ? {}
@@ -178,7 +175,7 @@ export async function runCase(run: CaseRun): Promise<void> {
   async function closeCase(): Promise<void> {
     await workflows?.close();
     stub?.release();
-    generateStub?.release();
+    generate?.release();
     // Last: a hook the close set off may still be reaching for the network,
     // and is refused into this case's log rather than let out.
     if (net !== undefined) run.net.end();
@@ -343,6 +340,28 @@ function caseNetwork(run: CaseRun) {
   }
   const { network, fetch } = run.net.begin(source);
   return { network, fetch, stepFetch: stepFetchOver(fetch) };
+}
+
+/**
+ * The scripted `ctx.generate` for a stub-mode case, and what gives it back.
+ *
+ * Positional: a stub LLM kind of its own (its own cursor), driven through the
+ * real `createGenerateFn`. Routed (`{ reply }` / `{ routes }`): the testing
+ * package's router, keyed by system prompt, registering nothing. Both are put
+ * behind {@link checkedGenerate}, so a schema rejection names the script.
+ */
+function stubGenerateFn(
+  script: StubScript | StubGenerateScript | undefined,
+): { fn: HostGenerateFn; release(): void } | undefined {
+  if (script === undefined) return undefined;
+  if (isRoutedGenerateScript(script)) {
+    return { fn: checkedGenerate(routedGenerate(script)), release: () => undefined };
+  }
+  const llm = installStubLlm(script);
+  return {
+    fn: checkedGenerate(createGenerateFn({ llm: llm.llm, env: llm.env })),
+    release: llm.release,
+  };
 }
 
 /**
