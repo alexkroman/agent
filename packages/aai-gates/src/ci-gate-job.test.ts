@@ -401,3 +401,66 @@ describe("the coverage test matrix", () => {
     );
   });
 });
+
+describe("the platform-stack job's package filter", () => {
+  /**
+   * Every scenario suite and scenario helper, as text: a `describeWithStack`
+   * suite is found by its call site, wherever in the tree it lands.
+   */
+  const scenarioSources: Record<string, string> = import.meta.glob<string>(
+    "../../*/src/**/*.scenario.test.ts",
+    { query: "?raw", import: "default", eager: true },
+  );
+
+  /** Packages holding at least one suite that calls `describeWithStack(`. */
+  function stackSuitePackages(): string[] {
+    const dirs = Object.entries(scenarioSources)
+      .filter(([, source]) => /\bdescribeWithStack\s*\(/.test(source))
+      .map(([key]) => packageDirOf(key));
+    return [...new Set(dirs)].sort(byCodeUnit);
+  }
+
+  /** The `./packages/<dir>` filters on the step that runs the stack suites. */
+  function filteredPackages(): string[] {
+    const step = withoutYamlComments(jobBody("platform-stack"))
+      .split("\n")
+      .find((line) => line.includes("--require-stack"));
+    if (step === undefined) {
+      throw new Error("platform-stack no longer runs with-test-pg --require-stack");
+    }
+    return [...step.matchAll(/--filter "\.\/packages\/([\w-]+)"/g)]
+      .map((hit) => hit[1] ?? "")
+      .sort(byCodeUnit);
+  }
+
+  test("the stack run is filtered, not the whole scenario tier", () => {
+    // `integration-and-scenario` already runs every scenario file; an
+    // unfiltered run here repeated ~70 of them to reach the five that need
+    // the stack (#1892).
+    expect(filteredPackages().length, "the stack run names no package filter").toBeGreaterThan(0);
+  });
+
+  test("every package with a describeWithStack suite is in the filter", () => {
+    // AAI_REQUIRE_STACK is exported in this job only, so a stack suite in a
+    // package the filter misses SKIPS in every job and never runs at all.
+    const stack = stackSuitePackages();
+    // A floor: a scan finding nothing would pass the containment below.
+    expect(stack.length, "no describeWithStack suite found in any package").toBeGreaterThanOrEqual(
+      2,
+    );
+    const filtered = filteredPackages();
+    expect(
+      stack.filter((dir) => !filtered.includes(dir)),
+      "these packages hold a describeWithStack suite the platform-stack job does not run",
+    ).toEqual([]);
+  });
+
+  test("the build covers each filtered package's dependencies", () => {
+    const body = withoutYamlComments(jobBody("platform-stack"));
+    for (const dir of filteredPackages()) {
+      expect(body, `platform-stack no longer builds ${dir} with its dependencies`).toContain(
+        `--filter "./packages/${dir}..."`,
+      );
+    }
+  });
+});
