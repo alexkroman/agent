@@ -15,9 +15,9 @@
  */
 
 import type { IncomingMessage, ServerResponse } from "node:http";
+import { BodyTooLargeError, readBody } from "@alexkroman1/aai/host-internal";
 import { errorMessage } from "@alexkroman1/aai/utils";
 import type { Logger } from "../logger.ts";
-import { BodyTooLargeError, readBody } from "./api/http.ts";
 
 /** A fetch-style handler. Module-private: `serveFetch` is the only consumer. */
 type FetchHandler = (req: Request) => Promise<Response>;

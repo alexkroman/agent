@@ -2261,6 +2261,7 @@ export type WavEncodeOptions = {
 ```ts
 import type { Agent } from 'undici';
 import type { JSONSchema7 } from 'json-schema';
+import type { Readable } from 'node:stream';
 import { z } from 'zod';
 
 // @internal
@@ -2797,6 +2798,14 @@ export const BASH_TIMEOUT_MAX_MS: number;
 
 // @public
 export const BASH_TIMEOUT_MS: number;
+
+// @public
+export const BODY_CLOSED_MESSAGE: string;
+
+// @public
+export class BodyTooLargeError extends Error {
+    constructor(limit: number);
+}
 
 // @public
 export function buildSystemPrompt(config: AgentConfig, options: {
@@ -3696,6 +3705,9 @@ export const READ_LIMIT: number;
 // @internal
 export function readAssemblyAILlmProviderOptions(bag: Readonly<Record<string, unknown>> | undefined): AssemblyAILlmProviderOptions;
 
+// @public
+export function readBody(req: Readable, limit: number): Promise<Buffer>;
+
 // @internal
 export function readRouteError(err: unknown): {
     status: number;
@@ -3707,6 +3719,9 @@ export function readRouteResponse(value: unknown): RouteResponse | undefined;
 
 // @internal
 export function readStoredRunMeta(stored: unknown): WorkflowRunMeta | undefined;
+
+// @public
+export function readStreamCapped(body: ReadableStream<Uint8Array> | null | undefined, maxBytes: number): Promise<Buffer | null>;
 
 // @public
 export function recordFetchRequest(request: Request): Promise<RequestRecord>;

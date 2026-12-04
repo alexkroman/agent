@@ -1,20 +1,19 @@
 // Copyright 2026 the AAI authors. MIT license.
 /**
  * The workflow API's HTTP plumbing: JSON replies, the constant-time bearer gate,
- * and the size-capped body reader.
+ * and the workflow input cap.
  *
  * Split from `workflow/api.ts` on the seam that is already there — nothing here
  * knows what a workflow is, and every function would read the same for any small
  * JSON surface. What it leaves behind is a module that is only about runs.
  *
- * The body reader is the piece worth not re-deriving: it refuses a stream AS IT
- * ARRIVES rather than trusting `Content-Length`, because a lying header is
- * exactly what a cap has to survive.
+ * The size-capped body reader that used to live here is `readBody` on
+ * `@alexkroman1/aai/host-internal`, shared with the guest studio and the
+ * platform, which each carried a copy.
  *
  * @internal
  */
 
-import type { Readable } from "node:stream";
 import { constantTimeEquals, isBlankSecret, parseBearer } from "@alexkroman1/aai/host-internal";
 import { errorMessage, isRecord } from "@alexkroman1/aai/utils";
 
@@ -223,53 +222,6 @@ export function bearerMatches(header: string | undefined, token: string): boolea
  * per execution rather than on every resume.
  */
 export const MAX_WORKFLOW_INPUT_BYTES = 64 * 1024;
-
-/** Raised by {@link readBody} when the stream ran past its cap. */
-export class BodyTooLargeError extends Error {
-  constructor(limit: number) {
-    super(`body exceeds ${limit} bytes`);
-    this.name = "BodyTooLargeError";
-  }
-}
-
-/**
- * Read a request body, refusing anything past `limit`.
- *
- * Two decisions, both arrived at by getting them wrong first.
- *
- * The size is counted **per chunk, never from `Content-Length`** — a client
- * controls that header independently of what it actually sends, so trusting it
- * means a lying header buffers the whole stream before anyone notices.
- *
- * And an over-limit body is **discarded as it arrives rather than answered by
- * destroying the socket**. What the cap has to bound is MEMORY, and dropping the
- * chunks does that completely; destroying the request additionally stops the
- * upload, which sounds strictly better and costs the thing that matters — the
- * client gets a socket error instead of the 413. So the bytes already in flight
- * are allowed to arrive and be thrown away. An endless upload is bounded by
- * Node's own `server.requestTimeout`.
- */
-export function readBody(req: Readable, limit: number): Promise<Buffer> {
-  return new Promise((resolve, reject) => {
-    let chunks: Buffer[] | null = [];
-    let size = 0;
-    req.on("data", (chunk: Buffer) => {
-      size += chunk.length;
-      if (size > limit) {
-        // Released here, not at `end`: holding a limit's worth of buffer for the
-        // rest of a large body is the allocation this is meant to prevent.
-        chunks = null;
-        return;
-      }
-      chunks?.push(chunk);
-    });
-    req.on("end", () => {
-      if (chunks === null) reject(new BodyTooLargeError(limit));
-      else resolve(Buffer.concat(chunks));
-    });
-    req.on("error", reject);
-  });
-}
 
 /**
  * Turn an ASYNC route into the synchronous claim `RuntimeServerOptions.request` wants.

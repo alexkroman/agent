@@ -29,11 +29,12 @@
 
 import type { IncomingMessage, ServerResponse } from "node:http";
 import { errorMessage } from "@alexkroman1/aai";
+import { BodyTooLargeError, readBody } from "@alexkroman1/aai/host-internal";
 import { formatSchemaIssues } from "@alexkroman1/aai/internal";
 import { verifyBearer } from "aai-guest-core/auth";
 import type { HarnessState } from "aai-guest-core/bundle";
 import { z } from "zod";
-import { CORS_HEADERS, readBody, sendJson } from "./http.ts";
+import { CORS_HEADERS, sendJson } from "./http.ts";
 import { initStudioSession, SessionDrainingError, SessionIdentityError } from "./session.ts";
 
 /** The route this module claims. Mirrors `GUEST_ROUTES.studioSessionInit`. */
@@ -105,7 +106,7 @@ async function install(
 ): Promise<void> {
   try {
     const parsed = SessionInitParamsSchema.safeParse(
-      JSON.parse(await readBody(req, MAX_INIT_BODY_BYTES)),
+      JSON.parse((await readBody(req, MAX_INIT_BODY_BYTES)).toString("utf-8")),
     );
     if (!parsed.success) {
       sendJson(res, 400, {
@@ -120,9 +121,11 @@ async function install(
     // A mismatched identity is the caller addressing the wrong sandbox, not a
     // guest fault — 409 so the broker drops its registry row and cold-spawns
     // instead of retrying against a guest that will never accept it. A
-    // draining guest is the same answer for a different reason.
-    const status =
-      err instanceof SessionIdentityError || err instanceof SessionDrainingError ? 409 : 500;
+    // draining guest is the same answer for a different reason. An install body
+    // over the cap is the caller's too, and says so (413).
+    let status = 500;
+    if (err instanceof SessionIdentityError || err instanceof SessionDrainingError) status = 409;
+    else if (err instanceof BodyTooLargeError) status = 413;
     console.error(`studio session-init failed: ${error}`);
     if (!res.headersSent) sendJson(res, status, { error });
     else res.destroy();
