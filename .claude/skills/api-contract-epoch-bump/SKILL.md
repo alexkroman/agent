@@ -21,8 +21,9 @@ procedure.
 | `pnpm check:api-contracts` | `packages/<pkg>/src/contracts/epochs/<capability>/v<N>.json` (+ `.rollup.txt`) | `node scripts/api-contracts.mjs --bump` (breaks only) |
 | `pnpm check:docs-md`       | `docs/api/**`                                                                  | `pnpm docs:md`                                        |
 
-Never hand-edit any of them. All three read the BUILT `dist/*.d.ts`, so build
-first.
+Never hand-edit any of them. All three read the BUILT `dist/*.d.ts`; each runs
+`pnpm build` itself when a `dist/*.d.ts` is older than its `src/`
+(`scripts/_assert-dist-fresh.mjs`), and refuses under turbo instead.
 
 ## 1. Build and regenerate the reports
 
