@@ -1,8 +1,10 @@
 import agentDef from "virtual:aai/agent";
 import { agent, assemblyAIPipeline, DEFAULT_SYSTEM_PROMPT } from "@alexkroman1/aai";
-import { deployedAgent, expectDeployable } from "@alexkroman1/aai-runtime/testing";
+import { isToolFailure } from "@alexkroman1/aai/utils";
+import { deployedAgent, expectDeployable, stubFetchRoutes } from "@alexkroman1/aai-runtime/testing";
 import { describeAgent } from "@alexkroman1/aai-runtime/testing/vitest";
-import { expect, test } from "vitest";
+import { describe, expect, onTestFinished, test } from "vitest";
+import getWeather from "./tools/get_weather.ts";
 
 /**
  * What a starter's spec may assert.
@@ -18,7 +20,7 @@ import { expect, test } from "vitest";
  * mode needs is filled) are `describeAgent`'s built-in "is deployable" case,
  * which fails naming the one that went.
  */
-describeAgent(agentDef, () => {
+describeAgent(agentDef, (run) => {
   test("what gets filled in is exactly `assemblyAIPipeline()` — the default, spelled out", () => {
     const config = expectDeployable(agentDef);
     if (config.mode !== "pipeline") {
@@ -80,5 +82,55 @@ describeAgent(agentDef, () => {
       systemPrompt: "Only discuss the weather.",
     });
     expect(expectDeployable(own).systemPrompt).toBe("Only discuss the weather.");
+  });
+
+  // The tool itself, run through the DEF (`run(getWeather, args)`) with
+  // wttr.in faked: a spec never leaves the process. `stubFetchRoutes` answers
+  // `fetchJson` as well as a bare `fetch`, and an unrouted host THROWS — so a
+  // second request nobody expected is a failure, not a silent real call.
+  describe("get_weather", () => {
+    const wttr = (answer: Response | Record<string, unknown>) => {
+      const net = stubFetchRoutes({
+        "wttr.in": () => (answer instanceof Response ? answer : { body: answer }),
+      });
+      onTestFinished(net.restore);
+      return net;
+    };
+
+    test("reads two fields out of wttr.in's answer, renamed", async () => {
+      const net = wttr({
+        current_condition: [
+          { temp_F: "54", weatherDesc: [{ value: "Clear" }], humidity: "20", windspeedKmph: "9" },
+        ],
+        nearest_area: [{ areaName: [{ value: "Denver" }] }],
+      });
+
+      // Exactly these three keys: everything else wttr.in sends is context the
+      // model would pay for and nobody reads.
+      expect(await run(getWeather, { city: "Denver" })).toEqual({
+        city: "Denver",
+        tempF: "54",
+        conditions: "Clear",
+      });
+      // The city is a path segment the model chose, so it is ENCODED.
+      await run(getWeather, { city: "New York" });
+      expect(net.to("wttr.in").map((hit) => hit.url)).toEqual([
+        "https://wttr.in/Denver?format=j1",
+        "https://wttr.in/New%20York?format=j1",
+      ]);
+    });
+
+    // Every failure comes back as the `{ error }` the model reads (and that
+    // `messages.failed` keys on), never as a throw out of `execute`.
+    test("a non-2xx answer is returned as a failure, not thrown", async () => {
+      wttr(new Response("Service Unavailable", { status: 503 }));
+      expect(isToolFailure(await run(getWeather, { city: "Denver" }))).toBe(true);
+    });
+
+    test("a body that is not JSON is returned as a failure, not thrown", async () => {
+      // wttr.in answers some errors as plain text, with a 200.
+      wttr(new Response("Unknown location; please try ~Denver", { status: 200 }));
+      expect(isToolFailure(await run(getWeather, { city: "Nowhere" }))).toBe(true);
+    });
   });
 });

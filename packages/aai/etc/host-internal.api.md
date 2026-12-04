@@ -1388,6 +1388,9 @@ export type ProviderStage = "stt" | "llm" | "tts" | "s2s";
 export const PUBLIC_URL_UNCONFIGURED_MESSAGE: string;
 
 // @internal
+export function publishBuiltinFetch(fetchFn: typeof globalThis.fetch | undefined): void;
+
+// @internal
 export function publishChannelOutbox(sink: ChannelOutbox | undefined): void;
 
 // @internal

@@ -1,4 +1,6 @@
 import { tool } from "@alexkroman1/aai";
+import { fetchJson } from "@alexkroman1/aai/tools";
+import { isToolFailure } from "@alexkroman1/aai/utils";
 import { z } from "zod";
 
 /**
@@ -43,17 +45,27 @@ export default tool({
     ],
   },
   execute: async ({ city }, ctx) => {
+    // `fetchJson` rather than a bare `fetch`: the city is a path segment the
+    // MODEL chose, and this is the SDK's own REST call behind the `fetch_json`
+    // builtin — URL screening on your machine under `aai dev`, a deadline, and
+    // a body read under a size cap, so an unexpected answer cannot be
+    // buffered whole.
+    //
     // `ctx.signal` is the tool call's own deadline. Passing it means a slow
-    // service ends the FETCH rather than being waited out and then discarded,
-    // which on a live call is the difference between a short apology and a
-    // silence the caller hangs up on.
-    const res = await fetch(`https://wttr.in/${encodeURIComponent(city)}?format=j1`, {
+    // service ends the REQUEST rather than being waited out and then
+    // discarded, which on a live call is the difference between a short
+    // apology and a silence the caller hangs up on.
+    const wttr = await fetchJson<Wttr>(`https://wttr.in/${encodeURIComponent(city)}?format=j1`, {
       signal: ctx.signal,
     });
-    // Returned, not thrown: a tool failure the model can read is one it can
-    // apologize for out loud, which on a call beats silence.
-    if (!res.ok) return { error: `The weather service answered ${res.status}.` };
-    const now = ((await res.json()) as Wttr).current_condition?.[0];
+    // Returned, not thrown — and for EVERY failure: a non-2xx status, a host
+    // that cannot be reached, a body that is not JSON (wttr.in answers some
+    // errors in plain text) all come back from `fetchJson` as the `{ error }`
+    // a model can read, and so can apologize for out loud through `failed`
+    // above. Only the caller's own abort still throws: by then there is no
+    // turn left to answer.
+    if (isToolFailure(wttr)) return wttr;
+    const now = wttr.current_condition?.[0];
     return { city, tempF: now?.temp_F, conditions: now?.weatherDesc?.[0]?.value };
   },
 });

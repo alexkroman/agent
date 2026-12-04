@@ -113,6 +113,73 @@ new `fetch` closure every time and reads as though it were free.
 
 ***
 
+### isRunOf()
+
+```ts
+function isRunOf<D extends AnyWorkflowDef>(run: WorkflowRunSnapshot | undefined, workflow: D): run is WorkflowRunOf<D>;
+```
+
+Is `run` a run of `workflow`? A type guard, so a `true` narrows the run's
+`output` to what that workflow returns.
+
+What code reading a list of runs — `clientRunsRoutes`' `include`/`detail`,
+a page over `findByKey` — reaches for instead of `run.workflow === "call"`
+and a cast of `run.output`. Both of those restate the declaration: a renamed
+key in `agent({ workflows })` silently stops the string matching, and a
+changed return type leaves the cast compiling. Here the name is read off
+the def ([workflowNameOf](#workflownameof-1)) and the output type off its body, so either
+change is a compile error or a correct match.
+
+THROWS for a def no agent lowering has named — one built inline and never
+declared — because answering `false` for it would be the silent mismatch
+this exists to remove. `undefined` (no run yet) answers `false`.
+
+#### Type Parameters
+
+##### D
+
+`D` *extends* [`AnyWorkflowDef`](#anyworkflowdef)
+
+#### Parameters
+
+##### run
+
+[`WorkflowRunSnapshot`](#workflowrunsnapshot) \| `undefined`
+
+##### workflow
+
+`D`
+
+#### Returns
+
+`run is WorkflowRunOf<D>`
+
+#### Example
+
+```ts
+import { agent, clientRunsRoutes, workflow } from "@alexkroman1/aai";
+import { isRunOf } from "@alexkroman1/aai/workflow-api";
+import { z } from "zod";
+
+const call = workflow({
+  description: "Place a call",
+  input: z.object({ to: z.string() }),
+  run: async () => ({ said: "Left a message" }),
+});
+
+export default agent({
+  name: "Caller",
+  workflows: { call },
+  routes: {
+    ...clientRunsRoutes({
+      detail: (r) => (isRunOf(r, call) && r.status === "completed" ? r.output.said : undefined),
+    }),
+  },
+});
+```
+
+***
+
 ### isTerminal()
 
 ```ts
