@@ -1816,16 +1816,13 @@ export function stubClientTranscriptEraser(answer?: {
 };
 
 // @public
-export type StubStepMcp = {
+export function stubStepMcp(tools?: ToolMap): {
     readonly calls: readonly {
         readonly keys: readonly string[];
         readonly options: StepMcpOptions;
     }[];
     restore(): void;
 };
-
-// @public
-export function stubStepMcp(tools?: ToolMap): StubStepMcp;
 
 // @public
 type ToolChoice = "auto" | "required" | "none" | {
@@ -14336,9 +14333,6 @@ export function installStubStepDelegate(script: StubDelegateScript): StubStepDel
 export function installStubStepFetch(answer?: (request: StubStepRequest) => StubStepAnswer | Promise<StubStepAnswer>): StubStepFetch;
 
 // @public
-export function installStubStepMcp(tools?: ToolMap): StubStepMcp;
-
-// @public
 export function installStubTranscribe(options?: StubTranscribeOptions): StubTranscribe;
 
 // @public
@@ -14779,11 +14773,6 @@ type StepClientTranscriptOptions = {
     } | undefined;
 };
 
-// @public
-export type StepMcpOptions = {
-    readonly clientId?: string | undefined;
-};
-
 // @public @input
 type StepOptions<S extends StandardSchemaV1 = StandardSchemaV1> = {
     maxAttempts?: number;
@@ -14937,15 +14926,6 @@ interface StubStepDelegate {
 type StubStepFetch = {
     calls: StubStepRequest[];
     restore: () => void;
-};
-
-// @public
-export type StubStepMcp = {
-    readonly calls: readonly {
-        readonly keys: readonly string[];
-        readonly options: StepMcpOptions;
-    }[];
-    restore(): void;
 };
 
 // @public @sealed
@@ -21577,7 +21557,6 @@ import { installStubReporter } from '@alexkroman1/aai/testing/vitest';
 import { installStubSpeech } from '@alexkroman1/aai/testing/vitest';
 import { installStubStepDelegate } from '@alexkroman1/aai/testing/vitest';
 import { installStubStepFetch } from '@alexkroman1/aai/testing/vitest';
-import { installStubStepMcp } from '@alexkroman1/aai/testing/vitest';
 import { installStubTranscribe } from '@alexkroman1/aai/testing/vitest';
 import { installStubUploads } from '@alexkroman1/aai/testing/vitest';
 import { installStubWorkflows } from '@alexkroman1/aai/testing/vitest';
@@ -21593,7 +21572,6 @@ import type { SessionEvent } from '@alexkroman1/aai';
 import type { StandardSchemaV1 } from '@alexkroman1/aai';
 import type { StartOptions } from '@alexkroman1/aai/workflow-api';
 import type { StateProjection } from '@alexkroman1/aai';
-import { StepMcpOptions } from '@alexkroman1/aai/testing/vitest';
 import type { SttProvider } from '@alexkroman1/aai/stt';
 import { StubGatewayRoute } from '@alexkroman1/aai/testing';
 import { stubGatewayRoute } from '@alexkroman1/aai/testing';
@@ -21601,7 +21579,6 @@ import { StubSpeech } from '@alexkroman1/aai/testing';
 import { StubSpeechOptions } from '@alexkroman1/aai/testing';
 import { StubStepDelegate } from '@alexkroman1/aai/testing';
 import { StubStepFetch } from '@alexkroman1/aai/testing';
-import { StubStepMcp } from '@alexkroman1/aai/testing/vitest';
 import { StubTranscribe } from '@alexkroman1/aai/testing';
 import { StubTranscribeOptions } from '@alexkroman1/aai/testing';
 import { StubUploads } from '@alexkroman1/aai/testing';
@@ -22075,8 +22052,6 @@ export { installStubStepDelegate }
 
 export { installStubStepFetch }
 
-export { installStubStepMcp }
-
 export { installStubTranscribe }
 
 export { installStubUploads }
@@ -22280,8 +22255,6 @@ export function statesIn(events: readonly SessionEvent[], slot: string): readonl
 // @public (undocumented)
 export function statesIn(events: readonly SessionEvent[]): readonly Readonly<Record<string, unknown>>[];
 
-export { StepMcpOptions }
-
 // @public
 export interface SttError extends Error {
     // (undocumented)
@@ -22401,8 +22374,6 @@ export type StubStep = {
 export { StubStepDelegate }
 
 export { StubStepFetch }
-
-export { StubStepMcp }
 
 // @public @sealed
 export type StubSttSession = SttSession & {

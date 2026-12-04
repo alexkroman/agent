@@ -40,6 +40,9 @@
  * @module
  */
 
+import type { ProviderEnv } from "@alexkroman1/aai/host-internal";
+import { withHostCredentialFallback } from "../providers/host-env.ts";
+
 /**
  * An env var's value, or undefined when it is unset OR blank.
  *
@@ -59,9 +62,6 @@ function envValue(env: Record<string, string | undefined>, name: string): string
  * `NaN`, `NaN` repeats read as zero repeats, and a suite that silently ran
  * nothing is the outcome this whole tier is built to make impossible.
  */
-import type { ProviderEnv } from "@alexkroman1/aai/host-internal";
-import { withHostCredentialFallback } from "../providers/host-env.ts";
-
 export function evalRepeat(env: Record<string, string | undefined> = process.env): number {
   const raw = envValue(env, "AAI_EVAL_REPEAT");
   if (raw === undefined) return 1;

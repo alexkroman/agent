@@ -5023,7 +5023,8 @@ The agent env a step reads with `stepEnv` / `requireStepEnv`.
 Defaults to what [evalWorkflowCredentials](#evalworkflowcredentials) found on this machine, which
 is the same trust decision `openEvalSession` makes for its provider env and
 right for the same reason: an eval runs on the developer's box against their
-own key. A value passed here always wins.
+own key. Under `aai eval`, the project's declared env ([evalAgentEnv](#evalagentenv))
+goes over it. A value passed here always wins.
 
 ##### logger?
 
