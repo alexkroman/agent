@@ -54,6 +54,7 @@ import {
   type ClientHistoryDeps,
   loadClientHistory,
   resolveSessionContext,
+  unboundSessionError,
 } from "../session/index.ts";
 import { forClient } from "../workflow/client-session.ts";
 import type { SessionSystemPrompt } from "./system-prompt.ts";
@@ -73,11 +74,13 @@ export type SessionMemory = {
   readonly refused: string | undefined;
   /**
    * The session named a client and could not be bound to it, once `open()` has
-   * settled. The stream FAILS the start on it (`session-stream.ts`): an unbound
-   * client session would be resumable by a connection naming no client — see
+   * settled: the error to fail the start with, its `cause` the backend's own
+   * (`unboundSessionError`); `undefined` for a bound or client-less session. The
+   * stream FAILS the start on it (`session-stream.ts`): an unbound client
+   * session would be resumable by a connection naming no client — see
    * `bindClientSession`.
    */
-  readonly unbound: boolean;
+  readonly unbound: Error | undefined;
   /**
    * The greeting `sessionContext` answered, once `open()` has settled — `""`
    * for "none this session", `undefined` for "the agent's" (no answer, no
@@ -126,7 +129,7 @@ export function openSessionMemory(deps: {
   // it before the session is built, from the carrier's `start` frame.
   const callOf = (): SessionCall | undefined => sessionCall({ sessionId });
   let refused: string | undefined;
-  let unbound = false;
+  let unbound: Error | undefined;
   let greeting: string | undefined;
   return {
     get refused() {
@@ -147,11 +150,14 @@ export function openSessionMemory(deps: {
           args: { sessionId, env, ...omitUndefined({ clientId, call }) },
           logger,
         }),
-        clientId === undefined ? true : bindClientSession(deps.history, sessionId, clientId),
+        clientId === undefined
+          ? { bound: true as const }
+          : bindClientSession(deps.history, sessionId, clientId),
       ]);
-      if (!bound) {
-        // Nothing else is installed: the stream fails the start on it.
-        unbound = true;
+      if (!bound.bound) {
+        // Nothing else is installed: the stream fails the start on it, naming
+        // the backend's error rather than only its consequence.
+        unbound = unboundSessionError(bound.cause);
         return [];
       }
       if (context?.refuse !== undefined) {
@@ -177,7 +183,7 @@ export function openSessionMemory(deps: {
       // a page reacting to it (reading the transcript back) relies on.
       feedClientSessionEnd(sessionId);
       const hook = agent.onSessionEnd;
-      if (!hook || refused !== undefined || unbound) return;
+      if (!hook || refused !== undefined || unbound !== undefined) return;
       const report = (err: unknown): void => {
         logger.warn("onSessionEnd failed", { sid, error: errorMessage(err) });
       };

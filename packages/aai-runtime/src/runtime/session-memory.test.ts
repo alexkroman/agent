@@ -212,11 +212,16 @@ describe("openSessionMemory", () => {
     await bindClientSession(history, "earlier", "porch");
     stream.append("earlier", { type: "userTranscript.committed", text: "remind me at six" });
     await stream.flush("earlier");
-    history.backend.bindClient = () => Promise.reject(new Error("db down"));
+    const cause = Object.assign(new Error("relation does not exist"), { code: "42P01" });
+    history.backend.bindClient = () => Promise.reject(cause);
     setSessionClient(sessionId, "porch");
 
     expect(await memory.open()).toEqual([]);
-    expect(memory.unbound).toBe(true);
+    // The start fails NAMING the backend's error, not only its consequence.
+    expect(memory.unbound?.message).toBe(
+      "the session could not be bound to its client (42P01: relation does not exist)",
+    );
+    expect(memory.unbound?.cause).toBe(cause);
     await memory.ended(0, []);
     expect(onSessionEnd).not.toHaveBeenCalled();
   });
@@ -224,7 +229,7 @@ describe("openSessionMemory", () => {
   test("a session that named no client is never unbound", async () => {
     const { memory } = wire();
     await memory.open();
-    expect(memory.unbound).toBe(false);
+    expect(memory.unbound).toBeUndefined();
   });
 
   test("both hooks are handed the session's call", async () => {
