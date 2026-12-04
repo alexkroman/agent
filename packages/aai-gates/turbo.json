@@ -20,7 +20,9 @@
     // `../../API-EXPORTS.json` and the whole of every `../*/contracts/` tree
     // (the capability roots, the epoch metadata, and the frozen compatibility
     // examples — `aai` and `aai-ui` both carry one); `file-length-gate.test.ts`
-    // pins `lefthook.yml`'s pre-commit headroom line;
+    // pins `lefthook.yml`'s pre-commit headroom line, and
+    // `pre-commit-format-gate.test.ts` its formatter glob against root
+    // `package.json`'s `lint:root`;
     // `guard-invariants-scanner-rules.test.ts` re-derives the corpus for rule
     // 7 across EVERY workflow, whose scanner returns only `found` and so cannot
     // tell an upheld rule from an empty scan; `ci-gate-job.test.ts` reads
