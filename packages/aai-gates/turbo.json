@@ -40,6 +40,13 @@
     // budget now, so a section moved there to get AGENTS.md under the cap has
     // to be able to invalidate this hash.
     //
+    // That re-inclusion is also why `inputs` is restated rather than opened with
+    // `$TURBO_EXTENDS$` (which would pull in the root's `!**/*.md`); the root's
+    // repo-root entries are covered here by `vitest.shared.ts` and `scripts/**`.
+    // `env` and `outputs` are NOT named, so they inherit the root's — an array
+    // named here REPLACES it, which is how this file once dropped `AAI_FC_SEED`
+    // (`turbo-test-tasks.test.ts` holds both halves).
+    //
     // `packages/*/src/contracts/**` had lost its `src/` when every package's
     // TypeScript moved under one (see "Package layout"), so it matched NOTHING
     // and `api-contracts-gate.test.ts` — which globs `../../*/src/contracts/`
@@ -74,8 +81,7 @@
         "$TURBO_ROOT$/packages/aai/agent-guide/*.md",
         "$TURBO_ROOT$/packages/aai/skills/**",
         "$TURBO_ROOT$/packages/aai/package.json"
-      ],
-      "env": ["CI", "VITEST_POOL"]
+      ]
     },
     "test:coverage": {
       "dependsOn": ["^build"],
@@ -104,9 +110,7 @@
         "$TURBO_ROOT$/packages/aai/agent-guide/*.md",
         "$TURBO_ROOT$/packages/aai/skills/**",
         "$TURBO_ROOT$/packages/aai/package.json"
-      ],
-      "outputs": ["coverage/**"],
-      "env": ["CI", "VITEST_POOL"]
+      ]
     }
   }
 }
