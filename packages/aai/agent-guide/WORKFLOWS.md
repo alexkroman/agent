@@ -833,10 +833,10 @@ often enough that the empty answer is routine, and to the model "no results" and
 pages do not exist and tries again with different words until its budget is
 gone.
 
-`webSearch` and `visitWebpage` take no type argument: the SDK owns their
-shapes, so a seam that fakes them is typed `typeof webSearch` rather than a
-restated shape. An UNTYPED `fetchJson(url)` stays loose past the narrowing —
-naming a shape is what asks the compiler to check the fields you read.
+`webSearch` and `visitWebpage` take no type argument: the SDK owns their shapes,
+so a seam that fakes them is typed `typeof webSearch` rather than a restated
+shape. An UNTYPED `fetchJson(url)` stays loose past the narrowing — naming a
+shape is what asks the compiler to check the fields you read.
 
 ### The page
 
