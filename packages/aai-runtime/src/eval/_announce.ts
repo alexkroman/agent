@@ -57,6 +57,28 @@ export function announceEvalMode(line: string): void {
 }
 
 /**
+ * One line per scripted case whose tools reached a host nobody routed, under
+ * the fail-closed network a suite gets when it declares none
+ * (`suiteNetworkSource`).
+ *
+ * The request was refused either way; this is what makes the refusal FINDABLE.
+ * A tool that swallows the failure into an `{ error }` result leaves a case
+ * green, and the remedy — a route, `live: true`, or a written-down
+ * `network: "real"` — is the same for every such case, so the line says it.
+ */
+export function announceRefusedByDefault(
+  caseName: string,
+  refused: readonly { readonly method: string; readonly host: string }[],
+): void {
+  if (refused.length === 0) return;
+  const hosts = [...new Set(refused.map((r) => r.host))];
+  announceEvalMode(
+    `eval: "${caseName}" — refused ${hosts.join(", ")}: a scripted run reaches no real host. ` +
+      'Add a route in `network`, mark the case `live: true`, or pass `network: "real"`.',
+  );
+}
+
+/**
  * The counts line: how many of the suite's cases this mode will actually run.
  *
  * The mode line above says which MODEL a run got and nothing about how much of

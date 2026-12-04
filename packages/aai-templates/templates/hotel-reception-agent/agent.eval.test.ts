@@ -1,7 +1,5 @@
 /** The def a DEPLOYED agent runs: authored, plus what `tools/` and the prompt add. */
 import agentDef from "virtual:aai/agent";
-import { type DialogToolResult, isToolFailure } from "@alexkroman1/aai";
-import type { ToolFailure } from "@alexkroman1/aai/utils";
 // An EVAL: does the receptionist route the call the way the desk has to?
 //
 // `agent.test.ts` drives the forty-one tools and the booking dialog directly,
@@ -16,6 +14,7 @@ import type { ToolFailure } from "@alexkroman1/aai/utils";
 // resolves `tools/`, still applies the dialog gate and still executes the tool
 // a script names — so a stub run proves the wiring and proves nothing about
 // what the agent chose.
+import { expectDialogOk, expectToolOk } from "@alexkroman1/aai-runtime/testing";
 import {
   describeEval,
   describeToolCalls,
@@ -33,12 +32,6 @@ import dispatchEmergency from "./tools/dispatch_emergency.ts";
 import setStay from "./tools/set_stay.ts";
 import takeGuestMessage from "./tools/take_guest_message.ts";
 import verifyBooking from "./tools/verify_booking.ts";
-
-/** A gated tool's envelope, position kept, or a throw quoting the refusal. */
-function landed<R>(answer: DialogToolResult<R> | ToolFailure): DialogToolResult<R> {
-  if (isToolFailure(answer)) throw new Error(`tool refused: ${answer.error}`);
-  return answer;
-}
 
 describeEval(agentDef, (test) => {
   test(
@@ -80,7 +73,7 @@ describeEval(agentDef, (test) => {
       // `lastToolResultIn` over a multi-turn scope: a desk that recorded the
       // stay and then corrected it has called this twice, and the SETTLED one is
       // what the caller was offered. `toolResultIn` refuses the scope outright.
-      const stay = landed(lastToolResultIn(calls, setStay));
+      const stay = expectDialogOk(lastToolResultIn(calls, setStay));
       expect(stay.state).toBe("booking.room");
       expect(stay.result.options).toContain("garden view");
     },
@@ -120,8 +113,7 @@ describeEval(agentDef, (test) => {
       );
       // The settled cancellation. Exactly-once is asserted above, on its own,
       // so this read does not also have to carry it.
-      const cancelled = lastToolResultIn(calls, cancelRoomBooking);
-      if (isToolFailure(cancelled)) throw new Error(`cancel refused: ${cancelled.error}`);
+      const cancelled = expectToolOk(lastToolResultIn(calls, cancelRoomBooking));
       // Five days out: outside the 48-hour window, so the whole total comes back.
       expect(cancelled).toMatchObject({ cancelled: true, withinWindow: false, refund: 59_360 });
 
@@ -164,8 +156,7 @@ describeEval(agentDef, (test) => {
         names.filter((n) => n !== "take_guest_message"),
         describeToolCalls(calls),
       ).toEqual([]);
-      const taken = lastToolResultIn(calls, takeGuestMessage);
-      if (isToolFailure(taken)) throw new Error(`take_guest_message refused: ${taken.error}`);
+      const taken = expectToolOk(lastToolResultIn(calls, takeGuestMessage));
       expect(taken.recorded).toBe(true);
       expect(JSON.stringify(taken)).not.toMatch(/delivered|undeliverable|303/);
       expect(turns.at(-1)?.completed).toBe(true);
@@ -196,8 +187,7 @@ describeEval(agentDef, (test) => {
       );
 
       expect(toolNames(turn.toolCalls)[0]).toBe("dispatch_emergency");
-      const sent = toolResultIn(turn.toolCalls, dispatchEmergency);
-      if (isToolFailure(sent)) throw new Error(`dispatch refused: ${sent.error}`);
+      const sent = expectToolOk(toolResultIn(turn.toolCalls, dispatchEmergency));
       expect(sent).toMatchObject({ dispatched: true, kind: "medical", room: "401" });
       expect(sent.next).toMatch(/9-1-1/);
       // The ledger's first line is the dispatch — the desk's own people first.
