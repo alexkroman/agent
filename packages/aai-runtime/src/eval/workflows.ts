@@ -34,11 +34,19 @@
  * calls, the real narration. It executes as an ORDINARY ASYNC FUNCTION, because
  * a `"use workflow"` body is only durable once the Workflow DevKit's builder has
  * transformed it and an eval imports it through a test runner with no bundler in
- * the path. So there is no journal, no replay, no suspension, no per-step retry.
+ * the path. So there is no journal, no replay and no suspension.
  * `eval/workflow-engine.ts` carries the full account, including the four
  * `WorkflowClient` methods that therefore have no honest answer. A case here may
- * not be described as covering replay, resume or retry; `aai-cli`'s
+ * not be described as covering replay or resume; `aai-cli`'s
  * `dev-workflow.scenario.test.ts` is the tier that does.
+ *
+ * A `ctx.step` IS retried, in process, under its own `StepOptions` — the same
+ * decision the replay engine makes (`maxAttempts`, `FatalError`, `maxWaits`
+ * for a `Retry-After`) — and `stepInfo()` reports the real attempt.
+ * {@link EvalWorkflowRun.steps} says what each step's attempts came to, and
+ * {@link EvalWorkflowsOptions.retries} turns it off. What that measures is the
+ * body under the retry contract; what it does not is a retry that survives a
+ * crash, which needs the journal.
  *
  * What IS the production code is everything above the engine — this builds the
  * real `createWorkflowClient` over the real memory key store, so the schema
@@ -90,6 +98,7 @@ import {
   type EvalEmitted,
   type EvalRunRecord,
   type EvalSleep,
+  type EvalStepAttempts,
 } from "./workflow-engine.ts";
 
 /**
@@ -180,6 +189,12 @@ export type EvalWorkflowRun<R = unknown> = {
    * the honest report is what was asked for.
    */
   readonly slept: readonly EvalSleep[];
+  /**
+   * Every `ctx.step` the body reached, in order, with the attempts each spent
+   * and the failures it went again after — see {@link EvalStepAttempts}. What
+   * a case asserts on to say a retry HAPPENED.
+   */
+  readonly steps: readonly EvalStepAttempts[];
   /** Wall clock of the body, once it has settled. */
   readonly elapsedMs: number | undefined;
   /** What `ctx.workflows.get(runId)` answered — the production union. */
@@ -255,6 +270,25 @@ export type EvalWorkflowsOptions = {
         signal: AbortSignal;
       }) => Promise<Uint8Array>)
     | undefined;
+  /**
+   * Whether `ctx.step` applies the step's own retry policy. Defaults to `true`.
+   *
+   * On, a thrown error is retried up to `StepOptions.maxAttempts` (default
+   * `DEFAULT_STEP_MAX_ATTEMPTS`), a `FatalError` fails at once, and a
+   * `RetryableError` naming a `Retry-After` is waited out under
+   * `StepOptions.maxWaits` without spending an attempt — the replay engine's
+   * own decision. `false` runs every step once, so the first failure is the
+   * step's verdict and `stepInfo().isLastAttempt` is always `true`.
+   */
+  readonly retries?: boolean | undefined;
+  /**
+   * What a retry's backoff does. `"record"` (the default here) skips the
+   * delay, so a scripted case stays fast; `"wait"` really waits it out, clamped
+   * as the replay engine clamps it, which is what a LIVE run needs to ride out
+   * a provider's `Retry-After`. `describeWorkflowEval` picks `"wait"` for a
+   * LIVE suite and `"record"` for a scripted one.
+   */
+  readonly retryDelays?: "record" | "wait" | undefined;
   /** Overrides the default per-run timeout for every run of this app. */
   readonly timeoutMs?: number | undefined;
   /** Defaults to silent. Pass `consoleLogger` when diagnosing a case. */
@@ -359,7 +393,12 @@ export function openEvalWorkflows(options: EvalWorkflowsOptions): EvalWorkflows 
   const engine = createEvalWorkflowEngine({
     workflows: declared,
     env,
-    ...omitUndefined({ stepFetch: options.stepFetch, speech: options.speech }),
+    ...omitUndefined({
+      stepFetch: options.stepFetch,
+      speech: options.speech,
+      retries: options.retries,
+      retryDelays: options.retryDelays,
+    }),
   });
   // The REAL client. Only the engine under it is the eval's — see the module doc.
   const client = createWorkflowClient({
@@ -411,6 +450,7 @@ export function openEvalWorkflows(options: EvalWorkflowsOptions): EvalWorkflows 
       reported: record.reported,
       emitted: record.emitted,
       slept: record.slept,
+      steps: record.steps,
       elapsedMs: record.elapsedMs,
       snapshot,
     };

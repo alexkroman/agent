@@ -25,10 +25,11 @@
 // evidence.
 //
 // WHAT NO EVAL HERE COVERS: durability. Imported through vitest with no bundler
-// in the path, a workflow body is an ordinary async function — no
-// journal, no replay, and no per-step retry, so a rate-limited live run FAILS
-// where a deployed one would have ridden it out. The tier that really resumes a
-// run is `aai-cli`'s `dev-workflow.scenario.test.ts`.
+// in the path, a workflow body is an ordinary async function — no journal and
+// no replay. Each `ctx.step` IS retried in process under its own options, so a
+// live run waits out a 429's `Retry-After` under `maxWaits: 3` as a deployed
+// one does; what it cannot do is survive a crash between steps. The tier that
+// really resumes a run is `aai-cli`'s `dev-workflow.scenario.test.ts`.
 import { stubFetchRoutes } from "@alexkroman1/aai-runtime/testing";
 import { describeWorkflowEval, stubGatewayRoute } from "@alexkroman1/aai-runtime/testing/vitest";
 import { assert, expect, onTestFinished } from "vitest";

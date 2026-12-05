@@ -57,6 +57,37 @@ export type EvalSleep = {
   readonly duration: string | number | Date;
 };
 
+/**
+ * One `ctx.step` a run reached, and what its attempts came to.
+ *
+ * The eval engine runs a step under the step's own retry policy — the one the
+ * replay engine applies (`workflow/replay/retry-policy.ts`) — so a case can
+ * assert that a retry HAPPENED, or that a step it scripted to fail once was
+ * measured on its second attempt.
+ *
+ * @sealed
+ */
+export type EvalStepAttempts = {
+  /** The name the body passed `ctx.step`. */
+  readonly name: string;
+  /** `name#n`, the n-th call of that name in this run — a real journal's key. */
+  readonly key: string;
+  /** Where the step is: still running, settled with a value, or failed for good. */
+  readonly status: "running" | "ok" | "failed";
+  /**
+   * Attempts spent, the last one included — the number a real journal entry
+   * records. A `Retry-After` waited out under `maxWaits` spends none.
+   */
+  readonly attempts: number;
+  /** `Retry-After`s waited out under `StepOptions.maxWaits`. */
+  readonly waits: number;
+  /**
+   * Every failure the step went again after, oldest first — a retry or a wait.
+   * The final failure of a step that failed is the run's `error`, not here.
+   */
+  readonly retried: readonly string[];
+};
+
 /** One run this engine executed, as the engine records it. */
 export type EvalRunRecord = {
   readonly runId: string;
@@ -81,6 +112,8 @@ export type EvalRunRecord = {
   readonly emitted: EvalEmitted[];
   /** Durable sleeps the body asked for — see {@link EvalSleep}. */
   readonly slept: EvalSleep[];
+  /** Every `ctx.step` the body reached, in the order it reached them. */
+  readonly steps: EvalStepAttempts[];
   /** Wall clock from `start()` to the body settling, once it has. */
   elapsedMs?: number;
   /**
@@ -145,27 +178,27 @@ export type EvalWorkflowEngineOptions = {
    */
   readonly stepFetch?: StepFetch | undefined;
   /**
-   * What `stepInfo()` answers this app's steps, when a case needs a body's
-   * NON-degraded branch.
+   * Whether `ctx.step` applies the step's own retry policy. Defaults to `true`.
    *
-   * Defaults to a first-and-only attempt (`attempt: 1, maxAttempts: 1`), which
-   * is the truth about this engine — it never replays, so no step is ever
-   * retried. The consequence is easy to miss and it is the reason this option
-   * exists: `isLastAttempt` is therefore always `true`, so a body that degrades
-   * on its last try is measured on that branch by EVERY eval and its primary
-   * path is exercised by none.
+   * On, a step runs as the replay engine runs it, minus the journal: a thrown
+   * error is retried up to `StepOptions.maxAttempts` (default
+   * `DEFAULT_STEP_MAX_ATTEMPTS`), a `FatalError` fails at once, and a
+   * `RetryableError` naming a `Retry-After` is waited out under
+   * `StepOptions.maxWaits` without spending an attempt. `stepInfo()` reports
+   * the real attempt, so a body with a last-chance branch is measured on its
+   * primary path and reaches the last-chance one only by failing.
    *
-   * `link-digest-workflow` is the worked case. Its digest step asks its call
-   * site for six attempts and reads `isLastAttempt` to swap in a blunter
-   * instruction and a fallback model; under the default every eval of it took
-   * that arm, so the prompt a real run uses five times out of six had no
-   * coverage at all. `{ attempt: 1, maxAttempts: 6 }` measures that one.
-   *
-   * It does NOT make the engine retry — there is nothing to intercept, per
-   * `maxRetries` being inert above. What it changes is only what the body is
-   * TOLD, which is what selects the branch.
+   * `false` runs every step once: the first failure is the step's verdict, and
+   * `stepInfo()` reports attempt 1 of 1, so `isLastAttempt` is `true`.
    */
-  readonly stepAttempt?: { readonly attempt: number; readonly maxAttempts: number } | undefined;
+  readonly retries?: boolean | undefined;
+  /**
+   * What a retry's backoff does: `"record"` (the default) skips the delay and
+   * keeps the run fast; `"wait"` really waits it out, clamped as the replay
+   * engine clamps it (`MAX_IN_PROCESS_RETRY_MS`), which is what a LIVE run
+   * against a rate-limited provider needs to ride out a `Retry-After`.
+   */
+  readonly retryDelays?: "record" | "wait" | undefined;
   /**
    * A speech synthesizer to publish, for a flow whose step calls `stepSpeak`.
    *

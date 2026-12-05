@@ -18,8 +18,10 @@
 //     each one is answered in memory. It proves the wiring, not the summary.
 //
 // WHAT NO EVAL HERE COVERS: durability. An eval runs the body straight through
-// — no journal, no replay, no retry, and the `sleep` is RECORDED rather than
-// taken; `run.slept` below is that admission written as an assertion. The
+// — no journal and no replay, and the `sleep` is RECORDED rather than taken;
+// `run.slept` below is that admission written as an assertion. Each `ctx.step`
+// IS retried in process under its own options, so a reply of the wrong shape
+// gets the same second try a deployed run gives it. The
 // suspension, the replay and the crash-and-resume are `agent.test.ts`'s "the
 // run is DURABLE" block (`runWorkflow` on the real replay engine), and
 // `aai-cli`'s `dev-workflow.scenario.test.ts` is the end-to-end tier.
@@ -121,14 +123,9 @@ describeWorkflowEval(agentDef, (test) => {
     const url = mode === "live" ? await servePage(ARTICLE_HTML) : "https://example.test/otters";
     if (mode === "stub") scriptBothLegs(ARTICLE_HTML);
 
-    // Run TWICE at most, and only for a reply that came back the wrong SHAPE:
-    // a deployed run retries that inside the step, and this harness has no
-    // retry to give it (`maxAttempts: 1`), so the one retry is restored HERE —
-    // never on a `FatalError`, which must still fail once.
-    let run = await app.run(digest, { url });
-    if (mode === "live" && /Expected JSON from the model/.test(run.error ?? "")) {
-      run = await app.run(digest, { url });
-    }
+    // A reply of the wrong SHAPE is retried inside the `summarize` step, as a
+    // deployed run retries it; a `FatalError` still fails once.
+    const run = await app.run(digest, { url });
 
     // The error FIRST, so a failed run names its own reason instead of reporting
     // "expected 'failed' to be 'completed'".
@@ -152,13 +149,19 @@ describeWorkflowEval(agentDef, (test) => {
     // Both steps narrated, in order — which is what a page watching the run sees.
     expect(run.reported[0]).toMatch(/^Reading /);
     expect(run.reported).toContain("Filing the digest.");
-    // WHICH prompt was graded. The eval engine answers every step as attempt 1
-    // of 1, so `summarize` always takes its LAST-ATTEMPT branch here (the
-    // blunter system prompt and `FALLBACK_MODEL`): this eval measures the
-    // last-attempt prompt until the eval engine reports real attempts. When it
-    // does, flip this so the primary prompt is the one graded.
-    expect(run.reported).toContainEqual(expect.stringMatching(/^Last attempt /));
-    expect(run.reported).not.toContain("Pulling out the claims worth keeping.");
+    // WHICH prompt was graded. The eval engine reports the step's real attempt,
+    // so `summarize` takes its PRIMARY branch on attempt 1. A live run that
+    // needed a retry may also have reached the last-attempt branch, which is
+    // why this asserts the primary one ran rather than that the other did not.
+    expect(run.reported).toContain("Pulling out the claims worth keeping.");
+    if (mode === "stub") {
+      expect(run.reported).not.toContainEqual(expect.stringMatching(/^Last attempt /));
+      expect(run.steps.map((step) => [step.name, step.attempts])).toEqual([
+        ["fetchArticle", 1],
+        ["summarize", 1],
+        ["file", 1],
+      ]);
+    }
     // The one thing this harness cannot do, stated as an assertion rather than
     // left implied: the durable wait was ASKED FOR and not taken.
     expect(run.slept).toEqual([{ label: "settle", duration: SETTLE_MS }]);
