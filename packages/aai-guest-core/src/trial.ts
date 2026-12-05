@@ -8,8 +8,10 @@
 
 import { errorMessage, isToolFailure } from "@alexkroman1/aai";
 import {
-  RUN_CODE_NO_OUTPUT,
-  runCodeTruncationNote,
+  RUN_CODE_WORKER_SOURCE,
+  runCodeAnswer,
+  runCodeInput,
+  runCodeTimeoutMessage,
   runEvalWorker,
 } from "@alexkroman1/aai/host-internal";
 import type { AgentDef, ToolContext } from "aai-guest-core/types";
@@ -17,50 +19,6 @@ import pTimeout from "p-timeout";
 import { RUN_CODE_OUTPUT_MAX_CHARS, RUN_CODE_TIMEOUT_MS, TOOL_TIMEOUT_MS } from "./limits.ts";
 
 // ---- run_code builtin -------------------------------------------------------
-
-/**
- * The body of the worker thread one `run_code` call runs in.
- *
- * A STRING rather than a sibling file, because the harness ships as ONE bundled
- * artifact (`codeSplitting: false`, baked into the snapshot image) and there is
- * no second file for a worker to be started from. The model's code arrives as
- * `workerData`, never spliced into this source — a quote in the agent's program
- * must not be able to end this program.
- *
- * Evaluated as CommonJS, which is what `eval: true` gives; the async IIFE is
- * what lets the model's code use top-level `await`.
- */
-const RUN_CODE_WORKER = `
-const { parentPort, workerData } = require("node:worker_threads");
-const output = [];
-let kept = 0;
-let dropped = false;
-const push = (...args) => {
-  if (dropped) return;
-  const line = args.map(String).join(" ");
-  if (kept + line.length > workerData.maxChars) {
-    output.push(line.slice(0, Math.max(0, workerData.maxChars - kept)));
-    output.push(workerData.truncationNote);
-    dropped = true;
-    return;
-  }
-  kept += line.length + 1;
-  output.push(line);
-};
-const sandboxConsole = { log: push, info: push, warn: push, error: push, debug: push };
-(async () => {
-  try {
-    const factory = new Function("console", "return (async () => {\\n" + workerData.code + "\\n})();");
-    await factory(sandboxConsole);
-    parentPort.postMessage({ output });
-  } catch (err) {
-    const message = err instanceof Error ? err.message : String(err);
-    parentPort.postMessage({ output, error: message });
-  }
-})();
-`;
-
-type RunCodeMessage = { output?: unknown; error?: unknown };
 
 /**
  * Execute agent-supplied JavaScript for the `run_code` builtin — wired into
@@ -90,11 +48,16 @@ type RunCodeMessage = { output?: unknown; error?: unknown };
  * are real and priced in — one isolate spawn (tens of ms) per call, and the
  * loss of shared globals between calls, neither of which any caller depends on.
  *
- * Output is captured through an injected `console` argument rather than a
- * global monkey-patch, so concurrent run_code calls never clobber each other,
- * and it now rides back over `postMessage` from the worker — capped there at
- * {@link RUN_CODE_OUTPUT_MAX_CHARS}, so a logging loop cannot balloon either
- * thread's heap.
+ * What the snippet MEANS — the async-function wrapper, the injected capturing
+ * `console`, `String` formatting, the {@link RUN_CODE_OUTPUT_MAX_CHARS} cap
+ * counted in the worker as each line is logged, and the answer's formatting —
+ * is the SDK's (`RUN_CODE_WORKER_SOURCE` and `runCodeAnswer` on
+ * `@alexkroman1/aai/host-internal`), shared with the self-hosted Deno executor
+ * and the eval's `createVmRunCode` so the three cannot drift. What is this
+ * executor's own is the transport: a worker thread, terminated at the deadline.
+ * The source is a STRING because the harness ships as ONE bundled artifact
+ * with no second file to start a worker from; the code travels as
+ * `workerData`, never spliced into it.
  *
  * `timeoutMs` is a test seam. Production always takes {@link RUN_CODE_TIMEOUT_MS}.
  */
@@ -102,24 +65,16 @@ export async function runCode(
   code: string,
   timeoutMs: number = RUN_CODE_TIMEOUT_MS,
 ): Promise<string | { error: string }> {
-  let message: RunCodeMessage;
   try {
-    message = await runEvalWorker<RunCodeMessage>(
-      RUN_CODE_WORKER,
-      {
-        code,
-        maxChars: RUN_CODE_OUTPUT_MAX_CHARS,
-        truncationNote: runCodeTruncationNote(RUN_CODE_OUTPUT_MAX_CHARS),
-      },
-      { timeoutMs, label: "run_code", timeoutMessage: `run_code timed out after ${timeoutMs}ms` },
-    );
+    const result = await runEvalWorker<unknown>(RUN_CODE_WORKER_SOURCE, runCodeInput(code), {
+      timeoutMs,
+      label: "run_code",
+      timeoutMessage: runCodeTimeoutMessage(timeoutMs),
+    });
+    return runCodeAnswer(result);
   } catch (err) {
     return { error: errorMessage(err) };
   }
-  if (typeof message.error === "string") return { error: message.error };
-  const lines = Array.isArray(message.output) ? message.output.map(String) : [];
-  const text = lines.join("\n").trim();
-  return text || RUN_CODE_NO_OUTPUT;
 }
 
 // ---- One-shot tool trials (studio test_agent) -------------------------------

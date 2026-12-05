@@ -416,9 +416,14 @@ export interface DialogToolDef<
  * its own purposes would otherwise start firing on every reply the agent made.
  *
  * Declaring one is what lets a dialog move on something the model did not do —
- * the caller went quiet, barged in, hung up, or said something that called no
- * tool. The runtime sends them through {@link Dialog.receive}, which is wired up
- * by listing the dialog in {@link AgentDeclaration.dialogs}.
+ * the caller went quiet (`"@session.timedOut"`, the idle watchdog ONLY), barged
+ * in, said something that called no tool, or the session stopped for any
+ * reason: a hang-up, a dropped connection, `endSession(ctx)` or the idle
+ * timeout (`"@session.stopped"`, whose `reason` says which). A transition on
+ * `"@session.stopped"` is committed before the session's state is kept for the
+ * resume window, so a resumed session finds the dialog where the stop left it.
+ * The runtime sends them through {@link Dialog.receive}, which is wired up by
+ * listing the dialog in {@link AgentDeclaration.dialogs}.
  *
  * @public
  */

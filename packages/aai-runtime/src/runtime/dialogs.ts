@@ -8,10 +8,17 @@
  * happens when NO TOOL IS RUNNING, which is why declaring one in
  * `agent({ dialogs })` is what wires it up rather than a formality:
  *
- * 1. **Session events reach it.** A caller goes quiet, barges in, hangs up, or
- *    says something that calls no tool — none of those are tool calls, so
- *    without this bridge none of them could move a dialog and an author had to
- *    mirror the machine by hand in an `events` handler.
+ * 1. **Session events reach it.** A caller goes quiet, barges in, says
+ *    something that calls no tool, or the session stops — none of those are
+ *    tool calls, so without this bridge none of them could move a dialog and an
+ *    author had to mirror the machine by hand in an `events` handler. Going
+ *    quiet is `session.timedOut` (the idle watchdog, nothing else); a hang-up,
+ *    a dropped connection, `endSession(ctx)` and the idle close are all
+ *    `session.stopped`, which the core emits FIRST in its `stop()` — so the
+ *    transition it causes is committed here and flushed by
+ *    `attachSessionState` before the slot state is kept for the resume window,
+ *    and a resumed session rehydrates the position the stop left (a final
+ *    `abandoned`, say). A resume TAKEOVER emits no `session.stopped`.
  * 2. **Its instruction reaches the MODEL every turn.** Until now the only way a
  *    phase reached the model was a tool RESULT, so on a turn where no tool ran
  *    the dialog was invisible — which is exactly the turn where the agent asks

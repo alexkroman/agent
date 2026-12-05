@@ -13,23 +13,25 @@
  * run outlives the turn, and a LATER turn of the same call reads the result
  * back.
  *
- * ## The run is this SESSION's, not this caller's
+ * ## The run is this CALLER's, so a callback finds it
  *
- * A tool's start is keyed by `ctx.sessionId` by default, and the three run
- * builtins look runs up by that id alone. So the run is findable for the rest
- * of the call, and after a resume of the same session inside its grace window
- * — but a caller who hangs up and rings back is a NEW session, and "any news on
- * that research?" then honestly hears that nothing was started. What reaches a
- * person who hung up is the filing (`workflows/filing.ts`), not the phone. Keying
- * by caller identity instead would need the builtins to read another key, which
- * they do not.
+ * `workflowKey` is the one key both halves read: a tool's keyless start is
+ * filed under it, and the three run builtins look runs up by it. On a phone
+ * call it is the caller's number (`sessionCall(ctx)?.remoteNumber`, taken from
+ * the carrier's signed webhook), so a caller who hangs up and rings back — a
+ * NEW session — still hears how the research is going, or gets the cancel
+ * they asked for. A session with no number (the browser, a withheld caller id)
+ * answers `undefined` and falls back to its own session id, so it reaches only
+ * what it started. The number is the carrier's claim, not a login: anyone
+ * calling from it reaches the run — the right trade for a research request,
+ * the wrong one for anything private.
  *
  * ## Two tools of its own, three the SDK ships
  *
  * `tools/request_research.ts` starts the run and `tools/file_it_now.ts` cuts its
  * review wait short. "How is it going", "what is it doing right now" and "forget
  * it" are the `workflow_status`, `workflow_progress` and `workflow_cancel`
- * builtins, which read the runs THIS session started; what they say is
+ * builtins, which read the runs filed under this caller's key; what they say is
  * `describeRun` and `cancelNote` on the declaration in `workflows/research.ts`.
  *
  * ## And it SAYS SO when the work lands
@@ -60,11 +62,15 @@
  * under `aai dev` with none, the runs go with the process.
  */
 
-import { agent } from "@alexkroman1/aai";
+import { agent, sessionCall } from "@alexkroman1/aai";
 
 export default agent({
   name: "Research Desk",
   listing: "Takes research requests over the phone and reports back when the run lands",
   greeting: "Research desk. What would you like me to look into?",
   builtinTools: ["workflow_status", "workflow_progress", "workflow_cancel"],
+  telephony: ["twilio"],
+  // Runs are filed and found under the caller's number, so a callback reaches
+  // the research an earlier call started; no number falls back to the session.
+  workflowKey: (ctx) => sessionCall(ctx)?.remoteNumber,
 });

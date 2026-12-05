@@ -1,7 +1,8 @@
 #!/usr/bin/env node
 
 /**
- * actionlint and zizmor over `.github/workflows/`.
+ * actionlint and zizmor over `.github/workflows/`, and zizmor over the local
+ * composite actions in `.github/actions/` (actionlint lints workflows only).
  *
  * Agents edit `check.yml` and `ship.yml` more than any other config in the repo,
  * and until this gate nothing read them except GitHub, at run time, on the
@@ -50,6 +51,8 @@ import { repoRoot } from "./_fs.mjs";
 const GATE = "check:workflows";
 const ROOT = repoRoot(import.meta.url);
 const WORKFLOWS = ".github/workflows";
+/** Local composite actions: zizmor audits them too; actionlint reads only workflows. */
+const ACTIONS = ".github/actions";
 const POLICY = ".github/zizmor.yml";
 /** Measured 2026-09: 6 (artifact-size, check, docs, label, ship, stale). */
 const MIN_WORKFLOWS = 6;
@@ -99,6 +102,13 @@ function workflowFiles() {
   return execFileSync("git", ["ls-files", "-z", "--", WORKFLOWS], { cwd: ROOT, encoding: "utf8" })
     .split("\0")
     .filter((file) => /\.ya?ml$/.test(file));
+}
+
+/** Every tracked local action definition, repo-relative (zizmor only). */
+function actionFiles() {
+  return execFileSync("git", ["ls-files", "-z", "--", ACTIONS], { cwd: ROOT, encoding: "utf8" })
+    .split("\0")
+    .filter((file) => /(^|\/)action\.ya?ml$/.test(file));
 }
 
 /** Nothing to clean up: the policy was read in place, or there was none. */
@@ -152,7 +162,14 @@ for (const tool of tools) {
     const policy = policyArgs();
     done = policy.done;
     const format = process.env.GITHUB_ACTIONS === "true" ? "github" : "plain";
-    args = ["--offline", "--no-progress", `--format=${format}`, ...policy.args, ...files];
+    args = [
+      "--offline",
+      "--no-progress",
+      `--format=${format}`,
+      ...policy.args,
+      ...files,
+      ...actionFiles(),
+    ];
   }
   const result = spawnSync(tool.bin, args, { cwd: ROOT, stdio: "inherit" });
   done();

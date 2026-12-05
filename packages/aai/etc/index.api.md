@@ -60,6 +60,10 @@ export interface AgentDeclaration extends PipelineTuning, PipelinePhrases, Agent
     telephony?: TelephonyAccess;
     toolChoice?: ToolChoice;
     tts?: TtsProvider;
+    workflowKey?: (ctx: {
+        readonly sessionId: ToolContext["sessionId"];
+        readonly env: ToolContext["env"];
+    }) => string | undefined;
     workflows?: Readonly<Record<string, WorkflowDef>>;
 }
 
@@ -1168,6 +1172,7 @@ export type SessionCall = {
     readonly carrier: string;
     readonly callId?: string;
     readonly parameters: Readonly<Record<string, string>>;
+    readonly remoteNumber?: string;
 };
 
 // @public
@@ -1341,6 +1346,11 @@ export interface SessionEventMap {
         type: "session.reset";
         meta: SessionEventMeta;
     };
+    "session.stopped": {
+        type: "session.stopped";
+        meta: SessionEventMeta;
+        reason: SessionStopReason;
+    };
     "session.timedOut": {
         type: "session.timedOut";
         meta: SessionEventMeta;
@@ -1470,6 +1480,9 @@ export interface SessionSpeech {
     interrupt(): boolean;
     say(text: string, options?: SayOptions): SpeechHandle;
 }
+
+// @public
+export type SessionStopReason = "hangup" | "disconnect" | "ended" | "idle" | (string & {});
 
 // @public @input
 export type SharedAgentParams = Omit<AgentDeclaration, DefaultedAgentField | "systemPrompt" | "syncState" | "mode" | ProviderField | PipelineOnlyField | keyof AgentModelTuning> & Partial<Pick<AgentDeclaration, "greeting" | "maxSteps">> & {
@@ -2021,7 +2034,7 @@ export type WorkflowAppAgentParams = Omit<SharedAgentParams, "sttPrompt" | "tele
 };
 
 // @public
-type WorkflowAppOnlyField = "promptContext" | "voicePresets" | "maxSteps" | "toolChoice" | "builtinTools" | "roster" | "events" | "sessionContext" | "onSessionEnd" | "idleTimeoutMs";
+type WorkflowAppOnlyField = "promptContext" | "voicePresets" | "maxSteps" | "toolChoice" | "builtinTools" | "roster" | "events" | "sessionContext" | "onSessionEnd" | "idleTimeoutMs" | "workflowKey";
 
 // @public
 type WorkflowBody<I = unknown, R = unknown> = (input: I, ctx: WorkflowContext) => Promise<R> | R;

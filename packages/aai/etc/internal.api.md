@@ -105,6 +105,9 @@ type BuiltinTool = "web_search" | "visit_webpage" | "get_page_design" | "fetch_j
 export const CALL_PARAMETER_PREFIX = "param.";
 
 // @public
+export const CALL_REMOTE_NUMBER_PARAMETER = "aai_remote_number";
+
+// @public
 export function callParametersFromQuery(query: URLSearchParams): Record<string, string>;
 
 // @internal
@@ -668,7 +671,7 @@ type SayOptions = {
 };
 
 // @public
-export const SESSION_SOURCED_EVENT_TYPES: readonly ["session.configured", "session.reset", "session.timedOut", "custom.emitted", "state.updated", "usage.updated", "guardrail.blocked", "history.restored"];
+export const SESSION_SOURCED_EVENT_TYPES: readonly ["session.configured", "session.reset", "session.timedOut", "session.stopped", "custom.emitted", "state.updated", "usage.updated", "guardrail.blocked", "history.restored"];
 
 // @public
 export type SessionSourcedEventType = (typeof SESSION_SOURCED_EVENT_TYPES)[number];
@@ -1058,6 +1061,9 @@ type WaitForSchemaOptions<S extends StandardSchemaV1 = StandardSchemaV1> = {
 type WakeUpOptions = {
     correlationIds?: string[];
 };
+
+// @public
+export function withRemoteNumber(parameters: Readonly<Record<string, string>>, rawBody: string): Record<string, string>;
 
 // @public
 export const WORKFLOW_API_PREFIX = "/workflows";

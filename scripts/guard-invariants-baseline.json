@@ -37,14 +37,12 @@
     "packages/aai-templates/templates/transcription-workflow/workflows/transcribe.ts": 1
   },
   "rule41_unitTimeoutOverride": {
-    "packages/aai-cli/src/_bundler.test.ts": 3,
+    "packages/aai-cli/src/_bundler.test.ts": 1,
     "packages/aai-cli/src/_cli-common.test.ts": 1,
     "packages/aai-cli/src/_dev-env.test.ts": 1,
     "packages/aai-cli/src/_dev-server-restart.test.ts": 4,
     "packages/aai-cli/src/_dev-server-serve.test.ts": 1,
     "packages/aai-cli/src/_dev-server.test.ts": 1,
-    "packages/aai-cli/src/build.test.ts": 4,
-    "packages/aai-cli/src/deploy.test.ts": 1,
     "packages/aai-cli/src/typecheck.test.ts": 2,
     "packages/aai-gates/src/api-contracts-hash.test.ts": 1,
     "packages/aai-guest-studio/src/spawn.test.ts": 1,
@@ -53,7 +51,6 @@
     "packages/aai-runtime/src/workflow/concurrent-delivery.test.ts": 4,
     "packages/aai-server/src/_memo-property.test.ts": 3,
     "packages/aai-server/src/_semaphore-property.test.ts": 1,
-    "packages/aai-server/src/agent-server-integration.test.ts": 5,
     "packages/aai-studio-server/src/studio-concurrency-fuzz.test.ts": 3,
     "packages/aai-studio-server/src/studio-sse-fuzz.test.ts": 1,
     "packages/aai-templates/src/template-page-mount.test.ts": 1,

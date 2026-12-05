@@ -13,6 +13,11 @@
  * literal `"session"`, is keyed by the session, and every keyed read accepts
  * the same literal.
  *
+ * "The session" means the session's WORKFLOW KEY: `agent({ workflowKey })`
+ * resolved against the session (`resolveWorkflowKey`), read per call through
+ * `sessionKey`, the session id when the agent declares none. The run builtins
+ * resolve the same function, so what a keyless start files is what they read.
+ *
  * Only the keyed methods are wrapped; everything else is the client's own.
  * The notifier's wrapper (`withNotify`, `workflow/notify.ts`) composes over
  * this, so a tool's client is session-scoped whether or not it can be
@@ -21,8 +26,8 @@
  * @internal
  */
 
-import { sessionClientId } from "@alexkroman1/aai";
-import { SESSION_KEY } from "@alexkroman1/aai/host-internal";
+import { type AgentDef, sessionClientId } from "@alexkroman1/aai";
+import { resolveWorkflowKey, SESSION_KEY } from "@alexkroman1/aai/host-internal";
 import type { WorkflowClient } from "@alexkroman1/aai/workflow-api";
 import { mapArgument, wrapStart } from "./_client-wrap.ts";
 
@@ -46,14 +51,19 @@ export function forClient(
 }
 
 /**
- * `workflows`, with `"session"` (and an absent start key) meaning `sessionId`,
- * and its starts working for the session's client.
+ * `workflows`, with `"session"` (and an absent start key) meaning the session's
+ * key — `sessionKey()`, asked per call, or `sessionId` without one — and its
+ * starts working for the session's client.
  *
  * @internal
  */
-export function forSession(workflows: WorkflowClient, sessionId: string): WorkflowClient {
+export function forSession(
+  workflows: WorkflowClient,
+  sessionId: string,
+  sessionKey?: () => string,
+): WorkflowClient {
   const keyOf = (key: string | undefined): string =>
-    key === undefined || key === SESSION_KEY ? sessionId : key;
+    key === undefined || key === SESSION_KEY ? (sessionKey?.() ?? sessionId) : key;
   // The key is the second argument of every keyed method but two: `start`
   // carries it in its options, `findByKey` first.
   const keyed = <F extends (...args: never[]) => unknown>(method: F, at = 1): F =>
@@ -73,4 +83,20 @@ export function forSession(workflows: WorkflowClient, sessionId: string): Workfl
     cancelAll: keyed(workflows.cancelAll),
     signalRun: keyed(workflows.signalRun),
   };
+}
+
+/**
+ * `agent({ workflowKey })` as `withNotify`'s `sessionKey`: the session's run
+ * key, resolved against the session id and the agent env a tool's `ctx.env`
+ * is — or `undefined` when the agent declares none, so the session id stands.
+ *
+ * @internal
+ */
+export function sessionKeyResolver(
+  agent: Pick<AgentDef, "workflowKey">,
+  env: Readonly<Partial<Record<string, string>>>,
+): ((sessionId: string) => string) | undefined {
+  const { workflowKey } = agent;
+  if (workflowKey === undefined) return;
+  return (sessionId) => resolveWorkflowKey(workflowKey, { sessionId, env });
 }

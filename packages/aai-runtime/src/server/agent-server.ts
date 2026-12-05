@@ -66,7 +66,7 @@ import type { CarrierName } from "../telephony/carriers.ts";
 import { enabledCarriers } from "../telephony/telephony-server.ts";
 import type { WorkflowJournal } from "../workflow/journal/handle.ts";
 import { handleWorkflowRequest } from "../workflow/serve.ts";
-import { ensureOwnedSchemas, ownedSchemaUrl } from "./agent-server-schemas.ts";
+import { ensureOwnedSchemas, ownedDbSchema, ownedSchemaUrl } from "./agent-server-schemas.ts";
 import { agentServerEnv } from "./env.ts";
 import { routeMatches, SERVER_ROUTES, type ServerRoute } from "./routes.ts";
 import { type AgentServer, createServerForRuntime, type SharedServerOptions } from "./server.ts";
@@ -303,7 +303,11 @@ export function createAgentServer(options: AgentServerOptions): AgentServer {
    * posture the warn-rather-than-throw applier already takes.
    */
   const ownedSchemas = ownedDatabaseUrl
-    ? ensureOwnedSchemas(ownedDatabaseUrl, hooks.logger ?? consoleLogger)
+    ? ensureOwnedSchemas(
+        ownedDatabaseUrl,
+        hooks.logger ?? consoleLogger,
+        ownedDbSchema({ env, providerEnv }),
+      )
     : undefined;
 
   /**

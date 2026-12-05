@@ -119,7 +119,12 @@ describeWithPg("session state over a real Postgres", () => {
     // `sessionStateDdl`). Applying the SDK's own DDL rather than a copy of it is
     // what keeps this suite testing the shipped shape: a hand-written `create
     // table` here would go on passing after the real one changed.
-    for (const statement of sessionStateDdl(APP_DB_SCHEMA)) {
+    //
+    // RLS OFF, because this suite GRANTS the tables to a role that does not own
+    // them (below): row-level security with no policy denies such a role every
+    // row, which is the whole point of it on a self-hosted database whose only
+    // reader is the owner.
+    for (const statement of sessionStateDdl(APP_DB_SCHEMA, { rowLevelSecurity: false })) {
       await sql(statement);
     }
     // The grants `provisionAppDatabase` issues alongside that DDL, spelled the

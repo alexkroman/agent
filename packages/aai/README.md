@@ -237,7 +237,8 @@ the same session: the event log is restored, slot values are rehydrated, and the
 greeting is suppressed because the caller has already heard it. A resume that
 finds nothing is treated as a new session and greets, rather than sitting
 connected and silent. Background work is found again by key — on a later turn,
-or on the next call:
+after a resume, or on the next call when the key outlives the session (the
+caller's number, through `agent({ workflowKey })`):
 
 ```ts
 import { tool, workflow } from "@alexkroman1/aai";
@@ -369,8 +370,9 @@ No caller holds four minutes while a report generates. A tool starts a durable
 run and answers the turn; the run is journaled, so it survives a restart, a
 redeploy and an idle sandbox. With `notify` the agent speaks the result when it
 lands — an ordinary interruptible turn, only if the caller is still on the line.
-If they've hung up, the run completes anyway and the next call finds it by
-`key`.
+If they've hung up, the run completes anyway, and a later call finds it by a
+`key` that outlives the session — the caller's number, declared once as
+`agent({ workflowKey })`.
 
 ```ts
 import { tool, workflow, type WorkflowContext } from "@alexkroman1/aai";

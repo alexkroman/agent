@@ -8,7 +8,7 @@
 import { setSessionClient } from "@alexkroman1/aai/host-internal";
 import { createStubWorkflows } from "@alexkroman1/aai/testing";
 import { describe, expect, test, vi } from "vitest";
-import { forSession } from "./client-session.ts";
+import { forSession, sessionKeyResolver } from "./client-session.ts";
 import { withNotify } from "./notify.ts";
 
 function spied() {
@@ -93,5 +93,46 @@ describe("withNotify", () => {
     const { inner } = spied();
     expect(withNotify(inner, undefined, undefined)).toBe(inner);
     expect(withNotify(undefined, undefined, "sess-1")).toBeUndefined();
+  });
+});
+
+describe("agent({ workflowKey })", () => {
+  const byCaller = sessionKeyResolver(
+    { workflowKey: (ctx) => (ctx.sessionId.startsWith("call-") ? "+15035550123" : undefined) },
+    {},
+  );
+
+  test("a keyless start and the `session` literal resolve through it, per session", async () => {
+    const { inner, start, findByKey } = spied();
+    const first = forSession(inner, "call-1", () => byCaller?.("call-1") ?? "call-1");
+    const second = forSession(inner, "call-2", () => byCaller?.("call-2") ?? "call-2");
+    await first.start("digest", {});
+    await second.findByKey("session", { limit: 1 });
+    await second.start("digest", {}, { key: "explicit" });
+    expect(start.mock.calls.map((c) => (c as unknown[])[2])).toEqual([
+      { key: "+15035550123" },
+      { key: "explicit" },
+    ]);
+    expect(findByKey).toHaveBeenCalledWith("+15035550123", { limit: 1 });
+  });
+
+  test('a session it answers nothing for, or "", keeps its own id', () => {
+    expect(byCaller?.("browser-tab")).toBe("browser-tab");
+    expect(sessionKeyResolver({ workflowKey: () => "" }, {})?.("sess-1")).toBe("sess-1");
+    expect(sessionKeyResolver({}, {})).toBeUndefined();
+  });
+
+  test("the resolver reads the agent's env", () => {
+    const fromEnv = sessionKeyResolver(
+      { workflowKey: (ctx) => ctx.env.TENANT },
+      { TENANT: "acme" },
+    );
+    expect(fromEnv?.("sess-1")).toBe("acme");
+  });
+
+  test("withNotify applies it to the session-scoped client", async () => {
+    const { inner, start } = spied();
+    await withNotify(inner, undefined, "call-1", byCaller)?.start("digest", {});
+    expect(start).toHaveBeenCalledWith("digest", {}, { key: "+15035550123" });
   });
 });

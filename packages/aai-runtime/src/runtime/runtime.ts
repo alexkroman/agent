@@ -12,6 +12,7 @@ import { toAgentConfig } from "@alexkroman1/aai/manifest";
 import { buildReadyConfig, type ReadyConfig } from "@alexkroman1/aai/protocol";
 import { omitUndefined } from "@alexkroman1/aai/utils";
 import { openAppDb } from "../app-db.ts";
+import { resolveDbSchema } from "../db-schema.ts";
 import { consoleLogger } from "../logger.ts";
 import { type ServerCredentials, screenedCredentials } from "../providers/client-credentials.ts";
 import { DEFAULT_S2S_CONFIG, pinAssemblyS2sRates } from "../s2s-config.ts";
@@ -157,8 +158,14 @@ export function createRuntimeWithSeams(options: HostRuntimeOptions): HostRuntime
   // requirement rather than a tidiness (see `host/app-db.ts` and
   // `sdk/app-db-budget.ts`). Closing it below stays right — the pool outlives
   // this lease only while somebody else still holds one.
+  //
+  // `AAI_DB_SCHEMA` pins that pool's `search_path` to the schema the boot DDL
+  // created the tables in (`db-schema.ts`); read beside `DATABASE_URL`, from
+  // the same env, and refused at boot when it is not a usable name.
   const ownedDb =
-    !options.db && providerEnv.DATABASE_URL ? openAppDb(providerEnv.DATABASE_URL) : undefined;
+    !options.db && providerEnv.DATABASE_URL
+      ? openAppDb(providerEnv.DATABASE_URL, { schema: resolveDbSchema(providerEnv) })
+      : undefined;
   const resolvedDb = options.db ?? ownedDb;
 
   // Validate against the *effective* providers AND mode, not the agent's own

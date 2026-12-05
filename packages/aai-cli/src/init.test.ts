@@ -148,6 +148,27 @@ describe("executeInit", () => {
     expect(pnpmCall?.[2]).toEqual({ cwd: target });
   });
 
+  test("`install: false` scaffolds and runs no install", async ({ tmpDir: dir }) => {
+    await useFakeTemplates(dir);
+    await addDepsTemplate(dir);
+    const target = path.join(dir, "no-install");
+    stubUserAgent("pnpm/10.29.3 npm/? node/v24.10.0 linux x64");
+    execaMock.mockImplementation((cmd: string) =>
+      Promise.resolve({ failed: cmd === "safe-chain" }),
+    );
+    const result = await executeInit(
+      { dir: target, template: "deps", install: false },
+      { silent: true, ui, exec: execaMock },
+    );
+
+    expect(result.ok).toBe(true);
+    expect(await fileExists(path.join(target, "package.json"))).toBe(true);
+    const installCalls = execaMock.mock.calls.filter(([, args]) =>
+      (args as string[] | undefined)?.includes("install"),
+    );
+    expect(installCalls).toEqual([]);
+  });
+
   test("routes the install through safe-chain when it is on PATH", async ({ tmpDir: dir }) => {
     await useFakeTemplates(dir);
     await addDepsTemplate(dir);

@@ -45,6 +45,7 @@
 
 import type { Db } from "@alexkroman1/aai/internal";
 import { ensureOnce } from "../_ensure-once.ts";
+import { rowLevelSecurityDdl } from "../db-schema.ts";
 import { partsOf, type UploadPart } from "./blobs.ts";
 import { UPLOADS_TABLE, UploadIdTakenError } from "./store.ts";
 
@@ -165,6 +166,11 @@ export function createPostgresUploadRecords(db: Db): UploadRecords {
     // fail on an unknown column. There is no chunk table to add: the only
     // deployments that ever had one are unreleased.
     await db.query(`alter table ${UPLOADS_TABLE} add column if not exists parts jsonb`);
+    // Row-level security with no policies, like every table the runtime makes:
+    // a record names an author's upload, and on Supabase `public` is served to
+    // the anon key. Guarded on ownership and on not being enabled yet — see
+    // `../db-schema.ts`.
+    await db.query(rowLevelSecurityDdl(UPLOADS_TABLE));
   });
 
   return {

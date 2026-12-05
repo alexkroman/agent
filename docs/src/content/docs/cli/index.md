@@ -23,7 +23,7 @@ for; `--help` has the rest.
 
 | Command          | What it does                                                                                                                                                                                                                  |
 | ---------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `aai init [dir]` | Scaffold a new project and install its dependencies with your package manager (pnpm, npm, bun or yarn). `--template <name>` picks a template, `--force` overwrites existing files.                                            |
+| `aai init [dir]` | Scaffold a new project and install its dependencies with your package manager (pnpm, npm, bun or yarn). `--template <name>` picks a template, `--force` overwrites existing files, `--skip-install` skips the install.        |
 | `aai templates`  | List the templates `--template` accepts.                                                                                                                                                                                      |
 | `aai dev`        | Start a local development server and print a URL to talk to. It rebuilds on save. `--port` sets the port (default 3000); `--watch=false`, or `AAI_DEV_WATCH=0`, stops the rebuilding.                                         |
 | `aai test`       | Run every spec in the project except the evals. `--only` narrows it to `agent.test.ts`.                                                                                                                                       |

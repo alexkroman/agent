@@ -5,6 +5,7 @@
 
 import { EventEmitter } from "node:events";
 import { PassThrough } from "node:stream";
+import { RUN_CODE_RESULT_MARKER, runCodeDenoProgram } from "@alexkroman1/aai/host-internal";
 import { describe, expect, test, vi } from "vitest";
 import {
   createDenoRunCode,
@@ -56,9 +57,12 @@ function harness(answer?: (child: FakeChild) => void) {
 
 const CODE = 'console.log("--allow-all"); Deno.exit(0)';
 
+/** What the shared program writes last: the capture's result, framed. */
+const frame = (result: unknown) => `\n${RUN_CODE_RESULT_MARKER}${JSON.stringify(result)}\n`;
+
 describe("createDenoRunCode", () => {
   test("the code goes on stdin only: argv is fixed, and the env is the minimal one", async () => {
-    const { child, spawn, kill } = harness((c) => c.finish(0, "2\n"));
+    const { child, spawn, kill } = harness((c) => c.finish(0, frame({ output: ["2"] })));
     const run = createDenoRunCode({ deno: "/opt/deno", spawn, kill });
     expect(await run(CODE)).toBe("2");
     const [command, args, options] = spawn.mock.calls[0] ?? [];
@@ -74,16 +78,23 @@ describe("createDenoRunCode", () => {
       "NO_COLOR",
     ]);
     expect(options?.detached).toBe(true);
-    expect(child.stdinText).toBe(CODE);
+    // The shared program, with the code inside it as a JSON string literal.
+    expect(child.stdinText).toBe(runCodeDenoProgram(CODE));
+    expect(child.stdinText).toContain(JSON.stringify(CODE));
   });
 
-  test("no output reads as the guest's sentence, and stderr is part of the output", async () => {
-    const quiet = harness((c) => c.finish(0));
+  test("the answer is the frame's, formatted as the guest formats it", async () => {
+    const quiet = harness((c) => c.finish(0, frame({ output: [] })));
     expect(await createDenoRunCode({ deno: "d", ...quiet })("1")).toBe(
       "Code ran successfully (no output)",
     );
-    const both = harness((c) => c.finish(0, "out\n", "warned\n"));
-    expect(await createDenoRunCode({ deno: "d", ...both })("1")).toBe("out\nwarned");
+    // Writes outside the capture, and Deno's own stderr, are not the answer.
+    const both = harness((c) =>
+      c.finish(0, `noise${frame({ output: ["out", " warned "] })}`, "a deno warning\n"),
+    );
+    expect(await createDenoRunCode({ deno: "d", ...both })("1")).toBe("out\n warned");
+    const threw = harness((c) => c.finish(0, frame({ output: ["x"], error: "boom" })));
+    expect(await createDenoRunCode({ deno: "d", ...threw })("1")).toEqual({ error: "boom" });
   });
 
   test("an uncaught error is the error line without Deno's prefixes", async () => {
@@ -93,6 +104,13 @@ describe("createDenoRunCode", () => {
     const { spawn, kill } = harness((c) => c.finish(1, "", stderr));
     expect(await createDenoRunCode({ deno: "d", spawn, kill })("x")).toEqual({
       error: 'NotCapable: Requires net access to "example.com:443"',
+    });
+  });
+
+  test("a process that ends without a frame is an error, however it ended", async () => {
+    const clean = harness((c) => c.finish(0, "printed past the capture\n"));
+    expect(await createDenoRunCode({ deno: "d", ...clean })("x")).toEqual({
+      error: "run_code ended without a result (exit code 0)",
     });
   });
 
@@ -116,15 +134,17 @@ describe("createDenoRunCode", () => {
     expect(kill).toHaveBeenCalledWith(child);
   });
 
-  test("output past the cap is cut, and the process is killed when it fills", async () => {
+  test("stdout past the cap is refused, and the process is killed when it fills", async () => {
     const { spawn, kill, child } = harness((c) => {
       c.stdout.write(Buffer.alloc(DENO_RUN_CODE_STDOUT_CAP_BYTES + 100, "x"));
       c.finish(null, "", "", "SIGKILL");
     });
-    const result = await createDenoRunCode({ deno: "d", spawn, kill })("for(;;)console.log(1)");
-    expect(typeof result).toBe("string");
-    expect(String(result)).toContain(`output cut at ${DENO_RUN_CODE_STDOUT_CAP_BYTES} bytes`);
-    expect(String(result).match(/x/g)?.length).toBe(DENO_RUN_CODE_STDOUT_CAP_BYTES);
+    const result = await createDenoRunCode({ deno: "d", spawn, kill })(
+      "for(;;)Deno.stdout.writeSync(new Uint8Array(1e6))",
+    );
+    expect(result).toEqual({
+      error: `run_code wrote more than ${DENO_RUN_CODE_STDOUT_CAP_BYTES} bytes to stdout`,
+    });
     expect(kill).toHaveBeenCalledWith(child);
   });
 });

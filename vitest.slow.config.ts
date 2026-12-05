@@ -2,6 +2,7 @@
 // the SDK, and this config is repo tooling rather than something we ship.
 
 import { readFileSync } from "node:fs";
+import { fileURLToPath } from "node:url";
 import { configDefaults, defineConfig } from "vitest/config";
 import { aaiAgentPlugin } from "./packages/aai/src/host/testing-vite.ts";
 import { sharedConfig, sharedSetupFiles } from "./vitest.shared.ts";
@@ -62,6 +63,18 @@ const PACKAGE_SETUP_FILES: Record<string, readonly string[]> = {
   "@alexkroman1/aai-cli": ["./src/_test-setup.ts"],
 };
 
+/**
+ * A package's slow-tier `globalSetup`, by package.json `name`, keyed for the
+ * reason {@link PACKAGE_SETUP_FILES} is. aai-server's scenario suites boot the
+ * BUILT guest harness (`agent-server.scenario.test.ts`,
+ * `harness-warmup.scenario.test.ts`), so a bare `pnpm test:scenario` builds a
+ * missing or stale one first; inside turbo it only verifies (`^build` already
+ * ran). Its unit tier needs no build — it never runs the harness.
+ */
+const PACKAGE_GLOBAL_SETUP: Record<string, readonly string[]> = {
+  "aai-server": [fileURLToPath(new URL("./scripts/ensure-guest-harness.mjs", import.meta.url))],
+};
+
 /** The package a slow-tier script runs from: its scripts run in its own root. */
 const packageName = String(
   (JSON.parse(readFileSync("package.json", "utf-8")) as { name?: unknown }).name,
@@ -81,6 +94,7 @@ export default defineConfig({
     // The shared list leads and cannot be selected away; the package's own
     // setup (PACKAGE_SETUP_FILES) follows it.
     setupFiles: [...sharedSetupFiles, ...(PACKAGE_SETUP_FILES[packageName] ?? [])],
+    globalSetup: [...(PACKAGE_GLOBAL_SETUP[packageName] ?? [])],
     // The package's own unit pool (see FORKS_PACKAGES), or `VITEST_POOL=forks`
     // for any other package's run.
     pool:

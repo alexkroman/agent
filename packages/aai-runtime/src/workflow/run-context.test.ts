@@ -13,7 +13,7 @@
  * decides whether the line is STREAMED to a watching page — so a fifty-minute
  * transcription reported no progress at all. It happened because a deployed guest
  * held two copies of this package, each with its own store. It holds one now (the
- * worker IMPORTS the runtime — `worker-bundler.test.ts` and the guest's
+ * worker IMPORTS the runtime — `worker-bundler.scenario.test.ts` and the guest's
  * `harness/externals.test.ts` are the gates), so what is left to pin is the
  * store's own contract: a context entered is the context read, a step narrows it
  * without leaking back, and outside a run there is none.

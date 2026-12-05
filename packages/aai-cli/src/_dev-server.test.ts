@@ -157,6 +157,27 @@ describe("startDevServer", () => {
       await cleanup();
     });
 
+    test("AAI_DB_SCHEMA reaches both DDLs, so the tables land where the runtime's pool looks", async ({
+      tmpDir: dir,
+    }) => {
+      await writeProject(dir, {
+        ASSEMBLYAI_API_KEY: "k",
+        DATABASE_URL: DB_URL,
+        AAI_DB_SCHEMA: "aai",
+      });
+      const fake = makeDevSeams();
+
+      const cleanup = await startDevServer({ cwd: dir, port: 3000 }, fake.seams);
+
+      expect(fake.seams.ensureSessionStateSchema).toHaveBeenCalledWith(
+        expect.objectContaining({ url: DB_URL, schema: "aai" }),
+      );
+      expect(fake.seams.ensureWorkflowJournalSchema).toHaveBeenCalledWith(
+        expect.objectContaining({ url: DB_URL, schema: "aai" }),
+      );
+      await cleanup();
+    });
+
     test("neither DDL runs without a DATABASE_URL, there being no database to own", async ({
       tmpDir: dir,
     }) => {

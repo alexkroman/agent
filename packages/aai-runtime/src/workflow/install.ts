@@ -39,6 +39,7 @@ import {
 import { omitUndefined } from "@alexkroman1/aai/utils";
 import { closeEgressFetch } from "../_egress-fetch.ts";
 import { openAppDb } from "../app-db.ts";
+import { resolveDbSchema } from "../db-schema.ts";
 import { type ClientInbox, installChannelOutbox, installClientInbox } from "../inbox/index.ts";
 import type { Logger } from "../logger.ts";
 import { closePlatformSockets, ensurePlatformSocket } from "../platform/index.ts";
@@ -146,7 +147,11 @@ export function installWorkflowSupport(options: {
   // `update` naming a window that landed — a round trip, like every other
   // statement on this pool.
   const databaseUrl = options.env?.DATABASE_URL;
-  const db: CloseableDb | undefined = databaseUrl ? openAppDb(databaseUrl) : undefined;
+  // Pinned to `AAI_DB_SCHEMA` exactly as the runtime's lease is (`runtime/runtime.ts`),
+  // so both leases are one pool and an upload's record lands beside the runs.
+  const db: CloseableDb | undefined = databaseUrl
+    ? openAppDb(databaseUrl, { schema: resolveDbSchema(options.env) })
+    : undefined;
   // A value that is not a positive number is IGNORED rather than treated as zero: a
   // typo'd env var must not make every upload fail as "too large". An operator knob
   // rather than a tuning one: what it bounds is how much of their storage one upload

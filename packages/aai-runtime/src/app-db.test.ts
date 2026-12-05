@@ -15,7 +15,7 @@ const close = vi.fn(() => Promise.resolve());
 const query = vi.fn(() => Promise.resolve([]));
 const reserve = vi.fn(() => Promise.resolve({ query, release: () => undefined }));
 const listen = vi.fn(() => Promise.resolve(() => undefined));
-const createPostgresDb = vi.fn((_options: { url: string; max: number }) => ({
+const createPostgresDb = vi.fn((_options: { url: string; max: number; searchPath?: string }) => ({
   query,
   reserve,
   listen,
@@ -23,7 +23,8 @@ const createPostgresDb = vi.fn((_options: { url: string; max: number }) => ({
 }));
 
 /** {@link openRealAppDb} over the fake pool factory. */
-const openAppDb = (url: string) => openRealAppDb(url, createPostgresDb);
+const openAppDb = (url: string, schema?: string) =>
+  openRealAppDb(url, { schema }, createPostgresDb);
 
 /** A URL nothing else in this file uses, so the process-wide registry cannot leak between tests. */
 let next = 0;
@@ -87,6 +88,25 @@ describe("openAppDb", () => {
     expect(createPostgresDb).toHaveBeenCalledTimes(2);
     await revived.query("select 1");
     expect(query).toHaveBeenCalledOnce();
+  });
+
+  test("a schema pins the pool's search_path, and is part of the pool's key", async () => {
+    const url = freshUrl();
+    const pinned = openAppDb(url, "aai");
+    openAppDb(url, "aai");
+    expect(createPostgresDb).toHaveBeenCalledExactlyOnceWith({
+      url,
+      max: APP_DB_POOL_MAX,
+      searchPath: "aai",
+    });
+    // The same URL with no schema (or another one) is NOT that pool: the
+    // schema is a property of its connections.
+    openAppDb(url);
+    openAppDb(url, "other");
+    expect(createPostgresDb).toHaveBeenCalledTimes(3);
+    expect(createPostgresDb).toHaveBeenNthCalledWith(2, { url, max: APP_DB_POOL_MAX });
+    await pinned.close();
+    expect(close).not.toHaveBeenCalled();
   });
 
   test("reserve reaches the shared pool, so a reservation is charged to it", async () => {

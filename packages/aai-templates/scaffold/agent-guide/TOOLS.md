@@ -690,18 +690,41 @@ the tool simply never reached the model.
 
 `ctx.workflows.start(def, input)` starts a durable run and resolves its id as
 soon as the run EXISTS; the turn answers while it works (`WORKFLOWS.md` has the
-body side). Its `key` defaults to `"session"` — the session id — so a later
-turn, or a later CALL from the same session, reads it back with
-`ctx.workflows.latest(def)` (the newest run) or `live(def)` (the newest one
+body side). Its `key` defaults to `"session"` — the session's key, which is the
+session id — so a later turn, or a resume of the same session, reads it back
+with `ctx.workflows.latest(def)` (the newest run) or `live(def)` (the newest one
 still in flight) with no key spelled on either side. **Declare the status tools
 rather than writing them**:
 `builtinTools: ["think", "workflow_status", "workflow_progress", "workflow_cancel"]`
 gives the model those three over every declared workflow, keyed the same way;
 `describeRun(run)` and `cancelNote` on the workflow def supply the sentences
-they speak. A run parked on `ctx.waitForSignal("approval")` is answered from a
-tool with `ctx.workflows.signalRun(def, "session", "approval", payload)` — the
-token is derived on both sides, and a signal that lands before the body reaches
-its wait is held for it.
+they speak.
+
+A caller who hangs up and rings back is a NEW session, so by default they find
+nothing. To make the next call find the run, key the session on something that
+outlives it — `agent({ workflowKey })` changes the key for the keyless start,
+the `"session"` reads and all three builtins at once:
+
+```ts
+import { agent, sessionCall } from "@alexkroman1/aai";
+
+export default agent({
+  name: "Research desk",
+  telephony: ["twilio"],
+  builtinTools: ["workflow_status", "workflow_progress", "workflow_cancel"],
+  // The number on the other end of the phone call; `undefined` (a browser
+  // tab) falls back to the session id.
+  workflowKey: (ctx) => sessionCall(ctx)?.remoteNumber,
+});
+```
+
+Whatever it returns is an access key: any session resolving the same string
+reads and cancels those runs. Key on an identity the session has PROVED (a
+carrier's caller id, a signed-in client), never on something a page typed in. A
+run parked on `ctx.waitForSignal("approval")` is answered from a tool with
+`ctx.workflows.signalRun(def, "session", "approval", payload)` — the token is
+derived on both sides, and a signal that lands before the body reaches its wait
+is held for it.
 
 A tool that LISTS or CANCELS runs ("which reminders do I have?") reads what it
 needs off the snapshot, not the input (which is not on one): start the run with

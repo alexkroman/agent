@@ -75,6 +75,18 @@ describe("POST /:slug/phone", () => {
     expect(xml).not.toContain("carrier=twilio&");
   });
 
+  test("hands the caller's number from the BODY to the stream, never one the query claims", async () => {
+    // What `SessionCall.remoteNumber` is read from, so `agent({ workflowKey })`
+    // can key a run by the caller: the carrier's form, not the URL.
+    const harness = await residentHarness();
+    const { xml } = await callWebhook(
+      harness.fetch,
+      "/my-agent/phone?carrier=twilio&param.aai_remote_number=%2B19995550000",
+    );
+    expect(xml).toContain('<Parameter name="aai_remote_number" value="+15551234567"/>');
+    expect(xml).not.toContain("+19995550000");
+  });
+
   test("refuses parameters past Twilio's limits with a 400, not TwiML it would reject", async () => {
     const harness = await residentHarness();
     const { status } = await callWebhook(

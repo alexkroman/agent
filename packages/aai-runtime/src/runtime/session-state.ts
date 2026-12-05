@@ -202,7 +202,13 @@ export function attachSessionState(
   const stopCore = core.stop.bind(core);
   core.stop = async () => {
     try {
+      // The core's stop emits `session.stopped` first, and a dialog transition
+      // or hook write on it is committed fire-and-forget like any other; awaited
+      // here so the resume window starts from that state — on a durable backend
+      // a resume onto another process reads what this flush wrote. The flush
+      // never rejects: the store logs a failed commit and keeps it dirty.
       await stopCore();
+      await state.store.flush(sessionId);
     } finally {
       if (release()) {
         // Slot state outlives the socket: keep it for the resume grace window so

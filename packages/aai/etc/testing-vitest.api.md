@@ -594,6 +594,11 @@ interface SessionEventMap {
         type: "session.reset";
         meta: SessionEventMeta;
     };
+    "session.stopped": {
+        type: "session.stopped";
+        meta: SessionEventMeta;
+        reason: SessionStopReason;
+    };
     "session.timedOut": {
         type: "session.timedOut";
         meta: SessionEventMeta;
@@ -672,6 +677,9 @@ interface SessionSpeech {
     interrupt(): boolean;
     say(text: string, options?: SayOptions): SpeechHandle;
 }
+
+// @public
+type SessionStopReason = "hangup" | "disconnect" | "ended" | "idle" | (string & {});
 
 // @public @input
 type SignalOptions = {

@@ -570,6 +570,7 @@ export type BuiltinToolOptions = {
     fetch?: typeof globalThis.fetch;
     runCode?: RunCodeExecutor;
     workflows?: Readonly<Record<string, AnyWorkflowDef>> | undefined;
+    workflowKey?: ((ctx: WorkflowKeyContext) => string | undefined) | undefined;
 };
 
 // @public
@@ -1280,6 +1281,9 @@ export type OpenUpload = {
 export function outputWithKillNote(result: SpawnCappedResult, timeoutMs: number): string;
 
 // @public
+export function parityTimeoutMs(row: RunCodeParityCase): number;
+
+// @public
 export function parseBearer(header: string | null | undefined): string;
 
 // @public
@@ -1475,6 +1479,9 @@ export function readRouteError(err: unknown): {
 // @internal
 export function readRouteResponse(value: unknown): RouteResponse | undefined;
 
+// @public
+export function readRunCodeResult(stdout: string): unknown;
+
 // @internal
 export function readStoredRunMeta(stored: unknown): WorkflowRunMeta | undefined;
 
@@ -1607,6 +1614,9 @@ export function resolveSonioxSttSettings(options: SonioxSttOptions): {
     languageHints?: readonly string[];
 };
 
+// @internal
+export function resolveWorkflowKey(resolver: ((ctx: WorkflowKeyContext) => string | undefined) | undefined, ctx: WorkflowKeyContext): string;
+
 // @public @sealed
 interface RestoredToolCall {
     afterMessageIndex: number;
@@ -1679,16 +1689,34 @@ export type RouteTable<V> = {
 export function routeTable<V>(table: Readonly<Record<string, V>>): RouteTable<V>;
 
 // @public
+export const RUN_CODE_CAPTURE_SOURCE: string;
+
+// @public
+export const RUN_CODE_CONTEXT_INPUT: string;
+
+// @public
+export const RUN_CODE_CONTEXT_PROGRAM: string;
+
+// @public
 export const RUN_CODE_NO_OUTPUT = "Code ran successfully (no output)";
 
 // @public
 export const RUN_CODE_OUTPUT_MAX_CHARS = 100000;
 
 // @public
+export const RUN_CODE_PARITY_CASES: readonly RunCodeParityCase[];
+
+// @public
 export const RUN_CODE_REFUSAL = "run_code is only available in the sandboxed runtime and cannot run in this environment.";
 
 // @public
+export const RUN_CODE_RESULT_MARKER: string;
+
+// @public
 export const RUN_CODE_TIMEOUT_MS = 5000;
+
+// @public
+export const RUN_CODE_WORKER_SOURCE: string;
 
 // @internal
 export function runAgentGuardrails(guardrails: readonly AgentGuardrail[] | undefined, text: string, ctx: AgentSessionContext, onError: (err: unknown) => void): Promise<string | undefined>;
@@ -1707,9 +1735,40 @@ export type RunCappedOptions = {
 };
 
 // @public
+export function runCodeAnswer(result: unknown): string | {
+    error: string;
+};
+
+// @public
+export function runCodeDenoProgram(code: string): string;
+
+// @public
 export type RunCodeExecutor = (code: string) => Promise<string | {
     error: string;
 }>;
+
+// @public
+export type RunCodeInput = {
+    readonly code: string;
+    readonly maxChars: number;
+    readonly truncationNote: string;
+};
+
+// @public
+export function runCodeInput(code: string): RunCodeInput;
+
+// @public
+export type RunCodeParityCase = {
+    readonly name: string;
+    readonly code: string;
+    readonly timeoutMs?: number;
+    readonly expected: string | {
+        readonly error: string;
+    };
+};
+
+// @public
+export function runCodeTimeoutMessage(timeoutMs: number): string;
 
 // @public
 export function runCodeTruncationNote(maxChars: number): string;
@@ -1783,6 +1842,7 @@ type SessionCall = {
     readonly carrier: string;
     readonly callId?: string;
     readonly parameters: Readonly<Record<string, string>>;
+    readonly remoteNumber?: string;
 };
 
 // @public
@@ -1893,6 +1953,11 @@ interface SessionEventMap {
         type: "session.reset";
         meta: SessionEventMeta;
     };
+    "session.stopped": {
+        type: "session.stopped";
+        meta: SessionEventMeta;
+        reason: SessionStopReason;
+    };
     "session.timedOut": {
         type: "session.timedOut";
         meta: SessionEventMeta;
@@ -1983,6 +2048,9 @@ interface SessionSpeech {
     interrupt(): boolean;
     say(text: string, options?: SayOptions): SpeechHandle;
 }
+
+// @public
+type SessionStopReason = "hangup" | "disconnect" | "ended" | "idle" | (string & {});
 
 // @internal
 export function setSessionCall(sessionId: string, call: SessionCall): void;
@@ -2681,6 +2749,12 @@ type WorkflowFailureHandler<I = unknown> = WorkflowFailureHook<I> | {
 
 // @public
 type WorkflowFailureHook<I = unknown> = (error: Error, context: WorkflowFailureContext<I>) => Promise<void> | void;
+
+// @internal
+export type WorkflowKeyContext = {
+    readonly sessionId: ToolContext["sessionId"];
+    readonly env: ToolContext["env"];
+};
 
 // @public @sealed
 type WorkflowRunBase = {

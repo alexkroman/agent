@@ -26,16 +26,20 @@ export type StartOptions = {
    * it is a `sessionSlot`, and a session's slot values are swept
    * `SESSION_RESUME_GRACE_MS`
    * after the caller hangs up. So the run outlives the session and the only
-   * handle to it does not. Passing `key: ctx.sessionId` (or a phone number, an
-   * account id, an upload id) means the next turn — or the next CALL — can find
-   * the run again without the agent maintaining an index of its own in a database
-   * it brought.
+   * handle to it does not. A key means a later turn, or a resumed session, can
+   * find the run again without the agent maintaining an index of its own in a
+   * database it brought. A later CALL is a new session, so it finds the run only
+   * under a key that outlives the session — a phone number, an account id, an
+   * upload id — passed here or, for every keyless start and the run builtins at
+   * once, declared as `agent({ workflowKey })`.
    *
    * Not unique: starting twice with one key is legal and `find` returns the
    * newest first. To make a second start a no-op, pass {@link StartOptions.dedupeKey}.
    *
-   * **Defaults to `"session"`, which means the SESSION ID** wherever the client
-   * is session-scoped — a tool's `ctx.workflows`, a session event hook — so a
+   * **Defaults to `"session"`, which means the SESSION'S KEY** —
+   * `agent({ workflowKey })` resolved for the session, else the session id —
+   * wherever the client is session-scoped — a tool's `ctx.workflows`, a
+   * session event hook — so a
    * tool that passes nothing gets the key it was always told to pass. The same
    * literal is accepted by every keyed read (`find`, `latest`, `live`,
    * `cancelAll`, `signalRun`), so a `*_status` tool reads back what a start

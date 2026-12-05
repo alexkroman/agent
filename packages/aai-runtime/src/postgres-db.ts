@@ -238,6 +238,18 @@ export type CreatePostgresDbOptions = {
    * is the failure mode this option exists to relieve, made permanent.
    */
   reserveTimeoutMs?: number;
+  /**
+   * The schema every connection's `search_path` is pinned to, sent as a
+   * startup parameter so it holds from a connection's first statement — what
+   * `AAI_DB_SCHEMA` sets on the runtime's own pool, so its unqualified table
+   * names resolve in that schema and never in `public`. Unset leaves the
+   * server's default.
+   *
+   * A connection pooler that does not pass startup parameters through to the
+   * server either refuses the connection or drops the setting; behind one,
+   * connect directly or through its session mode.
+   */
+  searchPath?: string;
 };
 
 /**
@@ -366,6 +378,7 @@ export type PostgresDriver = (
     idle_timeout: number;
     onnotice: (notice: unknown) => void;
     connect_timeout?: number;
+    connection?: { search_path: string };
   },
 ) => PgClient;
 
@@ -385,6 +398,9 @@ async function buildPostgresDb(
     idle_timeout: options.idleTimeoutSeconds ?? POOL_IDLE_TIMEOUT_SECONDS,
     onnotice: options.onNotice ?? logNotice,
     ...omitUndefined({ connect_timeout: options.connectTimeoutSeconds }),
+    ...(options.searchPath === undefined
+      ? {}
+      : { connection: { search_path: options.searchPath } }),
   });
 
   /**

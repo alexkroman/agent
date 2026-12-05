@@ -352,6 +352,7 @@ export type {
   SessionEventBody,
   SessionEventMap,
   SessionEventType,
+  SessionStopReason,
   ToolOutcome,
 } from "./sdk/session-event-map.ts";
 export type {

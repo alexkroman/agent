@@ -29,6 +29,7 @@ import {
   mergeBuiltinSurface,
   type SubagentRunner,
 } from "../tools/index.ts";
+import { sessionKeyResolver } from "../workflow/client-session.ts";
 import { type RunNotifier, withNotify } from "../workflow/notify.ts";
 import type { HostRuntimeOptions, RuntimeOptions } from "./types.ts";
 
@@ -206,11 +207,12 @@ function sessionModels(
  * stopped — scoped on the spot, exactly as it was before the wiring held one.
  */
 function scopedWorkflows(
-  deps: Pick<ToolSetupDeps, "sessions" | "workflows" | "notifier">,
+  deps: Pick<ToolSetupDeps, "sessions" | "workflows" | "notifier" | "agent" | "env">,
 ): (sessionId: string | undefined) => WorkflowClient | undefined {
+  const sessionKey = sessionKeyResolver(deps.agent, deps.env);
   return (sessionId) =>
     (sessionId === undefined ? undefined : deps.sessions.workflows(sessionId)) ??
-    withNotify(deps.workflows, deps.notifier, sessionId);
+    withNotify(deps.workflows, deps.notifier, sessionId, sessionKey);
 }
 
 /** Sandbox mode — custom tools are RPC-backed; builtins run host-side. */

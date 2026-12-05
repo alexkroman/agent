@@ -50,6 +50,16 @@ const workflow = sole(
   }),
 );
 
+/** The composite action that holds every job's prologue (#1935). */
+const setupAction =
+  sole(
+    import.meta.glob("../../../.github/actions/setup-workspace/action.yml", {
+      query: "?raw",
+      import: "default",
+      eager: true,
+    }),
+  ) ?? "";
+
 /**
  * Every workspace package manifest, for the coverage-matrix spec below.
  *
@@ -340,21 +350,40 @@ describe("the Postgres image pull", () => {
   test("every workspace cache is keyed on the Node its own job set up", () => {
     // The key hashed `.node-version`, which the matrix legs never read (#1936):
     // a bump past the engine floor would restore one major's node_modules into
-    // a job running another. Each job's key must name ITS setup-node's output.
-    const keyed = jobNames().filter((name) => jobBody(name).includes("key: workspace-"));
-    expect(keyed.length, "no job reads the workspace cache any more").toBeGreaterThan(1);
-    const offenders = (bodyOf: (name: string) => string) =>
-      keyed.filter((name) => {
-        const body = withoutYamlComments(bodyOf(name));
-        const keys = [...body.matchAll(/key: (workspace-[^\n]+)/g)].map((m) => m[1] ?? "");
-        const setsUpNode = /- id: node\n\s+uses: actions\/setup-node@/.test(body);
-        return !setsUpNode || keys.some((key) => !key.includes("steps.node.outputs.node-version"));
-      });
-    expect(offenders(jobBody)).toEqual([]);
+    // a job running another. The restore and the save live in ONE place now,
+    // `setup-workspace` (#1935), and must name ITS setup-node's output.
+    const offenders = (action: string): string[] => {
+      const body = withoutYamlComments(action);
+      const keys = [...body.matchAll(/key: (workspace-[^\n]+)/g)].map((m) => m[1] ?? "");
+      const setsUpNode = /- id: node\n\s+uses: actions\/setup-node@/.test(body);
+      if (keys.length < 2) return ["the restore or the save is gone"];
+      if (!setsUpNode) return ["setup-node no longer has id `node`"];
+      return keys.filter((key) => !key.includes("steps.node.outputs.node-version"));
+    };
+    expect(offenders(setupAction)).toEqual([]);
     // The shape that shipped is caught.
-    const old = (name: string) =>
-      jobBody(name).replace(/steps\.node\.outputs\.node-version/g, "hashFiles('.node-version')");
-    expect(offenders(old)).toEqual(keyed);
+    const old = setupAction.replace(
+      /steps\.node\.outputs\.node-version/g,
+      "hashFiles('.node-version')",
+    );
+    expect(offenders(old).length).toBeGreaterThan(0);
+  });
+
+  test("every job sets the workspace up through the one composite action", () => {
+    // Six hand-written copies of the prologue drifted (#1893, #1935). A job
+    // that installs must do it through `setup-workspace`, never by hand.
+    const users = jobNames().filter((name) =>
+      withoutYamlComments(jobBody(name)).includes("uses: ./.github/actions/setup-workspace"),
+    );
+    expect(users.length, "no job uses setup-workspace").toBeGreaterThanOrEqual(6);
+    const byHand = jobNames().filter((name) => {
+      const body = withoutYamlComments(jobBody(name));
+      return /pnpm install|uses: actions\/setup-node@|uses: pnpm\/action-setup@/.test(body);
+    });
+    expect(byHand, "these jobs set up pnpm/Node by hand").toEqual([]);
+    expect(withoutYamlComments(jobBody("setup")), "setup no longer SAVES the workspace").toMatch(
+      /mode: save/,
+    );
   });
 
   test("the Supabase stack excludes only container names the CLI accepts", () => {
@@ -546,11 +575,44 @@ describe("the platform-stack job's package filter", () => {
   });
 
   test("the build covers each filtered package's dependencies", () => {
+    // The build runs inside `setup-workspace`, which turns each word of
+    // `build-filter` into one `--filter`.
     const body = withoutYamlComments(jobBody("platform-stack"));
+    const filter = /^\s*build-filter:\s*(.+)$/m.exec(body)?.[1]?.trim().split(/\s+/) ?? [];
+    expect(filter.length, "platform-stack no longer passes a build-filter").toBeGreaterThan(0);
     for (const dir of filteredPackages()) {
-      expect(body, `platform-stack no longer builds ${dir} with its dependencies`).toContain(
-        `--filter "./packages/${dir}..."`,
+      expect(filter, `platform-stack no longer builds ${dir} with its dependencies`).toContain(
+        `./packages/${dir}...`,
       );
     }
+    expect(setupAction, "setup-workspace no longer turns build-filter into --filter").toMatch(
+      /for f in \$BUILD_FILTER; do filters\+=\(--filter "\$f"\); done/,
+    );
+  });
+});
+
+describe("the e2e job's shards", () => {
+  /** aai-cli's e2e files, the set the `e2e` vitest project includes. */
+  const e2eFiles: Record<string, string> = import.meta.glob<string>(
+    "../../aai-cli/src/e2e*.test.ts",
+    { query: "?raw", import: "default", eager: true },
+  );
+
+  test("the file matrix names every e2e file, and nothing else", () => {
+    // Sharded by file (#1989): a new `src/e2e*.test.ts` the matrix does not
+    // name would run in no CI job at all.
+    const onDisk = Object.keys(e2eFiles)
+      .map((key) => /\/(e2e[^/]*)\.test\.ts$/.exec(key)?.[1] ?? key)
+      .sort(byCodeUnit);
+    expect(onDisk.length, "no e2e file found").toBeGreaterThanOrEqual(2);
+    const declared = /^\s*file:\s*\[([^\]]*)\]/m.exec(withoutYamlComments(jobBody("e2e")));
+    expect(declared, "the e2e job no longer has a `file:` matrix").not.toBeNull();
+    expect(bracketList(declared?.[1]).sort(byCodeUnit)).toEqual(onDisk);
+  });
+
+  test("each leg runs only its own file", () => {
+    const body = withoutYamlComments(jobBody("e2e"));
+    expect(body).toMatch(/turbo run check:e2e[^\n]*-- "src\/\$\{E2E_FILE\}\.test\.ts"/);
+    expect(body).toMatch(/E2E_FILE: \$\{\{ matrix\.file \}\}/);
   });
 });

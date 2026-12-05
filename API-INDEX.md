@@ -18,11 +18,11 @@ of it — and want the import.
 
 ## Contents
 
-- [Agent authoring](#agent-authoring) — 677 names
+- [Agent authoring](#agent-authoring) — 678 names
 - [Browser client](#browser-client) — 218 names
 - [Testing and evals](#testing-and-evals) — 307 names
 - [Hosting and tooling](#hosting-and-tooling) — 264 names
-- [Framework internals](#framework-internals) — 566 names
+- [Framework internals](#framework-internals) — 585 names
 
 ## Agent authoring
 
@@ -284,6 +284,7 @@ What an `agent.ts`, its tools, its steps and its workflows import.
 | `SessionEventType` | type | `@alexkroman1/aai` | `aai:events` | Every event name a handler map, a dialog's `@` keys or a spec may name. |
 | `SessionSlot`, `SessionSlotOptions` | interface | `@alexkroman1/aai` | `aai:state` | A named slot of per-session state, created by `sessionSlot`. |
 | `SessionSpeech` | interface | `@alexkroman1/aai` |  | A live session's speech: say a sentence on the line, or stop the agent. |
+| `SessionStopReason` | type | `@alexkroman1/aai` | `aai:events` | Why a session STOPPED — `session.stopped`'s `reason`. |
 | `Settled` | type | `@alexkroman1/aai/step` | `aai:step` | What one item of a `mapSettled` came back as: its value, or the reason it failed, beside the item itself. |
 | `SharedAgentParams` | type | `@alexkroman1/aai` |  | What every SESSION member shares — pipeline, S2S and text: everything on `AgentDeclaration` minus the mode-owned fields, with the defaulted ones optional. |
 | `SignalOptions` | type | `@alexkroman1/aai/workflow-api` |  | Options for `WorkflowClient.signal` and `WorkflowClient.signalRun`. |
@@ -1432,6 +1433,7 @@ trace or a type error can be traced back to something.
 | `BodyTooLargeError` | class | `@alexkroman1/aai/host-internal` |  | Raised by `readBody` when the stream ran past its cap. |
 | `BuiltinToolOptions` | type | `@alexkroman1/aai/host-internal` |  | Options for creating built-in tool definitions. |
 | `CALL_PARAMETER_PREFIX` | const | `@alexkroman1/aai/internal` |  | The query-key prefix a call parameter travels under on the webhook URL. |
+| `CALL_REMOTE_NUMBER_PARAMETER` | const | `@alexkroman1/aai/internal` |  | The `<Parameter>` the answering server carries the far end's number in — reserved: `withRemoteNumber` drops an author's own parameter of this name, and the … |
 | `CAPTURE_STOP_ACK_TIMEOUT_MS` | const · `@internal` | `@alexkroman1/aai/internal` |  |  |
 | `CARRIER_PARAM` | const | `@alexkroman1/aai-runtime/internal` |  | Query parameter naming the carrier — see `carrierByName`. |
 | `CARTESIA_API_KEY_ENV` | const | `@alexkroman1/aai/host-internal` |  | Agent-env variable holding the Cartesia API key. |
@@ -1621,9 +1623,15 @@ trace or a type error can be traced back to something.
 | `RIME_DEFAULT_LANGUAGE` | const | `@alexkroman1/aai/host-internal` |  | Synthesis language used when the descriptor names none. |
 | `RIME_DEFAULT_MODEL` | const | `@alexkroman1/aai/host-internal` |  | Synthesis model used when the descriptor names none. |
 | `RIME_KIND` | const | `@alexkroman1/aai/host-internal` |  | Kind tag recognised by the host-side resolver. |
+| `RUN_CODE_CAPTURE_SOURCE` | const | `@alexkroman1/aai/host-internal` |  | The sandbox-side program, as the source of one function expression: `(code, maxChars, truncationNote) => Promise<{ output: string[], error? }>`. |
+| `RUN_CODE_CONTEXT_INPUT` | const | `@alexkroman1/aai/host-internal` |  | The name a vm context is given its `RunCodeInput` under, for `RUN_CODE_CONTEXT_PROGRAM`. |
+| `RUN_CODE_CONTEXT_PROGRAM` | const | `@alexkroman1/aai/host-internal` |  | The program for a `node:vm` context whose global `RUN_CODE_CONTEXT_INPUT` holds a `RunCodeInput`. |
 | `RUN_CODE_OUTPUT_MAX_CHARS` | const | `@alexkroman1/aai/host-internal` |  | Characters of console output one `run_code` call keeps; past it the rest is dropped and the output ends with `runCodeTruncationNote`. |
+| `RUN_CODE_PARITY_CASES` | const | `@alexkroman1/aai/host-internal` |  | The snippets of #1831's table, with the answer a deployed model reads for each. |
 | `RUN_CODE_REFUSAL` | const | `@alexkroman1/aai/host-internal` |  | What `run_code` answers when no executor was supplied — the sentence the model reads off-platform. |
+| `RUN_CODE_RESULT_MARKER` | const | `@alexkroman1/aai/host-internal` |  | What prefixes the result frame on a Deno process's stdout. |
 | `RUN_CODE_TIMEOUT_MS` | const | `@alexkroman1/aai/host-internal` |  | Wall-clock cap for one `run_code` execution, in milliseconds. |
+| `RUN_CODE_WORKER_SOURCE` | const | `@alexkroman1/aai/host-internal` |  | The guest's worker body, for `runEvalWorker` with a `RunCodeInput` as `workerData`. |
 | `ReportHost` | type · `@internal` | `@alexkroman1/aai/host-internal` |  |  |
 | `RequestRecord` | type | `@alexkroman1/aai/host-internal` |  | A `Request` as both fakes record it: method upper-cased, headers flattened. |
 | `ResolvedBuiltins` | type | `@alexkroman1/aai/host-internal` |  | Resolved builtins with defs, schemas, and guidance computed in a single pass. |
@@ -1632,6 +1640,8 @@ trace or a type error can be traced back to something.
 | `RouteKey` | type | `@alexkroman1/aai/host-internal` |  | A route key, split into its optional method and where it answers. |
 | `RouteMatch` | type | `@alexkroman1/aai/host-internal` |  | One table entry a request matched. |
 | `RouteTable` | type | `@alexkroman1/aai/host-internal` |  | A keyed table, parsed once. |
+| `RunCodeInput` | type | `@alexkroman1/aai/host-internal` |  | What every transport hands `RUN_CODE_CAPTURE_SOURCE`. |
+| `RunCodeParityCase` | type | `@alexkroman1/aai/host-internal` |  | One row of `RUN_CODE_PARITY_CASES`. |
 | `RunRecord` | type | `@alexkroman1/aai-runtime/internal` |  | One run, as stored. |
 | `RunStatus` | type | `@alexkroman1/aai-runtime/internal` |  | Where a run is — the PUBLIC union, imported rather than restated. |
 | `RunStatusPatch` | type | `@alexkroman1/aai-runtime/internal` |  | What `JournalStore.setStatus` may write beside the status. |
@@ -1677,6 +1687,7 @@ trace or a type error can be traced back to something.
 | `SessionStateBackend` | type | `@alexkroman1/aai-runtime/internal` |  | Where a session's durable things are kept between processes — its slot values AND its event log. |
 | `SessionStateConformanceSuite` | type | `@alexkroman1/aai-runtime/internal` |  | The `SessionStateBackend` CONFORMANCE suite, loaded on demand. |
 | `SessionStateStore` | type | `@alexkroman1/aai-runtime/internal` |  | The runtime's view of the store. |
+| `SessionStopCause` | type · `@internal` | `@alexkroman1/aai-runtime/internal` |  |  |
 | `SessionUrlChips` | component · `@internal` | `@alexkroman1/aai-ui/internal` |  |  |
 | `SessionWiring` | type · `@internal` | `@alexkroman1/aai-runtime/internal` |  |  |
 | `SettledReply` | type · `@internal` | `@alexkroman1/aai/internal` |  |  |
@@ -1759,6 +1770,7 @@ trace or a type error can be traced back to something.
 | `WS_NORMAL_CLOSURE` | const · `@internal` | `@alexkroman1/aai/host-internal` |  |  |
 | `WS_OPEN` | const · `@internal` | `@alexkroman1/aai/internal` |  |  |
 | `WebhookVerdict` | type · `@internal` | `@alexkroman1/aai-runtime/internal` |  |  |
+| `WorkflowKeyContext` | type · `@internal` | `@alexkroman1/aai/host-internal` |  |  |
 | `WorkflowKeyStore` | type | `@alexkroman1/aai-runtime/internal` |  | The index, as the client uses it. |
 | `agentInstructionsSection` | function · `@internal` | `@alexkroman1/aai/host-internal` |  |  |
 | `agentRequiredEnv` | function · `@internal` | `@alexkroman1/aai/internal` |  |  |
@@ -1858,6 +1870,7 @@ trace or a type error can be traced back to something.
 | `normalizeTimeZone` | function · `@internal` | `@alexkroman1/aai/host-internal` |  |  |
 | `notifyClientHere` | const · `@internal` | `@alexkroman1/aai-runtime/internal` |  |  |
 | `outputWithKillNote` | function | `@alexkroman1/aai/host-internal` |  | The child's stdout with a KILL annotated onto it — the shape every surface that returns one string to the model shares. |
+| `parityTimeoutMs` | function | `@alexkroman1/aai/host-internal` |  | The deadline a parity row runs under. |
 | `parseBearer` | function | `@alexkroman1/aai-runtime/internal` (also `@alexkroman1/aai/host-internal`) |  | Token from an `Authorization: Bearer <token>` header value. |
 | `parseJsonText` | function | `@alexkroman1/aai/host-internal` |  | `text` parsed as JSON, boxed so a body of `null` is told apart from one that is not JSON — `undefined` for an empty body or one that does not parse (a form … |
 | `parsePlatformFrame` | function · `@internal` | `@alexkroman1/aai-runtime/internal` |  |  |
@@ -1897,6 +1910,7 @@ trace or a type error can be traced back to something.
 | `readBody` | function | `@alexkroman1/aai/host-internal` |  | Read a request body, refusing anything past `limit` with a `BodyTooLargeError` — which every caller maps to a 413. |
 | `readRouteError` | function · `@internal` | `@alexkroman1/aai/host-internal` |  |  |
 | `readRouteResponse` | function · `@internal` | `@alexkroman1/aai/host-internal` |  |  |
+| `readRunCodeResult` | function | `@alexkroman1/aai/host-internal` |  | The result frame out of a Deno process's stdout, or `undefined` when the program never wrote one (it was killed, or the code ended the process). |
 | `readStoredRunMeta` | function · `@internal` | `@alexkroman1/aai/host-internal` |  |  |
 | `readStreamCapped` | function | `@alexkroman1/aai/host-internal` |  | Buffer a web stream, or answer `null` the moment the running total passes `maxBytes`. |
 | `recordFetchRequest` | function | `@alexkroman1/aai/host-internal` |  | Record `request` without consuming its body. |
@@ -1920,12 +1934,17 @@ trace or a type error can be traced back to something.
 | `resolveLocalSttSettings` | function | `@alexkroman1/aai/host-internal` |  | The settings this stage will actually run with — the descriptor's own options with every host-side default filled in. |
 | `resolveRimeTtsSettings` | function | `@alexkroman1/aai/host-internal` |  | The settings this stage will actually run with — the descriptor's own options with every host-side default filled in. |
 | `resolveSonioxSttSettings` | function | `@alexkroman1/aai/host-internal` |  | The settings this stage will actually run with — the descriptor's own options with every host-side default filled in. |
+| `resolveWorkflowKey` | function · `@internal` | `@alexkroman1/aai/host-internal` |  |  |
 | `routeKeyMatches` | function | `@alexkroman1/aai/host-internal` |  | Does `key` (parsed or as written) answer a `method` request for `url`? |
 | `routeKeySpecificity` | function | `@alexkroman1/aai/host-internal` |  | How specific a key is — among matching keys, higher answers first. |
 | `routeMatches` | function · `@internal` | `@alexkroman1/aai-runtime/internal` |  |  |
 | `routeTable` | function | `@alexkroman1/aai/host-internal` |  | Parse a table's keys once, for repeated matching. |
 | `runAgentGuardrails` | function · `@internal` | `@alexkroman1/aai/host-internal` |  |  |
 | `runCapped`, `RunCappedOptions` | function | `@alexkroman1/aai/host-internal` |  | Run one child process, capturing capped output tails. |
+| `runCodeAnswer` | function | `@alexkroman1/aai/host-internal` |  | The answer a model reads, out of the capture's result — the one formatting every executor applies: the error of a throw, else the captured lines joined by … |
+| `runCodeDenoProgram` | function | `@alexkroman1/aai/host-internal` |  | The whole program a zero-permission `deno run -` reads on stdin for one snippet. |
+| `runCodeInput` | function | `@alexkroman1/aai/host-internal` |  | The input for one snippet, with the shared output cap. |
+| `runCodeTimeoutMessage` | function | `@alexkroman1/aai/host-internal` |  | What every executor answers when a snippet passes its deadline. |
 | `runCodeTruncationNote` | function | `@alexkroman1/aai/host-internal` |  | The line a `run_code` output ends with once it passed `maxChars`. |
 | `runEvalWorker` | function | `@alexkroman1/aai/host-internal` |  | Start `source` in a fresh worker with `workerData`, and resolve with the first message it posts. |
 | `safeFetch` | const | `@alexkroman1/aai-runtime/internal` (also `@alexkroman1/aai/host-internal`) |  | `globalThis.fetch` wrapped in SSRF validation — the default for every network builtin. |
@@ -1957,6 +1976,7 @@ trace or a type error can be traced back to something.
 | `waitForSignalWorkflow` | function · `@internal` | `@alexkroman1/aai/host-internal` |  |  |
 | `wireSessionSocket` | function · `@internal` | `@alexkroman1/aai-runtime/internal` |  |  |
 | `withHostCredentialFallback` | function | `@alexkroman1/aai-runtime/internal` |  | Return `env` with any missing provider credential filled in from `hostEnv` (defaults to `process.env`). |
+| `withRemoteNumber` | function | `@alexkroman1/aai/internal` |  | `parameters` with `CALL_REMOTE_NUMBER_PARAMETER` set from the webhook body (`remoteNumberFromWebhook`) — FIRST, so the bridge's thirty-two-entry bound cannot … |
 | `workflowJournalDdl` | function · `@internal` | `@alexkroman1/aai-runtime/internal` |  |  |
 | `workflowSignalToken` | function · `@internal` | `@alexkroman1/aai/host-internal` |  |  |
 | `writeSessionEntry` | function · `@internal` | `@alexkroman1/aai/host-internal` |  |  |

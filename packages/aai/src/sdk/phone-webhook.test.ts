@@ -3,12 +3,49 @@
 import { Parser } from "htmlparser2";
 import { describe, expect, test } from "vitest";
 import {
+  CALL_REMOTE_NUMBER_PARAMETER,
   callParametersFromQuery,
   connectStreamTwiml,
   escapeXml,
   MAX_CALL_PARAMETER_CHARS,
   phoneWebhookUrl,
+  remoteNumberFromWebhook,
+  withRemoteNumber,
 } from "./phone-webhook.ts";
+
+describe("remoteNumberFromWebhook", () => {
+  test("an inbound call's remote end is `From`, an outbound one's is `To`", () => {
+    const inbound = new URLSearchParams({
+      From: "+1 (503) 555-0123",
+      To: "+15557654321",
+      Direction: "inbound",
+    });
+    expect(remoteNumberFromWebhook(inbound.toString())).toBe("+15035550123");
+    const outbound = new URLSearchParams({
+      From: "+15557654321",
+      To: "+15035550123",
+      Direction: "outbound-api",
+    });
+    expect(remoteNumberFromWebhook(outbound.toString())).toBe("+15035550123");
+  });
+
+  test("no body, no number, or a withheld one is no number", () => {
+    expect(remoteNumberFromWebhook("")).toBeUndefined();
+    expect(remoteNumberFromWebhook("CallSid=CA1")).toBeUndefined();
+    expect(remoteNumberFromWebhook("From=anonymous")).toBeUndefined();
+  });
+});
+
+describe("withRemoteNumber", () => {
+  test("adds the webhook's number, and strips a value of that name the URL claimed", () => {
+    const claimed = { call: "c_1", [CALL_REMOTE_NUMBER_PARAMETER]: "+19995550000" };
+    expect(withRemoteNumber(claimed, "From=%2B15035550123")).toEqual({
+      [CALL_REMOTE_NUMBER_PARAMETER]: "+15035550123",
+      call: "c_1",
+    });
+    expect(withRemoteNumber(claimed, "")).toEqual({ call: "c_1" });
+  });
+});
 
 describe("phoneWebhookUrl", () => {
   test("keeps the agent's path, takes the http scheme, and carries each parameter", () => {

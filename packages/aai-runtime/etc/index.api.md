@@ -202,6 +202,7 @@ export type CreatePostgresDbOptions = {
     queryTimeoutMs?: number;
     reservedQueryTimeoutMs?: number;
     reserveTimeoutMs?: number;
+    searchPath?: string;
 };
 
 // @public
@@ -234,12 +235,14 @@ export const DEFAULT_WORKFLOW_FIND_LIMIT = 20;
 export function ensureSessionStateSchema(options: {
     url: string;
     logger: Logger;
+    schema?: string | undefined;
 }): Promise<boolean>;
 
 // @public
 export function ensureWorkflowJournalSchema(options: {
     url: string;
     logger: Logger;
+    schema?: string | undefined;
 }): Promise<boolean>;
 
 // @public @input

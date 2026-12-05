@@ -172,6 +172,11 @@ exports[`protocol schema shapes > SessionEventSchema option shapes 1`] = `
     "meta",
     "type",
   ],
+  "session.stopped": [
+    "meta",
+    "reason",
+    "type",
+  ],
   "session.timedOut": [
     "meta",
     "type",

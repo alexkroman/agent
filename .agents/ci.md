@@ -27,6 +27,16 @@ read_when: >-
   so a package missing from the matrix is gated locally and not in CI.
 - The matrix runs `turbo run test:coverage --filter`, not `pnpm --filter`, so a
   missing dependency `dist` is rebuilt rather than failing the suite.
+- **Every job's prologue is `.github/actions/setup-workspace`** (pnpm, Node, the
+  workspace cache, install, optional build; `mode: save` in `setup`). Only the
+  checkout stays in the job. Never re-inline those steps: hand copies drifted
+  (#1893). `ci-gate-job.test.ts` fails on a job that installs by hand.
+- **The `e2e` job is sharded by file** (`matrix.file`). A new
+  `aai-cli/src/e2e*.test.ts` must join that list, which `ci-gate-job.test.ts`
+  holds to the files on disk.
+- **ffmpeg in `scenario` is a pinned, checksum-verified static build**, cached,
+  not apt (whose mirrors made the step take 20–159 s). Bump its URL and all four
+  digests together.
 
 ## Full CI check (`pnpm check`)
 

@@ -51,6 +51,12 @@
 import { errorMessage } from "@alexkroman1/aai";
 import type { Db } from "@alexkroman1/aai/internal";
 import { withSchemaLock } from "../../_schema-lock.ts";
+import {
+  createSchemaDdl,
+  qualifyTable,
+  validateDbSchema,
+  withRowLevelSecurity,
+} from "../../db-schema.ts";
 import type { Logger } from "../../logger.ts";
 import { createPostgresDb } from "../../postgres-db.ts";
 import { createClientTouchThrottle } from "../client-touch.ts";
@@ -236,16 +242,27 @@ const CREATE_CLIENT_INDEX_SQL = (table: string) =>
  * any more, because an app owning its own database needs none. The guest does not
  * run this at all.
  *
+ * **A schema is CREATED when missing, and every table gets row-level security
+ * with no policies** (`../../db-schema.ts` has the argument and the guards):
+ * these tables are a deployment's transcripts, and on Supabase `public` is
+ * served to the anon key. `rowLevelSecurity: false` leaves RLS off, for a
+ * caller that will grant the tables to a role that does not OWN them — RLS with
+ * no policy would deny that role every row.
+ *
  * @internal
  */
-export function sessionStateDdl(schema?: string): string[] {
-  const qualify = (table: string) => (schema ? `"${schema}".${table}` : table);
-  return [
-    CREATE_TABLE_SQL(qualify(SESSION_STATE_TABLE)),
-    CREATE_EVENT_TABLE_SQL(qualify(SESSION_EVENT_TABLE)),
-    CREATE_CLIENT_TABLE_SQL(qualify(SESSION_CLIENT_TABLE)),
-    CREATE_CLIENT_INDEX_SQL(qualify(SESSION_CLIENT_TABLE)),
+export function sessionStateDdl(
+  schema?: string,
+  options: { rowLevelSecurity?: boolean } = {},
+): string[] {
+  const statements = [
+    ...(schema ? [createSchemaDdl(schema)] : []),
+    CREATE_TABLE_SQL(qualifyTable(SESSION_STATE_TABLE, schema)),
+    CREATE_EVENT_TABLE_SQL(qualifyTable(SESSION_EVENT_TABLE, schema)),
+    CREATE_CLIENT_TABLE_SQL(qualifyTable(SESSION_CLIENT_TABLE, schema)),
+    CREATE_CLIENT_INDEX_SQL(qualifyTable(SESSION_CLIENT_TABLE, schema)),
   ];
+  return options.rowLevelSecurity === false ? statements : withRowLevelSecurity(statements);
 }
 
 /**
@@ -285,17 +302,28 @@ export function sessionStateDdl(schema?: string): string[] {
  * responsible for. Hence the root barrel and the `session-state` capability — the
  * missing half of a rule this module already stated, not a convenience.
  *
+ * **`schema` puts the tables in that schema, creating it if missing** — the
+ * value of `AAI_DB_SCHEMA`, which the runtime pins its own pool's `search_path`
+ * to. Unset (or `public`) keeps them where they always were. Either way every
+ * table is created with row-level security enabled and no policies, so only
+ * the role that owns it can read it — see `sessionStateDdl`.
+ *
  * @public
  */
 export async function ensureSessionStateSchema(options: {
   url: string;
   logger: Logger;
+  /** The schema to create the tables in, as `AAI_DB_SCHEMA` names it. Defaults to `public`. */
+  schema?: string | undefined;
 }): Promise<boolean> {
   // `max: 1`: the advisory lock's transaction must hold one connection — see
   // `_schema-lock.ts`, which is what lets concurrent boots share a database.
   const db = createPostgresDb({ url: options.url, max: 1 });
   try {
-    return await withSchemaLock(db, () => applySessionStateDdl({ db, logger: options.logger }));
+    const schema = validateDbSchema(options.schema);
+    return await withSchemaLock(db, () =>
+      applySessionStateDdl({ db, logger: options.logger, schema }),
+    );
   } catch (err) {
     // `begin` or the lock itself failed (an unreachable database): the same
     // best-effort warning the statements' own failure gives, never a throw.
@@ -319,12 +347,15 @@ export async function ensureSessionStateSchema(options: {
  *
  * @internal
  */
-export async function applySessionStateDdl(options: { db: Db; logger: Logger }): Promise<boolean> {
+export async function applySessionStateDdl(options: {
+  db: Db;
+  logger: Logger;
+  schema?: string | undefined;
+}): Promise<boolean> {
   try {
     // Sequentially, not `Promise.all`: two `create table if not exists` racing on
-    // one connection is a needless way to meet Postgres's own catalog locks, and
-    // there are four statements.
-    for (const statement of sessionStateDdl()) await options.db.query(statement);
+    // one connection is a needless way to meet Postgres's own catalog locks.
+    for (const statement of sessionStateDdl(options.schema)) await options.db.query(statement);
     return true;
   } catch (err) {
     warnSessionStateUnapplied(options.logger, err);

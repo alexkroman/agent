@@ -223,10 +223,12 @@ export { createOwnedMap, type OwnedMap } from "./sdk/owned-map.ts";
 // `/:slug/phone`) read it back — one module so the three cannot drift.
 export {
   CALL_PARAMETER_PREFIX,
+  CALL_REMOTE_NUMBER_PARAMETER,
   callParametersFromQuery,
   connectStreamTwiml,
   escapeXml,
   phoneWebhookUrl,
+  withRemoteNumber,
 } from "./sdk/phone-webhook.ts";
 // The two halves of one physical delay — how long between the server handing a
 // frame to the socket and the caller hearing it. Exported for the same reason as

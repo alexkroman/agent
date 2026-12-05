@@ -260,9 +260,12 @@ export type ToolContext = {
    *
    * A voice tool cannot do slow work inline: the caller is on the line. So it
    * starts a run and answers in the same turn ("I've kicked that off, I'll text
-   * you"), and the run continues on the queue after the session ends. Pass
-   * `{ key: ctx.sessionId }` so a later turn — or a later CALL — can find it
-   * again; see `StartOptions.key` (`@alexkroman1/aai/workflow-api`).
+   * you"), and the run continues on the queue after the session ends. A start
+   * with no `key` is filed under the session's key, so a later turn, or a
+   * resumed session, can find it again; a later CALL is a new session and finds
+   * it only when the agent keys runs on something that outlives the session —
+   * `agent({ workflowKey })`, e.g. the caller's number. See `StartOptions.key`
+   * (`@alexkroman1/aai/workflow-api`).
    *
    * Every method rejects when the app declares no workflows or has no workflow
    * backend configured, naming which.

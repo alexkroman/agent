@@ -93,6 +93,22 @@ export type AgentTranscriptRecovery = "turn-failed" | "session-failed" | (string
 export type ToolOutcome = "ok" | "failed" | "refused" | "invalid" | "cancelled" | (string & {});
 
 /**
+ * Why a session STOPPED — `session.stopped`'s `reason`. Open: a new reason is
+ * not a break.
+ *
+ * - `"hangup"` — the far end closed the connection on purpose: a WebSocket
+ *   closed normally (a tab closed, the client ended the call), or a caller-owned
+ *   connection (a phone call's bridge) was closed by its owner.
+ * - `"disconnect"` — the connection was lost: an abnormal close, a network
+ *   drop, or the runtime shutting the session down.
+ * - `"ended"` — the agent ended it, with `endSession(ctx)`.
+ * - `"idle"` — silence outlasted `idleTimeoutMs`; `session.timedOut` came first.
+ *
+ * @public
+ */
+export type SessionStopReason = "hangup" | "disconnect" | "ended" | "idle" | (string & {});
+
+/**
  * One tool call a resumed conversation carries back — `history.restored`'s
  * `toolCalls`.
  *
@@ -220,6 +236,19 @@ export interface SessionEventMap {
   "session.reset": { type: "session.reset"; meta: SessionEventMeta };
   /** Silence outlasted `idleTimeoutMs`. Informational: the server closes the socket. */
   "session.timedOut": { type: "session.timedOut"; meta: SessionEventMeta };
+  /**
+   * The session is stopping, for `reason`. Emitted once, as the stop begins and
+   * BEFORE the session's state is committed and kept for the resume window — so
+   * a dialog transition on `"@session.stopped"` (or a slot a handler writes) is
+   * what a `?sessionId=` resume finds. The client usually never sees it: its
+   * socket has gone by then. Not emitted when a resume takes the session over,
+   * since the caller is still there.
+   */
+  "session.stopped": {
+    type: "session.stopped";
+    meta: SessionEventMeta;
+    reason: SessionStopReason;
+  };
   "error.reported": {
     type: "error.reported";
     meta: SessionEventMeta;
@@ -421,8 +450,9 @@ export type SessionEventBody<K extends SessionEventType = SessionEventType> = {
  * one place that decision is written down, so a new event is REPORTABLE by
  * default — the session publishes a report it has no `case` for — and needs
  * no edit to a list in another package. Each is here for a reason:
- * `session.configured` is the handshake, `session.reset` and
- * `session.timedOut` come from the client and the idle watchdog,
+ * `session.configured` is the handshake, `session.reset`,
+ * `session.timedOut` and `session.stopped` come from the client, the idle
+ * watchdog and the session's own stop,
  * `custom.emitted` is `ctx.send`, `state.updated` is a `syncState` projection,
  * `usage.updated` and `guardrail.blocked` are the session's own accounting and
  * refusals, and `history.restored` is a resume.
@@ -433,6 +463,7 @@ export const SESSION_SOURCED_EVENT_TYPES = [
   "session.configured",
   "session.reset",
   "session.timedOut",
+  "session.stopped",
   "custom.emitted",
   "state.updated",
   "usage.updated",

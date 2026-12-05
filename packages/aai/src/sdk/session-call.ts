@@ -66,6 +66,24 @@ export type SessionCall = {
    * under 500 characters (Twilio's own limit), non-string values dropped.
    */
   readonly parameters: Readonly<Record<string, string>>;
+  /**
+   * The number on the OTHER end of the line, in E.164 — `"+15035550123"`: the
+   * caller's for a call that rang in, the number dialled for one the app
+   * placed (`stepPlaceCall`). Read from the carrier's call-answering webhook
+   * (Twilio's and TeXML's `From`/`To` by `Direction`, Telnyx's
+   * `data.payload`), which the answering server carries onto the stream as
+   * the reserved parameter `CALL_REMOTE_NUMBER_PARAMETER` — so it is
+   * never among `parameters`. Absent when the webhook named none (a
+   * withheld caller id, a stream opened without one) or not in E.164.
+   *
+   * The stable identity a phone session has: a caller who hangs up and rings
+   * back is a new session with the same number, which is what
+   * `agent({ workflowKey })` keys runs on. Like the rest of `call`, what the
+   * stream CLAIMED — the webhook is signed when the agent sets
+   * `TWILIO_AUTH_TOKEN`/`TELNYX_PUBLIC_KEY`, the media stream on the platform
+   * is not. Personal data: never log it.
+   */
+  readonly remoteNumber?: string;
 };
 
 /**

@@ -22,6 +22,7 @@ import {
 import { FatalError, RetryableError } from "@alexkroman1/aai/step-errors";
 import type { WorkflowTestRun, WorkflowTestWait } from "@alexkroman1/aai-runtime/testing";
 import {
+  createRecordingWorkflows,
   createRunSnapshot,
   createToolContext,
   createWorkflowContext,
@@ -107,6 +108,34 @@ describeAgent(agentDef, (run) => {
         { topic: "otters", requestedBy: "Ada" },
         expect.anything(),
       );
+    });
+  });
+
+  describe("workflowKey: runs are the CALLER's", () => {
+    const CALLER = "+15035550123";
+    const onCall = () =>
+      createToolContext({ call: { carrier: "twilio", parameters: {}, remoteNumber: CALLER } });
+
+    test("two calls from one number are two sessions with ONE key, so a callback finds the run", async () => {
+      const first = onCall();
+      const callback = onCall();
+      expect(first.sessionId).not.toBe(callback.sessionId);
+      expect(agentDef.workflowKey?.(first)).toBe(CALLER);
+      expect(agentDef.workflowKey?.(callback)).toBe(CALLER);
+
+      // What the first call files under that key is what the callback's run
+      // builtins and `file_it_now` read back.
+      const workflows = createRecordingWorkflows({ workflows: agentDef.workflows });
+      await workflows.start(research, { topic: "otters" }, { key: CALLER });
+      const keyOfCallback = agentDef.workflowKey?.(callback) ?? callback.sessionId;
+      expect((await workflows.live(research, keyOfCallback))?.key).toBe(CALLER);
+    });
+
+    test("a session with no number keeps its own: it reaches only what it started", () => {
+      expect(agentDef.workflowKey?.(createToolContext())).toBeUndefined();
+      expect(
+        agentDef.workflowKey?.(createToolContext({ call: { carrier: "twilio", parameters: {} } })),
+      ).toBeUndefined();
     });
   });
 

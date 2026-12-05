@@ -46,6 +46,7 @@ import type { SessionEventBody } from '@alexkroman1/aai';
 import type { SessionEventType } from '@alexkroman1/aai';
 import type { SessionSourcedEventType } from '@alexkroman1/aai/internal';
 import type { SessionSpeech } from '@alexkroman1/aai';
+import type { SessionStopReason } from '@alexkroman1/aai';
 import type { SlotStore } from '@alexkroman1/aai';
 import type { SpeakerDef } from '@alexkroman1/aai';
 import type { SpeechHandle } from '@alexkroman1/aai';
@@ -104,6 +105,7 @@ export function agentServerEnv(env: Record<string, string>): Record<string, stri
 export function applyWorkflowJournalDdl(options: {
     db: Db_2;
     logger: Logger;
+    schema?: string | undefined;
 }): Promise<boolean>;
 
 // @public
@@ -760,6 +762,7 @@ export type ServerSession = {
     configure(config: ReadyConfig): void;
     start(): Promise<void>;
     stop(): Promise<void>;
+    noteStopReason(reason: SessionStopCause): void;
     readonly faultCode: string | undefined;
     command(command: SessionCommand): void;
     onAudio(bytes: Uint8Array): void;
@@ -914,7 +917,9 @@ export type SessionStateConformanceSuite = {
 };
 
 // @internal
-export function sessionStateDdl(schema?: string): string[];
+export function sessionStateDdl(schema?: string, options?: {
+    rowLevelSecurity?: boolean;
+}): string[];
 
 // @public
 export type SessionStateStore = {
@@ -927,6 +932,9 @@ export type SessionStateStore = {
     clear(): void;
     readonly backend: Pick<SessionStateBackend, "name" | "durable">;
 };
+
+// @internal
+export type SessionStopCause = SessionStopReason | "superseded";
 
 // @public
 type SessionVerifier = (token: string, req: http.IncomingMessage) => SessionIdentity | null | undefined | Promise<SessionIdentity | null | undefined>;
@@ -1255,7 +1263,9 @@ export const WORKFLOW_DATA_DIR_ENV = "AAI_WORKFLOW_DATA_DIR";
 export const WORKFLOW_QUEUE_PATH = "/workflow-queue";
 
 // @internal
-export function workflowJournalDdl(schema?: string): string[];
+export function workflowJournalDdl(schema?: string, options?: {
+    rowLevelSecurity?: boolean;
+}): string[];
 
 // @public
 export type WorkflowKeyStore = {

@@ -28,8 +28,9 @@ function getReq(api: MockApi, index: number) {
 // does" and kept passing with executeDeploy deleted entirely.
 
 // Each deploy here bundles the SDK runtime into the worker (the deploy
-// artifact shape), which takes seconds under parallel suite load.
-describe("executeDeploy end to end", { timeout: 120_000 }, () => {
+// artifact shape) with a real Vite pass and uploads it over a real port, which
+// is what puts this file in the SCENARIO tier.
+describe("executeDeploy end to end", () => {
   /** Scaffold a minimal agent project in `dir`. */
   async function writeAgentProject(dir: string): Promise<void> {
     await linkSdkNodeModules(dir);

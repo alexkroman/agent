@@ -95,6 +95,28 @@ export {
   type LogPage,
   type LogStream,
 } from "./host/log-buffer.ts";
+// What a `run_code` snippet MEANS — the sandbox-side capture program, its
+// transport wrappers and the host-side formatting — written once so the
+// guest's worker, the self-hosted Deno executor and the eval's `node:vm` one
+// cannot answer differently (`run-code-program.ts`). The parity table rides
+// with it because those executors sit in three packages that cannot import
+// each other.
+export {
+  parityTimeoutMs,
+  RUN_CODE_CAPTURE_SOURCE,
+  RUN_CODE_CONTEXT_INPUT,
+  RUN_CODE_CONTEXT_PROGRAM,
+  RUN_CODE_PARITY_CASES,
+  RUN_CODE_RESULT_MARKER,
+  RUN_CODE_WORKER_SOURCE,
+  type RunCodeInput,
+  type RunCodeParityCase,
+  readRunCodeResult,
+  runCodeAnswer,
+  runCodeDenoProgram,
+  runCodeInput,
+  runCodeTimeoutMessage,
+} from "./host/run-code-program.ts";
 export { getSessionLocation } from "./host/session-location.ts";
 export { CONTAINED_ENV, type DnsLookup, safeFetch, ssrfSafeFetch } from "./host/ssrf.ts";
 export { publishBuiltinFetch } from "./sdk/_builtin-fetch-slot.ts";
@@ -512,6 +534,9 @@ export {
   type ResolvedFailureHandler,
   resolveFailureHandler,
 } from "./sdk/workflow-failure.ts";
+// `agent({ workflowKey })` resolved — the key the session-scoped client files a
+// keyless start under, and the one the run builtins read back.
+export { resolveWorkflowKey, type WorkflowKeyContext } from "./sdk/workflow-key.ts";
 // The declared-name record behind `workflowNameOf`: the lowering funnels write
 // it, and the runtime's client and the eval's recorder read a def against the
 // agent's own map through `declaredWorkflowName`.

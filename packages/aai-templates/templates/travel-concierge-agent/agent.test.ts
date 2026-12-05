@@ -501,12 +501,23 @@ describeAgent(agentDef, (run) => {
     });
   });
 
-  // The IDLE path only: a real hang-up or disconnect sends the dialog no event
-  // and leaves the staged change in place — the known gap documented on
-  // `abandoned` in `shared.ts`.
-  describe("an idle timeout", () => {
-    /** The event the runtime hands a declared dialog when a session times out. */
-    const CALLER_GONE = sessionEvent("session.timedOut");
+  // A hang-up, a drop and the idle timeout all close the gate — see `abandoned`
+  // in `shared.ts`.
+  describe("a caller who hangs up", () => {
+    /** The event the runtime hands a declared dialog when the caller hangs up. */
+    const CALLER_GONE = sessionEvent("session.stopped", { reason: "hangup" });
+
+    test.each([
+      ["a dropped connection", sessionEvent("session.stopped", { reason: "disconnect" })],
+      ["an idle timeout", sessionEvent("session.timedOut")],
+    ])("%s ends the call the same way", async (_name, gone) => {
+      const ctx = createToolContext();
+      await atDesk("hotel", ctx);
+      await run(bookHotel, { hotelId: "H1", nights: 3 }, ctx);
+      await fireEvent(agentDef, gone, ctx);
+      expect(gateFlow.position(ctx).state).toBe("abandoned");
+      expectDialogRefused(await run(confirmAction, ctx), "abandoned");
+    });
 
     test("ends the call, from a gate that is holding a staged booking", async () => {
       const ctx = createToolContext();
@@ -541,7 +552,7 @@ describeAgent(agentDef, (run) => {
       await fireEvent(agentDef, CALLER_GONE, ctx);
 
       // A session event sends an event and cannot run a tool, so `pending` is
-      // untouched. Safe only because `abandoned` is final — a timeout returning
+      // untouched. Safe only because `abandoned` is final — a hang-up returning
       // to `browsing` would strand a staged change in a call that carries on.
       expect(tripSlot.get(ctx).pending).not.toBeNull();
     });

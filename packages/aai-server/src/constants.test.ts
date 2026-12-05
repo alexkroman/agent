@@ -1,6 +1,5 @@
 // Copyright 2026 the AAI authors. MIT license.
 
-import { existsSync } from "node:fs";
 import { describe, expect, test } from "vitest";
 import { envCount, envMs, resolveHarnessPath } from "./constants.ts";
 
@@ -39,9 +38,6 @@ describe("resolveHarnessPath", () => {
     expect(resolveHarnessPath({ GUEST_HARNESS_PATH: "/opt/harness.mjs" })).toBe("/opt/harness.mjs");
   });
 
-  test("otherwise resolves the aai-guest build, which this suite's globalSetup ensures", () => {
-    const resolved = resolveHarnessPath({});
-    expect(resolved).toMatch(/harness\.mjs$/);
-    expect(existsSync(resolved)).toBe(true);
-  });
+  // Without it, the aai-guest build is resolved — a file only the scenario
+  // tier builds, so that case is `agent-server.scenario.test.ts`'s.
 });
