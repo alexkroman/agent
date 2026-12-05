@@ -1,0 +1,58 @@
+name: main is red
+
+# When `Check` fails on a push to `main`, open (or update) one issue, and close
+# it when `main` goes green again (#1994). An admin merge with a red required
+# `ci` (`enforce_admins` is off) left main red, and the breakage surfaced as a
+# mystery failure on the next unrelated PR that merged main, with no owner. The
+# issue gives it one: it names the failing run and the commit.
+#
+# `workflow_run` runs THIS file from the default branch with a write token, the
+# reason zizmor calls it a dangerous trigger. Nothing here checks out or runs
+# code from the triggering run, and the only values read from it (run URL, sha,
+# conclusion) are passed through the environment, never `${{ }}` in a script.
+on: # zizmor: ignore[dangerous-triggers]
+  workflow_run:
+    workflows: [Check]
+    types: [completed]
+    branches: [main]
+
+permissions:
+  contents: read
+
+jobs:
+  report:
+    # Only push runs on main have a verdict about main; a PR's run is reported
+    # on the PR. A cancelled run is no verdict either way.
+    if: >-
+      github.event.workflow_run.event == 'push' &&
+      contains(fromJSON('["success", "failure", "timed_out"]'), github.event.workflow_run.conclusion)
+    runs-on: ubuntu-latest
+    permissions:
+      issues: write
+    steps:
+      - env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+          CONCLUSION: ${{ github.event.workflow_run.conclusion }}
+          RUN_URL: ${{ github.event.workflow_run.html_url }}
+          SHA: ${{ github.event.workflow_run.head_sha }}
+        run: |
+          title="main is red: Check failed on main"
+          open=$(gh api "repos/$REPO/issues?state=open&per_page=100" \
+            --jq "map(select(.title == \"$title\" and (.pull_request | not))) | .[0].number // empty")
+          if [ "$CONCLUSION" = success ]; then
+            if [ -n "$open" ]; then
+              gh api "repos/$REPO/issues/$open/comments" -f body="Green again at $SHA: $RUN_URL"
+              gh api -X PATCH "repos/$REPO/issues/$open" -f state=closed
+            fi
+            exit 0
+          fi
+          body="\`Check\` concluded \`$CONCLUSION\` on main at $SHA: $RUN_URL
+
+          Every open PR that merges main now inherits this failure. Fix main first;
+          this issue closes itself on the next green run."
+          if [ -n "$open" ]; then
+            gh api "repos/$REPO/issues/$open/comments" -f body="Still red at $SHA ($CONCLUSION): $RUN_URL"
+          else
+            gh api "repos/$REPO/issues" -f title="$title" -f body="$body"
+          fi
