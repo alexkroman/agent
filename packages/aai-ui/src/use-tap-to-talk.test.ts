@@ -158,4 +158,96 @@ describe("useTapToTalk", () => {
     hook.result.current.buttonProps.onKeyDown({ code: "Enter", preventDefault });
     expect(preventDefault).toHaveBeenCalledOnce();
   });
+
+  test("look follows the call, the agent and the live flag", () => {
+    const { core, hook } = mount();
+    expect(hook.result.current.look).toBe("off");
+    act(() => hook.result.current.toggle());
+    act(() => core.update({ running: true, state: "connecting" }));
+    expect(hook.result.current.look).toBe("connecting");
+    act(() => core.update({ state: "listening" }));
+    expect(hook.result.current.look).toBe("listening");
+    act(() => core.update({ state: "thinking" }));
+    expect(hook.result.current.look).toBe("thinking");
+    act(() => core.update({ state: "speaking" }));
+    expect(hook.result.current.look).toBe("speaking");
+    act(() =>
+      core.update({ error: { code: "connection", message: "nope", fatal: false }, state: "error" }),
+    );
+    expect(hook.result.current.look).toBe("error");
+    act(() => hook.result.current.hangUp());
+    expect(hook.result.current.look).toBe("error"); // the error stays until the next tap
+    act(() => hook.result.current.toggle());
+    expect(hook.result.current.failed).toBe(false);
+  });
+
+  test("a call opened by typing is off while quiet, and shows what the agent does", () => {
+    const { core, hook } = mount();
+    act(() => core.update({ running: true, state: "listening" }));
+    expect(hook.result.current).toMatchObject({ phase: "active", live: false, look: "off" });
+    act(() => core.update({ state: "speaking" }));
+    expect(hook.result.current.look).toBe("speaking");
+  });
+
+  test("a connection that times out looks like an error", () => {
+    const { core, hook } = mount({ connectTimeoutMs: 1000 });
+    act(() => hook.result.current.toggle());
+    act(() => core.update({ running: true, state: "connecting" }));
+    act(() => {
+      vi.advanceTimersByTime(1000);
+    });
+    expect(hook.result.current).toMatchObject({ phase: "idle", failed: true, look: "error" });
+  });
+
+  test("beforeConnect: a tap awaits it, looking connecting, and a second tap is ignored", async () => {
+    let release!: () => void;
+    const before = vi.fn(
+      () =>
+        new Promise<void>((resolve) => {
+          release = resolve;
+        }),
+    );
+    const { core, hook, start } = mount({ beforeConnect: before });
+    act(() => hook.result.current.toggle());
+    key("Space");
+    expect(before).toHaveBeenCalledOnce();
+    expect(start).not.toHaveBeenCalled();
+    expect(hook.result.current).toMatchObject({ look: "connecting", live: false });
+    expect(core.getSnapshot().micMuted).toBe(true);
+    await act(async () => {
+      release();
+      await vi.advanceTimersByTimeAsync(0);
+    });
+    expect(start).toHaveBeenCalledOnce();
+    expect(hook.result.current.live).toBe(true);
+    expect(core.getSnapshot().micMuted).toBe(false);
+  });
+
+  test("beforeConnect: a rejection still connects", async () => {
+    const warn = vi.spyOn(console, "warn").mockImplementation(() => undefined);
+    try {
+      const { hook, start } = mount({ beforeConnect: () => Promise.reject(new Error("denied")) });
+      act(() => hook.result.current.toggle());
+      await act(async () => {
+        await vi.advanceTimersByTimeAsync(0);
+      });
+      expect(start).toHaveBeenCalledOnce();
+      expect(warn).toHaveBeenCalledOnce();
+    } finally {
+      warn.mockRestore();
+    }
+  });
+
+  test("pinAudioSession pins the audio session at mount, and only when asked", () => {
+    const audioSession = { type: "auto" };
+    vi.stubGlobal("navigator", { ...globalThis.navigator, audioSession });
+    try {
+      mount();
+      expect(audioSession.type).toBe("auto");
+      mount({ pinAudioSession: true });
+      expect(audioSession.type).toBe("play-and-record");
+    } finally {
+      vi.unstubAllGlobals();
+    }
+  });
 });
