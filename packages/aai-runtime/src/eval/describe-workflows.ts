@@ -169,6 +169,10 @@ export function describeWorkflowEval(
   // real synthesizer was exported to pass. A suite's own `speech` wins, and a
   // case's `installStubSpeech` publishes over this one for that case.
   const speech = appOptions.speech ?? (mode === "live" ? liveSpeech : undefined);
+  // LIVE waits a retry's backoff out, because a real provider's `Retry-After`
+  // is only ridden out by waiting; SCRIPTED records it, because a scripted
+  // failure proves nothing more by being slow. A suite's own choice wins.
+  const retryDelays = appOptions.retryDelays ?? (mode === "live" ? "wait" : "record");
 
   // The same two settings the session door reads, for the same reason: a
   // workflow suite is at least as noisy as a session one — its steps really
@@ -192,7 +196,7 @@ export function describeWorkflowEval(
       // process-global slots, so two live at once would share them.
       const once = async () => {
         stubProcessEnv(agent, mode);
-        const app = openEvalWorkflows({ ...appOptions, speech, agent, env });
+        const app = openEvalWorkflows({ ...appOptions, speech, retryDelays, agent, env });
         // The steps after the app, which publishes a step fetch only when
         // handed one; drained, then closed, in `withCaseSteps`' one order.
         await withCaseSteps(

@@ -283,6 +283,7 @@
     "EvalSimulationContext",
     "EvalSimulationOptions",
     "EvalSleep",
+    "EvalStepAttempts",
     "EvalStepsOptions",
     "EvalSuiteSimulationOptions",
     "EvalTest",

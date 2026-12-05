@@ -306,9 +306,9 @@ export type { EvalSteps, EvalStepsOptions } from "./_case-steps.ts";
  * when the agent declares `workflows`. That second one is not symmetry for its
  * own sake: a workflow-starting tool's STEPS make provider calls, and the only
  * honest way to evaluate which tool the desk reached for — without paying for
- * five gateway calls and a real web search per case, and without a 429 failing
- * the run outright because a step's `maxRetries` is inert here — is to script
- * the step's HTTP while leaving the SESSION's model live. Both templates that
+ * five gateway calls and a real web search per case, and without a 429 that
+ * outlasts the step's retry budget failing the run — is to script the step's
+ * HTTP while leaving the SESSION's model live. Both templates that
  * hand off to a run had to install that inside the case body, which worked only
  * because the engine publishes nothing when nobody passed one.
  *
