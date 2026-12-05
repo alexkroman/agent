@@ -517,12 +517,14 @@ interface SessionEventMap {
         toolName: string;
         args: Record<string, unknown>;
     };
-    // (undocumented)
     "tool.completed": {
         type: "tool.completed";
         meta: SessionEventMeta;
         toolCallId: string;
+        toolName?: string | undefined;
         result: string;
+        outcome?: ToolOutcome | undefined;
+        truncated?: true | undefined;
     };
     "usage.updated": {
         type: "usage.updated";
@@ -566,6 +568,9 @@ export const SessionEventSchema: z.ZodType<SessionEvent>;
 
 // @public
 type SessionEventType = Extract<keyof SessionEventMap, string>;
+
+// @public
+type ToolOutcome = "ok" | "failed" | "refused" | "invalid" | "cancelled" | (string & {});
 
 // @public @input
 type ToolUi = {

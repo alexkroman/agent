@@ -1367,12 +1367,14 @@ export interface SessionEventMap {
         toolName: string;
         args: Record<string, unknown>;
     };
-    // (undocumented)
     "tool.completed": {
         type: "tool.completed";
         meta: SessionEventMeta;
         toolCallId: string;
+        toolName?: string | undefined;
         result: string;
+        outcome?: ToolOutcome | undefined;
+        truncated?: true | undefined;
     };
     "usage.updated": {
         type: "usage.updated";
@@ -1760,6 +1762,13 @@ export type ToolClient = {
     readonly clientId: string;
 };
 
+// @public @sealed
+export interface ToolCompletedView {
+    readonly error: string | undefined;
+    readonly outcome: ToolOutcome;
+    readonly value: unknown;
+}
+
 // @public @input
 export type ToolCompletionMessage = {
     content: string;
@@ -1850,6 +1859,12 @@ export type ToolMessagesInput = {
     complete?: string | readonly (string | ToolCompletionMessage)[];
     failed?: string | readonly (string | ToolCompletionMessage)[];
 };
+
+// @public
+export type ToolOutcome = "ok" | "failed" | "refused" | "invalid" | "cancelled" | (string & {});
+
+// @public
+export function toolOutcomeOf(event: Pick<SessionEvent<"tool.completed">, "result" | "outcome">): ToolCompletedView;
 
 // @public @sealed
 export type ToolRefusal = ToolFailure & {

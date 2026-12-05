@@ -18,11 +18,11 @@ of it — and want the import.
 
 ## Contents
 
-- [Agent authoring](#agent-authoring) — 674 names
+- [Agent authoring](#agent-authoring) — 677 names
 - [Browser client](#browser-client) — 218 names
 - [Testing and evals](#testing-and-evals) — 307 names
 - [Hosting and tooling](#hosting-and-tooling) — 264 names
-- [Framework internals](#framework-internals) — 563 names
+- [Framework internals](#framework-internals) — 566 names
 
 ## Agent authoring
 
@@ -349,6 +349,7 @@ What an `agent.ts`, its tools, its steps and its workflows import.
 | `TextbeltChannel`, `TextbeltChannelOptions` | type | `@alexkroman1/aai/channels` | `aai:channels` | A Textbelt channel descriptor, as returned by `textbeltChannel`. |
 | `ToolChoice` | type | `@alexkroman1/aai` |  | How the LLM should select tools. |
 | `ToolClient` | type | `@alexkroman1/aai` |  | The third argument a `requiresClient` tool's `execute` receives — see `ToolDef.requiresClient`. |
+| `ToolCompletedView` | interface | `@alexkroman1/aai` | `aai:events` | What `toolOutcomeOf` reads off a `tool.completed` event. |
 | `ToolConditionOperator` | type | `@alexkroman1/aai` |  | Comparison a `ToolMessageCondition` applies. |
 | `ToolContext` | type | `@alexkroman1/aai` |  | Context passed to tool `execute` functions. |
 | `ToolDef` | type | `@alexkroman1/aai` |  | Definition of a custom tool that the agent can invoke. |
@@ -357,6 +358,7 @@ What an `agent.ts`, its tools, its steps and its workflows import.
 | `ToolFailure` | type | `@alexkroman1/aai/utils` (also `@alexkroman1/aai`) |  | A tool result that reports a recoverable failure to the LLM. |
 | `ToolInputSchema` | type | `@alexkroman1/aai` |  | A schema accepted for tool inputs and `ctx.generate` structured output: any Standard Schema that can also convert to JSON Schema (Zod natively, or a vendor … |
 | `ToolMap` | type | `@alexkroman1/aai` |  | A map of tools by the name the model calls them by — the shape every field that DECLARES a set of tools takes: `AgentDef.tools` (what `tools/` lowers to) and … |
+| `ToolOutcome` | type | `@alexkroman1/aai` | `aai:events` | How a tool call ENDED — `tool.completed`'s `outcome`. |
 | `ToolRefusal` | type | `@alexkroman1/aai/utils` (also `@alexkroman1/aai`) |  | A `ToolFailure` the RUNTIME or a gate answered before the body ran, its `reason` saying which. |
 | `ToolRefusalReason` | type | `@alexkroman1/aai/utils` (also `@alexkroman1/aai`) |  | Why a call was REFUSED rather than run — the one discriminant every gate and dispatcher answers with, so a spec or a client switches on one field instead of … |
 | `ToolUi` | type | `@alexkroman1/aai` |  | How a tool call is DISPLAYED by a page — the icon and the label a client shows while the call runs and once it lands. |
@@ -630,6 +632,7 @@ What an `agent.ts`, its tools, its steps and its workflows import.
 | `toStepError` | function | `@alexkroman1/aai/step-errors` |  | The step error one failure deserves. |
 | `tool` | function | `@alexkroman1/aai` |  | Define a tool with a typed input schema and execute function. |
 | `toolFailure` | function | `@alexkroman1/aai/utils` (also `@alexkroman1/aai`) |  | Build a `ToolFailure` — the failure a tool `execute` RETURNS when the model should see it and recover. |
+| `toolOutcomeOf` | function | `@alexkroman1/aai` | `aai:events` | How a tool call ended, and what it answered — from its `tool.completed`. |
 | `toolRefusal` | function | `@alexkroman1/aai/utils` (also `@alexkroman1/aai`) |  | Build a `ToolRefusal`. |
 | `transcodeToWav`, `TranscodeToWavOptions` | function | `@alexkroman1/aai/ffmpeg` | `aai:ffmpeg` | Re-encode anything ffmpeg can read into linear-PCM WAV bytes. |
 | `transcodeUpload`, `TranscodeUploadOptions` | function | `@alexkroman1/aai/step-files` | `aai:step-files` | Read an upload to a temp file, run ffmpeg over it, and store what it wrote. |
@@ -1717,6 +1720,7 @@ trace or a type error can be traced back to something.
 | `TTS_RECONNECT_TIMEOUT_MS` | const · `@internal` | `@alexkroman1/aai/host-internal` |  |  |
 | `ThemeProvider` | component · `@internal` | `@alexkroman1/aai-ui/internal` |  |  |
 | `ToolCallDialogs` | type · `@internal` | `@alexkroman1/aai-runtime/internal` |  |  |
+| `ToolCompletedBody` | type | `@alexkroman1/aai/host-internal` |  | A `tool.completed` body as the runtime emits it: every field it owns present. |
 | `ToolConfigContext` | const · `@internal` | `@alexkroman1/aai-ui/internal` |  |  |
 | `ToolDefRecord` | type | `@alexkroman1/aai/host-internal` |  | Resolved builtin tool definitions, keyed by tool name. |
 | `ToolDisplayConfig` | type | `@alexkroman1/aai-ui/internal` |  | Display configuration for a tool call in the UI, keyed by tool name: the icon and label each tool declared with `tool({ ui })`, as the agent serves them in its … |
@@ -1778,6 +1782,7 @@ trace or a type error can be traced back to something.
 | `claimDtmfSender` | function · `@internal` | `@alexkroman1/aai/host-internal` |  |  |
 | `claimSessionEnder` | function · `@internal` | `@alexkroman1/aai/host-internal` |  |  |
 | `clampWorkflowWait` | function | `@alexkroman1/aai/internal` |  | Clamp a requested wait to what the API will actually hold a socket open for. |
+| `classifyToolResult` | function · `@internal` | `@alexkroman1/aai/host-internal` |  |  |
 | `clientEventDropMessage` | function · `@internal` | `@alexkroman1/aai/internal` |  |  |
 | `clientTimeSection` | function · `@internal` | `@alexkroman1/aai/host-internal` |  |  |
 | `clientToolBrand` | function · `@internal` | `@alexkroman1/aai/internal` |  |  |
@@ -1946,6 +1951,7 @@ trace or a type error can be traced back to something.
 | `systemPromptResolver` | function · `@internal` | `@alexkroman1/aai/host-internal` |  |  |
 | `toArgsRecord` | function · `@internal` | `@alexkroman1/aai/internal` |  |  |
 | `toToolJsonSchema` | function | `@alexkroman1/aai/host-internal` |  | Convert a Standard Schema to the JSON Schema shape providers expect. |
+| `toolCompletedBody` | function · `@internal` | `@alexkroman1/aai/host-internal` |  |  |
 | `traceIdOf` | function · `@internal` | `@alexkroman1/aai-runtime/internal` |  |  |
 | `verifyPhoneWebhook` | function · `@internal` | `@alexkroman1/aai-runtime/internal` |  |  |
 | `waitForSignalWorkflow` | function · `@internal` | `@alexkroman1/aai/host-internal` |  |  |

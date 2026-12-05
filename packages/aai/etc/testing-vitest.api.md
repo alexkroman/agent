@@ -620,12 +620,14 @@ interface SessionEventMap {
         toolName: string;
         args: Record<string, unknown>;
     };
-    // (undocumented)
     "tool.completed": {
         type: "tool.completed";
         meta: SessionEventMeta;
         toolCallId: string;
+        toolName?: string | undefined;
         result: string;
+        outcome?: ToolOutcome | undefined;
+        truncated?: true | undefined;
     };
     "usage.updated": {
         type: "usage.updated";
@@ -1159,6 +1161,9 @@ type ToolMessagesInput = {
     complete?: string | readonly (string | ToolCompletionMessage)[];
     failed?: string | readonly (string | ToolCompletionMessage)[];
 };
+
+// @public
+type ToolOutcome = "ok" | "failed" | "refused" | "invalid" | "cancelled" | (string & {});
 
 // @public @sealed
 type ToolRunner = <T extends {

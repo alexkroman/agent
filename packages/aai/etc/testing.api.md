@@ -1025,12 +1025,14 @@ interface SessionEventMap {
         toolName: string;
         args: Record<string, unknown>;
     };
-    // (undocumented)
     "tool.completed": {
         type: "tool.completed";
         meta: SessionEventMeta;
         toolCallId: string;
+        toolName?: string | undefined;
         result: string;
+        outcome?: ToolOutcome | undefined;
+        truncated?: true | undefined;
     };
     "usage.updated": {
         type: "usage.updated";
@@ -1801,6 +1803,9 @@ export function toolNameOf(def: ToolDef<ToolInputSchema>): string;
 
 // @public
 export function toolOf(agent: ToolBearingAgent, name: string): ToolDef;
+
+// @public
+type ToolOutcome = "ok" | "failed" | "refused" | "invalid" | "cancelled" | (string & {});
 
 // @public @sealed
 type ToolRefusal = ToolFailure & {

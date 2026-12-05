@@ -3615,6 +3615,42 @@ export const orderTotal = tool({
 
 ***
 
+### toolOutcomeOf()
+
+```ts
+function toolOutcomeOf(event: Pick<SessionEvent<"tool.completed">, "result" | "outcome">): ToolCompletedView;
+```
+
+How a tool call ended, and what it answered — from its `tool.completed`.
+
+Reads the event's `outcome`; an event recorded before that field existed
+(a resumed log, an older server) gets the same classification the runtime
+stamps it with, from `result`.
+
+#### Parameters
+
+##### event
+
+`Pick`\<[`SessionEvent`](#sessionevent)\<`"tool.completed"`\>, `"result"` \| `"outcome"`\>
+
+#### Returns
+
+[`ToolCompletedView`](#toolcompletedview)
+
+#### Example
+
+```ts
+import { type SessionEvent, toolOutcomeOf } from "@alexkroman1/aai";
+
+function summarize(event: SessionEvent<"tool.completed">): string {
+  const { outcome, value, error } = toolOutcomeOf(event);
+  if (outcome !== "ok") return `${outcome}: ${error}`;
+  return typeof value === "object" ? "done" : String(value);
+}
+```
+
+***
+
 ### toolRefusal()
 
 ```ts
@@ -11887,11 +11923,18 @@ type: "tool.called";
 ```ts
 "tool.completed": {
   meta: SessionEventMeta;
+  outcome?: ToolOutcome;
   result: string;
   toolCallId: string;
+  toolName?: string;
+  truncated?: true;
   type: "tool.completed";
 };
 ```
+
+A tool call ENDED. Every `tool.called` gets exactly one, whatever became of
+the call — a refused, invalid or cut one included. Read it with
+`toolOutcomeOf`, which also answers for an event that predates `outcome`.
 
 ###### meta
 
@@ -11899,17 +11942,47 @@ type: "tool.called";
 meta: SessionEventMeta;
 ```
 
+###### outcome?
+
+```ts
+outcome?: ToolOutcome;
+```
+
+How the call ended. Absent only from an event an older runtime recorded;
+`toolOutcomeOf` derives it from `result` then.
+
 ###### result
 
 ```ts
 result: string;
 ```
 
+The result as the tool returned it, capped to the wire limit (see
+`truncated`). For a refused, invalid or cancelled call, what the model
+was handed instead.
+
 ###### toolCallId
 
 ```ts
 toolCallId: string;
 ```
+
+###### toolName?
+
+```ts
+toolName?: string;
+```
+
+The tool's name, as on its `tool.called`. Absent only from an event an
+older runtime recorded (a resumed log, an older server).
+
+###### truncated?
+
+```ts
+truncated?: true;
+```
+
+Present when `result` was cut to the wire limit, so it may not parse.
 
 ###### type
 
@@ -15530,6 +15603,44 @@ readonly key: string;
 ```
 
 The slot key whose value this projects.
+
+***
+
+### ToolCompletedView
+
+**`Sealed`**
+
+What [toolOutcomeOf](#tooloutcomeof) reads off a `tool.completed` event.
+
+#### Properties
+
+##### error
+
+```ts
+readonly error: string | undefined;
+```
+
+The sentence the model was handed when `outcome` is not `"ok"` — a
+failure's or refusal's `error`, else the raw result. `undefined` on `"ok"`.
+
+##### outcome
+
+```ts
+readonly outcome: ToolOutcome;
+```
+
+How the call ended — the event's own `outcome`, or derived for an older event.
+
+##### value
+
+```ts
+readonly value: unknown;
+```
+
+The tool's own answer when `outcome` is `"ok"`: the parsed result, taken
+out of a `dialog()` tool's `{ state, done, result }` envelope, or the
+string itself when it is not JSON (a truncated result is not). `undefined`
+for every other outcome.
 
 ***
 
@@ -21144,6 +21255,34 @@ start?:
 ```
 
 `true` draws one of the five default hold lines per invocation.
+
+***
+
+### ToolOutcome
+
+```ts
+type ToolOutcome = 
+  | "ok"
+  | "failed"
+  | "refused"
+  | "invalid"
+  | "cancelled"
+  | string & {
+};
+```
+
+How a tool call ENDED — `tool.completed`'s `outcome`. Open: a new outcome is
+not a break.
+
+- `"ok"` — the tool answered.
+- `"failed"` — the tool ran and failed: a returned `ToolFailure`, a throw.
+- `"refused"` — a gate answered instead of the body: a `dialog()` state, a
+  persona, a roster, `maxSteps`, or a guard on a repeated or misshapen call.
+  The result carries the refusal the model read.
+- `"invalid"` — the call itself was malformed: an unknown or hidden tool, or
+  arguments its schema rejects.
+- `"cancelled"` — the reply was cut (a barge-in, a reset) before the call
+  answered.
 
 ***
 
