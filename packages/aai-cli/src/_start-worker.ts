@@ -223,7 +223,8 @@ export async function joinCluster(opts: {
 
   // Loopback and ephemeral: only the primary's proxy dials it.
   await server.listen(0, "127.0.0.1");
-  if (server.port === undefined) throw new Error("worker could not bind its private port");
+  if (server.port === undefined)
+    throw new Error("unreachable: worker could not bind its private port");
   link.send({ type: "aai-start:listening", name: opts.name, port: server.port });
   return { activeCalls: () => calls };
 }

@@ -126,11 +126,17 @@ lines.
 - **A returned `fail(...)` and a thrown error converge on one emitter keyed on
   `result.ok`**, never on the code path (else a returned failure exits 1
   silently).
-- **Codes come from `CLI_ERROR_CODES`** (`_output.ts`); throw `CliError` with a
-  hint, never a bare `Error` (that is hint-less `command_failed`). Inside a
-  `catch`, use `CliError.wrap(err, code, message, hint?)`, which keeps the
-  cause. An error a PUBLISHED subpath (`/start`) throws keeps its guidance in
-  the MESSAGE: a programmatic caller never sees `hint`.
+- **Codes come from `CLI_ERROR_CODES`** (`_output.ts`); throw
+  `new CliError(code, message, { hint })`, never a bare `Error` (that is
+  hint-less `command_failed`). **An error with a cause is
+  `CliError.wrap(err, code, message, hint?)`, always**: Biome's `useErrorCause`
+  only recognises `{ cause }` as an error's SECOND argument, so
+  `new CliError(code, msg, { cause })` fails lint inside a `catch`. An error a
+  PUBLISHED subpath (`/start`, `/worker-bundler`, `/client-bundler`) throws is
+  still a `CliError` but keeps its guidance in the MESSAGE: a programmatic
+  caller never sees `hint`. An invariant is `throw new Error("unreachable: …")`.
+  `guard-invariants` rule 42 holds this at zero (specs, `_*test-utils.ts`,
+  `_mock-registry.ts` and `_fault-mode.ts` are out of scope).
 - **A 2xx body is CHECKED, not cast** (`checkedResponse`, `_api-client.ts`):
   `apiRequest<T>` is a cast, and a proxy's 200 once wrote `slug: undefined` into
   `.aai/project.json`. The predicate is the caller's; the helper owns

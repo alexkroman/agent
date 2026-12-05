@@ -145,11 +145,14 @@ export async function defaultClientPlugins(cwd: string): Promise<PluginOption[] 
     throw new CliError(
       "client_plugins_missing",
       `client.tsx needs ${missing.join(" and ")} to build, and ${cwd} does not have ${missing.length === 1 ? "it" : "them"}.`,
-      `Install ${missing.length === 1 ? "it" : "them"} as a devDependency (\`npm i -D ${missing.join(" ")}\`), ` +
-        "or add a vite.config.ts that declares the plugins you want. " +
-        "A project scaffolded without a client.tsx had every client-only package removed, and a client.tsx needs them all: " +
-        `\`npm i ${CLIENT_ONLY_DEPENDENCIES.dependencies.join(" ")}\` and ` +
-        `\`npm i -D ${CLIENT_ONLY_DEPENDENCIES.devDependencies.join(" ")}\`.`,
+      {
+        hint:
+          `Install ${missing.length === 1 ? "it" : "them"} as a devDependency (\`npm i -D ${missing.join(" ")}\`), ` +
+          "or add a vite.config.ts that declares the plugins you want. " +
+          "A project scaffolded without a client.tsx had every client-only package removed, and a client.tsx needs them all: " +
+          `\`npm i ${CLIENT_ONLY_DEPENDENCIES.dependencies.join(" ")}\` and ` +
+          `\`npm i -D ${CLIENT_ONLY_DEPENDENCIES.devDependencies.join(" ")}\`.`,
+      },
     );
   }
   return [react({ exclude: REACT_REFRESH_EXCLUDE }), tailwind()];

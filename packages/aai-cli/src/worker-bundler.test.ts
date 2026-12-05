@@ -108,6 +108,9 @@ describe("discoverModuleFiles (the directory read, before any build)", () => {
     await expect(discoverModuleFiles(dir, "workflows")).rejects.toThrow(
       /workflows is a file, but `workflows\/` must be a DIRECTORY: one file per workflow/,
     );
+    await expect(discoverModuleFiles(dir, "workflows")).rejects.toMatchObject({
+      code: "invalid_agent",
+    });
   });
 });
 

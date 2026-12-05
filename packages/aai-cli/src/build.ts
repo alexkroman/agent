@@ -160,9 +160,7 @@ export async function systemPromptSource(
  */
 function testGateError(err: unknown): CliError {
   const { code, message } = classifyVitestError(err);
-  return new CliError(code, message, "Re-run with --skip-tests to build without tests", {
-    cause: err,
-  });
+  return CliError.wrap(err, code, message, "Re-run with --skip-tests to build without tests");
 }
 
 export async function executeBuild(
@@ -355,7 +353,7 @@ async function emitTargetFiles(
       // one without an emit is a compile error rather than a target that builds
       // and deploys nothing.
       const unhandled: never = target;
-      throw new Error(`Unhandled build target ${String(unhandled)}`);
+      throw new Error(`unreachable: unhandled build target ${String(unhandled)}`);
     }
   }
 }

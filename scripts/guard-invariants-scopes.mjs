@@ -351,6 +351,27 @@ export const RUNTIME_EGRESS_PATHSPECS = [
 ];
 
 /**
+ * Rule 42's scope: `aai-cli`'s shipped source, without its test support.
+ *
+ * Out: specs, `_*test-utils.ts`, and two harness modules nothing ships to a
+ * user — `_mock-registry.ts` (a fake platform the specs stand up) and
+ * `_fault-mode.ts` (the e2e suite's kill-and-restart supervisor, imported only
+ * by specs and itself importing `_e2e-test-utils.ts`). Their throws fail a TEST
+ * run, where `CliError`'s code and hint mean nothing. `src/` is flat today; the
+ * doublestar twin is for the trap this file opens with.
+ */
+export const CLI_SOURCE_PATHSPECS = [
+  "packages/aai-cli/src/*.ts",
+  "packages/aai-cli/src/**/*.ts",
+  ":!packages/aai-cli/src/*.test.ts",
+  ":!packages/aai-cli/src/**/*.test.ts",
+  ":!packages/aai-cli/src/*.test-d.ts",
+  ":!packages/aai-cli/src/_*test-utils.ts",
+  ":!packages/aai-cli/src/_mock-registry.ts",
+  ":!packages/aai-cli/src/_fault-mode.ts",
+];
+
+/**
  * The floors under every scan — see `_ratchet.mjs` on why they measure the
  * CORPUS.
  *
@@ -429,4 +450,5 @@ export const SCAN_CORPORA = [
     pathspecs: RUNTIME_EGRESS_PATHSPECS,
     minFiles: 120,
   }, // 210
+  { what: "rule 42's aai-cli source scan", pathspecs: CLI_SOURCE_PATHSPECS, minFiles: 60 }, // 82
 ];

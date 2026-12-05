@@ -31,6 +31,7 @@ import { build, type InlineConfig, mergeConfig, type PluginOption } from "vite";
 import { defaultClientPlugins } from "./_client-plugins.ts";
 import { writeTempHtml } from "./_default-html.ts";
 import { devSourceViteConfig } from "./_dev-source.ts";
+import { CliError } from "./_output.ts";
 import { errorMessage, fileExists } from "./_utils.ts";
 import { DEDUPED_PEERS, withPreservedNodeEnv } from "./_vite-env.ts";
 
@@ -128,9 +129,13 @@ async function readClientDir(clientDir: string): Promise<Record<string, string>>
     entries = await fs.readdir(clientDir, { recursive: true, withFileTypes: true });
   } catch (err) {
     // A raw ENOENT on the output dir reads like a CLI bug; say what it means.
-    throw new Error(`Client build produced no output at ${clientDir}: ${errorMessage(err)}`, {
-      cause: err,
-    });
+    // Guidance stays in the MESSAGE: `/client-bundler` is published, and a
+    // programmatic caller (the studio guest) never sees `hint`.
+    throw CliError.wrap(
+      err,
+      "build_failed",
+      `Client build produced no output at ${clientDir}: ${errorMessage(err)}`,
+    );
   }
   await Promise.all(
     entries

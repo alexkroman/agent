@@ -261,7 +261,9 @@ export function parseServerFlag(value: unknown): string {
     throw new CliError(
       "usage",
       `--server must be an absolute http(s) URL; got ${JSON.stringify(value)}.`,
-      "Pass e.g. `--server https://example.com`, or leave --server out to use the project's server.",
+      {
+        hint: "Pass e.g. `--server https://example.com`, or leave --server out to use the project's server.",
+      },
     );
   }
   return text;

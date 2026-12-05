@@ -43,7 +43,7 @@ export async function refuseUnsafeTarget(root: string, rel: string): Promise<voi
       throw new CliError(
         "symlink_in_path",
         `Refusing to write ${rel}: ${shown} is a symlink, and writing through it would land outside ${root}.`,
-        "Remove the link (or move it aside), or use a fresh directory.",
+        { hint: "Remove the link (or move it aside), or use a fresh directory." },
       );
     }
     // A parent must be a directory; the file itself must not be one.
@@ -52,7 +52,7 @@ export async function refuseUnsafeTarget(root: string, rel: string): Promise<voi
       throw new CliError(
         "path_conflict",
         `Refusing to write ${rel}: ${shown} already exists as a ${isLast ? "directory" : "file"}.`,
-        "Move it aside, or use a fresh directory.",
+        { hint: "Move it aside, or use a fresh directory." },
       );
     }
   }

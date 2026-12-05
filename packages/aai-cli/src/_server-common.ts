@@ -159,7 +159,7 @@ async function assertInsideProject(cwd: string, file: string): Promise<void> {
     throw new CliError(
       "unsafe_env_file",
       `${file} is a symlink to ${real}, outside the project — its contents will not be uploaded as secrets.`,
-      "Replace the link with a regular .env holding only this agent's secrets.",
+      { hint: "Replace the link with a regular .env holding only this agent's secrets." },
     );
   }
 }

@@ -10,6 +10,7 @@ import { existsSync, unlinkSync, writeFileSync } from "node:fs";
 import path from "node:path";
 import { requestPath } from "@alexkroman1/aai/internal";
 import type { Plugin, ViteDevServer } from "vite";
+import { CliError } from "./_output.ts";
 import { errorMessage } from "./_utils.ts";
 
 export const DEFAULT_HTML = `<!DOCTYPE html>
@@ -97,10 +98,12 @@ export function writeTempHtml(root: string): () => void {
   } catch (err) {
     // A partial write (ENOSPC) must not leave a stray index.html behind.
     cleanup();
-    throw new Error(
+    // Guidance stays in the MESSAGE: published `/client-bundler` reaches this.
+    throw CliError.wrap(
+      err,
+      "build_failed",
       `Failed to write a temporary index.html at ${htmlPath} for the client build — ` +
         `is the project directory writable? (${errorMessage(err)})`,
-      { cause: err },
     );
   }
   return cleanup;

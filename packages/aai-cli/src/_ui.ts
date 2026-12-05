@@ -215,11 +215,9 @@ export function fmtUrl(url: string): string {
 export function parsePort(raw: string): number {
   const port = parseDecimalInt(raw, 1, 65_535);
   if (port === undefined) {
-    throw new CliError(
-      "usage",
-      `Invalid port: ${raw}. Must be a whole number from 1 to 65535.`,
-      "Pass --port as plain decimal digits, e.g. --port 3000.",
-    );
+    throw new CliError("usage", `Invalid port: ${raw}. Must be a whole number from 1 to 65535.`, {
+      hint: "Pass --port as plain decimal digits, e.g. --port 3000.",
+    });
   }
   return port;
 }

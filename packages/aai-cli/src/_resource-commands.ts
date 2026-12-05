@@ -29,8 +29,11 @@ function refuseValueInArgv(positionals: string[] | undefined): void {
   throw new CliError(
     "usage",
     "`aai secret put` takes only the secret NAME — the value is read from stdin.",
-    'Pipe it in: `printf %s "$VALUE" | aai secret put NAME`. A value passed as ' +
-      "an argument would be left in your shell history and visible in `ps`.",
+    {
+      hint:
+        'Pipe it in: `printf %s "$VALUE" | aai secret put NAME`. A value passed as ' +
+        "an argument would be left in your shell history and visible in `ps`.",
+    },
   );
 }
 

@@ -30,7 +30,11 @@ describe("parseWorkers / resolveWorkers", () => {
 
   test.each(["0", "-2", "1.5", "two", ""])("refuses %j, naming the input", (value) => {
     expect(() => parseWorkers(value, "AAI_WORKERS")).toThrow(
-      /AAI_WORKERS must be a positive integer or "auto"/,
+      expect.objectContaining({
+        code: "usage",
+        message: expect.stringMatching(/AAI_WORKERS must be a positive integer or "auto"/),
+        hint: expect.stringContaining("AAI_WORKERS"),
+      }),
     );
   });
 
@@ -52,6 +56,9 @@ describe("resolvePositiveInt", () => {
   test("names the unit when the value has one", () => {
     expect(() => resolvePositiveInt("5m", "--drain-timeout", "X", 1, {}, "seconds")).toThrow(
       '--drain-timeout must be a positive whole number of seconds (got "5m")',
+    );
+    expect(() => resolvePositiveInt("5m", "--drain-timeout", "X", 1, {}, "seconds")).toThrow(
+      expect.objectContaining({ code: "usage", hint: expect.stringContaining("in seconds") }),
     );
   });
 

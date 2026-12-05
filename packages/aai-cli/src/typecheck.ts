@@ -81,13 +81,13 @@ function findTypescriptPackage(cwd: string): string | undefined {
  * bin from `binFromPackageJson` and then re-read the same file for the version,
  * on the path the studio runs after every settled write burst.
  */
-function resolveTsc(cwd: string): { entry: string; major: number } {
+function resolveTsc(cwd: string): { entry: string; major: number } | { missing: string } {
   const dir = findTypescriptPackage(cwd);
-  if (dir === undefined) throw new Error("no typescript package in the project's node_modules");
+  if (dir === undefined) return { missing: "no typescript package in the project's node_modules" };
   const manifestPath = path.join(dir, "package.json");
   const manifest = readPackageJson(manifestPath);
   const bin = binFromManifest(manifestPath, manifest, "tsc");
-  if (!bin) throw new Error("installed typescript package declares no tsc bin");
+  if (!bin) return { missing: "installed typescript package declares no tsc bin" };
   return { entry: bin, major: majorOf(manifest.version) };
 }
 
@@ -143,15 +143,21 @@ function tscArgs(entry: string, major: number): string[] {
 export async function typecheckProject(cwd: string): Promise<TypecheckResult> {
   if (!existsSync(path.join(cwd, "tsconfig.json"))) return { ok: true, skipped: true };
 
-  let tsc: { entry: string; major: number };
+  // A missing compiler is a RESULT, not a throw: `/typecheck` is published and
+  // its caller (the studio guest) reads `output`. A manifest that cannot be
+  // read or parsed still throws from `readPackageJson`, and lands here too.
+  let tsc: ReturnType<typeof resolveTsc>;
   try {
     tsc = resolveTsc(cwd);
   } catch (err) {
+    tsc = { missing: errorMessage(err) };
+  }
+  if ("missing" in tsc) {
     return {
       ok: false,
       output:
         "tsconfig.json is present but TypeScript is not installed — " +
-        `add it (npm install -D typescript) or remove tsconfig.json: ${errorMessage(err)}`,
+        `add it (npm install -D typescript) or remove tsconfig.json: ${tsc.missing}`,
     };
   }
 

@@ -50,6 +50,7 @@ import path from "node:path";
 import { invariant, isRegistryModuleFile } from "@alexkroman1/aai/internal";
 import { build, mergeConfig, type PluginOption, type Rollup } from "vite";
 import { devSourceViteConfig } from "./_dev-source.ts";
+import { CliError } from "./_output.ts";
 import { errorCode } from "./_utils.ts";
 import { omitVendorOpeners } from "./_vendor-openers.ts";
 import { withPreservedNodeEnv } from "./_vite-env.ts";
@@ -144,9 +145,11 @@ export async function discoverModuleFiles(
     // surfacing as it is.
     if (errorCode(err) === "ENOENT") return [];
     if (errorCode(err) === "ENOTDIR") {
-      throw new Error(
+      // Guidance stays in the MESSAGE: `/worker-bundler` is published.
+      throw CliError.wrap(
+        err,
+        "invalid_agent",
         `${root} is a file, but \`${dir}/\` must be a DIRECTORY: one file per ${dir === "tools" ? "tool" : "workflow"}, named for it (${dir}/<name>.ts). Move the file into it, or rename it.`,
-        { cause: err },
       );
     }
     throw err;
@@ -189,7 +192,8 @@ async function hasSystemPromptFile(cwd: string): Promise<boolean> {
   const nested = path.join(cwd, "system-prompt");
   const nestedStat = await fs.stat(nested).catch(() => undefined);
   if (nestedStat?.isDirectory() === true) {
-    throw new Error(
+    throw new CliError(
+      "invalid_agent",
       `${nested} is a directory. A system prompt is ONE file — rename it to ${SYSTEM_PROMPT_FILE}, and put text computed beside it in \`promptContext\`. There is deliberately no concatenation order for a directory.`,
     );
   }

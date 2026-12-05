@@ -106,13 +106,15 @@ function agentBaseUrl(raw: string): string {
   // already type — so there is no cause worth threading and no catch to write.
   const url = URL.parse(raw);
   if (url === null) {
-    throw new CliError("bad_agent_url", `--agent is not a URL: ${JSON.stringify(raw)}`, HINT_URL);
+    throw new CliError("bad_agent_url", `--agent is not a URL: ${JSON.stringify(raw)}`, {
+      hint: HINT_URL,
+    });
   }
   if (url.protocol !== "http:" && url.protocol !== "https:") {
     throw new CliError(
       "bad_agent_url",
       `--agent must be http or https, not ${url.protocol.replace(":", "")}`,
-      HINT_URL,
+      { hint: HINT_URL },
     );
   }
   return stripTrailingSlash(raw);
@@ -159,7 +161,7 @@ async function target(cwd: string, opts: WorkflowOptions, deps: WorkflowDeps): P
     return { api: client(baseUrl), name: baseUrl };
   }
   const config = await deps.readProjectConfig(cwd);
-  if (!config?.slug) throw new CliError("no_deployment", NO_DEPLOYMENT, HINT_AGENT);
+  if (!config?.slug) throw new CliError("no_deployment", NO_DEPLOYMENT, { hint: HINT_AGENT });
   const { serverUrl, slug } = await deps.getServerInfo(cwd, opts.server);
   return { api: client(`${serverUrl}/${slug}`), name: slug };
 }

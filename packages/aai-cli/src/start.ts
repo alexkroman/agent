@@ -347,7 +347,8 @@ export async function executeStart(options: ProjectServerOptions): Promise<Start
       },
       startTracing,
       cluster: () => {
-        if (!forking) throw new Error("node:cluster was not loaded: this process does not fork");
+        if (!forking)
+          throw new Error("unreachable: node:cluster was not loaded: this process does not fork");
         return nodeCluster(forking);
       },
       link: processLink,
