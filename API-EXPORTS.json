@@ -1996,6 +1996,7 @@
     "StepUsage",
     "StoredSessionEvent",
     "TELEPHONY_PATH",
+    "ToolCallDialogs",
     "TraceParent",
     "TransportEventBody",
     "TransportEventType",

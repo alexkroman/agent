@@ -1102,7 +1102,7 @@ type TextTurnResult = {
 type ToolCallDefaults = Omit<ExecuteToolCallOptions, "toolset">;
 
 // @internal
-type ToolCallDialogs = {
+export type ToolCallDialogs = {
     watchTool(slots: SlotStore): SlotStore;
     afterTool(): void;
 };

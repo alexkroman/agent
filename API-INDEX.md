@@ -22,7 +22,7 @@ of it — and want the import.
 - [Browser client](#browser-client) — 217 names
 - [Testing and evals](#testing-and-evals) — 299 names
 - [Hosting and tooling](#hosting-and-tooling) — 264 names
-- [Framework internals](#framework-internals) — 562 names
+- [Framework internals](#framework-internals) — 563 names
 
 ## Agent authoring
 
@@ -1706,6 +1706,7 @@ trace or a type error can be traced back to something.
 | `TTS_PROVIDERS` | const | `@alexkroman1/aai/host-internal` |  | The TTS vendors, in the order the docs table lists them. |
 | `TTS_RECONNECT_TIMEOUT_MS` | const · `@internal` | `@alexkroman1/aai/host-internal` |  |  |
 | `ThemeProvider` | component · `@internal` | `@alexkroman1/aai-ui/internal` |  |  |
+| `ToolCallDialogs` | type · `@internal` | `@alexkroman1/aai-runtime/internal` |  |  |
 | `ToolConfigContext` | const · `@internal` | `@alexkroman1/aai-ui/internal` |  |  |
 | `ToolDefRecord` | type | `@alexkroman1/aai/host-internal` |  | Resolved builtin tool definitions, keyed by tool name. |
 | `ToolDisplayConfig` | type | `@alexkroman1/aai-ui/internal` |  | Display configuration for a tool call in the UI, keyed by tool name: the icon and label each tool declared with `tool({ ui })`, as the agent serves them in its … |
