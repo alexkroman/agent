@@ -283,7 +283,11 @@ export function createSessionCore(opts: ServerSessionOptions): ServerSession {
       void Promise.resolve(opts.transport.injectTurn?.(instruction))
         .catch((): InjectedTurnOutcome => "dropped")
         .then((outcome = "dropped") => {
-          if (outcome !== "told") {
+          // A caller talking over an announcement is a normal barge-in, not a
+          // fault: only a dropped or failed one is worth a warning.
+          if (outcome === "interrupted") {
+            log.info("Session announcement interrupted", { sid: opts.id });
+          } else if (outcome !== "told") {
             log.warn("Session announcement not told", { sid: opts.id, outcome });
           }
           try {

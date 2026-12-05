@@ -87,6 +87,22 @@ export function requireEnv(
  * @public
  */
 export const fatalOnMissingEnv: ToolErrorHandler = (err) => {
-  if (err instanceof MissingEnvError) throw err;
+  if (isMissingEnvError(err)) throw err;
   return toolFailure(errorMessage(err));
 };
+
+/**
+ * `err` is a {@link MissingEnvError}, by class or by SHAPE — so one thrown by a
+ * second copy of the SDK (a linked workspace, a duplicated install) is still
+ * fatal here instead of going back to the model, which would retry the tool on
+ * every step against a variable that is still unset.
+ */
+function isMissingEnvError(err: unknown): boolean {
+  if (err instanceof MissingEnvError) return true;
+  return (
+    err instanceof Error &&
+    err.name === "MissingEnvError" &&
+    "envName" in err &&
+    typeof err.envName === "string"
+  );
+}

@@ -43,6 +43,16 @@ describe("fatalOnMissingEnv", () => {
     expect(() => fatalOnMissingEnv(thrown, createToolContext())).toThrow(thrown as Error);
   });
 
+  test("re-throws a MissingEnvError from another copy of the SDK", () => {
+    // What a second copy's class builds: the same shape, a different prototype.
+    const foreign = Object.assign(new Error(missingEnvMessage("NOTES_API_KEY")), {
+      name: "MissingEnvError",
+      envName: "NOTES_API_KEY",
+    });
+    expect(foreign).not.toBeInstanceOf(MissingEnvError);
+    expect(() => fatalOnMissingEnv(foreign, createToolContext())).toThrow(foreign);
+  });
+
   test("hands any other throw back to the model as a ToolFailure", () => {
     const result = fatalOnMissingEnv(new Error("upstream timed out"), createToolContext());
     expect(isToolFailure(result) && result.error).toBe("upstream timed out");
