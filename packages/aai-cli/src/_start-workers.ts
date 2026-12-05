@@ -43,6 +43,7 @@ import type { Cluster, Worker } from "node:cluster";
 import type { Socket } from "node:net";
 import { availableParallelism } from "node:os";
 import type { ClientNotifier } from "@alexkroman1/aai/host-internal";
+import { CliError } from "./_output.ts";
 import { parseDecimalInt } from "./_utils.ts";
 
 /** Process-env override for the worker count, for a container that cannot pass flags. */
@@ -66,8 +67,10 @@ export function parseWorkers(
   if (trimmed === "auto") return Math.max(1, cpus());
   const n = parseDecimalInt(trimmed, 1, Number.MAX_SAFE_INTEGER);
   if (n === undefined) {
-    throw new Error(
+    throw new CliError(
+      "usage",
       `${source} must be a positive integer or "auto" (got ${JSON.stringify(value)})`,
+      { hint: `Set ${source} to a worker count such as 4, or to "auto" for one per CPU.` },
     );
   }
   return n;
@@ -99,7 +102,9 @@ export function resolvePositiveInt(
   const n = parseDecimalInt(raw.trim(), 1, Number.MAX_SAFE_INTEGER);
   if (n === undefined) {
     const what = unit ? `a positive whole number of ${unit}` : "a positive integer";
-    throw new Error(`${source} must be ${what} (got ${JSON.stringify(raw)})`);
+    throw new CliError("usage", `${source} must be ${what} (got ${JSON.stringify(raw)})`, {
+      hint: `Pass ${source} as digits only${unit ? `, in ${unit}` : ""} (e.g. 300), or leave it unset.`,
+    });
   }
   return n;
 }

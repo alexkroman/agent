@@ -7,7 +7,7 @@
  * and in-process self-hosted mode.
  */
 
-import type { AgentDef, StateProjection } from "@alexkroman1/aai";
+import type { AgentDef, SlotStore, StateProjection } from "@alexkroman1/aai";
 import type { AgentEnv, ProviderEnv } from "@alexkroman1/aai/host-internal";
 import { SANDBOX_ONLY_BUILTINS } from "@alexkroman1/aai/host-internal";
 import { clientEventDropMessage, decideClientEvent } from "@alexkroman1/aai/internal";
@@ -117,8 +117,14 @@ type ToolSetupDeps = {
    *   `../usage-meter.ts`.
    * - `ctx.speech`, resolved at each `say` — a tool that arms a timer speaks
    *   after a resume swapped the session in.
+   * - the session's DIALOGS: a gated tool moves one through the call's own slot
+   *   view, which only this executor holds, so it times the write and re-arms
+   *   the moved dialog's deadline when the call settles (`dialogs.ts`).
    */
-  sessions: Pick<SessionDirectory, "emitter" | "meter" | "turn" | "workflows" | "providerEnv"> & {
+  sessions: Pick<
+    SessionDirectory,
+    "emitter" | "meter" | "turn" | "workflows" | "providerEnv" | "dialogs"
+  > & {
     speech: Pick<SpeechDirectory, "of">;
   };
   /** Where a `clientTool` call waits for the page's answer (self-hosted mode only). */
@@ -375,6 +381,8 @@ function setupSelfHostedTools(deps: ToolSetupDeps): ToolSurface {
      * reconnected client stays stale with no further push coming.
      */
     const liveEmitter = (): SessionEmitter | undefined => sessions.emitter(sid);
+    const watchDialogs = (view: SlotStore): SlotStore =>
+      sessions.dialogs(sid)?.watchTool(view) ?? view;
     // A `"client"` entry is answered by the page: this is the wait for its
     // `tool_result`, which the executor binds only for such an entry, after the
     // toolset's gate. Its deadline is the entry's own.
@@ -389,7 +397,9 @@ function setupSelfHostedTools(deps: ToolSetupDeps): ToolSurface {
               : (signal: AbortSignal) => clientTools.wait(sid, callId, signal),
         }),
         env: frozenEnv,
-        slots: stateStore.viewFor(sid),
+        // Timed by the session's dialogs, so a deadline re-armed after a gated
+        // tool's move opens at the send rather than at the settle.
+        slots: watchDialogs(stateStore.viewFor(sid)),
         sessionId: sid,
         // Read when the call STARTS, like the meter below: the session built
         // its scoped client once, and a resume holds a new one.
@@ -427,6 +437,11 @@ function setupSelfHostedTools(deps: ToolSetupDeps): ToolSurface {
       // changed before it failed — a half-applied mutation the UI is not showing
       // is worse than one it is, and the same goes for one nothing stored.
       syncStateToClient(liveEmitter(), sid);
+      // Re-arm the deadline of every dialog this call moved — the one move no
+      // session event carries. After the push (whose `state.updated` a dialog
+      // may itself move on, re-arming there) and before the awaited flush, so
+      // a stale timer cannot fire into the gap.
+      sessions.dialogs(sid)?.afterTool();
       // THE COMMIT POINT, and it is awaited. `slot.update` is synchronous by
       // contract, so it cannot await a write of its own; this is where a tool
       // call's mutations reach the backend, once per changed slot rather than

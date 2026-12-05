@@ -45,6 +45,7 @@
  * | `guard-invariants-rules-state.mjs`  | rules 5, 8, 9, 11, 16, 24, 25, 27, 29, 36 — state someone else owns |
  * | `guard-invariants-rules-testing.mjs` | rules 33, 34 — the repo's own test files (NODE rules) |
  * | `guard-invariants-rules-runtime.mjs` | rule 35 — `aai-runtime`'s `prepareStep` slot (NODE rule) |
+ * | `guard-invariants-rules-cli.mjs`    | rule 42 — a bare `throw new Error(` in `aai-cli` (NODE rule) |
  *
  * Everything downstream imports from HERE and nothing changed for it:
  * `LINE_RULES` and the scope constants are re-exported.
@@ -67,6 +68,7 @@
  * exact — which is half of why the timing family moved.
  */
 
+import { CLI_RULES } from "./guard-invariants-rules-cli.mjs";
 import { RUNTIME_RULES } from "./guard-invariants-rules-runtime.mjs";
 import { SHAPE_RULES } from "./guard-invariants-rules-shape.mjs";
 import { STATE_RULES } from "./guard-invariants-rules-state.mjs";
@@ -75,6 +77,7 @@ import { TIMING_RULES } from "./guard-invariants-rules-timing.mjs";
 import { WORKFLOW_BODY_RULES } from "./guard-invariants-rules-workflow.mjs";
 
 export {
+  CLI_SOURCE_PATHSPECS,
   GUEST_SURFACE_PATHSPECS,
   RUNTIME_EGRESS_PATHSPECS,
   SCAN_CORPORA,
@@ -165,8 +168,8 @@ export const LINE_RULES = [
 ].sort((a, b) => a.id - b.id);
 
 /**
- * Every node rule, SORTED BY ID — the timing family, the testing one, and the
- * runtime one.
+ * Every node rule, SORTED BY ID — the timing family, the testing one, the
+ * runtime one and the CLI one.
  *
  * Separate from {@link LINE_RULES} because the two are SCANNED differently and
  * by nothing else: they share the baseline file, the per-file budgets, the
@@ -182,6 +185,6 @@ export const LINE_RULES = [
  *
  * @type {NodeRule[]}
  */
-export const NODE_RULES = [...TIMING_RULES, ...TESTING_RULES, ...RUNTIME_RULES].sort(
+export const NODE_RULES = [...TIMING_RULES, ...TESTING_RULES, ...RUNTIME_RULES, ...CLI_RULES].sort(
   (a, b) => a.id - b.id,
 );

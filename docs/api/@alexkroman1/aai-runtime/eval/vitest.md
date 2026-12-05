@@ -915,6 +915,7 @@ type DescribeEvalOptions = Omit<EvalSessionOptions, "agent"> & {
      | {
      timeoutMs: number;
    };
+  simulation?: EvalSuiteSimulationOptions;
   steps?: EvalStepsOptions;
   workflowOptions?: Omit<EvalWorkflowsOptions, "agent">;
 };
@@ -1008,6 +1009,18 @@ passes fails the case with each stuck run's workflow name and run id,
 rather than hanging to the test runner's own timeout. `true` waits up to
 each run's own timeout (`EvalWorkflowsOptions.timeoutMs`).
 
+##### simulation?
+
+```ts
+readonly simulation?: EvalSuiteSimulationOptions;
+```
+
+Defaults for every `evalSimulation` a case builds — the caller's and the
+judge's model, and the judge's output-token budget. A case then writes
+`evalSimulation({ mode, target: session })`: the agent, the suite's `env`,
+`llm` and `providerEnv`, and these come from the running suite, and
+anything the case passes wins.
+
 ##### steps?
 
 ```ts
@@ -1034,12 +1047,26 @@ readonly workflowOptions?: Omit<EvalWorkflowsOptions, "agent">;
 ### DescribeTextEvalOptions
 
 ```ts
-type DescribeTextEvalOptions = Omit<EvalTextAgentOptions, "agent">;
+type DescribeTextEvalOptions = Omit<EvalTextAgentOptions, "agent"> & {
+  simulation?: EvalSuiteSimulationOptions;
+};
 ```
 
 **`Input`**
 
 What [describeTextEval](#describetexteval) takes beyond the agent.
+
+#### Type Declaration
+
+##### simulation?
+
+```ts
+readonly simulation?: EvalSuiteSimulationOptions;
+```
+
+Defaults for every `evalSimulation` a case builds. See
+`DescribeEvalOptions.simulation`: a case writes
+`evalSimulation({ mode, target: agent })` and the rest comes from the suite.
 
 ***
 
@@ -2594,6 +2621,12 @@ Re-exports [EvalSleep](../eval.md#evalsleep)
 
 ***
 
+### EvalSuiteSimulationOptions
+
+Re-exports [EvalSuiteSimulationOptions](../eval.md#evalsuitesimulationoptions)
+
+***
+
 ### EvalTextAgent
 
 Re-exports [EvalTextAgent](../eval.md#evaltextagent)
@@ -2789,6 +2822,12 @@ Re-exports [PhoneTreeStep](../eval.md#phonetreestep)
 ### PhoneTreeWalk
 
 Re-exports [PhoneTreeWalk](../eval.md#phonetreewalk)
+
+***
+
+### RUN\_CODE\_NO\_OUTPUT
+
+Re-exports [RUN_CODE_NO_OUTPUT](../eval.md#run_code_no_output)
 
 ***
 

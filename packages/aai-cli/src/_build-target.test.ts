@@ -88,10 +88,12 @@ describe("resolveBuildTarget", () => {
   });
 
   test("the accepted list in the error names every target", () => {
-    // The message is the only place a user learns what exists, so a target
+    // The hint is the only place a user learns what exists, so a target
     // added without reaching this list is a target nobody can discover.
     for (const target of BUILD_TARGETS) {
-      expect(() => resolveBuildTarget("netlify", {})).toThrow(new RegExp(target));
+      expect(() => resolveBuildTarget("netlify", {})).toThrow(
+        expect.objectContaining({ hint: expect.stringContaining(target) }),
+      );
     }
   });
 
@@ -99,8 +101,13 @@ describe("resolveBuildTarget", () => {
     // Never a fallback to the default: a typo that quietly built `node` would
     // deploy a project missing the entry its host needs, and the failure would
     // arrive as a 404 from the platform rather than an error from the build.
-    expect(() => resolveBuildTarget("netlify", {})).toThrow(/Unknown build target "netlify"/);
-    expect(() => resolveBuildTarget("netlify", {})).toThrow(/node, vercel, deno, modal/);
+    expect(() => resolveBuildTarget("netlify", {})).toThrow(
+      expect.objectContaining({
+        code: "usage",
+        message: expect.stringMatching(/Unknown build target "netlify"/),
+        hint: expect.stringMatching(/node, vercel, deno, modal/),
+      }),
+    );
   });
 
   test("an empty marker value does not count as being on that host", () => {

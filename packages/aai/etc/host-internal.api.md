@@ -1659,7 +1659,16 @@ export type RouteTable<V> = {
 export function routeTable<V>(table: Readonly<Record<string, V>>): RouteTable<V>;
 
 // @public
+export const RUN_CODE_NO_OUTPUT = "Code ran successfully (no output)";
+
+// @public
+export const RUN_CODE_OUTPUT_MAX_CHARS = 100000;
+
+// @public
 export const RUN_CODE_REFUSAL = "run_code is only available in the sandboxed runtime and cannot run in this environment.";
+
+// @public
+export const RUN_CODE_TIMEOUT_MS = 5000;
 
 // @internal
 export function runAgentGuardrails(guardrails: readonly AgentGuardrail[] | undefined, text: string, ctx: AgentSessionContext, onError: (err: unknown) => void): Promise<string | undefined>;
@@ -1674,12 +1683,16 @@ export type RunCappedOptions = {
     timeoutMs: number;
     cap: number;
     combineStreams?: boolean;
+    signal?: AbortSignal | undefined;
 };
 
 // @public
 export type RunCodeExecutor = (code: string) => Promise<string | {
     error: string;
 }>;
+
+// @public
+export function runCodeTruncationNote(maxChars: number): string;
 
 // @public
 export function runEvalWorker<T>(source: string, workerData: unknown, options: EvalWorkerOptions): Promise<T>;
@@ -2148,6 +2161,7 @@ type ToolDef<P extends ToolInputSchema | undefined = ToolInputSchema | undefined
     messages?: ToolMessagesInput;
     ui?: ToolUi;
     effect?: ToolEffect | undefined;
+    timeoutMs?: number | undefined;
 };
 
 // @public

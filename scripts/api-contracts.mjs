@@ -32,7 +32,9 @@
  *
  * At most one epoch per capability per BRANCH, measured
  * against the merge-base (`_api-contracts-base.mjs`); every hashed declaration
- * has exactly one owner (`_api-contracts-ownership.mjs`). Old epoch metadata
+ * has exactly one owner (`_api-contracts-ownership.mjs`), and no documented
+ * signature names an unexported, non-`@internal` type
+ * (`_api-contracts-unexported.mjs`). Old epoch metadata
  * is retained, so "when did this break, and what did we say" is in the tree.
  *
  * ## Capabilities, not entry points, and QUALIFIED
@@ -94,6 +96,7 @@ import {
   writeRollup,
   writeTable,
 } from "./_api-contracts-tree.mjs";
+import { checkUnexportedReferences } from "./_api-contracts-unexported.mjs";
 import { parseScriptArgs } from "./_args.mjs";
 import { ensureDistFresh } from "./_assert-dist-fresh.mjs";
 import { repoRoot } from "./_fs.mjs";
@@ -456,6 +459,9 @@ for (const pkg of packages) {
     reports: () => generateCapabilityReports(pkg, present),
   });
   issues.push(...outcome.issues);
+  // A documented signature naming a type nobody can import — what `docs:md`
+  // would otherwise be the first to fail on (`_api-contracts-unexported.mjs`).
+  issues.push(...checkUnexportedReferences(pkg));
   notes.push(...outcome.notes);
   checked += present.length;
   summary.push(

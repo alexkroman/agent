@@ -59,7 +59,7 @@ import type { ToolDef } from "../sdk/tool-def.ts";
 import { errorMessage } from "../sdk/utils.ts";
 import { applyEdit, CodingEditError, createEditMisses } from "./coding-edit.ts";
 import { CodingGrepError, globMatcher, grepWorkspaceBounded } from "./coding-grep.ts";
-import { outputWithKillNote, runCapped } from "./coding-spawn.ts";
+import { EXIT_DRAIN_MS, KILL_GRACE_MS, outputWithKillNote, runCapped } from "./coding-spawn.ts";
 import {
   BASH_TIMEOUT_MAX_MS,
   BASH_TIMEOUT_MS,
@@ -77,6 +77,17 @@ import {
 
 /** Output cap per `bash` stream; beyond it the tail is kept (errors print last). */
 const BASH_OUTPUT_CAP = 16_000;
+
+/**
+ * How long before the call's deadline (`ctx.deadlineAt`) a `bash` command is
+ * cut off: a child that ignores SIGTERM takes {@link KILL_GRACE_MS} to be
+ * SIGKILLed and {@link EXIT_DRAIN_MS} more to settle, and the result — with its
+ * kill note — has to reach the model before the executor gives up on the call.
+ */
+const BASH_SETTLE_MARGIN_MS = KILL_GRACE_MS + EXIT_DRAIN_MS + 500;
+
+/** `bash`'s own per-call deadline: its advertised maximum plus the settle margin. */
+const BASH_TOOL_DEADLINE_MS = BASH_TIMEOUT_MAX_MS + BASH_SETTLE_MARGIN_MS;
 
 /** Per-line length cap for `read_file`'s windowed view. */
 const READ_MAX_LINE = 2000;
@@ -400,8 +411,25 @@ export function createCodingTools<const N extends CodingToolName = CodingToolNam
             `Wall-clock limit in ms (default ${BASH_TIMEOUT_MS}, max ${BASH_TIMEOUT_MAX_MS})`,
           ),
       }),
-      execute: async ({ command, timeoutMs }) => {
-        const limit = Math.min(Math.max(timeoutMs ?? BASH_TIMEOUT_MS, 1000), BASH_TIMEOUT_MAX_MS);
+      // The executor's per-call deadline, sized so the advertised maximum fits
+      // inside it with room for the kill to land and its note to reach the
+      // model. Without it `bash` ran under the host's ordinary tool deadline
+      // (30s by default) while telling the model it could ask for 300s.
+      timeoutMs: BASH_TOOL_DEADLINE_MS,
+      execute: async ({ command, timeoutMs }, ctx) => {
+        const requested = Math.min(
+          Math.max(timeoutMs ?? BASH_TIMEOUT_MS, 1000),
+          BASH_TIMEOUT_MAX_MS,
+        );
+        // The call's own deadline wins over the one the model asked for: past
+        // it the executor has already answered, so a child still running would
+        // only be writing into a workspace the model's next step reads.
+        const remaining = Number.isFinite(ctx.deadlineAt)
+          ? Math.max(0, ctx.deadlineAt - Date.now() - BASH_SETTLE_MARGIN_MS)
+          : Number.POSITIVE_INFINITY;
+        const limit = Math.min(requested, remaining);
+        const clamped = limit < requested;
+        if (ctx.signal.aborted) return "Error: the call was cancelled before the command ran.";
         try {
           const result = await runCapped("bash", ["-c", command], {
             cwd: dir,
@@ -409,8 +437,13 @@ export function createCodingTools<const N extends CodingToolName = CodingToolNam
             timeoutMs: limit,
             cap: BASH_OUTPUT_CAP,
             combineStreams: true,
+            signal: ctx.signal,
           });
-          const body = outputWithKillNote(result, limit).trim() || "(no output)";
+          const body =
+            (clamped && result.timedOut
+              ? `${result.stdout}\n[killed at the tool deadline (${Math.round(limit / 1000)}s), before the ${requested}ms asked for]`
+              : outputWithKillNote(result, limit)
+            ).trim() || "(no output)";
           return result.exitCode === 0 ? body : `[exit code ${result.exitCode}]\n${body}`;
         } catch (err) {
           return `Error: ${errorMessage(err)}`;

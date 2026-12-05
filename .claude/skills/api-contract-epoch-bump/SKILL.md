@@ -109,7 +109,10 @@ If the check instead reports an UNOWNED or FORGOTTEN declaration (a type a
 signature reaches that no capability selects, or that no subpath exports), the
 remedy is an owner: select the name in the capability it belongs to. The
 `unowned-surface.json` / `internal-surface.json` baselines only shrink
-(`node scripts/api-contracts.mjs --update-internal` lowers them).
+(`node scripts/api-contracts.mjs --update-internal` lowers them). If it reports
+a type a documented signature references that is neither exported nor
+`@internal` (named with its declaration site and the signature reaching it),
+export it or tag it `@internal` — otherwise `pnpm docs:md` fails on it later.
 
 Rarely needed: `--rehash --because "…"` recomputes every current epoch after a
 change to the hash RULE (only from a green tree, only in the commit that changes

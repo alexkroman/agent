@@ -347,3 +347,31 @@ export function isUncomposedPrepareStep(node) {
   }
   return !isCallOf(value, "composePreparers");
 }
+
+/** The text a message expression STARTS with, when that much is static. */
+function leadingText(node) {
+  const inner = unwrap(node);
+  if (inner?.type === "Literal" && typeof inner.value === "string") return inner.value;
+  if (inner?.type === "TemplateLiteral") return inner.quasis[0]?.value?.cooked ?? undefined;
+  if (inner?.type === "BinaryExpression" && inner.operator === "+") return leadingText(inner.left);
+}
+
+/**
+ * Is `node` a `throw new Error(…)` whose message does not open `unreachable:`?
+ *
+ * Rule 42 — a bare `Error` the CLI throws reaches a user as a hint-less
+ * `command_failed`. Only the THROW is matched: `reject(new Error(…))` and an
+ * error built to be handed on are other shapes with other owners, and a
+ * `throw new Error(` written inside a template literal (the stub
+ * `_vendor-openers.ts` GENERATES) is a string, not a node. `Error(…)` without
+ * `new`, and `globalThis.Error`, are the same class.
+ */
+export function isBareErrorThrow(node) {
+  if (node?.type !== "ThrowStatement") return false;
+  const thrown = unwrap(node.argument);
+  if (thrown?.type !== "NewExpression" && thrown?.type !== "CallExpression") return false;
+  const callee = unwrap(thrown.callee);
+  if (!(isIdent(callee, "Error") || isMemberOf(callee, "globalThis", "Error"))) return false;
+  const lead = leadingText(thrown.arguments?.[0]);
+  return !(lead ?? "").startsWith("unreachable:");
+}

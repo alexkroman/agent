@@ -30,6 +30,7 @@ import {
 import { buildAgentBundle, evalWorkerBundle } from "./_bundler.ts";
 import { emitDenoOutput } from "./_deno-output.ts";
 import { emitModalOutput } from "./_modal-output.ts";
+import { moduleScopeEnvCollector } from "./_module-scope-env.ts";
 import { CliError, type CommandResult, ok } from "./_output.ts";
 // TYPE-only, so this costs nothing at startup: `_preflight.ts` pulls in the
 // SDK's runtime barrel, which is why every value it exports is reached through
@@ -159,9 +160,7 @@ export async function systemPromptSource(
  */
 function testGateError(err: unknown): CliError {
   const { code, message } = classifyVitestError(err);
-  return new CliError(code, message, "Re-run with --skip-tests to build without tests", {
-    cause: err,
-  });
+  return CliError.wrap(err, code, message, "Re-run with --skip-tests to build without tests");
 }
 
 export async function executeBuild(
@@ -200,7 +199,10 @@ export async function executeBuild(
   await assertTypechecks(cwd, { skip: opts.skipTypecheck, ui });
 
   // `aai build` previews the deploy artifact, so build it exactly like deploy.
-  const bundle = await buildAgentBundle(cwd, { minify: true });
+  // The collector rides the bundle pass, so it reads exactly the module graph
+  // that ships, the project's own modules only — see `_module-scope-env.ts`.
+  const envReads = moduleScopeEnvCollector(cwd);
+  const bundle = await buildAgentBundle(cwd, { minify: true, plugins: [envReads.plugin] });
   // Evaluate locally to validate the agent export and report its name.
   // `aai deploy` imports its bundle too (for the credential preflight), so
   // both commands run the developer's own project code — see the note in
@@ -217,6 +219,9 @@ export async function executeBuild(
   for (const warning of determinismWarnings(await scanWorkflowDeterminism(cwd))) {
     ui.notify("warn", warning);
   }
+  // And one more: a module-scope `process.env` read works locally and is
+  // `undefined` once deployed, where the agent env never reaches `process.env`.
+  for (const warning of envReads.drain()) ui.notify("warn", warning);
 
   // Written AFTER the evaluation, which is the bundle's smoke test: a worker
   // whose top level throws must not be left on disk as the thing `npm start`
@@ -348,7 +353,7 @@ async function emitTargetFiles(
       // one without an emit is a compile error rather than a target that builds
       // and deploys nothing.
       const unhandled: never = target;
-      throw new Error(`Unhandled build target ${String(unhandled)}`);
+      throw new Error(`unreachable: unhandled build target ${String(unhandled)}`);
     }
   }
 }

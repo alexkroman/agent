@@ -39,11 +39,9 @@ export const ENV_NAME_RE = /^[A-Za-z_][A-Za-z0-9_]*$/;
 /** Refuse a name that would not parse back as itself. */
 export function assertEnvName(name: string): void {
   if (!ENV_NAME_RE.test(name)) {
-    throw new CliError(
-      "usage",
-      `"${name}" is not a valid .env name.`,
-      "Use letters, digits and underscores, not starting with a digit.",
-    );
+    throw new CliError("usage", `"${name}" is not a valid .env name.`, {
+      hint: "Use letters, digits and underscores, not starting with a digit.",
+    });
   }
 }
 
@@ -60,7 +58,9 @@ export function formatEnvValue(value: string): string {
     throw new CliError(
       "usage",
       "This value cannot be written to .env unchanged: it holds a carriage return (\\r), which .env parsing drops.",
-      "Strip the \\r (e.g. a CRLF file's line endings), or encode the value (base64) and decode it in the agent.",
+      {
+        hint: "Strip the \\r (e.g. a CRLF file's line endings), or encode the value (base64) and decode it in the agent.",
+      },
     );
   }
   if (/^[\w@%+=:,./~-]*$/.test(value)) return value;
@@ -73,7 +73,7 @@ export function formatEnvValue(value: string): string {
   throw new CliError(
     "usage",
     "This value cannot be written to .env unchanged: it holds all three quote characters.",
-    "Store it somewhere else, or encode it (base64) and decode it in the agent.",
+    { hint: "Store it somewhere else, or encode it (base64) and decode it in the agent." },
   );
 }
 
@@ -140,8 +140,11 @@ function verifiedEdit(edited: string, expected: Record<string, string>, name: st
     throw new CliError(
       "dotenv_ambiguous",
       `Refusing to edit .env: changing ${name} would also change how other entries in it parse.`,
-      "The file probably has an unclosed or stray quote. Fix it by hand (or edit the value there), " +
-        "then run the command again.",
+      {
+        hint:
+          "The file probably has an unclosed or stray quote. Fix it by hand (or edit the value there), " +
+          "then run the command again.",
+      },
     );
   }
   return edited;
@@ -193,7 +196,7 @@ async function editableMode(file: string): Promise<number | undefined> {
     throw new CliError(
       "dotenv_symlink",
       `${file} is a symlink to ${await fs.readlink(file)}; \`aai secret --local\` will not edit it.`,
-      "Edit the file it points to yourself, or replace the link with a regular .env.",
+      { hint: "Edit the file it points to yourself, or replace the link with a regular .env." },
     );
   }
   return stat.mode & 0o777;

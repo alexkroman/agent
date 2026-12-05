@@ -126,6 +126,16 @@ export type RunCappedOptions = {
   cap: number;
   /** Interleave stderr into `stdout` in arrival order — the shell-tool shape. */
   combineStreams?: boolean;
+  /**
+   * Cuts the child off early — a tool call's `ctx.signal`, which fires when
+   * the executor's own deadline passes or the turn is cancelled. An abort
+   * kills the process GROUP exactly as the deadline does (SIGTERM, then
+   * SIGKILL after {@link KILL_GRACE_MS}) but does not set `timedOut`, which
+   * stays the fact about THIS runner's deadline; the caller holding the signal
+   * reads `signal.aborted` for the other. Already aborted: nothing is spawned,
+   * and the result is an empty one with `exitCode` and `signal` both `null`.
+   */
+  signal?: AbortSignal | undefined;
 };
 
 /**
@@ -155,6 +165,11 @@ export type RunCappedOptions = {
  * {@link EXIT_DRAIN_MS} rather than waiting on every pipe holder. A group that
  * is still alive when THIS process exits is SIGKILLed on the way out, because
  * `detached` also takes the child out of the terminal's Ctrl-C.
+ *
+ * An aborted `signal` takes the same path. A tool's own deadline is not the
+ * only one: the executor's per-call deadline aborts `ctx.signal` and tells the
+ * model the call failed, and a child that outlived that kept writing into the
+ * workspace the model's next step was reading.
  */
 export function runCapped(
   cmd: string,
@@ -162,6 +177,11 @@ export function runCapped(
   opts: RunCappedOptions,
 ): Promise<SpawnCappedResult> {
   return new Promise((resolve, reject) => {
+    const abort = opts.signal;
+    if (abort?.aborted) {
+      resolve({ exitCode: null, signal: null, timedOut: false, stdout: "", stderr: "" });
+      return;
+    }
     const child = cappedProcess.spawn(cmd, args, {
       cwd: opts.cwd,
       ...omitUndefined({ env: opts.env }),
@@ -171,29 +191,41 @@ export function runCapped(
     let stdout = "";
     let stderr = "";
     let timedOut = false;
+    let cutOff = false;
     let settled = false;
     let escalation: ReturnType<typeof setTimeout> | undefined;
     let drain: ReturnType<typeof setTimeout> | undefined;
     const group = trackGroup(child.pid);
 
-    const deadline = setTimeout(() => {
-      timedOut = true;
+    // The deadline and an abort end the child the same way; the first wins.
+    const cut = (): void => {
+      if (cutOff || settled) return;
+      cutOff = true;
       killTree(child, "SIGTERM");
       escalation = setTimeout(() => killTree(child, "SIGKILL"), KILL_GRACE_MS);
+    };
+    const deadline = setTimeout(() => {
+      if (!cutOff) timedOut = true;
+      cut();
     }, opts.timeoutMs);
+    abort?.addEventListener("abort", cut, { once: true });
+    const release = (): void => {
+      clearTimeout(deadline);
+      clearTimeout(escalation);
+      abort?.removeEventListener("abort", cut);
+      group.settled();
+    };
 
     const settle = (exitCode: number | null, signal: NodeJS.Signals | null): void => {
       if (settled) return;
       settled = true;
-      clearTimeout(deadline);
-      clearTimeout(escalation);
       clearTimeout(drain);
-      // A timed-out command's stragglers are part of what was cut off: the
+      // A cut-off command's stragglers are part of what was cut off: the
       // direct child may have exited on SIGTERM while a grandchild that ignores
       // it still holds the pipes, and settling cancels the escalation that
       // would have reached it.
-      if (timedOut) killTree(child, "SIGKILL");
-      group.settled();
+      if (cutOff) killTree(child, "SIGKILL");
+      release();
       // Stop reading pipes a background job may still hold; its later output
       // is not this command's.
       child.stdout.destroy();
@@ -211,9 +243,7 @@ export function runCapped(
     child.on("error", (err) => {
       if (settled) return;
       settled = true;
-      clearTimeout(deadline);
-      clearTimeout(escalation);
-      group.settled();
+      release();
       reject(err);
     });
     child.on("exit", (exitCode, signal) => {

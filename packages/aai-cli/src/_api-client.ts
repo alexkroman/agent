@@ -319,11 +319,9 @@ export function checkedResponse<T>(
   what: string,
 ): T {
   if (isExpected(value)) return value;
-  throw new CliError(
-    "bad_response",
-    `Unexpected response from ${what}.`,
-    "Check that --server points at an aai platform server, then try again.",
-  );
+  throw new CliError("bad_response", `Unexpected response from ${what}.`, {
+    hint: "Check that --server points at an aai platform server, then try again.",
+  });
 }
 
 /** True when every element of `value` is a string (an empty array qualifies). */

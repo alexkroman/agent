@@ -2,9 +2,17 @@
 
 import type { StandardSchemaV1 } from "@alexkroman1/aai";
 import { act } from "@testing-library/react";
-import { describe, expect, it, onTestFinished, vi } from "vitest";
+import { afterEach, describe, expect, it, onTestFinished, vi } from "vitest";
 import { createMockSessionCore, renderHookWithSession, tick } from "./_react-test-utils.ts";
+import {
+  lastSocket,
+  type MockWebSocket,
+  MockWebSocketConstructor,
+  makeConfig,
+  resetLastSocket,
+} from "./_session-core-test-utils.ts";
 import { useEvent, useToolCallStart, useToolResult } from "./hooks.ts";
+import { createBrowserSession } from "./session/index.ts";
 import type { ToolCallInfo } from "./types.ts";
 
 function createMockCore(toolCalls: ToolCallInfo[] = []) {
@@ -169,6 +177,73 @@ describe("useToolCallStart", () => {
 
     act(() => core.update({ toolCalls: [{ ...pending, status: "done", result: "{}" }] }));
     expect(cb).toHaveBeenCalledOnce();
+  });
+});
+
+describe("tool-call hooks across history.restored (#1840)", () => {
+  // Over a REAL session: the bug is between the hooks' seq watermark and the
+  // numbering the message handlers mint, so a mock core cannot show it.
+  afterEach(() => resetLastSocket());
+
+  function frame(socket: MockWebSocket | null, msg: Record<string, unknown>): void {
+    act(() => socket?.simulateMessage(JSON.stringify(msg)));
+  }
+
+  function callAndComplete(socket: MockWebSocket | null, id: string): void {
+    frame(socket, { type: "tool.called", toolCallId: id, toolName: "recommend", args: {} });
+    frame(socket, { type: "tool.completed", toolCallId: id, result: '{"ok":true}' });
+  }
+
+  it("still fires both hooks for a new call after a restore with fewer calls", () => {
+    sessionStorage.clear();
+    resetLastSocket();
+    const core = createBrowserSession({
+      platformUrl: "ws://localhost:3000",
+      WebSocket: MockWebSocketConstructor,
+    });
+    onTestFinished(() => core.disconnect());
+    core.connect();
+    const socket = lastSocket;
+    socket?.simulateOpen();
+    socket?.simulateMessage(makeConfig());
+
+    const started = vi.fn();
+    const results = vi.fn();
+    renderHookWithSession(() => {
+      useToolCallStart("recommend", started);
+      useToolResult("recommend", results);
+    }, core);
+
+    for (const id of ["a1", "a2", "a3", "a4", "a5"]) callAndComplete(socket, id);
+    frame(socket, { type: "session.reset" });
+    callAndComplete(socket, "b1");
+    callAndComplete(socket, "b2");
+    expect(started).toHaveBeenCalledTimes(7);
+    expect(results).toHaveBeenCalledTimes(7);
+
+    // A reconnect: the server restores only the two calls since the reset.
+    frame(socket, {
+      type: "history.restored",
+      messages: [],
+      toolCalls: ["b1", "b2"].map((callId) => ({
+        callId,
+        name: "recommend",
+        args: {},
+        status: "done",
+        result: '{"ok":true}',
+        afterMessageIndex: -1,
+      })),
+    });
+    // Calls the hooks already fired for do not fire again.
+    expect(started).toHaveBeenCalledTimes(7);
+    expect(results).toHaveBeenCalledTimes(7);
+
+    frame(socket, { type: "tool.called", toolCallId: "c1", toolName: "recommend", args: {} });
+    expect(started).toHaveBeenCalledTimes(8);
+    expect(started.mock.calls[7]?.at(0)).toMatchObject({ callId: "c1" });
+    frame(socket, { type: "tool.completed", toolCallId: "c1", result: '{"n":1}' });
+    expect(results).toHaveBeenCalledTimes(8);
+    expect(results.mock.calls[7]?.at(0)).toEqual({ n: 1 });
   });
 });
 

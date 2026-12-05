@@ -654,6 +654,7 @@ type ToolDef<P extends ToolInputSchema | undefined = ToolInputSchema | undefined
     messages?: ToolMessagesInput;
     ui?: ToolUi;
     effect?: ToolEffect | undefined;
+    timeoutMs?: number | undefined;
 };
 
 // @public @input
@@ -1885,6 +1886,7 @@ type ToolDef<P extends ToolInputSchema | undefined = ToolInputSchema | undefined
     messages?: ToolMessagesInput;
     ui?: ToolUi;
     effect?: ToolEffect | undefined;
+    timeoutMs?: number | undefined;
 };
 
 // @public @input
@@ -3926,7 +3928,16 @@ export type RouteTable<V> = {
 export function routeTable<V>(table: Readonly<Record<string, V>>): RouteTable<V>;
 
 // @public
+export const RUN_CODE_NO_OUTPUT = "Code ran successfully (no output)";
+
+// @public
+export const RUN_CODE_OUTPUT_MAX_CHARS = 100000;
+
+// @public
 export const RUN_CODE_REFUSAL = "run_code is only available in the sandboxed runtime and cannot run in this environment.";
+
+// @public
+export const RUN_CODE_TIMEOUT_MS = 5000;
 
 // @internal
 export function runAgentGuardrails(guardrails: readonly AgentGuardrail[] | undefined, text: string, ctx: AgentSessionContext, onError: (err: unknown) => void): Promise<string | undefined>;
@@ -3941,12 +3952,16 @@ export type RunCappedOptions = {
     timeoutMs: number;
     cap: number;
     combineStreams?: boolean;
+    signal?: AbortSignal | undefined;
 };
 
 // @public
 export type RunCodeExecutor = (code: string) => Promise<string | {
     error: string;
 }>;
+
+// @public
+export function runCodeTruncationNote(maxChars: number): string;
 
 // @public
 export function runEvalWorker<T>(source: string, workerData: unknown, options: EvalWorkerOptions): Promise<T>;
@@ -4415,6 +4430,7 @@ type ToolDef<P extends ToolInputSchema | undefined = ToolInputSchema | undefined
     messages?: ToolMessagesInput;
     ui?: ToolUi;
     effect?: ToolEffect | undefined;
+    timeoutMs?: number | undefined;
 };
 
 // @public
@@ -6605,6 +6621,7 @@ export type ToolDef<P extends ToolInputSchema | undefined = ToolInputSchema | un
     messages?: ToolMessagesInput;
     ui?: ToolUi;
     effect?: ToolEffect | undefined;
+    timeoutMs?: number | undefined;
 };
 
 // @public @input
@@ -7870,6 +7887,7 @@ type ToolDef<P extends ToolInputSchema | undefined = ToolInputSchema | undefined
     messages?: ToolMessagesInput;
     ui?: ToolUi;
     effect?: ToolEffect | undefined;
+    timeoutMs?: number | undefined;
 };
 
 // @public @input
@@ -9438,6 +9456,7 @@ type ToolDef<P extends ToolInputSchema | undefined = ToolInputSchema | undefined
     messages?: ToolMessagesInput;
     ui?: ToolUi;
     effect?: ToolEffect | undefined;
+    timeoutMs?: number | undefined;
 };
 
 // @public @input
@@ -11415,6 +11434,7 @@ type ToolDef<P extends ToolInputSchema | undefined = ToolInputSchema | undefined
     messages?: ToolMessagesInput;
     ui?: ToolUi;
     effect?: ToolEffect | undefined;
+    timeoutMs?: number | undefined;
 };
 
 // @public @input
@@ -12924,6 +12944,10 @@ interface SessionContextArgs {
 // @public @input
 export type SessionContextOverrides = {
     [K in keyof SessionContextArgs]?: SessionContextArgs[K] | undefined;
+} & {
+    clientPhone?: string | undefined;
+    clientLocation?: string | undefined;
+    clientTimeZone?: string | undefined;
 };
 
 // @public @sealed
@@ -13822,6 +13846,7 @@ type ToolDef<P extends ToolInputSchema | undefined = ToolInputSchema | undefined
     messages?: ToolMessagesInput;
     ui?: ToolUi;
     effect?: ToolEffect | undefined;
+    timeoutMs?: number | undefined;
 };
 
 // @public @input
@@ -15252,6 +15277,7 @@ type ToolDef<P extends ToolInputSchema | undefined = ToolInputSchema | undefined
     messages?: ToolMessagesInput;
     ui?: ToolUi;
     effect?: ToolEffect | undefined;
+    timeoutMs?: number | undefined;
 };
 
 // @public @input
@@ -15935,6 +15961,7 @@ type ToolDef<P extends ToolInputSchema | undefined = ToolInputSchema | undefined
     messages?: ToolMessagesInput;
     ui?: ToolUi;
     effect?: ToolEffect | undefined;
+    timeoutMs?: number | undefined;
 };
 
 // @public @input
@@ -17557,7 +17584,7 @@ export interface EvalSessionOptions extends HostAgentOptions {
 }
 
 // @public
-export function evalSimulation(settings: EvalSimulationOptions): EvalSimulationContext;
+export function evalSimulation(options: EvalSimulationOptions): EvalSimulationContext;
 
 // @public @sealed
 export type EvalSimulationContext = {
@@ -17570,12 +17597,10 @@ export type EvalSimulationContext = {
 };
 
 // @public @input
-export type EvalSimulationOptions = {
-    readonly agent: AgentDef;
+export type EvalSimulationOptions = EvalSuiteSimulationOptions & {
+    readonly agent?: AgentDef;
     readonly mode: EvalMode;
     readonly target: SimulationTarget;
-    readonly callerLlm?: LlmProvider;
-    readonly judgeLlm?: LlmProvider;
     readonly llm?: LlmProvider;
     readonly env?: Record<string, string>;
     readonly providerEnv?: ProviderEnv;
@@ -17587,6 +17612,13 @@ export type EvalSimulationOptions = {
 export type EvalSleep = {
     readonly label: string;
     readonly duration: string | number | Date;
+};
+
+// @public @input
+export type EvalSuiteSimulationOptions = {
+    readonly callerLlm?: LlmProvider;
+    readonly judgeLlm?: LlmProvider;
+    readonly judgeMaxOutputTokens?: number;
 };
 
 // @public @sealed
@@ -17731,6 +17763,7 @@ export type JudgeCallOptions = {
     readonly llm: LlmProvider;
     readonly providerEnv?: ProviderEnv;
     readonly context?: string;
+    readonly maxOutputTokens?: number;
 };
 
 // @public
@@ -17811,6 +17844,9 @@ export type PhoneTreeWalk = {
     readonly turns: readonly EvalTurn[];
     readonly stopped: "hung-up" | "max-prompts" | (string & {}) | undefined;
 };
+
+// @public
+export const RUN_CODE_NO_OUTPUT: string;
 
 // @public
 export type RunCodeExecutor = (code: string) => Promise<string | {
@@ -18205,13 +18241,16 @@ export type DescribeEvalOptions = Omit<EvalSessionOptions, "agent"> & {
     readonly settleRuns?: boolean | {
         readonly timeoutMs: number;
     };
+    readonly simulation?: EvalSuiteSimulationOptions;
 };
 
 // @public
 export function describeTextEval(agent: AgentDef, define: (test: EvalTextTest) => void, options?: DescribeTextEvalOptions): void;
 
 // @public @input
-export type DescribeTextEvalOptions = Omit<EvalTextAgentOptions, "agent">;
+export type DescribeTextEvalOptions = Omit<EvalTextAgentOptions, "agent"> & {
+    readonly simulation?: EvalSuiteSimulationOptions;
+};
 
 // @public
 export function describeToolCalls(calls: readonly EvalToolCall[]): string;
@@ -18351,7 +18390,7 @@ export interface EvalSessionOptions extends HostAgentOptions {
 }
 
 // @public
-export function evalSimulation(settings: EvalSimulationOptions): EvalSimulationContext;
+export function evalSimulation(options: EvalSimulationOptions): EvalSimulationContext;
 
 // @public @sealed
 export type EvalSimulationContext = {
@@ -18364,12 +18403,10 @@ export type EvalSimulationContext = {
 };
 
 // @public @input
-export type EvalSimulationOptions = {
-    readonly agent: AgentDef;
+export type EvalSimulationOptions = EvalSuiteSimulationOptions & {
+    readonly agent?: AgentDef;
     readonly mode: EvalMode;
     readonly target: SimulationTarget;
-    readonly callerLlm?: LlmProvider;
-    readonly judgeLlm?: LlmProvider;
     readonly llm?: LlmProvider;
     readonly env?: Record<string, string>;
     readonly providerEnv?: ProviderEnv;
@@ -18396,6 +18433,13 @@ export type EvalStepsOptions = {
     readonly routes: FetchRouteTable | readonly FetchRouteHandler[];
     readonly hold?: "first" | "none" | ((request: FetchRouteRequest) => boolean) | undefined;
     readonly drain?: boolean | undefined;
+};
+
+// @public @input
+export type EvalSuiteSimulationOptions = {
+    readonly callerLlm?: LlmProvider;
+    readonly judgeLlm?: LlmProvider;
+    readonly judgeMaxOutputTokens?: number;
 };
 
 // @public
@@ -18595,6 +18639,7 @@ export type JudgeCallOptions = {
     readonly llm: LlmProvider;
     readonly providerEnv?: ProviderEnv;
     readonly context?: string;
+    readonly maxOutputTokens?: number;
 };
 
 // @public
@@ -18694,6 +18739,9 @@ export function resolveWorkflowEvalMode(agent: AgentDef, hostEnv?: Record<string
     mode: EvalMode;
     reason: string;
 };
+
+// @public
+export const RUN_CODE_NO_OUTPUT: string;
 
 // @public
 export type RunCodeExecutor = (code: string) => Promise<string | {
@@ -20580,6 +20628,7 @@ export type SessionDirectory = {
     turn(sessionId: string): number;
     workflows(sessionId: string): WorkflowClient | undefined;
     providerEnv(sessionId: string): Record<string, string> | undefined;
+    dialogs(sessionId: string): ToolCallDialogs | undefined;
     readonly speech: SpeechDirectory;
     live(): IterableIterator<ServerSession>;
     ids(): IterableIterator<string>;
@@ -20726,6 +20775,7 @@ export type SessionWiring = {
     turns: TurnCounter;
     workflows: WorkflowClient | undefined;
     providerEnv: Record<string, string>;
+    dialogs: ToolCallDialogs;
 };
 
 // @internal
@@ -20866,6 +20916,12 @@ type TextTurnResult = {
 
 // @internal
 type ToolCallDefaults = Omit<ExecuteToolCallOptions, "toolset">;
+
+// @internal
+export type ToolCallDialogs = {
+    watchTool(slots: SlotStore): SlotStore;
+    afterTool(): void;
+};
 
 // @internal
 export function traceIdOf(header: string | null | undefined): string | undefined;
@@ -21872,13 +21928,16 @@ export type DescribeEvalOptions = Omit<EvalSessionOptions, "agent"> & {
     readonly settleRuns?: boolean | {
         readonly timeoutMs: number;
     };
+    readonly simulation?: EvalSuiteSimulationOptions;
 };
 
 // @public
 export function describeTextEval(agent: AgentDef, define: (test: EvalTextTest) => void, options?: DescribeTextEvalOptions): void;
 
 // @public @input
-export type DescribeTextEvalOptions = Omit<EvalTextAgentOptions, "agent">;
+export type DescribeTextEvalOptions = Omit<EvalTextAgentOptions, "agent"> & {
+    readonly simulation?: EvalSuiteSimulationOptions;
+};
 
 // @public
 export function describeToolCalls(calls: readonly EvalToolCall[]): string;
@@ -22018,7 +22077,7 @@ export interface EvalSessionOptions extends HostAgentOptions {
 }
 
 // @public
-export function evalSimulation(settings: EvalSimulationOptions): EvalSimulationContext;
+export function evalSimulation(options: EvalSimulationOptions): EvalSimulationContext;
 
 // @public @sealed
 export type EvalSimulationContext = {
@@ -22031,12 +22090,10 @@ export type EvalSimulationContext = {
 };
 
 // @public @input
-export type EvalSimulationOptions = {
-    readonly agent: AgentDef;
+export type EvalSimulationOptions = EvalSuiteSimulationOptions & {
+    readonly agent?: AgentDef;
     readonly mode: EvalMode;
     readonly target: SimulationTarget;
-    readonly callerLlm?: LlmProvider;
-    readonly judgeLlm?: LlmProvider;
     readonly llm?: LlmProvider;
     readonly env?: Record<string, string>;
     readonly providerEnv?: ProviderEnv;
@@ -22063,6 +22120,13 @@ export type EvalStepsOptions = {
     readonly routes: FetchRouteTable | readonly FetchRouteHandler[];
     readonly hold?: "first" | "none" | ((request: FetchRouteRequest) => boolean) | undefined;
     readonly drain?: boolean | undefined;
+};
+
+// @public @input
+export type EvalSuiteSimulationOptions = {
+    readonly callerLlm?: LlmProvider;
+    readonly judgeLlm?: LlmProvider;
+    readonly judgeMaxOutputTokens?: number;
 };
 
 // @public
@@ -22281,6 +22345,7 @@ export type JudgeCallOptions = {
     readonly llm: LlmProvider;
     readonly providerEnv?: ProviderEnv;
     readonly context?: string;
+    readonly maxOutputTokens?: number;
 };
 
 // @public
@@ -22380,6 +22445,9 @@ export function resolveWorkflowEvalMode(agent: AgentDef, hostEnv?: Record<string
     mode: EvalMode;
     reason: string;
 };
+
+// @public
+export const RUN_CODE_NO_OUTPUT: string;
 
 // @public
 export type RunCodeExecutor = (code: string) => Promise<string | {
@@ -24427,6 +24495,21 @@ type ChatMessage = {
 // @public
 export function createTestSession(options?: TestSessionOptions): TestSession;
 
+// @public @sealed
+export type GeolocationAnswer = {
+    readonly ok: (latitude: number, longitude: number, accuracy?: number) => void;
+    readonly fail: (code?: 1 | 2 | 3) => void;
+};
+
+// @public @sealed
+export type GeolocationStub = {
+    readonly asks: readonly PositionOptions[];
+    readonly pending: readonly GeolocationAnswer[];
+    permission: StubPermission;
+    readonly restore: () => void;
+    readonly [Symbol.dispose]: () => void;
+};
+
 // @public @input
 type SendTextOptions = {
     connect?: boolean | undefined;
@@ -24465,6 +24548,17 @@ type SessionSnapshot = {
     readonly started: boolean;
     readonly running: boolean;
 };
+
+// @public
+export function stubGeolocation(permission: StubPermission, options?: StubGeolocationOptions): GeolocationStub;
+
+// @public @input
+export type StubGeolocationOptions = {
+    geolocation?: boolean | undefined;
+};
+
+// @public
+export type StubPermission = PermissionState | "unsupported";
 
 // @public @sealed
 export type TestSession = BrowserSession & {

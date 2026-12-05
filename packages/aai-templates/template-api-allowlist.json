@@ -284,6 +284,7 @@
     "EvalSimulationOptions",
     "EvalSleep",
     "EvalStepsOptions",
+    "EvalSuiteSimulationOptions",
     "EvalTest",
     "EvalTextAgent",
     "EvalTextAgentOptions",
@@ -351,6 +352,7 @@
     "TtsSession",
     "TtsWordTiming",
     "Unsubscribe",
+    "VmRunCodeOptions",
     "WalkPhoneTreeOptions",
     "completedOutput",
     "createStubSttOpener",
@@ -527,7 +529,16 @@
     "useWorkflows"
   ],
   "@alexkroman1/aai-ui/client-dir": ["defaultClientDir"],
-  "@alexkroman1/aai-ui/testing": ["TestSession", "TestSessionCall", "TestSessionOptions"],
+  "@alexkroman1/aai-ui/testing": [
+    "GeolocationAnswer",
+    "GeolocationStub",
+    "StubGeolocationOptions",
+    "StubPermission",
+    "TestSession",
+    "TestSessionCall",
+    "TestSessionOptions",
+    "stubGeolocation"
+  ],
   "@alexkroman1/aai/channels": [
     "Channel",
     "ChannelDescriptor",

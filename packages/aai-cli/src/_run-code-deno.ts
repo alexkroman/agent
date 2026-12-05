@@ -63,6 +63,7 @@ import { accessSync, constants as fsConstants } from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import type { Readable, Writable } from "node:stream";
+import { RUN_CODE_NO_OUTPUT, RUN_CODE_TIMEOUT_MS } from "@alexkroman1/aai/host-internal";
 import type { Logger, RunCodeExecutor } from "@alexkroman1/aai-runtime";
 import pTimeout from "p-timeout";
 
@@ -72,7 +73,7 @@ export const RUN_CODE_ENV = "AAI_RUN_CODE";
 export const DENO_PATH_ENV = "AAI_DENO_PATH";
 
 /** Wall-clock budget for one snippet — the guest's `RUN_CODE_TIMEOUT_MS`. */
-export const DENO_RUN_CODE_TIMEOUT_MS = 5000;
+export const DENO_RUN_CODE_TIMEOUT_MS: number = RUN_CODE_TIMEOUT_MS;
 /** What a snippet may print to stdout before it is cut off (and killed). */
 export const DENO_RUN_CODE_STDOUT_CAP_BYTES = 64 * 1024;
 /** What is kept of stderr: enough for an uncaught error and its first frames. */
@@ -215,7 +216,7 @@ export interface DenoRunCodeOptions {
  * The executor: one fresh zero-permission `deno` per call, code on stdin.
  *
  * Answers what the guest's executor answers — the printed output (stdout, then
- * anything written to stderr), `"Code ran successfully (no output)"` for none,
+ * anything written to stderr), `RUN_CODE_NO_OUTPUT` for none,
  * `{ error }` for an uncaught error, a non-zero exit or the deadline.
  */
 export function createDenoRunCode(options: DenoRunCodeOptions): RunCodeExecutor {
@@ -264,7 +265,7 @@ export function createDenoRunCode(options: DenoRunCodeOptions): RunCodeExecutor 
         .map((part) => part.trim())
         .filter(Boolean)
         .join("\n");
-      return text || "Code ran successfully (no output)";
+      return text || RUN_CODE_NO_OUTPUT;
     } catch (err) {
       return { error: err instanceof Error ? err.message : String(err) };
     } finally {

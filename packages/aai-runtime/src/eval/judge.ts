@@ -88,7 +88,20 @@ export type JudgeCallOptions = {
   readonly providerEnv?: ProviderEnv;
   /** Extra context the judge should know — the agent's purpose, a policy. */
   readonly context?: string;
+  /**
+   * The judge's output-token budget, sent on every request as
+   * `maxOutputTokens`. A verdict is one JSON object with a reason per
+   * criterion, and a provider whose own default cap is small cuts a long one
+   * off mid-JSON — which reads as the judge skipping criteria.
+   *
+   * @defaultValue 8000 — room for a reason per criterion on a long list. Pass
+   *   a lower value for a judging model whose own output cap is smaller.
+   */
+  readonly maxOutputTokens?: number;
 };
+
+/** {@link JudgeCallOptions.maxOutputTokens} when the caller sets none. */
+export const DEFAULT_JUDGE_MAX_OUTPUT_TOKENS = 8000;
 
 /**
  * What a judge may be handed: a simulated call, a list of turns, a SESSION
@@ -288,6 +301,7 @@ export async function runJudge(
       system: JUDGE_SYSTEM,
       prompt,
       schema: VERDICT_SCHEMA,
+      maxOutputTokens: options.maxOutputTokens ?? DEFAULT_JUDGE_MAX_OUTPUT_TOKENS,
       // No `temperature`: the judge runs on whatever descriptor it is handed, and
       // the gateway's GPT-5 family — the default — answers one with a 400.
     });

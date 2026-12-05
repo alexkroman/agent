@@ -42,6 +42,7 @@ import { runRepeats, SuiteSpread } from "./_spread.ts";
 import { resolveEvalMode } from "./eval-mode.ts";
 import type { EvalNetwork } from "./network.ts";
 import type { EvalSession, EvalSessionOptions } from "./session.ts";
+import type { EvalSuiteSimulationOptions } from "./simulation-context.ts";
 import type { StubScript } from "./stub-llm.ts";
 import type { EvalWorkflows, EvalWorkflowsOptions } from "./workflows.ts";
 
@@ -383,6 +384,14 @@ export type DescribeEvalOptions = Omit<EvalSessionOptions, "agent"> & {
    * each run's own timeout (`EvalWorkflowsOptions.timeoutMs`).
    */
   readonly settleRuns?: boolean | { readonly timeoutMs: number };
+  /**
+   * Defaults for every `evalSimulation` a case builds — the caller's and the
+   * judge's model, and the judge's output-token budget. A case then writes
+   * `evalSimulation({ mode, target: session })`: the agent, the suite's `env`,
+   * `llm` and `providerEnv`, and these come from the running suite, and
+   * anything the case passes wins.
+   */
+  readonly simulation?: EvalSuiteSimulationOptions;
 };
 
 /**

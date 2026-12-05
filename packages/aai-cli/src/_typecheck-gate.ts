@@ -20,10 +20,8 @@ export async function assertTypechecks(
   (opts.ui ?? defaultUi).log.step("Type checking…");
   const result = await typecheckProject(cwd);
   if (!result.ok) {
-    throw new CliError(
-      "typecheck_failed",
-      result.output,
-      "Fix the type errors, or pass --skip-typecheck to build anyway",
-    );
+    throw new CliError("typecheck_failed", result.output, {
+      hint: "Fix the type errors, or pass --skip-typecheck to build anyway",
+    });
   }
 }

@@ -40,6 +40,37 @@ export type RunCodeExecutor = (code: string) => Promise<string | { error: string
 export const RUN_CODE_REFUSAL =
   "run_code is only available in the sandboxed runtime and cannot run in this environment.";
 
+/**
+ * What a `run_code` executor answers when the code ran and printed nothing —
+ * the sentence the model reads instead of an empty string.
+ *
+ * One definition for every executor (the guest's worker, the self-hosted Deno
+ * one, the eval's `createVmRunCode`), because a template's prompt and its tests
+ * reason about this exact text: an eval executor that answered `""` here could
+ * not check the rule against what the deployed model reads.
+ */
+export const RUN_CODE_NO_OUTPUT = "Code ran successfully (no output)";
+
+/**
+ * Wall-clock cap for one `run_code` execution, in milliseconds. The guest
+ * enforces it by terminating the worker thread the code runs in
+ * (`aai-guest-core`'s `trial.ts`); the Deno and eval executors default to it so
+ * a snippet is held to the deployed budget everywhere.
+ */
+export const RUN_CODE_TIMEOUT_MS = 5000;
+
+/**
+ * Characters of console output one `run_code` call keeps; past it the rest is
+ * dropped and the output ends with {@link runCodeTruncationNote}. Counted as
+ * each line is logged, so a logging loop cannot balloon the executor's heap.
+ */
+export const RUN_CODE_OUTPUT_MAX_CHARS = 100_000;
+
+/** The line a `run_code` output ends with once it passed `maxChars`. */
+export function runCodeTruncationNote(maxChars: number): string {
+  return `[output truncated at ${maxChars} characters]`;
+}
+
 const runCodeParams = z.object({
   code: z.string().describe("JavaScript code to execute. Use console.log() for output."),
 });

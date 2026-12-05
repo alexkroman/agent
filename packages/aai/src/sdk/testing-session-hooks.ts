@@ -15,7 +15,11 @@
  * @module testing-session-hooks
  */
 
-import { createSlotStore, nextTestSessionId } from "./_testing-context.ts";
+import {
+  createSlotStore,
+  nextTestSessionId,
+  recordTestSessionIdentity,
+} from "./_testing-context.ts";
 import type {
   AgentSessionLifecycle,
   SessionContext,
@@ -27,13 +31,36 @@ import { createStubWorkflows } from "./testing-workflows.ts";
 
 /**
  * What {@link runSessionContext} accepts: any {@link SessionContextArgs} field,
- * each also taking `undefined` for one the spec does not have.
+ * each also taking `undefined` for one the spec does not have, plus what the
+ * client's connection reported about itself — recorded under the session's id
+ * the way `createToolContext` records them, so the hook's own
+ * `sessionClientPhone`/`sessionClientLocation`/`sessionClientTimeZone` read
+ * them back.
  *
  * @input
  * @public
  */
 export type SessionContextOverrides = {
   [K in keyof SessionContextArgs]?: SessionContextArgs[K] | undefined;
+} & {
+  /**
+   * The phone number the client reported, as `sessionClientPhone(args)` will
+   * read it — recorded the way the runtime records `?phone=`, in E.164.
+   * Omitted, or not an E.164 number at all, the reader answers `undefined`.
+   */
+  clientPhone?: string | undefined;
+  /**
+   * Where the client is, as `sessionClientLocation(args)` will read it, cleaned
+   * by the `?location=` rule. Omitted, or refused by it, the reader answers
+   * `undefined`.
+   */
+  clientLocation?: string | undefined;
+  /**
+   * The IANA time zone the client reported, as `sessionClientTimeZone(args)`
+   * will read it — checked and canonicalized by the `?tz=` rule. Omitted, or
+   * not a zone this runtime knows, the reader answers `undefined`.
+   */
+  clientTimeZone?: string | undefined;
 };
 
 /**
@@ -59,7 +86,11 @@ function refuse(agent: { readonly name?: string | undefined }, hook: string): Er
  * return what it answered.
  *
  * Defaults: a fresh `sessionId` per call, an empty `env`, no `clientId` and no
- * `call`, and a `signal` that never aborts. The hook's own timeout
+ * `call`, no client phone, location or time zone, and a `signal` that never
+ * aborts. The client's identity (`clientId`, `call`, `clientPhone`,
+ * `clientLocation`, `clientTimeZone`) is recorded under the session's id before
+ * the hook runs, so `sessionClientTimeZone(args)` and its siblings read it as
+ * they would on a live socket. The hook's own timeout
  * (`SESSION_CONTEXT_TIMEOUT_MS`) is the runtime's and is not applied here; a
  * throw propagates, where the runtime would log it and start without context.
  *
@@ -77,6 +108,9 @@ function refuse(agent: { readonly name?: string | undefined }, hook: string): Er
  *
  * await runSessionContext(def, { clientId: "spk-1" }); // { instructions: "Speaker spk-1." }
  * await runSessionContext(def); // undefined
+ *
+ * // The client's reported zone, read back by the real `sessionClientTimeZone(args)`:
+ * await runSessionContext(def, { clientId: "spk-1", clientTimeZone: "Europe/Paris" });
  * ```
  *
  * @public
@@ -90,12 +124,20 @@ export async function runSessionContext(
 ): Promise<SessionContext | undefined> {
   const hook = agent.sessionContext;
   if (hook === undefined) throw refuse(agent, "sessionContext");
+  const { clientPhone, clientLocation, clientTimeZone, ...rest } = overrides;
   const args: SessionContextArgs = {
     sessionId: nextTestSessionId(),
     env: {},
     signal: new AbortController().signal,
-    ...omitUndefined(overrides),
+    ...omitUndefined(rest),
   };
+  recordTestSessionIdentity(args.sessionId, {
+    clientId: args.clientId,
+    call: args.call,
+    clientPhone,
+    clientLocation,
+    clientTimeZone,
+  });
   return await hook(args);
 }
 

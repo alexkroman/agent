@@ -6,10 +6,16 @@
  */
 
 import { act, renderHook } from "@testing-library/react";
-import { describe, expect, test } from "vitest";
+import { afterEach, describe, expect, test, vi } from "vitest";
+import { browserLocation } from "./browser-location.ts";
 import { useSession } from "./context.ts";
 import { useEvent } from "./hooks.ts";
-import { createTestSession, type TestSession } from "./testing.ts";
+import {
+  createTestSession,
+  type GeolocationStub,
+  stubGeolocation,
+  type TestSession,
+} from "./testing.ts";
 import { useInbox } from "./use-inbox.ts";
 import { useSessionId } from "./use-session-id.ts";
 
@@ -91,5 +97,101 @@ describe("createTestSession", () => {
     });
     expect(result.current.connected).toBe(false);
     unmount();
+  });
+});
+
+describe("stubGeolocation", () => {
+  const stubs: GeolocationStub[] = [];
+  const stub = (...args: Parameters<typeof stubGeolocation>) => {
+    const geo = stubGeolocation(...args);
+    stubs.push(geo);
+    return geo;
+  };
+  afterEach(() => {
+    for (const geo of stubs.splice(0).reverse()) geo.restore();
+  });
+
+  const query = () => navigator.permissions.query({ name: "geolocation" });
+
+  test("replaces geolocation and permissions, and keeps the rest of navigator", async () => {
+    const before = navigator;
+    const userAgent = navigator.userAgent;
+    stub("granted");
+    expect(navigator).toBe(before);
+    expect(navigator.userAgent).toBe(userAgent);
+    expect((await query()).state).toBe("granted");
+  });
+
+  test("records each ask and answers only on cue", () => {
+    const geo = stub("granted");
+    const seen: unknown[] = [];
+    navigator.geolocation.getCurrentPosition(
+      (p) => seen.push([p.coords.latitude, p.coords.longitude, p.coords.accuracy]),
+      (e) => seen.push(e.code),
+      { timeout: 10 },
+    );
+    navigator.geolocation.getCurrentPosition(
+      () => seen.push("ok"),
+      (e) => seen.push(e.code),
+    );
+    expect(geo.asks).toEqual([{ timeout: 10 }, {}]);
+    expect(seen).toEqual([]);
+    geo.pending[0]?.ok(48.85, 2.35);
+    geo.pending[0]?.fail(); // a second answer is ignored, as in a browser
+    geo.pending[1]?.fail(3);
+    expect(seen).toEqual([[48.85, 2.35, 10], 3]);
+  });
+
+  test("the permission can be changed, and a prompt follows its answer", async () => {
+    const geo = stub("prompt");
+    geo.permission = "denied";
+    expect((await query()).state).toBe("denied");
+    geo.permission = "prompt";
+    navigator.geolocation.getCurrentPosition(() => undefined);
+    geo.pending[0]?.ok(1, 2);
+    expect(geo.permission).toBe("granted");
+    geo.permission = "prompt";
+    navigator.geolocation.getCurrentPosition(
+      () => undefined,
+      () => undefined,
+    );
+    geo.pending[1]?.fail(1);
+    expect(geo.permission).toBe("denied");
+  });
+
+  test("'unsupported' removes the Permissions API; geolocation: false removes geolocation", () => {
+    const geo = stub("unsupported", { geolocation: false });
+    expect(navigator.permissions).toBeUndefined();
+    expect(navigator.geolocation).toBeUndefined();
+    geo.permission = "granted";
+    expect(navigator.permissions).toBeDefined();
+  });
+
+  test("other permission names go to the API it replaced, or reject", async () => {
+    stub("granted");
+    await expect(navigator.permissions.query({ name: "notifications" })).rejects.toThrow(TypeError);
+  });
+
+  test("drives browserLocation end to end", async () => {
+    const geo = stub("granted");
+    const here = browserLocation();
+    const done = here.refresh();
+    await vi.waitFor(() => expect(geo.asks).toHaveLength(1));
+    geo.pending[0]?.ok(48.8566, 2.3522);
+    await done;
+    expect(here.current()).toBe("48.8566,2.3522");
+  });
+
+  test("restore puts back exactly what navigator had, once", () => {
+    const own = (key: string) => Object.getOwnPropertyDescriptor(navigator, key);
+    const before = { geolocation: own("geolocation"), permissions: own("permissions") };
+    const outer = stubGeolocation("granted");
+    const inner = stubGeolocation("denied");
+    inner.restore();
+    expect(navigator.geolocation).toBeDefined();
+    outer.restore();
+    outer.restore();
+    inner[Symbol.dispose]();
+    expect({ geolocation: own("geolocation"), permissions: own("permissions") }).toEqual(before);
   });
 });

@@ -84,7 +84,7 @@ export function resolveServerUrl(
     throw new CliError(
       "invalid_project_config",
       `Invalid serverUrl in .aai/project.json: ${configUrl}`,
-      "Expected an absolute http(s) URL.",
+      { hint: "Expected an absolute http(s) URL." },
     );
   }
   if (isImplicitlyTrusted(origin) || approvedOrigins.includes(origin)) return url;
@@ -92,7 +92,7 @@ export function resolveServerUrl(
     "untrusted_server",
     `Refusing to send your API key to ${origin}. ` +
       "It came from .aai/project.json, which is part of this project's files, not from you.",
-    `If you do intend to use that server, re-run with --server ${origin} to approve it.`,
+    { hint: `If you do intend to use that server, re-run with --server ${origin} to approve it.` },
   );
 }
 
@@ -116,8 +116,11 @@ function assertValidConfigSlug(slug: string | undefined): void {
   throw new CliError(
     "invalid_project_config",
     `Invalid slug in .aai/project.json: ${JSON.stringify(slug)}`,
-    "Expected lowercase letters, digits, `-`, `_` (2-64 chars). " +
-      "Fix or delete the file — `aai publish` will create a fresh deployment.",
+    {
+      hint:
+        "Expected lowercase letters, digits, `-`, `_` (2-64 chars). " +
+        "Fix or delete the file — `aai publish` will create a fresh deployment.",
+    },
   );
 }
 
@@ -185,11 +188,9 @@ export async function resolveDeployTarget(cwd: string, explicitServer?: string) 
  */
 export function requireDeployedSlug(config: { slug?: string | undefined } | null): string {
   if (!config?.slug) {
-    throw new CliError(
-      "no_deployment",
-      "This project has no deployed agent.",
-      "Run `aai publish` first.",
-    );
+    throw new CliError("no_deployment", "This project has no deployed agent.", {
+      hint: "Run `aai publish` first.",
+    });
   }
   return config.slug;
 }

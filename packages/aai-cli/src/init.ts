@@ -422,18 +422,16 @@ export async function executeInit(
       "invalid_dir",
       // Escaped, so the error does not render the very trick it refuses.
       `Refusing the directory name "${escapeDeceptive(dir)}": it contains a control or bidirectional-override character.`,
-      "Pick a name of plain printable characters.",
+      { hint: "Pick a name of plain printable characters." },
     );
   }
   const monorepoRoot = getMonorepoRoot();
   const cwd = resolveTargetDir(dir);
 
   if (!opts.force && (await fileExists(path.join(cwd, AGENT_ENTRY)))) {
-    throw new CliError(
-      "project_exists",
-      `${AGENT_ENTRY} already exists in this directory.`,
-      `Use ${styleText("cyanBright", "--force")} to overwrite.`,
-    );
+    throw new CliError("project_exists", `${AGENT_ENTRY} already exists in this directory.`, {
+      hint: `Use ${styleText("cyanBright", "--force")} to overwrite.`,
+    });
   }
   // The same refusal `aai push`/`aai publish` make of the directory name
   // (`projectNameFromDir`), made HERE: a `*-preview` project would be reaped by
@@ -443,7 +441,7 @@ export async function executeInit(
     throw new CliError(
       "invalid_dir",
       `Can't derive a project name from ${path.basename(cwd)}, so aai publish would refuse it (a name ending in "-preview" belongs to the studio's preview agents, which are swept hourly).`,
-      "Pick another directory name.",
+      { hint: "Pick another directory name." },
     );
   }
 

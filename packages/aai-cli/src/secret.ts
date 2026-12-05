@@ -156,11 +156,11 @@ export async function resolveSecretValue(
         ? `nothing arrived on stdin within ${Math.round(firstByteMs / 1000)}s`
         : "stdin was empty",
     );
-    throw new CliError(code, message, hint);
+    throw new CliError(code, message, { hint });
   }
   if (mode === "json") {
     const { code, message, hint } = noInput(name, "stdin is a terminal and --json cannot prompt");
-    throw new CliError(code, message, hint);
+    throw new CliError(code, message, { hint });
   }
   return undefined;
 }

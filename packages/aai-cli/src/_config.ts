@@ -353,13 +353,11 @@ export async function ensureApiKey(
     throw new CliError(
       "missing_assemblyai_key",
       "ASSEMBLYAI_API_KEY is not set, and this agent's pipeline needs it to start a session.",
-      LOCAL_SESSION_HINT,
+      { hint: LOCAL_SESSION_HINT },
     );
   }
 
-  throw new CliError(
-    "not_logged_in",
-    "You're not logged in.",
-    "Run `aai login` to link your account. Non-interactive setups can point AAI_CONFIG_DIR at a config dir holding a logged-in key.",
-  );
+  throw new CliError("not_logged_in", "You're not logged in.", {
+    hint: "Run `aai login` to link your account. Non-interactive setups can point AAI_CONFIG_DIR at a config dir holding a logged-in key.",
+  });
 }

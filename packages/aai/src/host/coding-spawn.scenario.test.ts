@@ -158,6 +158,26 @@ describe("runCapped", () => {
     await expect(import("node:fs/promises").then((fs) => fs.access(marker))).rejects.toThrow();
   });
 
+  test("an abort reaches the whole process group, grandchildren included", async () => {
+    const marker = path.join(dir, "aborted-grandchild-survived");
+    const controller = new AbortController();
+    const started = performance.now();
+    const run = runCapped("bash", ["-c", `(sleep 1; touch ${marker}) & sleep 30`], {
+      cwd: dir,
+      timeoutMs: 60_000,
+      cap: 1000,
+      signal: controller.signal,
+    });
+    await sleep(200);
+    controller.abort();
+    const result = await run;
+    expect(performance.now() - started).toBeLessThan(KILL_GRACE_MS + 3000);
+    expect(result.timedOut).toBe(false);
+    expect(result.signal).not.toBeNull();
+    await sleep(1500);
+    await expect(import("node:fs/promises").then((fs) => fs.access(marker))).rejects.toThrow();
+  });
+
   test("rejects when the command cannot be spawned at all", async () => {
     await expect(
       runCapped("aai-no-such-binary", [], { cwd: dir, timeoutMs: 1000, cap: 10 }),
@@ -194,6 +214,32 @@ describe("the bash tool", () => {
   test("kills at the deadline and says so", async () => {
     const out = await bash("sleep 30", 1000);
     expect(out).toContain("killed by SIGTERM");
+  });
+
+  test("is clamped to the call's deadline, and says so", async () => {
+    // A deadline 5s out leaves ~2s after the settle margin: under the 60s
+    // the command asked for, so the kill note names the tool deadline.
+    const ctx = createToolContext({ deadlineAt: Date.now() + 5000 });
+    const out = String(
+      await createCodingTools({ dir, only: ["bash"] }).bash.execute(
+        { command: "sleep 30", timeoutMs: 60_000 },
+        ctx,
+      ),
+    );
+    expect(out).toMatch(/killed at the tool deadline \(\d+s\), before the 60000ms asked for/);
+  });
+
+  test("stops when the call's signal aborts", async () => {
+    const controller = new AbortController();
+    const started = performance.now();
+    const pending = createCodingTools({ dir, only: ["bash"] }).bash.execute(
+      { command: "sleep 30" },
+      createToolContext({ signal: controller.signal }),
+    );
+    await sleep(200);
+    controller.abort();
+    await pending;
+    expect(performance.now() - started).toBeLessThan(KILL_GRACE_MS + 3000);
   });
 
   test("takes the env it is given, and nothing else", async () => {

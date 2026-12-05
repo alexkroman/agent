@@ -1230,6 +1230,12 @@ Re-exports [EvalStepsOptions](../eval/vitest.md#evalstepsoptions)
 
 ***
 
+### EvalSuiteSimulationOptions
+
+Re-exports [EvalSuiteSimulationOptions](../eval.md#evalsuitesimulationoptions)
+
+***
+
 ### EvalTest
 
 Re-exports [EvalTest](../eval/vitest.md#evaltest)
@@ -1533,6 +1539,12 @@ Re-exports [resolveEvalMode](../eval/vitest.md#resolveevalmode)
 ### resolveWorkflowEvalMode
 
 Re-exports [resolveWorkflowEvalMode](../eval/vitest.md#resolveworkflowevalmode)
+
+***
+
+### RUN\_CODE\_NO\_OUTPUT
+
+Re-exports [RUN_CODE_NO_OUTPUT](../eval.md#run_code_no_output)
 
 ***
 

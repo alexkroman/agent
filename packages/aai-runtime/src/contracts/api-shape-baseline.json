@@ -51,7 +51,6 @@
     "telephony: CarrierCodec — reached as input AND output"
   ],
   "derived": [
-    "eval: DescribeTextEvalOptions = Omit<EvalTextAgentOptions>",
     "runtime: SessionConnectOptions = Pick<SessionStartOptions>",
     "runtime: SessionRuntime = Pick<AgentRuntime>"
   ],

@@ -42,8 +42,10 @@ import {
   type EvalMode,
   registerEmptySuiteFailure,
 } from "./_announce.ts";
+import { withEvalSuite } from "./_suite-frame.ts";
 import type { EvalCaseOptions } from "./describe.ts";
 import { modeFrom } from "./eval-mode.ts";
+import type { EvalSuiteSimulationOptions } from "./simulation-context.ts";
 import { installStubLlm } from "./stub-llm.ts";
 import {
   type EvalTextAgent,
@@ -78,7 +80,14 @@ export type EvalTextTest = (
  *
  * @input
  */
-export type DescribeTextEvalOptions = Omit<EvalTextAgentOptions, "agent">;
+export type DescribeTextEvalOptions = Omit<EvalTextAgentOptions, "agent"> & {
+  /**
+   * Defaults for every `evalSimulation` a case builds. See
+   * `DescribeEvalOptions.simulation`: a case writes
+   * `evalSimulation({ mode, target: agent })` and the rest comes from the suite.
+   */
+  readonly simulation?: EvalSuiteSimulationOptions;
+};
 
 /** What a stub-mode model says when a case scripts nothing. */
 const DEFAULT_STUB_REPLY = "This is a scripted reply from the eval stub model.";
@@ -121,6 +130,7 @@ export function describeTextEval(
       : `eval: ${agent.name} — SCRIPTED model (${reason}). This checks the wiring, not the agent's behaviour.`,
   );
 
+  const { simulation, ...agentOptions } = options ?? {};
   describe(agent.name, () => {
     let declared = 0;
     let skippedCases = 0;
@@ -140,14 +150,23 @@ export function describeTextEval(
             ? installStubLlm(caseOptions?.stubReply ?? DEFAULT_STUB_REPLY)
             : undefined;
         const textAgent = await openEvalTextAgent({
-          ...options,
+          ...agentOptions,
           agent,
           ...(stub === undefined
             ? {}
             : { llm: stub.llm, providerEnv: { ...options?.providerEnv, ...stub.env } }),
         });
         try {
-          await body({ agent: textAgent, mode });
+          await withEvalSuite(
+            {
+              agent,
+              env: options?.env,
+              llm: options?.llm,
+              providerEnv: options?.providerEnv,
+              simulation,
+            },
+            () => body({ agent: textAgent, mode }),
+          );
         } finally {
           await textAgent.close();
           stub?.release();

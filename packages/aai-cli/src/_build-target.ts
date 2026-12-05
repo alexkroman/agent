@@ -44,6 +44,7 @@ import path from "node:path";
 import { DENO_ENTRY_FILE, DENO_OUTPUT_DIR } from "./_deno-target.ts";
 import { modalAppName, modalSecretName } from "./_modal-app.ts";
 import { MODAL_APP_FILE, MODAL_OUTPUT_DIR } from "./_modal-target.ts";
+import { CliError } from "./_output.ts";
 import { VERCEL_OUTPUT_DIR } from "./_vercel-target.ts";
 
 /**
@@ -190,7 +191,9 @@ export function resolveBuildTarget(
 ): BuildTarget {
   if (explicit !== undefined) {
     if (!isBuildTarget(explicit)) {
-      throw new Error(`Unknown build target "${explicit}". Accepted: ${BUILD_TARGETS.join(", ")}.`);
+      throw new CliError("usage", `Unknown build target "${explicit}".`, {
+        hint: `Pass --target as one of: ${BUILD_TARGETS.join(", ")}.`,
+      });
     }
     return explicit;
   }

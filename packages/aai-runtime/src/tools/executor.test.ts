@@ -184,6 +184,26 @@ describe("executeToolCall", () => {
     expect(seen).toBeLessThanOrEqual(Date.now() + 5000);
   });
 
+  test("a host ToolDef's own timeoutMs is the call's deadline, over the host-wide one", async () => {
+    // `bash` declares the deadline it advertises rather than every tool in the
+    // agent being raised to it by a host-wide `toolTimeoutMs`.
+    let seen = 0;
+    const tool = makeTool({
+      timeoutMs: 120,
+      execute: async (_args, ctx) => {
+        seen = ctx.deadlineAt;
+        await sleep(400);
+        return "late";
+      },
+    });
+    const before = Date.now();
+    expect(await run("own", {}, tool, { timeoutMs: 60_000 })).toBe(
+      JSON.stringify({ error: 'Tool "own" timed out after 120ms' }),
+    );
+    expect(seen).toBeGreaterThanOrEqual(before + 120 - 50);
+    expect(seen).toBeLessThanOrEqual(before + 120 + 1000);
+  });
+
   test("a tool can answer BEFORE its deadline by reading it", async () => {
     // The case the field exists for: the alternative is being cut off with
     // `Tool "..." timed out after Nms` and nothing else reaching the model.

@@ -339,11 +339,24 @@ export function createMessageHandlers(deps: MessageHandlerDeps): MessageHandlers
         // Replace both lists, for the same reason and one more: the server is
         // authoritative about the conversation on a resume, and a frame delivered
         // twice (a second reconnect) must not double it. The ids are minted HERE
-        // because they are this client's render keys — both counters keep going
-        // from the restored tail, so anything said after the resume cannot
-        // collide with something restored.
+        // because they are this client's render keys — the message counter
+        // keeps going from the restored tail, so anything said after the resume
+        // cannot collide with something restored.
         messageSeq = 0;
-        toolCallSeq = 0;
+        // `toolCallSeq` is NOT rewound: the tool-call hooks keep a per-instance
+        // `seq` watermark, and a restore that renumbered from 0 (fewer calls
+        // than the client had numbered) would put every later call at or below
+        // it, silencing the hooks (#1840). A call this client already holds
+        // keeps its seq — so a hook that fired for it does not fire again —
+        // while the order stays strictly ascending; anything else is numbered
+        // from the live counter.
+        const knownSeq = new Map(getSnapshot().toolCalls.map((tc) => [tc.callId, tc.seq]));
+        let lastSeq = 0;
+        const nextToolCallSeq = (callId: string): number => {
+          const known = knownSeq.get(callId);
+          lastSeq = known !== undefined && known > lastSeq ? known : ++toolCallSeq;
+          return lastSeq;
+        };
         const restored = e.messages
           .slice(-MAX_MESSAGES)
           .map((m) => ({ id: ++messageSeq, role: m.role, content: m.content }));
@@ -359,7 +372,7 @@ export function createMessageHandlers(deps: MessageHandlerDeps): MessageHandlers
             args: toArgsRecord(tc.args),
             status: tc.status,
             ...omitUndefined({ result: tc.result }),
-            seq: ++toolCallSeq,
+            seq: nextToolCallSeq(tc.callId),
             afterMessageId: restored[tc.afterMessageIndex]?.id ?? -1,
           })),
         });

@@ -25,6 +25,7 @@ function wiring(): SessionWiring {
     turns: createTurnCounter(),
     workflows: undefined,
     providerEnv: {},
+    dialogs: { watchTool: (slots) => slots, afterTool: () => undefined },
   };
 }
 

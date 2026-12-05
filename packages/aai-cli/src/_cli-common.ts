@@ -303,11 +303,9 @@ export async function setup(opts?: { agent?: boolean }): Promise<string> {
   if (opts?.agent) {
     const hasAgent = await fileExists(path.join(cwd, AGENT_ENTRY));
     if (!hasAgent) {
-      throw new CliError(
-        "no_agent",
-        `No ${AGENT_ENTRY} found in the current directory.`,
-        "Run `aai init` first.",
-      );
+      throw new CliError("no_agent", `No ${AGENT_ENTRY} found in the current directory.`, {
+        hint: "Run `aai init` first.",
+      });
     }
   }
   return cwd;
@@ -492,7 +490,10 @@ function refuseExtraPositionals(
   throw new CliError(
     "usage",
     `Unexpected ${extras.length === 1 ? "argument" : "arguments"}: ${extras.join(" ")}`,
-    `\`${name}\` takes ${declared === 0 ? "no" : `at most ${declared}`} positional ` +
-      `${declared === 1 ? "argument" : "arguments"}. Run it with --help to see what it accepts.`,
+    {
+      hint:
+        `\`${name}\` takes ${declared === 0 ? "no" : `at most ${declared}`} positional ` +
+        `${declared === 1 ? "argument" : "arguments"}. Run it with --help to see what it accepts.`,
+    },
   );
 }

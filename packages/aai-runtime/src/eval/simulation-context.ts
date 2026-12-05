@@ -32,6 +32,7 @@ import { ASSEMBLYAI_LLM_DEFAULT_MODEL, type LlmProvider, llm } from "@alexkroman
 import { omitUndefined } from "@alexkroman1/aai/utils";
 import type { EvalMode } from "./_announce.ts";
 import { evalEnvs } from "./_env.ts";
+import { runningEvalSuite } from "./_suite-frame.ts";
 import { type CallVerdict, type JudgeInput, judgeCall, runJudge } from "./judge.ts";
 import {
   END_CALL_TOOL,
@@ -69,13 +70,42 @@ export type EvalSimulationContext = {
 };
 
 /**
- * What {@link evalSimulation} takes.
+ * A suite's simulation defaults — `describeEval`'s (and `describeTextEval`'s)
+ * `simulation` option. Every {@link evalSimulation} built inside one of its
+ * cases starts from these; the call's own options still win.
  *
  * @input
  */
-export type EvalSimulationOptions = {
-  /** The agent under evaluation. Live, the caller and the judge default to its model. */
-  readonly agent: AgentDef;
+export type EvalSuiteSimulationOptions = {
+  /** The model that PLAYS the caller when live. Defaults to the agent's model. */
+  readonly callerLlm?: LlmProvider;
+  /** The model that JUDGES when live. Defaults to the agent's model. */
+  readonly judgeLlm?: LlmProvider;
+  /**
+   * The judge's output-token budget when live. See
+   * `JudgeCallOptions.maxOutputTokens`.
+   *
+   * @defaultValue 8000
+   */
+  readonly judgeMaxOutputTokens?: number;
+};
+
+/**
+ * What {@link evalSimulation} takes.
+ *
+ * Inside a `describeEval` / `describeTextEval` case, `agent`, `env`, `llm`,
+ * `providerEnv` and the suite's `simulation` defaults come from the RUNNING
+ * suite, so a case writes only `{ mode, target }`. Anything passed here wins.
+ *
+ * @input
+ */
+export type EvalSimulationOptions = EvalSuiteSimulationOptions & {
+  /**
+   * The agent under evaluation. Live, the caller and the judge default to its
+   * model. Defaults to the running suite's agent; outside a suite it is
+   * required, and `evalSimulation` throws without it.
+   */
+  readonly agent?: AgentDef;
   /**
    * Which model this run got — the case context's `mode`. `"stub"` scripts the
    * caller and the judge too; a keyless simulation checks wiring, not behaviour.
@@ -83,21 +113,22 @@ export type EvalSimulationOptions = {
   readonly mode: EvalMode;
   /** What the simulated caller talks to — the case's `session`, or its text `agent`. */
   readonly target: SimulationTarget;
-  /** The model that PLAYS the caller when live. Defaults to the agent's model. */
-  readonly callerLlm?: LlmProvider;
-  /** The model that JUDGES when live. Defaults to the agent's model. */
-  readonly judgeLlm?: LlmProvider;
   /**
    * The model the AGENT was evaluated on, when the suite overrode it (its
-   * `llm` option) — the live default for both of the above.
+   * `llm` option) — the live default for `callerLlm` and `judgeLlm`. Defaults
+   * to the running suite's `llm`.
    */
   readonly llm?: LlmProvider;
   /**
-   * The agent env, for live credentials. Defaults to the env `aai eval`
-   * declared for this project ({@link evalAgentEnv}), else none.
+   * The agent env, for live credentials. Defaults to the running suite's
+   * `env`, else the env `aai eval` declared for this project
+   * ({@link evalAgentEnv}), else none.
    */
   readonly env?: Record<string, string>;
-  /** Provider credentials when live. Defaults to `env` plus the host's own. */
+  /**
+   * Provider credentials when live. Defaults to the running suite's
+   * `providerEnv`, else `env` plus the host's own.
+   */
   readonly providerEnv?: ProviderEnv;
   /**
    * The simulated caller's lines in a keyless run, one per caller turn. End it
@@ -124,25 +155,27 @@ const DEFAULT_STUB_CALLER: StubScript = [
  *
  * In a `describeEval` / `describeTextEval` case it builds the pair from the
  * case's own `session` and `mode`, live or scripted the way the rest of the
- * suite is:
+ * suite is — and takes the agent, its env and model, and the suite's
+ * `simulation` defaults from the suite the case runs in:
  *
  * ```ts
- * import type { AgentDef } from "@alexkroman1/aai";
  * import { type EvalTestContext, evalSimulation } from "@alexkroman1/aai-runtime/eval/vitest";
- *
- * declare const agentDef: AgentDef;
  *
  * // The body of a `describeEval` case: `session` and `mode` come from its context.
  * export async function forecastCase({ session, mode }: EvalTestContext): Promise<boolean> {
- *   const { simulate, judge } = evalSimulation({ agent: agentDef, mode, target: session });
+ *   const { simulate, judge } = evalSimulation({ mode, target: session });
  *   const call = await simulate({ persona: "a commuter", goal: "the forecast" });
  *   return (await judge(call, ["It answered the question."])).pass;
  * }
  * ```
  *
+ * @throws when called outside a running `describeEval` / `describeTextEval`
+ *   case without an `agent` — there is no suite to take one from.
+ *
  * @public
  */
-export function evalSimulation(settings: EvalSimulationOptions): EvalSimulationContext {
+export function evalSimulation(options: EvalSimulationOptions): EvalSimulationContext {
+  const settings = withSuiteDefaults(options);
   const { agent, mode, target } = settings;
   const liveEnv = (): ProviderEnv => evalEnvs(settings).providerEnv;
   const agentModel = (): LlmProvider =>
@@ -180,6 +213,7 @@ export function evalSimulation(settings: EvalSimulationOptions): EvalSimulationC
           llm: settings.judgeLlm ?? agentModel(),
           providerEnv: liveEnv(),
           ...context,
+          ...omitUndefined({ maxOutputTokens: settings.judgeMaxOutputTokens }),
         });
       }
       const rulings = criteria.map((_, i) => ({
@@ -203,5 +237,38 @@ export function evalSimulation(settings: EvalSimulationOptions): EvalSimulationC
         stub.release();
       }
     },
+  };
+}
+
+/**
+ * `options` over the running suite's frame, field by field: an explicit
+ * option always wins, and outside a suite nothing is filled in.
+ *
+ * @throws when there is no `agent` from either.
+ */
+function withSuiteDefaults(
+  options: EvalSimulationOptions,
+): EvalSimulationOptions & { readonly agent: AgentDef } {
+  const suite = runningEvalSuite();
+  const agent = options.agent ?? suite?.agent;
+  if (agent === undefined) {
+    throw new Error(
+      "evalSimulation: pass `agent` — it defaults to the running suite's agent only inside " +
+        "a `describeEval` / `describeTextEval` case, and this call is not in one.",
+    );
+  }
+  return {
+    ...omitUndefined({
+      env: suite?.env,
+      llm: suite?.llm,
+      providerEnv: suite?.providerEnv,
+      callerLlm: suite?.simulation?.callerLlm,
+      judgeLlm: suite?.simulation?.judgeLlm,
+      judgeMaxOutputTokens: suite?.simulation?.judgeMaxOutputTokens,
+    }),
+    ...omitUndefined(options),
+    mode: options.mode,
+    target: options.target,
+    agent,
   };
 }

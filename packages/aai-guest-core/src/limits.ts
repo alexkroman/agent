@@ -8,35 +8,29 @@
  * nothing else. Anything the SDK already defines is therefore RE-EXPORTED from
  * it rather than mirrored and asserted (see `limits.test.ts`) — the workspace
  * caps from `@alexkroman1/aai/workspace-files`, the tool deadline from
- * `@alexkroman1/aai/internal`, both of which tsdown bundles in. What is left
+ * `@alexkroman1/aai/internal`, the `run_code` budgets from
+ * `@alexkroman1/aai/host-internal`, all of which tsdown bundles in. What is left
  * declared here is what the SDK has no counterpart for. A dependency on `@alexkroman1/aai-cli` — which the
  * harness build keeps EXTERNAL — or on any other package would break guest
  * bundling, which is what `limits.test.ts` guards.
  */
 
 /**
- * Wall-clock cap for a single `run_code` execution, enforced in the guest (the
- * only place `run_code` runs — see SANDBOX_ONLY_BUILTINS). This is the sole
- * definition; the SDK has no host-side counterpart.
+ * The `run_code` budgets: the wall-clock cap (5s) and the characters of console
+ * output one call keeps (100,000). RE-EXPORTED from the SDK rather than declared
+ * here, because the eval executor (`aai-runtime`'s `createVmRunCode`) and the
+ * self-hosted Deno one hold a snippet to the same numbers and cannot import the
+ * guest.
  *
- * Enforced by TERMINATING the worker thread the code runs in, not by racing a
- * promise: model-authored code with no `await` in it never yields, so a timer
- * in the same thread can never fire. See `runCode` in `trial.ts` for the wedge
- * that taught us the difference.
+ * The timeout is enforced by TERMINATING the worker thread the code runs in, not
+ * by racing a promise: model-authored code with no `await` in it never yields,
+ * so a timer in the same thread can never fire. See `runCode` in `trial.ts` for
+ * the wedge that taught us the difference. The output cap is counted IN the
+ * worker as each line is logged: an unbounded array once handed the harness a
+ * 400 MB string (measured) inside the 5s budget — memory every voice session on
+ * the sandbox shares, for a tool result no model can read.
  */
-export const RUN_CODE_TIMEOUT_MS = 5000;
-
-/**
- * Characters of console output one `run_code` call keeps; past it the rest is
- * dropped and the result says so.
- *
- * Counted IN the worker, as each line is logged: the output used to be an
- * unbounded array cloned whole to the harness thread, so a model-authored
- * `for` loop of `console.log` handed the harness a 400 MB string (measured)
- * inside the 5s budget — memory every voice session on the sandbox shares,
- * for a tool result no model can read.
- */
-export const RUN_CODE_OUTPUT_MAX_CHARS = 100_000;
+export { RUN_CODE_OUTPUT_MAX_CHARS, RUN_CODE_TIMEOUT_MS } from "@alexkroman1/aai/host-internal";
 
 /**
  * Wall-clock cap for a single guest tool execution. RE-EXPORTED rather than

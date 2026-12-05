@@ -208,15 +208,32 @@ function createVmRunCode(options?: VmRunCodeOptions): RunCodeExecutor;
 ```
 
 Build a `run_code` executor that evaluates in a fresh `node:vm` context and
-answers with whatever the code PRINTED.
+answers with whatever the code PRINTED, with the guest's semantics:
+
+- the code is the body of an `async` function, so top-level `await` works,
+  and that function's promise is awaited before the output is read (a `.then`
+  that logs is captured);
+- `console.log`/`info`/`warn`/`error`/`debug` are all captured, each argument
+  formatted with `String` and joined by a space (so an object prints as
+  `[object Object]`, as it does deployed — a model that wants JSON writes
+  `JSON.stringify`);
+- the output is trimmed and capped at the guest's 100,000 characters with its
+  truncation note, and a snippet that printed nothing answers
+  [RUN\_CODE\_NO\_OUTPUT](#run_code_no_output) rather than `""`.
 
 Pass it as `openEvalSession`'s / `describeEval`'s `runCode`, and the cases can
 assert both halves — that the agent reached for code, and what the code came
 back with.
 
-A throw from the evaluated code (a `SyntaxError`, a `ReferenceError`, the
-timeout) comes back as `{ error }` rather than propagating, so the model is
-handed its own failure and the case measures what it did next.
+A throw from the evaluated code (a `SyntaxError`, a `ReferenceError`, a
+rejected `await`, the timeout) comes back as `{ error }` rather than
+propagating, so the model is handed its own failure and the case measures
+what it did next.
+
+The timeout interrupts SYNCHRONOUS code (`node:vm`'s own `timeout`) and bounds
+the wait on a promise that never settles. A busy loop AFTER an `await` runs on
+the host's microtask queue, where nothing in-process can stop it; the guest
+runs each call in a worker thread it can terminate.
 
 ```ts no-check
 import { createVmRunCode } from "@alexkroman1/aai-runtime/eval";
@@ -628,7 +645,7 @@ const run = await workflows.settle(runId, recap);
 ### evalSimulation()
 
 ```ts
-function evalSimulation(settings: EvalSimulationOptions): EvalSimulationContext;
+function evalSimulation(options: EvalSimulationOptions): EvalSimulationContext;
 ```
 
 Build the `simulate`/`judge` pair for one case. Every stub it installs is
@@ -637,17 +654,15 @@ back.
 
 In a `describeEval` / `describeTextEval` case it builds the pair from the
 case's own `session` and `mode`, live or scripted the way the rest of the
-suite is:
+suite is — and takes the agent, its env and model, and the suite's
+`simulation` defaults from the suite the case runs in:
 
 ```ts
-import type { AgentDef } from "@alexkroman1/aai";
 import { type EvalTestContext, evalSimulation } from "@alexkroman1/aai-runtime/eval/vitest";
-
-declare const agentDef: AgentDef;
 
 // The body of a `describeEval` case: `session` and `mode` come from its context.
 export async function forecastCase({ session, mode }: EvalTestContext): Promise<boolean> {
-  const { simulate, judge } = evalSimulation({ agent: agentDef, mode, target: session });
+  const { simulate, judge } = evalSimulation({ mode, target: session });
   const call = await simulate({ persona: "a commuter", goal: "the forecast" });
   return (await judge(call, ["It answered the question."])).pass;
 }
@@ -655,13 +670,18 @@ export async function forecastCase({ session, mode }: EvalTestContext): Promise<
 
 #### Parameters
 
-##### settings
+##### options
 
 [`EvalSimulationOptions`](#evalsimulationoptions)
 
 #### Returns
 
 [`EvalSimulationContext`](#evalsimulationcontext)
+
+#### Throws
+
+when called outside a running `describeEval` / `describeTextEval`
+  case without an `agent` — there is no suite to take one from.
 
 ***
 
@@ -4082,11 +4102,9 @@ it hangs up or `maxTurns` runs out. See `simulateCall`.
 ### EvalSimulationOptions
 
 ```ts
-type EvalSimulationOptions = {
-  agent: AgentDef;
-  callerLlm?: LlmProvider;
+type EvalSimulationOptions = EvalSuiteSimulationOptions & {
+  agent?: AgentDef;
   env?: Record<string, string>;
-  judgeLlm?: LlmProvider;
   llm?: LlmProvider;
   mode: EvalMode;
   providerEnv?: ProviderEnv;
@@ -4100,23 +4118,21 @@ type EvalSimulationOptions = {
 
 What [evalSimulation](#evalsimulation) takes.
 
-#### Properties
+Inside a `describeEval` / `describeTextEval` case, `agent`, `env`, `llm`,
+`providerEnv` and the suite's `simulation` defaults come from the RUNNING
+suite, so a case writes only `{ mode, target }`. Anything passed here wins.
 
-##### agent
+#### Type Declaration
 
-```ts
-readonly agent: AgentDef;
-```
-
-The agent under evaluation. Live, the caller and the judge default to its model.
-
-##### callerLlm?
+##### agent?
 
 ```ts
-readonly callerLlm?: LlmProvider;
+readonly agent?: AgentDef;
 ```
 
-The model that PLAYS the caller when live. Defaults to the agent's model.
+The agent under evaluation. Live, the caller and the judge default to its
+model. Defaults to the running suite's agent; outside a suite it is
+required, and `evalSimulation` throws without it.
 
 ##### env?
 
@@ -4124,16 +4140,9 @@ The model that PLAYS the caller when live. Defaults to the agent's model.
 readonly env?: Record<string, string>;
 ```
 
-The agent env, for live credentials. Defaults to the env `aai eval`
-declared for this project ([evalAgentEnv](#evalagentenv)), else none.
-
-##### judgeLlm?
-
-```ts
-readonly judgeLlm?: LlmProvider;
-```
-
-The model that JUDGES when live. Defaults to the agent's model.
+The agent env, for live credentials. Defaults to the running suite's
+`env`, else the env `aai eval` declared for this project
+([evalAgentEnv](#evalagentenv)), else none.
 
 ##### llm?
 
@@ -4142,7 +4151,8 @@ readonly llm?: LlmProvider;
 ```
 
 The model the AGENT was evaluated on, when the suite overrode it (its
-`llm` option) — the live default for both of the above.
+`llm` option) — the live default for `callerLlm` and `judgeLlm`. Defaults
+to the running suite's `llm`.
 
 ##### mode
 
@@ -4159,7 +4169,8 @@ caller and the judge too; a keyless simulation checks wiring, not behaviour.
 readonly providerEnv?: ProviderEnv;
 ```
 
-Provider credentials when live. Defaults to `env` plus the host's own.
+Provider credentials when live. Defaults to the running suite's
+`providerEnv`, else `env` plus the host's own.
 
 ##### stubCaller?
 
@@ -4231,6 +4242,57 @@ thing telling two of a body's waits apart.
 A case asserting a SCHEDULE wants this: `podcast-digest-workflow` sleeps between
 digests and again while polling, and a duration alone cannot say which of
 them the body reached.
+
+***
+
+### EvalSuiteSimulationOptions
+
+```ts
+type EvalSuiteSimulationOptions = {
+  callerLlm?: LlmProvider;
+  judgeLlm?: LlmProvider;
+  judgeMaxOutputTokens?: number;
+};
+```
+
+**`Input`**
+
+A suite's simulation defaults — `describeEval`'s (and `describeTextEval`'s)
+`simulation` option. Every [evalSimulation](#evalsimulation) built inside one of its
+cases starts from these; the call's own options still win.
+
+#### Properties
+
+##### callerLlm?
+
+```ts
+readonly callerLlm?: LlmProvider;
+```
+
+The model that PLAYS the caller when live. Defaults to the agent's model.
+
+##### judgeLlm?
+
+```ts
+readonly judgeLlm?: LlmProvider;
+```
+
+The model that JUDGES when live. Defaults to the agent's model.
+
+##### judgeMaxOutputTokens?
+
+```ts
+readonly judgeMaxOutputTokens?: number;
+```
+
+The judge's output-token budget when live. See
+`JudgeCallOptions.maxOutputTokens`.
+
+###### Default Value
+
+```ts
+8000
+```
 
 ***
 
@@ -5195,6 +5257,7 @@ type JudgeCallOptions = {
   context?: string;
   criteria: readonly string[];
   llm: LlmProvider;
+  maxOutputTokens?: number;
   providerEnv?: ProviderEnv;
 };
 ```
@@ -5230,6 +5293,24 @@ readonly llm: LlmProvider;
 ```
 
 The JUDGING model. Any `@alexkroman1/aai/llm` descriptor.
+
+##### maxOutputTokens?
+
+```ts
+readonly maxOutputTokens?: number;
+```
+
+The judge's output-token budget, sent on every request as
+`maxOutputTokens`. A verdict is one JSON object with a reason per
+criterion, and a provider whose own default cap is small cuts a long one
+off mid-JSON — which reads as the judge skipping criteria.
+
+###### Default Value
+
+```ts
+8000 — room for a reason per criterion on a long list. Pass
+  a lower value for a judging model whose own output cap is smaller.
+```
 
 ##### providerEnv?
 
@@ -6426,8 +6507,8 @@ Extra globals the evaluated code may see, merged over the capturing
 
 Every entry is a CAPABILITY GRANT into a context that can reach the host
 realm through any object it is handed, so add one deliberately. The default
-is `console.log` and nothing else, which is what the four templates needed
-and the smallest thing that makes an answer readable.
+is `console` and nothing else, which is what the templates needed and the
+smallest thing that makes an answer readable.
 
 ##### timeoutMs?
 
@@ -6435,7 +6516,9 @@ and the smallest thing that makes an answer readable.
 readonly timeoutMs?: number;
 ```
 
-Wall-clock budget for one evaluation, in milliseconds. Defaults to 1000.
+Wall-clock budget for one evaluation, in milliseconds. Defaults to 5000,
+the guest's own `run_code` budget, so an eval is held to what a deployed
+agent gets — no stricter and no looser.
 
 A `while (true) {}` is a thing a model emits, and without this the case
 hangs to the suite deadline and reads as a broken harness.
@@ -6515,6 +6598,20 @@ const END_CALL_TOOL: "end_call" = "end_call";
 ```
 
 The name of the caller-side hang-up tool.
+
+***
+
+### RUN\_CODE\_NO\_OUTPUT
+
+```ts
+const RUN_CODE_NO_OUTPUT: string;
+```
+
+What a `run_code` executor answers when the code ran and printed nothing:
+`"Code ran successfully (no output)"`, the sentence a deployed model reads.
+
+[createVmRunCode](#createvmruncode) answers it exactly as the guest does, so a case can
+assert the silent-snippet result against this rather than re-typing it.
 
 ***
 

@@ -42,6 +42,7 @@ export {
   expectToolBeforeSpeech,
   lastStateIn,
   lastToolResultIn,
+  RUN_CODE_NO_OUTPUT,
   runCodeIn,
   runCodeOutput,
   saidIn,

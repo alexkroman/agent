@@ -17,6 +17,7 @@ import path from "node:path";
 import { afterEach, beforeEach, describe, expect, test } from "vitest";
 import { createToolContext } from "../sdk/_testing-context.ts";
 import type { ToolDef } from "../sdk/tool-def.ts";
+import { BASH_TIMEOUT_MAX_MS } from "./coding-tool-descriptions.ts";
 import { createCodingTools } from "./coding-tools.ts";
 
 let dir: string;
@@ -51,6 +52,11 @@ function run(
 }
 
 describe("createCodingTools", () => {
+  test("`bash` declares its own deadline, past the longest command it advertises", () => {
+    const def = createCodingTools({ dir, only: ["bash"] }).bash;
+    expect(def.timeoutMs).toBeGreaterThan(BASH_TIMEOUT_MAX_MS);
+  });
+
   test("builds all nine tools, or exactly the ones asked for", () => {
     expect(
       Object.keys(createCodingTools({ dir })).sort((a, b) => Number(a > b) - Number(a < b)),

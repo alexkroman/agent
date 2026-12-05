@@ -28,6 +28,7 @@ export {
   END_CALL_TOOL,
   type EvalSimulationContext,
   type EvalSimulationOptions,
+  type EvalSuiteSimulationOptions,
   evalSimulation,
   type JudgeCallOptions,
   type JudgeInput,

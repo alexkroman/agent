@@ -63,11 +63,9 @@ export async function executeDev(
   const agentName = path.basename(path.resolve(opts.cwd));
   const hook = opts.onPublicUrl?.trim() || undefined;
   if (hook && !opts.tunnel && !process.env.PUBLIC_URL?.trim()) {
-    throw new CliError(
-      "usage",
-      "--on-public-url has no URL to run with.",
-      "Pass --tunnel for a cloudflared quick tunnel, or export PUBLIC_URL.",
-    );
+    throw new CliError("usage", "--on-public-url has no URL to run with.", {
+      hint: "Pass --tunnel for a cloudflared quick tunnel, or export PUBLIC_URL.",
+    });
   }
   const {
     ui,

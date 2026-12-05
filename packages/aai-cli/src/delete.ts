@@ -45,11 +45,9 @@ async function confirmDelete(
   if (opts.yes) return true;
   const interactive = opts.interactive ?? (Boolean(process.stdin.isTTY) && !ui.silenced);
   if (!interactive) {
-    throw new CliError(
-      "usage",
-      `Refusing to delete ${what} without confirmation.`,
-      "Pass --yes to delete without a prompt.",
-    );
+    throw new CliError("usage", `Refusing to delete ${what} without confirmation.`, {
+      hint: "Pass --yes to delete without a prompt.",
+    });
   }
   const answer = await ui.prompts.confirm({ message: `Delete ${what}? This cannot be undone.` });
   return answer === true;

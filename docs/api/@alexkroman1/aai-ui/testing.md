@@ -15,7 +15,13 @@ this is published rather than left for each project to write: an object
 literal standing in for it does not type-check, and a cast one silently
 misses each member the session gains.
 
-Framework-agnostic: it imports neither `vitest` nor Testing Library.
+[stubGeolocation](#stubgeolocation) is the rest of a page's browser that a spec has to
+fake: a `navigator.geolocation` that answers only when the spec says so,
+and a `navigator.permissions.query` that reports the permission the spec
+sets, for a page that reads `browserLocation()`.
+
+Framework-agnostic: it imports neither `vitest` nor Testing Library, so a
+stub that replaces a global returns a `restore()` that the caller must call.
 
 ## Functions
 
@@ -58,7 +64,239 @@ session.update({ state: "listening" }); // mounted hooks re-render
 session.update({ customEvents: [{ id: 1, event: "order", data: { total: 18 } }] }); // reaches useEvent("order", …)
 ```
 
+***
+
+### stubGeolocation()
+
+```ts
+function stubGeolocation(permission: StubPermission, options?: StubGeolocationOptions): GeolocationStub;
+```
+
+Replace `navigator.geolocation` and `navigator.permissions` with fakes that
+answer on cue, for a page that reads `browserLocation()`.
+
+Only those two members change. The rest of `navigator` stays the same
+object, including `userAgent` (react-dom reads it) and `language`. Each
+`getCurrentPosition` call is recorded in `asks` and held in `pending` until
+the spec answers it: nothing answers by itself, whatever the permission.
+`permissions.query` reports `permission` for `"geolocation"`. It passes any
+other name to the `navigator.permissions` it replaced, and rejects if there
+was none. Call `restore()` when the spec is done.
+
+#### Parameters
+
+##### permission
+
+[`StubPermission`](#stubpermission)
+
+The geolocation permission to report at first.
+
+##### options?
+
+[`StubGeolocationOptions`](#stubgeolocationoptions)
+
+Whether `navigator.geolocation` exists at all.
+
+#### Returns
+
+[`GeolocationStub`](#geolocationstub)
+
+The stub: `asks`, `pending`, a settable `permission`, and `restore`.
+
+#### Example
+
+```ts
+import { browserLocation } from "@alexkroman1/aai-ui";
+import { stubGeolocation } from "@alexkroman1/aai-ui/testing";
+
+const geo = stubGeolocation("granted");
+const here = browserLocation();
+const done = here.refresh();
+// Once the page has asked, geo.asks has one entry.
+await Promise.resolve();
+geo.pending[0]?.ok(48.8566, 2.3522);
+await done;
+here.current(); // "48.8566,2.3522"
+geo.permission = "denied"; // as if revoked in site settings
+geo.restore();
+```
+
 ## Type Aliases
+
+### GeolocationAnswer
+
+```ts
+type GeolocationAnswer = {
+  fail: (code?: 1 | 2 | 3) => void;
+  ok: (latitude: number, longitude: number, accuracy?: number) => void;
+};
+```
+
+**`Sealed`**
+
+One `getCurrentPosition` call a [GeolocationStub](#geolocationstub) is holding. The
+spec answers it when it is ready. Only the first answer counts, as in a
+browser.
+
+#### Properties
+
+##### fail
+
+```ts
+readonly fail: (code?: 1 | 2 | 3) => void;
+```
+
+Call the error callback with a `GeolocationPositionError` of `code`:
+`1` permission denied, `2` position unavailable (the default), `3`
+timeout. `1` while the permission is `"prompt"` denies it, as declining
+the browser's prompt would.
+
+###### Parameters
+
+###### code?
+
+`1` \| `2` \| `3`
+
+###### Returns
+
+`void`
+
+##### ok
+
+```ts
+readonly ok: (latitude: number, longitude: number, accuracy?: number) => void;
+```
+
+Call the success callback with a position at `latitude`,`longitude`
+(`accuracy` in metres, default 10). Answering this way while the
+permission is `"prompt"` grants it, as accepting the browser's prompt
+would.
+
+###### Parameters
+
+###### latitude
+
+`number`
+
+###### longitude
+
+`number`
+
+###### accuracy?
+
+`number`
+
+###### Returns
+
+`void`
+
+***
+
+### GeolocationStub
+
+```ts
+type GeolocationStub = {
+  [dispose]: () => void;
+  asks: readonly PositionOptions[];
+  pending: readonly GeolocationAnswer[];
+  permission: StubPermission;
+  restore: () => void;
+};
+```
+
+**`Sealed`**
+
+What [stubGeolocation](#stubgeolocation) returns.
+
+#### Properties
+
+##### \[dispose\]
+
+```ts
+readonly [dispose]: () => void;
+```
+
+###### Returns
+
+`void`
+
+##### asks
+
+```ts
+readonly asks: readonly PositionOptions[];
+```
+
+The `options` of every `getCurrentPosition` call, oldest first.
+
+##### pending
+
+```ts
+readonly pending: readonly GeolocationAnswer[];
+```
+
+One answer per call, in the order of `asks`, answered ones included.
+
+##### permission
+
+```ts
+permission: StubPermission;
+```
+
+The permission `navigator.permissions.query({ name: "geolocation" })`
+reports. Assign to it to change it, as a person would in site settings.
+
+##### restore
+
+```ts
+readonly restore: () => void;
+```
+
+Put back exactly what `navigator` had before. Safe to call more than
+once. It is also the stub's `Symbol.dispose`, so
+`using geo = stubGeolocation(…)` restores it too.
+
+###### Returns
+
+`void`
+
+***
+
+### StubGeolocationOptions
+
+```ts
+type StubGeolocationOptions = {
+  geolocation?: boolean;
+};
+```
+
+**`Input`**
+
+Options for [stubGeolocation](#stubgeolocation).
+
+#### Properties
+
+##### geolocation?
+
+```ts
+geolocation?: boolean;
+```
+
+Whether `navigator.geolocation` exists. With `false` it reads
+`undefined`, as in an insecure context. Defaults to `true`.
+
+***
+
+### StubPermission
+
+```ts
+type StubPermission = PermissionState | "unsupported";
+```
+
+The geolocation permission a [GeolocationStub](#geolocationstub) reports: a browser's
+`PermissionState`, or `"unsupported"` for a browser with no Permissions API
+(older Safari), where `navigator.permissions` is `undefined`.
+
+***
 
 ### TestSession
 

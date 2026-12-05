@@ -55,7 +55,7 @@ export interface ToolsetEntry {
   /** Description, schema, `messages` and `onError` — what the model and the executor read. */
   readonly def: ToolDef;
   readonly executor: ToolExecutor;
-  /** A per-call deadline the entry carries (a `clientTool`'s `timeoutMs`). */
+  /** A per-call deadline the entry carries (the def's `timeoutMs`, or a `clientTool`'s). */
   readonly timeoutMs?: number | undefined;
 }
 
@@ -91,7 +91,7 @@ export type ToolGate = (name: string, def: ToolDef, ctx: ToolContext) => ToolRef
 export function toolEntry(def: ToolDef): ToolsetEntry {
   const brand = clientToolBrand(def);
   return brand === undefined
-    ? { def, executor: "host" }
+    ? { def, executor: "host", timeoutMs: def.timeoutMs }
     : { def, executor: "client", timeoutMs: brand.timeoutMs };
 }
 

@@ -180,6 +180,7 @@ export {
 export {
   type EvalSimulationContext,
   type EvalSimulationOptions,
+  type EvalSuiteSimulationOptions,
   evalSimulation,
 } from "./eval/simulation-context.ts";
 // The scripted model a keyless run falls back to. Public because the FALLBACK
@@ -249,7 +250,11 @@ export {
 // boundary), so a case about an agent that answers by running code cannot assert
 // the answer at all until a host supplies this — and four template evals had
 // each written the same eleven lines to get one.
-export { createVmRunCode, type VmRunCodeOptions } from "./eval/vm-run-code.ts";
+export {
+  createVmRunCode,
+  RUN_CODE_NO_OUTPUT,
+  type VmRunCodeOptions,
+} from "./eval/vm-run-code.ts";
 // The two records a workflow run leaves behind. Public because they are what a
 // case asserts on, and because the SLEEP one is the harness admitting what it
 // cannot do: a durable suspension is recorded, never taken.

@@ -331,6 +331,31 @@ export function nextTestSessionId(): string {
 }
 
 /**
+ * Record what a spec said about a session's client under `sessionId` — through
+ * the runtime's own recorder, so each field is normalized as a socket's is and
+ * `sessionClientId`/`sessionClientPhone`/`sessionClientLocation`/
+ * `sessionClientTimeZone`/`sessionCall` read it back. Shared by
+ * `createToolContext` and `runSessionContext`.
+ *
+ * @internal
+ */
+export function recordTestSessionIdentity(
+  sessionId: string,
+  identity: Pick<
+    ToolContextOverrides,
+    "clientId" | "clientPhone" | "clientLocation" | "clientTimeZone" | "call"
+  >,
+): void {
+  recordSessionIdentity(sessionId, {
+    clientId: identity.clientId,
+    phone: identity.clientPhone,
+    location: identity.clientLocation,
+    timeZone: identity.clientTimeZone,
+    call: identity.call,
+  });
+}
+
+/**
  * `ctx.generate` for a spec that named neither a function, a script nor a fake.
  *
  * It says which override to pass, which is the one thing a route-less fake
@@ -592,15 +617,13 @@ export function createToolContext(overrides: ToolContextOverrides = {}): TestToo
     desk: deskFake,
     ...omitUndefined(rest),
   };
-  // The runtime's own recorder, so each field is normalized as a socket's is.
-  const identity = {
+  recordTestSessionIdentity(ctx.sessionId, {
     clientId,
-    phone: clientPhone,
-    location: clientLocation,
-    timeZone: clientTimeZone,
+    clientPhone,
+    clientLocation,
+    clientTimeZone,
     call,
-  };
-  recordSessionIdentity(ctx.sessionId, identity);
+  });
   // Registered for EVERY context, so `endSession(ctx)` (and `sendDtmf`) answers `true` here the
   // way it does on a live session and the spec reads what was asked with
   // `endSessionCalls(ctx)`. Never released: the context outlives nothing, and a

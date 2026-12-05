@@ -60,6 +60,21 @@ type ChatMessage = {
 // @public
 export function createTestSession(options?: TestSessionOptions): TestSession;
 
+// @public @sealed
+export type GeolocationAnswer = {
+    readonly ok: (latitude: number, longitude: number, accuracy?: number) => void;
+    readonly fail: (code?: 1 | 2 | 3) => void;
+};
+
+// @public @sealed
+export type GeolocationStub = {
+    readonly asks: readonly PositionOptions[];
+    readonly pending: readonly GeolocationAnswer[];
+    permission: StubPermission;
+    readonly restore: () => void;
+    readonly [Symbol.dispose]: () => void;
+};
+
 // @public @input
 type SendTextOptions = {
     connect?: boolean | undefined;
@@ -98,6 +113,17 @@ type SessionSnapshot = {
     readonly started: boolean;
     readonly running: boolean;
 };
+
+// @public
+export function stubGeolocation(permission: StubPermission, options?: StubGeolocationOptions): GeolocationStub;
+
+// @public @input
+export type StubGeolocationOptions = {
+    geolocation?: boolean | undefined;
+};
+
+// @public
+export type StubPermission = PermissionState | "unsupported";
 
 // @public @sealed
 export type TestSession = BrowserSession & {

@@ -9059,6 +9059,43 @@ that rule is the second argument, [DialogSendOptions](#dialogsendoptions).
 
 [`DialogGate`](#dialoggate).[`sendFrom`](#sendfrom)
 
+##### timeoutMs?
+
+```ts
+timeoutMs?: number;
+```
+
+This tool's own per-call deadline, in ms — how long a call may run before
+the runtime answers the model with a timeout and aborts `ctx.signal`.
+
+Without it a call gets the host's deadline: `TOOL_EXECUTION_TIMEOUT_MS`
+(30 000, sized for a voice turn), or whatever the host passed as its
+tool timeout. Set it on the ONE tool that legitimately runs longer — a
+build, a test run, a shell command — rather than raising every tool's
+deadline with the host-wide value. It wins over that value in both
+directions, and `ctx.deadlineAt` reports it.
+
+###### Example
+
+```ts
+import { tool } from "@alexkroman1/aai";
+import { z } from "zod";
+
+export default tool({
+  description: "Run the project's test suite.",
+  inputSchema: z.object({}),
+  timeoutMs: 120_000,
+  execute: async (_args, ctx) => {
+    const res = await fetch("https://ci.example/run", { signal: ctx.signal });
+    return await res.json();
+  },
+});
+```
+
+###### Inherited from
+
+`Omit.timeoutMs`
+
 ##### ui?
 
 ```ts
@@ -13709,6 +13746,43 @@ export default tool({
 
 `Omit.requiresClient`
 
+##### timeoutMs?
+
+```ts
+timeoutMs?: number;
+```
+
+This tool's own per-call deadline, in ms — how long a call may run before
+the runtime answers the model with a timeout and aborts `ctx.signal`.
+
+Without it a call gets the host's deadline: `TOOL_EXECUTION_TIMEOUT_MS`
+(30 000, sized for a voice turn), or whatever the host passed as its
+tool timeout. Set it on the ONE tool that legitimately runs longer — a
+build, a test run, a shell command — rather than raising every tool's
+deadline with the host-wide value. It wins over that value in both
+directions, and `ctx.deadlineAt` reports it.
+
+###### Example
+
+```ts
+import { tool } from "@alexkroman1/aai";
+import { z } from "zod";
+
+export default tool({
+  description: "Run the project's test suite.",
+  inputSchema: z.object({}),
+  timeoutMs: 120_000,
+  execute: async (_args, ctx) => {
+    const res = await fetch("https://ci.example/run", { signal: ctx.signal });
+    return await res.json();
+  },
+});
+```
+
+###### Inherited from
+
+`Omit.timeoutMs`
+
 ##### ui?
 
 ```ts
@@ -14080,6 +14154,43 @@ export default tool({
 ###### Inherited from
 
 `Omit.requiresClient`
+
+##### timeoutMs?
+
+```ts
+timeoutMs?: number;
+```
+
+This tool's own per-call deadline, in ms — how long a call may run before
+the runtime answers the model with a timeout and aborts `ctx.signal`.
+
+Without it a call gets the host's deadline: `TOOL_EXECUTION_TIMEOUT_MS`
+(30 000, sized for a voice turn), or whatever the host passed as its
+tool timeout. Set it on the ONE tool that legitimately runs longer — a
+build, a test run, a shell command — rather than raising every tool's
+deadline with the host-wide value. It wins over that value in both
+directions, and `ctx.deadlineAt` reports it.
+
+###### Example
+
+```ts
+import { tool } from "@alexkroman1/aai";
+import { z } from "zod";
+
+export default tool({
+  description: "Run the project's test suite.",
+  inputSchema: z.object({}),
+  timeoutMs: 120_000,
+  execute: async (_args, ctx) => {
+    const res = await fetch("https://ci.example/run", { signal: ctx.signal });
+    return await res.json();
+  },
+});
+```
+
+###### Inherited from
+
+`Omit.timeoutMs`
 
 ##### ui?
 
@@ -14587,6 +14698,43 @@ export default tool({
 ###### Inherited from
 
 [`SlotToolDef`](#slottooldef).[`requiresClient`](#requiresclient-2)
+
+##### timeoutMs?
+
+```ts
+timeoutMs?: number;
+```
+
+This tool's own per-call deadline, in ms — how long a call may run before
+the runtime answers the model with a timeout and aborts `ctx.signal`.
+
+Without it a call gets the host's deadline: `TOOL_EXECUTION_TIMEOUT_MS`
+(30 000, sized for a voice turn), or whatever the host passed as its
+tool timeout. Set it on the ONE tool that legitimately runs longer — a
+build, a test run, a shell command — rather than raising every tool's
+deadline with the host-wide value. It wins over that value in both
+directions, and `ctx.deadlineAt` reports it.
+
+###### Example
+
+```ts
+import { tool } from "@alexkroman1/aai";
+import { z } from "zod";
+
+export default tool({
+  description: "Run the project's test suite.",
+  inputSchema: z.object({}),
+  timeoutMs: 120_000,
+  execute: async (_args, ctx) => {
+    const res = await fetch("https://ci.example/run", { signal: ctx.signal });
+    return await res.json();
+  },
+});
+```
+
+###### Inherited from
+
+[`SlotToolDef`](#slottooldef).[`timeoutMs`](#timeoutms-2)
 
 ##### ui?
 
@@ -20176,6 +20324,7 @@ type ToolDef<P extends ToolInputSchema | undefined = ToolInputSchema | undefined
   messages?: ToolMessagesInput;
   onError?: ToolErrorHandler;
   requiresClient?: C;
+  timeoutMs?: number;
   ui?: ToolUi;
   execute(args: InferSchemaOutput<P>, ctx: ToolContext, ...client: [C] extends [undefined] ? [client?: undefined] : [undefined] extends [C] ? [client?: ToolClient] : [client: ToolClient]): R;
 };
@@ -20520,6 +20669,39 @@ export default tool({
   inputSchema: z.object({ fact: z.string() }),
   requiresClient: "This only works when you're signed in.",
   execute: ({ fact }, _ctx, { clientId }) => ({ saved: fact, for: clientId }),
+});
+```
+
+##### timeoutMs?
+
+```ts
+timeoutMs?: number;
+```
+
+This tool's own per-call deadline, in ms — how long a call may run before
+the runtime answers the model with a timeout and aborts `ctx.signal`.
+
+Without it a call gets the host's deadline: `TOOL_EXECUTION_TIMEOUT_MS`
+(30 000, sized for a voice turn), or whatever the host passed as its
+tool timeout. Set it on the ONE tool that legitimately runs longer — a
+build, a test run, a shell command — rather than raising every tool's
+deadline with the host-wide value. It wins over that value in both
+directions, and `ctx.deadlineAt` reports it.
+
+###### Example
+
+```ts
+import { tool } from "@alexkroman1/aai";
+import { z } from "zod";
+
+export default tool({
+  description: "Run the project's test suite.",
+  inputSchema: z.object({}),
+  timeoutMs: 120_000,
+  execute: async (_args, ctx) => {
+    const res = await fetch("https://ci.example/run", { signal: ctx.signal });
+    return await res.json();
+  },
 });
 ```
 

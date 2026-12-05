@@ -77,17 +77,23 @@ async function jsonBody<T>(res: Response, what: string, serverUrl: string): Prom
     throw new CliError(
       "login_failed",
       `${what} failed at ${serverUrl}: ${detail} (HTTP ${res.status}).`,
-      res.status >= 500
-        ? "The server failed — run `aai login` again in a moment; if it persists, the platform is having trouble."
-        : "Run `aai login` again. If it fails the same way, check that `--server` names an aai platform.",
+      {
+        hint:
+          res.status >= 500
+            ? "The server failed — run `aai login` again in a moment; if it persists, the platform is having trouble."
+            : "Run `aai login` again. If it fails the same way, check that `--server` names an aai platform.",
+      },
     );
   }
   if (body === null) {
     throw new CliError(
       "login_failed",
       `${what} at ${serverUrl} returned a response that is not JSON (HTTP ${res.status}).`,
-      "That URL does not look like an aai platform — pass the platform's URL with `--server <url>`, " +
-        "or set AAI_NO_DEV=1 to use the hosted platform.",
+      {
+        hint:
+          "That URL does not look like an aai platform — pass the platform's URL with `--server <url>`, " +
+          "or set AAI_NO_DEV=1 to use the hosted platform.",
+      },
     );
   }
   return body;
@@ -124,13 +130,13 @@ async function reachable(
  */
 function guardFailure(serverUrl: string, err: unknown): CliError | undefined {
   if (!isGuardError(err)) return undefined;
-  return new CliError(
+  return CliError.wrap(
+    err,
     "login_failed",
     `Logging in at ${serverUrl} failed: ${err.message}.`,
     err instanceof RedirectRefusedError
       ? "The CLI does not follow redirects. If the platform moved, pass its new URL with `--server <url>`."
       : "Run `aai login` again in a moment; if it repeats, check that `--server` names an aai platform.",
-    { cause: err },
   );
 }
 
@@ -144,7 +150,7 @@ function unreachableError(serverUrl: string, cause: unknown): CliError {
       "to log in elsewhere. (A CLI installed from the monorepo targets localhost by default; " +
       "set AAI_NO_DEV=1 to use the hosted platform.)"
     : "Check your network connection and verify the server URL is correct.";
-  return new CliError("login_unreachable", `Could not reach ${serverUrl}.`, hint, { cause });
+  return CliError.wrap(cause, "login_unreachable", `Could not reach ${serverUrl}.`, hint);
 }
 
 /** Whether `url`'s host is loopback — used only to pick a better hint. */
@@ -203,7 +209,7 @@ async function pollForGrant(
       throw new CliError(
         "login_timeout",
         "Timed out waiting for the link to be approved in the browser.",
-        "Run `aai login` again and approve the link within five minutes.",
+        { hint: "Run `aai login` again and approve the link within five minutes." },
       );
     }
     await sleep(opts.intervalMs);
@@ -212,11 +218,9 @@ async function pollForGrant(
 
 function requireTty(): void {
   if (!process.stdin.isTTY) {
-    throw new CliError(
-      "login_interactive",
-      "`aai login` is interactive and needs a TTY.",
-      "Log in on a machine with a terminal, then point AAI_CONFIG_DIR at that config dir — logging in is the only way to authenticate.",
-    );
+    throw new CliError("login_interactive", "`aai login` is interactive and needs a TTY.", {
+      hint: "Log in on a machine with a terminal, then point AAI_CONFIG_DIR at that config dir — logging in is the only way to authenticate.",
+    });
   }
 }
 
@@ -279,7 +283,9 @@ export async function executeLogin(
     throw new CliError(
       "login_unavailable",
       "This server has no browser login configured, so there is no account to link.",
-      "Point `--server` at a platform with browser login configured — linking an account there is the only way to authenticate.",
+      {
+        hint: "Point `--server` at a platform with browser login configured — linking an account there is the only way to authenticate.",
+      },
     );
   }
 
@@ -297,12 +303,11 @@ export async function executeLogin(
     deadline: Date.now() + (deps.timeoutMs ?? LINK_TIMEOUT_MS),
   });
   if (!granted.apiKey) {
-    throw new CliError(
-      "login_failed",
-      `${serverUrl} approved the link but returned no API key.`,
-      "Run `aai login` again to mint a new link. If it repeats, that server's CLI-link exchange is " +
+    throw new CliError("login_failed", `${serverUrl} approved the link but returned no API key.`, {
+      hint:
+        "Run `aai login` again to mint a new link. If it repeats, that server's CLI-link exchange is " +
         "misconfigured — report it with the server URL above.",
-    );
+    });
   }
 
   // Under the cross-process lock (see `updateGlobalConfig`): a plain

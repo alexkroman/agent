@@ -184,7 +184,7 @@ describe("runCommand", () => {
     await runCommand(
       { json: false },
       async () => {
-        throw new CliError("usage", "It broke", "Try the other thing");
+        throw new CliError("usage", "It broke", { hint: "Try the other thing" });
       },
       ui,
     );
@@ -267,7 +267,7 @@ describe("runCommand", () => {
     await runCommand(
       { json: true },
       async () => {
-        throw new CliError("no_input", "Nothing here", "Pipe something in");
+        throw new CliError("no_input", "Nothing here", { hint: "Pipe something in" });
       },
       ui,
     );

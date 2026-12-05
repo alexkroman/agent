@@ -27,6 +27,7 @@
  * @module
  */
 
+import type { SlotStore } from "@alexkroman1/aai";
 import { createOwnedMap } from "@alexkroman1/aai/internal";
 import type { ClientSink } from "@alexkroman1/aai/protocol";
 import type { WorkflowClient } from "@alexkroman1/aai/workflow-api";
@@ -35,6 +36,22 @@ import type { ServerSession } from "./core-types.ts";
 import type { SessionEmitter } from "./emitter.ts";
 import { type SpeechDirectory, speechDirectory } from "./speech.ts";
 import type { TurnCounter } from "./turn-counter.ts";
+
+/**
+ * The two seams a tool call owes a session's declared dialogs — implemented by
+ * `../runtime/dialogs.ts`'s `SessionDialogs`, declared here so this directory
+ * names no runtime module.
+ *
+ * A gated tool's `send`/`sendFrom` writes the dialog's slot through the tool
+ * executor's own view, so without these the dialogs' deadlines never see a
+ * move a tool made. @internal
+ */
+export type ToolCallDialogs = {
+  /** Wrap a tool call's slot view so a write to a dialog's slot is TIMED. */
+  watchTool(slots: SlotStore): SlotStore;
+  /** Re-arm the deadline of every dialog the call moved. */
+  afterTool(): void;
+};
 
 /** What one session claims under its id beside the session itself. @internal */
 export type SessionWiring = {
@@ -55,6 +72,8 @@ export type SessionWiring = {
    * (`SessionStartOptions.credentials`). Never `ctx.env`.
    */
   providerEnv: Record<string, string>;
+  /** This session's declared dialogs, as a tool call reaches them — see {@link ToolCallDialogs}. */
+  dialogs: ToolCallDialogs;
 };
 
 /** See this module's header. @internal */
@@ -84,6 +103,8 @@ export type SessionDirectory = {
   workflows(sessionId: string): WorkflowClient | undefined;
   /** The provider env of whichever session holds `sessionId` now. */
   providerEnv(sessionId: string): Record<string, string> | undefined;
+  /** The declared dialogs of whichever session holds `sessionId` now. */
+  dialogs(sessionId: string): ToolCallDialogs | undefined;
   /** `say` / `interrupt` / `announce` by id — see `speech.ts`. */
   readonly speech: SpeechDirectory;
   /** Every live session, for shutdown. */
@@ -109,6 +130,7 @@ export function createSessionDirectory(): SessionDirectory {
     turn: (sessionId) => wirings.get(sessionId)?.turns.count ?? 0,
     workflows: (sessionId) => wirings.get(sessionId)?.workflows,
     providerEnv: (sessionId) => wirings.get(sessionId)?.providerEnv,
+    dialogs: (sessionId) => wirings.get(sessionId)?.dialogs,
     speech: speechDirectory({ get: (sessionId) => sessions.get(sessionId) }),
     live: () => sessions.values(),
     ids: () => sessions.keys(),

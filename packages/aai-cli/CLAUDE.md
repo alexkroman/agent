@@ -126,11 +126,17 @@ lines.
 - **A returned `fail(...)` and a thrown error converge on one emitter keyed on
   `result.ok`**, never on the code path (else a returned failure exits 1
   silently).
-- **Codes come from `CLI_ERROR_CODES`** (`_output.ts`); throw `CliError` with a
-  hint, never a bare `Error` (that is hint-less `command_failed`). Inside a
-  `catch`, use `CliError.wrap(err, code, message, hint?)`, which keeps the
-  cause. An error a PUBLISHED subpath (`/start`) throws keeps its guidance in
-  the MESSAGE: a programmatic caller never sees `hint`.
+- **Codes come from `CLI_ERROR_CODES`** (`_output.ts`); throw
+  `new CliError(code, message, { hint })`, never a bare `Error` (that is
+  hint-less `command_failed`). **An error with a cause is
+  `CliError.wrap(err, code, message, hint?)`, always**: Biome's `useErrorCause`
+  only recognises `{ cause }` as an error's SECOND argument, so
+  `new CliError(code, msg, { cause })` fails lint inside a `catch`. An error a
+  PUBLISHED subpath (`/start`, `/worker-bundler`, `/client-bundler`) throws is
+  still a `CliError` but keeps its guidance in the MESSAGE: a programmatic
+  caller never sees `hint`. An invariant is `throw new Error("unreachable: …")`.
+  `guard-invariants` rule 42 holds this at zero (specs, `_*test-utils.ts`,
+  `_mock-registry.ts` and `_fault-mode.ts` are out of scope).
 - **A 2xx body is CHECKED, not cast** (`checkedResponse`, `_api-client.ts`):
   `apiRequest<T>` is a cast, and a proxy's 200 once wrote `slug: undefined` into
   `.aai/project.json`. The predicate is the caller's; the helper owns
@@ -414,6 +420,24 @@ type.
 - **The pattern is duplicated from the gate script** (neither can import the
   other); a test reads `IDENTITY_CALLS` from the gate's source and probes this
   module with each name.
+
+## `aai build` and `aai dev` warn about a module-scope `process.env` read
+
+A deployed guest's agent env never reaches `process.env`, so a read outside a
+function body works locally and is `undefined` deployed. `_module-scope-env.ts`
+is a Vite plugin (`enforce: "pre"` `transform`) handed to the worker build
+through `plugins`: it parses each of the PROJECT's own modules the bundle
+reaches (not `node_modules`, not `.aai/`) with Vite's re-exported Oxc
+`parseSync` — no new dependency — and reports `file:line` plus a remedy naming
+`ctx.env`, a resolver's `env` and `stepEnv`.
+
+- **It WARNS, never fails**; `process.env.NODE_ENV` is exempt (replaced at build
+  time). Function bodies and instance field initializers are deferred; `static`
+  members are module scope.
+- **Each finding is said once per collector** (`drain()`): `aai build` bundles
+  twice, and `aai dev` would otherwise repeat it on every save.
+- Specs: `_module-scope-env.test.ts` (the detector, over strings) and
+  `_module-scope-env.scenario.test.ts` (the wiring through `executeBuild`).
 
 ## CLI credential destinations (`aai-cli/_agent.ts`)
 

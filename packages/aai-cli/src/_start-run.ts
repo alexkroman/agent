@@ -11,6 +11,7 @@
 import type http from "node:http";
 import type { AgentDef } from "@alexkroman1/aai";
 import type { AgentServer } from "@alexkroman1/aai-runtime";
+import { CliError } from "./_output.ts";
 import { createRouter } from "./_start-router.ts";
 import {
   joinCluster,
@@ -153,7 +154,9 @@ async function serveAsWorker(deps: StartRunDeps): Promise<never> {
     const tracing = await deps.startTracing();
     const { agent, env } = await deps.load();
     if (!env.DATABASE_URL && Object.keys(agent.workflows ?? {}).length > 0) {
-      throw new Error(workflowsNeedDatabase(slots));
+      // Guidance stays in the MESSAGE (it names both fixes): this is published
+      // `/start`'s path, and only the message crosses to the primary.
+      throw new CliError("usage", workflowsNeedDatabase(slots));
     }
     const server = await deps.build({ agent, env });
     let close: (graceMs: number) => void = () => undefined;

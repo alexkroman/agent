@@ -214,11 +214,9 @@ export async function downloadAndMergeTemplate(
 
   const names = await listTemplates(root);
   if (!names.includes(template)) {
-    throw new CliError(
-      "unknown_template",
-      `Unknown template "${template}".`,
-      `Available templates: ${names.join(", ")}`,
-    );
+    throw new CliError("unknown_template", `Unknown template "${template}".`, {
+      hint: `Available templates: ${names.join(", ")}`,
+    });
   }
 
   // The same set `templateCopyFilter` lets through: ignored directories are

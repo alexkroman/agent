@@ -1,38 +1,15 @@
 // Copyright 2026 the AAI authors. MIT license.
 import { afterEach, describe, expect, test, vi } from "vitest";
 import { browserLocation } from "./browser-location.ts";
+import { type StubGeolocationOptions, type StubPermission, stubGeolocation } from "./testing.ts";
 
-type Answer = { ok: (lat: number, lng: number) => void; fail: () => void };
+const restores: (() => void)[] = [];
 
-/**
- * `navigator` with a permissions API answering `state` (an Error: it rejects)
- * and a geolocation that answers only when the spec says so.
- */
-function fakeNavigator(
-  state: PermissionState | Error,
-  { geolocation = true }: { geolocation?: boolean } = {},
-) {
-  const fake = { asks: [] as PositionOptions[], pending: [] as Answer[] };
-  const geo = {
-    getCurrentPosition(
-      ok: (p: { coords: { latitude: number; longitude: number } }) => void,
-      fail: () => void,
-      options: PositionOptions,
-    ) {
-      fake.asks.push(options);
-      fake.pending.push({
-        ok: (latitude, longitude) => ok({ coords: { latitude, longitude } }),
-        fail,
-      });
-    },
-  };
-  vi.stubGlobal("navigator", {
-    permissions: {
-      query: () => (state instanceof Error ? Promise.reject(state) : Promise.resolve({ state })),
-    },
-    geolocation: geolocation ? geo : undefined,
-  });
-  return fake;
+/** The published stub, restored after each test. */
+function fakeNavigator(state: StubPermission, options?: StubGeolocationOptions) {
+  const geo = stubGeolocation(state, options);
+  restores.push(geo.restore);
+  return geo;
 }
 
 /** Settle promise chains that wait on nothing but microtasks. */
@@ -41,7 +18,7 @@ const settle = async () => {
 };
 
 afterEach(() => {
-  vi.unstubAllGlobals();
+  for (const restore of restores.splice(0).reverse()) restore();
   vi.useRealTimers();
 });
 
@@ -58,7 +35,7 @@ describe("refresh (page load)", () => {
   });
 
   test("never prompts: an unanswered permission, or no permissions API, is left alone", async () => {
-    for (const state of ["prompt", new TypeError("unsupported")] as const) {
+    for (const state of ["prompt", "unsupported"] as const) {
       const nav = fakeNavigator(state);
       const here = browserLocation();
       await here.refresh();
@@ -126,7 +103,7 @@ describe("request (going live)", () => {
   });
 
   test("without a permissions API it reads once to find out, then only when stale", async () => {
-    const nav = fakeNavigator(new TypeError("unsupported"));
+    const nav = fakeNavigator("unsupported");
     const here = browserLocation();
     const done = here.request();
     await settle();

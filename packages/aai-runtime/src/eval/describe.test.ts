@@ -297,6 +297,18 @@ describeEval(stubSuiteAgent, (test) => {
     },
     { stubReply: "scripted, and only the model is" },
   );
+
+  test(
+    "evalSimulation({ mode, target }) takes the agent from the running suite",
+    async ({ session, mode }) => {
+      // No `agent`: the case runs inside this suite, which supplies it.
+      const { simulate } = evalSimulation({ mode, target: session });
+      const call = await simulate({ persona: "a regular", goal: "say hi" });
+      expect(call.endedBy).toBe("caller");
+      expect(call.turns[0]?.turn.text).toBe("scripted, and only the model is");
+    },
+    { stubReply: "scripted, and only the model is" },
+  );
 });
 
 /**

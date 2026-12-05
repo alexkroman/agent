@@ -67,7 +67,7 @@ function unsafePull(rel: string, reason: string): CliError {
   return new CliError(
     "unsafe_pull",
     `The studio sent a file path aai pull will not write: ${JSON.stringify(rel)} (${reason}).`,
-    "Nothing was written. Rename or delete that file in the studio, then pull again.",
+    { hint: "Nothing was written. Rename or delete that file in the studio, then pull again." },
   );
 }
 
@@ -198,27 +198,23 @@ export async function executePull(
     throw new CliError(
       "invalid_project",
       `${JSON.stringify(opts.project)} is not a studio project name.`,
-      "Run `aai list` to see your projects.",
+      { hint: "Run `aai list` to see your projects." },
     );
   }
   const { serverUrl, apiKey } = await deps.resolveDeployTarget(opts.cwd, opts.server);
   const remote = await fetchStudioProject(serverUrl, apiKey, opts.project, deps.apiRequest);
   if (!remote) {
-    throw new CliError(
-      "not_found",
-      `No studio project named "${opts.project}".`,
-      await notFoundHint(serverUrl, apiKey, deps),
-    );
+    throw new CliError("not_found", `No studio project named "${opts.project}".`, {
+      hint: await notFoundHint(serverUrl, apiKey, deps),
+    });
   }
 
   const target = path.resolve(opts.cwd, opts.dir ?? opts.project);
   const existing = await readdir(target).catch(() => []);
   if (existing.length > 0 && !opts.force) {
-    throw new CliError(
-      "dir_not_empty",
-      `${target} is not empty.`,
-      "Pull into a fresh directory, or pass --force to overwrite files in place.",
-    );
+    throw new CliError("dir_not_empty", `${target} is not empty.`, {
+      hint: "Pull into a fresh directory, or pass --force to overwrite files in place.",
+    });
   }
 
   const warnings = await materializeFiles(target, remote.files);
@@ -274,7 +270,9 @@ function refuseUnusableRecordedName(recorded: string | undefined): void {
   throw new CliError(
     "invalid_project",
     `.aai/project.json names the studio project ${JSON.stringify(recorded)}, which is not a usable project name.`,
-    'Fix or delete .aai/project.json (a name ending in "-preview" belongs to the studio\'s preview agents), or run `aai pull <project>` to link an existing one.',
+    {
+      hint: 'Fix or delete .aai/project.json (a name ending in "-preview" belongs to the studio\'s preview agents), or run `aai pull <project>` to link an existing one.',
+    },
   );
 }
 
@@ -295,11 +293,9 @@ function refuseUnsyncedEntry(
 ): void {
   if (files["agent.ts"] || !existsSync(path.join(cwd, "agent.ts"))) return;
   const reason = warnings.find((w) => w.startsWith("agent.ts "));
-  throw new CliError(
-    "entry_not_synced",
-    reason ?? "agent.ts exists locally but was not synced.",
-    "The entry file must sync to deploy — reduce its size or fix its encoding.",
-  );
+  throw new CliError("entry_not_synced", reason ?? "agent.ts exists locally but was not synced.", {
+    hint: "The entry file must sync to deploy — reduce its size or fix its encoding.",
+  });
 }
 
 /** What `resolveDeployTarget` answers: the project config, server and key. */
@@ -347,7 +343,7 @@ async function pushProject(
       throw new CliError(
         "invalid_dir",
         `Can't derive a project name from ${path.basename(opts.cwd)}.`,
-        "Rename the directory, or run `aai pull <project>` to link an existing one.",
+        { hint: "Rename the directory, or run `aai pull <project>` to link an existing one." },
       );
     }
     const existing = await fetchStudioProject(serverUrl, apiKey, project, deps.apiRequest);
@@ -355,7 +351,9 @@ async function pushProject(
       throw new CliError(
         "project_exists",
         `Your studio already has a project named "${project}".`,
-        `Run \`aai pull ${project}\` to link this directory to it, or \`aai push --force\` to overwrite it.`,
+        {
+          hint: `Run \`aai pull ${project}\` to link this directory to it, or \`aai push --force\` to overwrite it.`,
+        },
       );
     }
     baseHash = existing?.sourceHash;

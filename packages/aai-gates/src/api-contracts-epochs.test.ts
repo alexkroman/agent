@@ -7,8 +7,10 @@
  * and `--bump` — revisions (G1), one epoch and one revision per branch, and
  * pointing `current` back at a supported epoch instead of minting a copy (G4).
  * `scripts/_api-contracts-ownership.mjs` is the one-owner rule (G2) and the
- * forgotten-export refusal (G6), with its shrink-only baseline. Both are
- * imported as real values, the same namespace-glob shape as the hash spec; the
+ * forgotten-export refusal (G6), with its shrink-only baseline.
+ * `scripts/_api-contracts-unexported.mjs` is the same refusal read from the
+ * documented subpaths' side, naming the signature that reaches the type. All
+ * are imported as real values, the same namespace-glob shape as the hash spec; the
  * CLI's USE of them is asserted on its source text, which is the only way a
  * spec here can see what a script with `node:` imports does.
  */
@@ -71,6 +73,19 @@ const ownership: Partial<OwnershipModule> =
     }),
   ) ?? {};
 
+type UnexportedModule = {
+  unexportedReferences: (
+    source: string,
+    options?: { published?: Set<string>; excused?: Set<string> },
+  ) => { name: string; chain: string[] }[];
+};
+const unexported: Partial<UnexportedModule> =
+  sole(
+    import.meta.glob<UnexportedModule>("../../../scripts/_api-contracts-unexported.mjs", {
+      eager: true,
+    }),
+  ) ?? {};
+
 const cliSource: string =
   sole(
     import.meta.glob("../../../scripts/api-contracts.mjs", {
@@ -128,6 +143,7 @@ describe("the modules are importable", () => {
     ["againstBaseline", ownership.againstBaseline],
     ["loweredBaseline", ownership.loweredBaseline],
     ["blockersFor", ownership.blockersFor],
+    ["unexportedReferences", unexported.unexportedReferences],
   ])("%s is exported", (name, value) => {
     expect(value, `${name} not exported`).toBeTypeOf("function");
   });
@@ -240,6 +256,79 @@ describe("G2/G6 — every hashed declaration has exactly one owner", () => {
       /ownershipBlockers\(pkg, ownershipFindings\(pkg, reports\), capability\)/,
     );
     expect(cliSource).toMatch(/refusing to bump/);
+  });
+});
+
+describe("a documented signature may not name an unexported, non-@internal type (#1927)", () => {
+  // One report body, as API Extractor writes it: `// @public` / `// @internal`
+  // above every declaration, and a forgotten type as a bare `type`/`interface`
+  // with no `export` keyword.
+  const report = [
+    "// @public",
+    "export declare function uploadCovers(info: Coverage, range: Range): boolean;",
+    "// @public",
+    "export declare function chained(options: Outer): void;",
+    "// @public",
+    "export declare function hidden(info: Secret): void;",
+    "// @public",
+    "export declare function stored(info: Shared): number;",
+    "// @public",
+    "export declare function guarded(value: Guard): void;",
+    "// @internal",
+    "export declare function internalOnly(value: Unseen): void;",
+    "// @public",
+    "type Coverage = {\n    size: number;\n};",
+    "// @public",
+    "export interface Range {\n    start: number;\n}",
+    "// @internal",
+    "type Secret = {\n    a: number;\n};",
+    "// @public",
+    "type Outer = {\n    inner: Inner;\n};",
+    "// @public",
+    "interface Inner {\n    x: number;\n}",
+    "// @public",
+    "type Shared = {\n    size: number;\n};",
+    "// @public",
+    'type Guard = "the text of a compile error" & Behind;',
+    "// @public",
+    "type Behind = {\n    b: number;\n};",
+    "// @public",
+    "type Unseen = {\n    u: number;\n};",
+  ].join("\n");
+  const findings =
+    unexported.unexportedReferences?.(report, {
+      published: new Set(["Shared"]),
+      excused: new Set(["Guard"]),
+    }) ?? [];
+  const names = findings.map((finding) => finding.name);
+
+  test("a referenced unexported type is FLAGGED, with the signature that reaches it", () => {
+    expect(findings).toContainEqual({ name: "Coverage", chain: ["uploadCovers", "Coverage"] });
+  });
+
+  test("one reached only THROUGH another unexported type is flagged with the whole chain", () => {
+    expect(findings).toContainEqual({ name: "Inner", chain: ["chained", "Outer", "Inner"] });
+    expect(names).toEqual(["Coverage", "Inner", "Outer"]);
+  });
+
+  test("an exported type is silent", () => {
+    expect(names).not.toContain("Range");
+  });
+
+  test("an @internal type is silent, and so is what only an @internal export names", () => {
+    expect(names).not.toContain("Secret");
+    expect(names).not.toContain("Unseen");
+  });
+
+  test("a type another subpath exports, or typedoc's intentionallyNotExported, is silent", () => {
+    expect(names).not.toContain("Shared");
+    expect(names).not.toContain("Guard");
+    // typedoc renders nothing behind an excused name, so the walk stops there too.
+    expect(names).not.toContain("Behind");
+  });
+
+  test("the gate runs it over every contract package", () => {
+    expect(cliSource).toMatch(/issues\.push\(\.\.\.checkUnexportedReferences\(pkg\)\)/);
   });
 });
 

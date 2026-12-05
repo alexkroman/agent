@@ -7,7 +7,11 @@
  */
 
 import { errorMessage, isToolFailure } from "@alexkroman1/aai";
-import { runEvalWorker } from "@alexkroman1/aai/host-internal";
+import {
+  RUN_CODE_NO_OUTPUT,
+  runCodeTruncationNote,
+  runEvalWorker,
+} from "@alexkroman1/aai/host-internal";
 import type { AgentDef, ToolContext } from "aai-guest-core/types";
 import pTimeout from "p-timeout";
 import { RUN_CODE_OUTPUT_MAX_CHARS, RUN_CODE_TIMEOUT_MS, TOOL_TIMEOUT_MS } from "./limits.ts";
@@ -36,7 +40,7 @@ const push = (...args) => {
   const line = args.map(String).join(" ");
   if (kept + line.length > workerData.maxChars) {
     output.push(line.slice(0, Math.max(0, workerData.maxChars - kept)));
-    output.push("[output truncated at " + workerData.maxChars + " characters]");
+    output.push(workerData.truncationNote);
     dropped = true;
     return;
   }
@@ -102,7 +106,11 @@ export async function runCode(
   try {
     message = await runEvalWorker<RunCodeMessage>(
       RUN_CODE_WORKER,
-      { code, maxChars: RUN_CODE_OUTPUT_MAX_CHARS },
+      {
+        code,
+        maxChars: RUN_CODE_OUTPUT_MAX_CHARS,
+        truncationNote: runCodeTruncationNote(RUN_CODE_OUTPUT_MAX_CHARS),
+      },
       { timeoutMs, label: "run_code", timeoutMessage: `run_code timed out after ${timeoutMs}ms` },
     );
   } catch (err) {
@@ -111,7 +119,7 @@ export async function runCode(
   if (typeof message.error === "string") return { error: message.error };
   const lines = Array.isArray(message.output) ? message.output.map(String) : [];
   const text = lines.join("\n").trim();
-  return text || "Code ran successfully (no output)";
+  return text || RUN_CODE_NO_OUTPUT;
 }
 
 // ---- One-shot tool trials (studio test_agent) -------------------------------

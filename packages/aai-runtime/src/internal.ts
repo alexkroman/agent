@@ -244,6 +244,7 @@ export {
   type SessionWiring,
   setSessionIdMinter,
   stampSessionEvent,
+  type ToolCallDialogs,
   type TurnCounter,
   wireSessionSocket,
 } from "./session/index.ts";

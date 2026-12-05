@@ -1,7 +1,11 @@
 // Copyright 2026 the AAI authors. MIT license.
 import { describe, expect, onTestFinished, test, vi } from "vitest";
 import { agent } from "./define.ts";
+import { sessionClientId } from "./session-client.ts";
+import { sessionClientLocation } from "./session-location.ts";
+import { sessionClientPhone } from "./session-phone.ts";
 import { sessionSlot } from "./session-slot.ts";
+import { sessionClientTimeZone } from "./session-time-zone.ts";
 import { createRecordingWorkflows } from "./testing-recording-workflows.ts";
 import { runSessionContext, runSessionEnd } from "./testing-session-hooks.ts";
 
@@ -33,6 +37,62 @@ describe("runSessionContext", () => {
     await runSessionContext(probe);
     expect(seen.map((s) => s.aborted)).toEqual([false, false]);
     expect(seen[0]?.sessionId).not.toBe(seen[1]?.sessionId);
+  });
+
+  test("records the client's zone, location and phone so the real readers see them", async () => {
+    const seen: unknown[] = [];
+    const probe = agent({
+      name: "Probe",
+      sessionContext: (args) => {
+        seen.push({
+          clientId: sessionClientId(args),
+          timeZone: sessionClientTimeZone(args),
+          location: sessionClientLocation(args),
+          phone: sessionClientPhone(args),
+        });
+      },
+    });
+    await runSessionContext(probe, {
+      clientId: "u_1",
+      clientTimeZone: "Europe/Paris",
+      clientLocation: "45.5,-122.6",
+      clientPhone: "+1 (503) 555-0123",
+    });
+    expect(seen).toEqual([
+      {
+        clientId: "u_1",
+        timeZone: "Europe/Paris",
+        location: "45.5,-122.6",
+        phone: "+15035550123",
+      },
+    ]);
+  });
+
+  test("leaves the readers undefined when omitted, with nothing kept from an earlier run", async () => {
+    const seen: unknown[] = [];
+    const probe = agent({
+      name: "Probe",
+      sessionContext: (args) => {
+        seen.push([
+          sessionClientId(args),
+          sessionClientTimeZone(args),
+          sessionClientLocation(args),
+          sessionClientPhone(args),
+        ]);
+      },
+    });
+    await runSessionContext(probe, {
+      clientId: "u_1",
+      clientTimeZone: "Asia/Tokyo",
+      clientLocation: "Tokyo",
+      clientPhone: "+15035550123",
+    });
+    await runSessionContext(probe);
+    await runSessionContext(probe, { clientTimeZone: "Not/AZone", clientPhone: "555" });
+    expect(seen.slice(1)).toEqual([
+      [undefined, undefined, undefined, undefined],
+      [undefined, undefined, undefined, undefined],
+    ]);
   });
 
   test("refuses an agent with no sessionContext, naming it", async () => {

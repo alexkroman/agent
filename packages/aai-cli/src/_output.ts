@@ -304,24 +304,37 @@ export function fail(code: CliErrorCode, error: string, hint?: string): CommandR
   return hint ? { ok: false, error, code, hint } : { ok: false, error, code };
 }
 
+/** What a {@link CliError} carries beside its code and message. */
+export interface CliErrorOptions {
+  /** The next step, printed under the message (a programmatic caller never sees it). */
+  hint?: string | undefined;
+  /** The error being classified, kept as the standard `Error.cause`. */
+  cause?: unknown;
+}
+
 /** Typed CLI error that carries a structured error code and optional hint. */
 export class CliError extends Error {
   readonly code: CliErrorCode;
   readonly hint?: string | undefined;
 
-  constructor(code: CliErrorCode, message: string, hint?: string, options?: ErrorOptions) {
-    super(message, options);
+  constructor(code: CliErrorCode, message: string, options: CliErrorOptions = {}) {
+    super(message, "cause" in options ? { cause: options.cause } : undefined);
     this.name = "CliError";
     this.code = code;
-    if (hint !== undefined) this.hint = hint;
+    if (options.hint !== undefined) this.hint = options.hint;
   }
 
   /**
    * A `CliError` that classifies `cause`, the error being handled. The cause is
    * the FIRST argument so a `catch` block cannot drop it, which is everything
    * Biome's `useErrorCause` asks of an error made there.
+   *
+   * The ONE form for an error with a cause. `new CliError(code, msg, { cause })`
+   * is not it: `useErrorCause` only recognises `{ cause }` as an error's SECOND
+   * argument, so that spelling fails lint inside a `catch` (measured on Biome
+   * 2.6) even though the cause is passed.
    */
   static wrap(cause: unknown, code: CliErrorCode, message: string, hint?: string): CliError {
-    return new CliError(code, message, hint, { cause });
+    return new CliError(code, message, { hint, cause });
   }
 }

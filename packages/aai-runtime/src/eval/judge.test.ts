@@ -9,9 +9,11 @@
 
 import type { SessionEvent } from "@alexkroman1/aai";
 import { describe, expect, test } from "vitest";
-import { judgeCall, judgeTranscript, runJudge } from "./judge.ts";
+import { createFakeLanguageModel } from "../_fake-llm.ts";
+import { registerLlmKind } from "../providers/resolve.ts";
+import { DEFAULT_JUDGE_MAX_OUTPUT_TOKENS, judgeCall, judgeTranscript, runJudge } from "./judge.ts";
 import type { EvalTurn } from "./session.ts";
-import { installStubLlm } from "./stub-llm.ts";
+import { installStubLlm, STUB_LLM_API_KEY_ENV } from "./stub-llm.ts";
 
 function scriptedJudge(answer: unknown) {
   return installStubLlm(JSON.stringify(answer));
@@ -149,6 +151,64 @@ describe("judgeCall", () => {
       expect(verdict.explain()).toBe("all criteria passed");
     } finally {
       stub.release();
+    }
+  });
+});
+
+/**
+ * A scripted judge that KEEPS each request it was sent, so a spec can read
+ * what the judge asked the provider for — `installStubLlm` answers alike but
+ * hides its model.
+ */
+function recordingJudge(answer: unknown) {
+  const model = createFakeLanguageModel({
+    script: [{ type: "text", text: JSON.stringify(answer) }],
+    repeatLast: true,
+  });
+  const kind = "aai-eval-judge-budget-spec";
+  const release = registerLlmKind(kind, {
+    envVar: STUB_LLM_API_KEY_ENV,
+    label: "Judge budget spec",
+    create: () => model,
+  });
+  return {
+    llm: { kind, options: { model: kind } },
+    env: { [STUB_LLM_API_KEY_ENV]: "spec" },
+    calls: model.calls,
+    release,
+  };
+}
+
+describe("the judge's output-token budget", () => {
+  const ruled = { criteria: [{ index: 1, pass: true, reason: "ok" }], summary: "" };
+
+  test("every request carries the default budget, so a long verdict is not cut off", async () => {
+    const judge = recordingJudge(ruled);
+    try {
+      await judgeCall("Agent: hi", {
+        criteria: ["It greeted."],
+        llm: judge.llm,
+        providerEnv: judge.env,
+      });
+      expect(DEFAULT_JUDGE_MAX_OUTPUT_TOKENS).toBe(8000);
+      expect(judge.calls.map((c) => c.maxOutputTokens)).toEqual([8000]);
+    } finally {
+      judge.release();
+    }
+  });
+
+  test("`maxOutputTokens` replaces the default", async () => {
+    const judge = recordingJudge(ruled);
+    try {
+      await judgeCall("Agent: hi", {
+        criteria: ["It greeted."],
+        llm: judge.llm,
+        providerEnv: judge.env,
+        maxOutputTokens: 1234,
+      });
+      expect(judge.calls.map((c) => c.maxOutputTokens)).toEqual([1234]);
+    } finally {
+      judge.release();
     }
   });
 });

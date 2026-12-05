@@ -95,9 +95,12 @@ function notInstalled(binary: string): CliError {
   return new CliError(
     "tunnel_unavailable",
     `--tunnel needs cloudflared, and \`${binary}\` could not be started.`,
-    "Install it (`brew install cloudflared`, or see " +
-      "https://developers.cloudflare.com/cloudflare-one/connections/connect-networks/downloads/), " +
-      "or point AAI_CLOUDFLARED_PATH at the binary.",
+    {
+      hint:
+        "Install it (`brew install cloudflared`, or see " +
+        "https://developers.cloudflare.com/cloudflare-one/connections/connect-networks/downloads/), " +
+        "or point AAI_CLOUDFLARED_PATH at the binary.",
+    },
   );
 }
 
@@ -142,7 +145,7 @@ export async function startQuickTunnel(opts: {
       new CliError(
         "tunnel_failed",
         `cloudflared exited (code ${code ?? "signal"}) before printing a tunnel URL.`,
-        tail(output) || undefined,
+        { hint: tail(output) || undefined },
       ),
     );
   });
@@ -161,7 +164,7 @@ export async function startQuickTunnel(opts: {
       message: new CliError(
         "tunnel_failed",
         `cloudflared printed no tunnel URL within ${Math.round((opts.timeoutMs ?? TUNNEL_URL_TIMEOUT_MS) / 1000)}s.`,
-        tail(output) || undefined,
+        { hint: tail(output) || undefined },
       ),
     });
     return { url, exited, close };

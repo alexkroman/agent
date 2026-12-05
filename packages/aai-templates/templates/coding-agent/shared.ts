@@ -47,21 +47,15 @@ export const WORKSPACE_DIR = process.env.WORKSPACE_DIR ?? process.cwd();
 export const codingTools = createCodingTools({ dir: WORKSPACE_DIR });
 
 /**
- * How long one tool call may run: two minutes, where the SDK's default of 30
- * seconds is a VOICE budget — past it a caller is listening to silence, so a
- * slow tool is already a failed turn. Nobody is on a phone here, and a type
- * check or an install is a minute of honest work (`bash`'s own limit is 60s).
- *
- * Exported so `chat.ts` and `agent.eval.test.ts` run the tools under ONE
- * budget: an eval on the 30s default fails a 45-second `bash` call that the
- * chat would have finished, and so grades a configuration nobody runs.
- */
-export const TOOL_TIMEOUT_MS = 120_000;
-
-/**
  * How long one whole turn may run before it is cancelled — a task of up to
- * `maxSteps` tool calls, several of them near {@link TOOL_TIMEOUT_MS}. Shared
- * by the chat and the eval for the same reason; the eval's own default is 90s.
+ * `maxSteps` tool calls, several of them long `bash` commands. Shared by the
+ * chat and the eval so both grade one configuration; the eval's own default is
+ * 90s.
+ *
+ * There is no tool-call budget to share beside it: `bash` carries its own
+ * deadline (`createCodingTools` sizes it to the 300s maximum it advertises),
+ * so every front door runs it under the same one, and the other eight tools
+ * keep the SDK's 30-second default.
  */
 export const TURN_TIMEOUT_MS = 15 * 60_000;
 
@@ -90,6 +84,5 @@ export function chatOptions(agent: AgentDef, shell: Readonly<Record<string, stri
     agent,
     env: { ASSEMBLYAI_API_KEY: shell.ASSEMBLYAI_API_KEY ?? "" },
     providerEnv,
-    toolTimeoutMs: TOOL_TIMEOUT_MS,
   };
 }
