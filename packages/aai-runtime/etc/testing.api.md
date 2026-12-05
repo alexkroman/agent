@@ -139,7 +139,6 @@ import { TestToolContext } from '@alexkroman1/aai/testing';
 import { ToolBearingAgent } from '@alexkroman1/aai/testing';
 import type { ToolChoice } from '@alexkroman1/aai';
 import { ToolContextOverrides } from '@alexkroman1/aai/testing';
-import { ToolFailureMatch } from '@alexkroman1/aai/testing';
 import { toolInputIssues } from '@alexkroman1/aai/testing';
 import type { ToolInputSchema } from '@alexkroman1/aai';
 import { toolNameOf } from '@alexkroman1/aai/testing';
@@ -552,8 +551,6 @@ export interface TextTurnOptions {
 export { ToolBearingAgent }
 
 export { ToolContextOverrides }
-
-export { ToolFailureMatch }
 
 export { toolInputIssues }
 

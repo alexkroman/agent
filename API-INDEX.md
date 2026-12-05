@@ -20,7 +20,7 @@ of it — and want the import.
 
 - [Agent authoring](#agent-authoring) — 672 names
 - [Browser client](#browser-client) — 217 names
-- [Testing and evals](#testing-and-evals) — 293 names
+- [Testing and evals](#testing-and-evals) — 292 names
 - [Hosting and tooling](#hosting-and-tooling) — 264 names
 - [Framework internals](#framework-internals) — 559 names
 
@@ -981,7 +981,6 @@ What an agent's specs and evals import: stubs, harnesses, the eval runner.
 | `TextAgentTestToolCall` | type | `@alexkroman1/aai-runtime/testing` | `aai-runtime:testing` | One tool call the turn made, with what it was given and what it answered. |
 | `ToolBearingAgent` | type | `@alexkroman1/aai/testing` (also `@alexkroman1/aai-runtime/testing`) | `aai:testing` | The slice of an agent these helpers read: its tool table — the `tools/` files plus every toolset `agent()` attached (a roster's `handoff`, `delegate` and gated … |
 | `ToolContextOverrides` | type | `@alexkroman1/aai/testing` (also `@alexkroman1/aai-runtime/testing`) | `aai:testing` | What `createToolContext` accepts: a field per `ToolContext` field, each also taking `undefined` for one the caller does not have. |
-| `ToolFailureMatch` | type | `@alexkroman1/aai/testing` (also `@alexkroman1/aai-runtime/testing`) | `aai:testing` | What `expectToolFailure` checks beyond "it failed". |
 | `ToolRunner` | type | `@alexkroman1/aai/testing` (also `@alexkroman1/aai-runtime/testing`) | `aai:testing` | What `toolRunner` hands back: a GATED `runTool` with the agent already supplied. |
 | `TranscriptSessionInput` | type | `@alexkroman1/aai/testing` (also `@alexkroman1/aai-runtime/testing`) | `aai:testing-client` | What `createTranscriptSession` takes: the session's id, and whatever else the spec cares about. |
 | `VmRunCodeOptions` | type | `@alexkroman1/aai-runtime/eval` (also `@alexkroman1/aai-runtime/eval/vitest`, `@alexkroman1/aai-runtime/testing/vitest`) | `aai-runtime:eval` | What `createVmRunCode` takes. |

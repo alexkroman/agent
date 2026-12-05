@@ -1124,7 +1124,8 @@ expectSlotContract(log, {
 #### Call Signature
 
 ```ts
-function expectToolFailure(result: unknown, match: ToolFailureMatch & {
+function expectToolFailure(result: unknown, match: {
+  error?: string | RegExp;
   reason: ToolRefusalReason;
 }): ToolRefusal;
 ```
@@ -1135,7 +1136,8 @@ the inverse of [expectToolOk](#expecttoolok).
 Pass `reason` to pin a runtime or gate refusal by its discriminant rather
 than its wording; the return then narrows to [ToolRefusal](../aai/index.md#toolrefusal). Throws,
 naming what came back instead, when `result` is not a failure, the reason
-differs, or the sentence does not match `error`.
+differs, or the sentence does not match `error` (a substring of, or a
+pattern on, the failure's sentence).
 
 ##### Parameters
 
@@ -1145,9 +1147,13 @@ differs, or the sentence does not match `error`.
 
 ###### match
 
-[`ToolFailureMatch`](#toolfailurematch) & \{
-  `reason`: [`ToolRefusalReason`](../aai/index.md#toolrefusalreason);
-\}
+###### error?
+
+`string` \| `RegExp`
+
+###### reason
+
+[`ToolRefusalReason`](../aai/index.md#toolrefusalreason)
 
 ##### Returns
 
@@ -1168,7 +1174,10 @@ refused.reason; // "persona"
 #### Call Signature
 
 ```ts
-function expectToolFailure(result: unknown, match?: ToolFailureMatch): ToolFailure;
+function expectToolFailure(result: unknown, match?: {
+  error?: string | RegExp;
+  reason?: ToolRefusalReason;
+}): ToolFailure;
 ```
 
 Assert a tool (or a gate in front of it) answered a failure, and return it —
@@ -1177,7 +1186,8 @@ the inverse of [expectToolOk](#expecttoolok).
 Pass `reason` to pin a runtime or gate refusal by its discriminant rather
 than its wording; the return then narrows to [ToolRefusal](../aai/index.md#toolrefusal). Throws,
 naming what came back instead, when `result` is not a failure, the reason
-differs, or the sentence does not match `error`.
+differs, or the sentence does not match `error` (a substring of, or a
+pattern on, the failure's sentence).
 
 ##### Parameters
 
@@ -1187,7 +1197,13 @@ differs, or the sentence does not match `error`.
 
 ###### match?
 
-[`ToolFailureMatch`](#toolfailurematch)
+###### error?
+
+`string` \| `RegExp`
+
+###### reason?
+
+[`ToolRefusalReason`](../aai/index.md#toolrefusalreason)
 
 ##### Returns
 
@@ -7422,39 +7438,6 @@ workflows?: ToolContext["workflows"];
 ```
 
 See [ToolContext.workflows](../aai/index.md#workflows-4). Defaults to a client whose every method rejects.
-
-***
-
-### ToolFailureMatch
-
-```ts
-type ToolFailureMatch = {
-  error?: string | RegExp;
-  reason?: ToolRefusalReason;
-};
-```
-
-**`Input`**
-
-What [expectToolFailure](#expecttoolfailure) checks beyond "it failed".
-
-#### Properties
-
-##### error?
-
-```ts
-error?: string | RegExp;
-```
-
-A substring of, or a pattern on, the failure's sentence.
-
-##### reason?
-
-```ts
-reason?: ToolRefusalReason;
-```
-
-The refusal's `reason`; given, the result must be a [ToolRefusal](../aai/index.md#toolrefusal) carrying it.
 
 ***
 

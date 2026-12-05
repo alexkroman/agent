@@ -88,7 +88,6 @@ export {
   expectDialogRefused,
   expectToolFailure,
   expectToolOk,
-  type ToolFailureMatch,
 } from "./_testing-tool-results.ts";
 export {
   type StubTranscribe,
@@ -110,8 +109,8 @@ export {
   createTranscriptSession,
   type StubClientTranscript,
   type StubClientTranscriptAnswer,
-  type StubClientTranscriptReply,
   type StubClientTranscriptCall,
+  type StubClientTranscriptReply,
   stubClientTranscript,
   type TranscriptSessionInput,
 } from "./testing-client-transcript.ts";

@@ -137,7 +137,6 @@ export {
   type TestToolContext,
   type ToolBearingAgent,
   type ToolContextOverrides,
-  type ToolFailureMatch,
   type ToolRunner,
   type TranscriptSessionInput,
   toolInputIssues,

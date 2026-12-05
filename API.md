@@ -12489,12 +12489,16 @@ export function expectPromptBuiltinsDeclared(def: {
 export function expectSlotContract<K extends string, T, V>(slot: SessionSlot<K, T, V>, options?: SlotContractOptions<T>): void;
 
 // @public
-export function expectToolFailure(result: unknown, match: ToolFailureMatch & {
+export function expectToolFailure(result: unknown, match: {
     reason: ToolRefusalReason;
+    error?: string | RegExp | undefined;
 }): ToolRefusal;
 
 // @public (undocumented)
-export function expectToolFailure(result: unknown, match?: ToolFailureMatch): ToolFailure;
+export function expectToolFailure(result: unknown, match?: {
+    reason?: ToolRefusalReason | undefined;
+    error?: string | RegExp | undefined;
+}): ToolFailure;
 
 // @public
 export function expectToolOk<R>(result: R): R extends DialogToolResult<infer V> ? V : Exclude<R, ToolFailure>;
@@ -13836,12 +13840,6 @@ type ToolErrorHandler = (err: unknown, ctx: ToolContext) => ToolFailure | string
 // @public
 type ToolFailure = {
     error: string;
-};
-
-// @public @input
-export type ToolFailureMatch = {
-    reason?: ToolRefusalReason | undefined;
-    error?: string | RegExp | undefined;
 };
 
 // @public
@@ -21242,7 +21240,6 @@ import { TestToolContext } from '@alexkroman1/aai/testing';
 import { ToolBearingAgent } from '@alexkroman1/aai/testing';
 import type { ToolChoice } from '@alexkroman1/aai';
 import { ToolContextOverrides } from '@alexkroman1/aai/testing';
-import { ToolFailureMatch } from '@alexkroman1/aai/testing';
 import { toolInputIssues } from '@alexkroman1/aai/testing';
 import type { ToolInputSchema } from '@alexkroman1/aai';
 import { toolNameOf } from '@alexkroman1/aai/testing';
@@ -21655,8 +21652,6 @@ export interface TextTurnOptions {
 export { ToolBearingAgent }
 
 export { ToolContextOverrides }
-
-export { ToolFailureMatch }
 
 export { toolInputIssues }
 

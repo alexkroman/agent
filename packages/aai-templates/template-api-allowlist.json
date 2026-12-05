@@ -231,7 +231,6 @@
     "TextAgentTestToolCall",
     "TextTurnOptions",
     "ToolBearingAgent",
-    "ToolFailureMatch",
     "ToolRunner",
     "TranscriptSessionInput",
     "WorkflowContextOptions",

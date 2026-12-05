@@ -105,7 +105,6 @@ export {
   type TestToolContext,
   type ToolBearingAgent,
   type ToolContextOverrides,
-  type ToolFailureMatch,
   type ToolRunner,
   toolInputIssues,
   toolNameOf,

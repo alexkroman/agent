@@ -242,26 +242,14 @@ export function expectDialogRefused(result: unknown, state?: string): ToolFailur
 }
 
 /**
- * What {@link expectToolFailure} checks beyond "it failed".
- *
- * @input
- * @public
- */
-export type ToolFailureMatch = {
-  /** The refusal's `reason`; given, the result must be a {@link ToolRefusal} carrying it. */
-  reason?: ToolRefusalReason | undefined;
-  /** A substring of, or a pattern on, the failure's sentence. */
-  error?: string | RegExp | undefined;
-};
-
-/**
  * Assert a tool (or a gate in front of it) answered a failure, and return it —
  * the inverse of {@link expectToolOk}.
  *
  * Pass `reason` to pin a runtime or gate refusal by its discriminant rather
  * than its wording; the return then narrows to {@link ToolRefusal}. Throws,
  * naming what came back instead, when `result` is not a failure, the reason
- * differs, or the sentence does not match `error`.
+ * differs, or the sentence does not match `error` (a substring of, or a
+ * pattern on, the failure's sentence).
  *
  * @example
  * ```ts
@@ -278,10 +266,16 @@ export type ToolFailureMatch = {
  */
 export function expectToolFailure(
   result: unknown,
-  match: ToolFailureMatch & { reason: ToolRefusalReason },
+  match: { reason: ToolRefusalReason; error?: string | RegExp | undefined },
 ): ToolRefusal;
-export function expectToolFailure(result: unknown, match?: ToolFailureMatch): ToolFailure;
-export function expectToolFailure(result: unknown, match: ToolFailureMatch = {}): ToolFailure {
+export function expectToolFailure(
+  result: unknown,
+  match?: { reason?: ToolRefusalReason | undefined; error?: string | RegExp | undefined },
+): ToolFailure;
+export function expectToolFailure(
+  result: unknown,
+  match: { reason?: ToolRefusalReason | undefined; error?: string | RegExp | undefined } = {},
+): ToolFailure {
   if (!isToolFailure(result)) {
     throw new Error(`Expected a tool failure and got ${describeValue(result)}.`);
   }

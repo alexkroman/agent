@@ -352,12 +352,16 @@ export function expectPromptBuiltinsDeclared(def: {
 export function expectSlotContract<K extends string, T, V>(slot: SessionSlot<K, T, V>, options?: SlotContractOptions<T>): void;
 
 // @public
-export function expectToolFailure(result: unknown, match: ToolFailureMatch & {
+export function expectToolFailure(result: unknown, match: {
     reason: ToolRefusalReason;
+    error?: string | RegExp | undefined;
 }): ToolRefusal;
 
 // @public (undocumented)
-export function expectToolFailure(result: unknown, match?: ToolFailureMatch): ToolFailure;
+export function expectToolFailure(result: unknown, match?: {
+    reason?: ToolRefusalReason | undefined;
+    error?: string | RegExp | undefined;
+}): ToolFailure;
 
 // @public
 export function expectToolOk<R>(result: R): R extends DialogToolResult<infer V> ? V : Exclude<R, ToolFailure>;
@@ -1699,12 +1703,6 @@ type ToolErrorHandler = (err: unknown, ctx: ToolContext) => ToolFailure | string
 // @public
 type ToolFailure = {
     error: string;
-};
-
-// @public @input
-export type ToolFailureMatch = {
-    reason?: ToolRefusalReason | undefined;
-    error?: string | RegExp | undefined;
 };
 
 // @public
