@@ -17,7 +17,6 @@ import { mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import path from "node:path";
 import agentDef from "virtual:aai/agent";
 import { llm } from "@alexkroman1/aai/llm";
-import { createTextAgent } from "@alexkroman1/aai-runtime";
 import { expectDeployable } from "@alexkroman1/aai-runtime/testing";
 import { describeAgent } from "@alexkroman1/aai-runtime/testing/vitest";
 import { afterAll, beforeEach, expect, test, vi } from "vitest";
@@ -61,15 +60,17 @@ describeAgent(agentDef, (run) => {
   test("chat.ts's credential follows the LLM the agent declares, and stays out of ctx.env", () => {
     // The swap `agent.ts` recommends. Its key lives in the shell, as a
     // developer's would, and `chatOptions` is exactly what `chat.ts` passes.
+    // `providerEnv` is where `createTextAgent` resolves the model's credential
+    // (aai-runtime's own specs pin that); with `env` alone — what chat.ts used
+    // to pass — an Anthropic swap found no ANTHROPIC_API_KEY. The runtime's
+    // root barrel stays out of this program (tsconfig.json), so this pins the
+    // split itself rather than constructing the agent.
     const swapped = { ...agentDef, llm: llm({ provider: "anthropic", model: "claude-opus-5" }) };
     const shell = { ASSEMBLYAI_API_KEY: "aai-stub", ANTHROPIC_API_KEY: "sk-ant-stub", HOME: "/x" };
     const options = chatOptions(swapped, shell);
 
-    // The model resolves: with `env` alone (what chat.ts used to pass) the
-    // resolver finds no ANTHROPIC_API_KEY and refuses before the first turn.
-    expect(() => createTextAgent(options)).not.toThrow();
-    const { providerEnv: _shell, ...envOnly } = options;
-    expect(() => createTextAgent(envOnly)).toThrow(/ANTHROPIC_API_KEY/);
+    expect(options.agent).toBe(swapped);
+    expect(options.providerEnv).toEqual(shell);
     // And tool code still sees one key, not the shell.
     expect(options.env).toEqual({ ASSEMBLYAI_API_KEY: "aai-stub" });
     expect(options.toolTimeoutMs).toBe(TOOL_TIMEOUT_MS);

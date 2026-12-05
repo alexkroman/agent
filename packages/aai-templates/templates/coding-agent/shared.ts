@@ -1,6 +1,5 @@
 import type { AgentDef } from "@alexkroman1/aai";
 import { createCodingTools } from "@alexkroman1/aai/coding-tools";
-import type { TextAgentOptions } from "@alexkroman1/aai-runtime";
 
 /**
  * Where the agent may read and write.
@@ -76,11 +75,13 @@ export const TURN_TIMEOUT_MS = 15 * 60_000;
  * descriptor: swap `agent.ts` onto `llm({ provider: "anthropic", … })` and the
  * resolver reads `ANTHROPIC_API_KEY` from your shell, with no line here to
  * change and without that key landing in `ctx.env`.
+ *
+ * The return type is left to inference rather than named `TextAgentOptions`:
+ * that type lives on `@alexkroman1/aai-runtime`'s root barrel, which only the
+ * excluded `chat.ts` may import (see this package's tsconfig.json), and
+ * `createTextAgent` checks the shape where `chat.ts` hands it over.
  */
-export function chatOptions(
-  agent: AgentDef,
-  shell: Readonly<Record<string, string | undefined>>,
-): TextAgentOptions {
+export function chatOptions(agent: AgentDef, shell: Readonly<Record<string, string | undefined>>) {
   const providerEnv: Record<string, string> = {};
   for (const [name, value] of Object.entries(shell)) {
     if (value !== undefined) providerEnv[name] = value;
