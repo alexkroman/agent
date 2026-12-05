@@ -254,11 +254,14 @@ export async function startDevServer(
     // cannot race the DDL.
     if (env.DATABASE_URL && !sessionSchemaEnsured) {
       sessionSchemaEnsured = true;
-      await io.ensureSessionStateSchema({ url: env.DATABASE_URL, logger: devLogger });
+      // In `AAI_DB_SCHEMA` when the project names one — the schema the runtime
+      // pins its pool's `search_path` to (`db-schema.ts` in aai-runtime).
+      const schema = env.AAI_DB_SCHEMA;
+      await io.ensureSessionStateSchema({ url: env.DATABASE_URL, logger: devLogger, schema });
       // And the durable-run JOURNAL, which had no creator at all: the boot line
       // said `runStore: "postgres"` and the first run died on `42P01 relation
       // "aai_workflow_runs" does not exist`.
-      await io.ensureWorkflowJournalSchema({ url: env.DATABASE_URL, logger: devLogger });
+      await io.ensureWorkflowJournalSchema({ url: env.DATABASE_URL, logger: devLogger, schema });
     }
 
     // What a `ctx.step(...)` callback reads with `stepEnv()`. The AGENT env, not

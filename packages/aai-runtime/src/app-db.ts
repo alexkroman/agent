@@ -33,7 +33,8 @@
  * copy" in the package guide).
  */
 
-import { type CloseableDb, createPostgresDb } from "./postgres-db.ts";
+import { omitUndefined } from "@alexkroman1/aai/utils";
+import { type CloseableDb, type CreatePostgresDbOptions, createPostgresDb } from "./postgres-db.ts";
 
 /**
  * The guest's ONE handle on the database it was given.
@@ -59,7 +60,12 @@ export const APP_DB_POOL_MAX = 3;
 /** One pool and the number of live leases on it. */
 type PoolEntry = { db: CloseableDb; leases: number };
 
-/** Every open pool, by URL — see the module doc. */
+/**
+ * Every open pool, by URL AND schema — see the module doc. The schema is in the
+ * key because it is a property of the CONNECTIONS (their pinned `search_path`),
+ * so two servers on one database with different `AAI_DB_SCHEMA`s must not share
+ * one.
+ */
 const pools = new Map<string, PoolEntry>();
 
 /**
@@ -67,6 +73,10 @@ const pools = new Map<string, PoolEntry>();
  *
  * The pool is sized at {@link APP_DB_POOL_MAX} — the app role's whole share — and connections open lazily, so a
  * lease costs nothing until something queries.
+ *
+ * `schema` is `AAI_DB_SCHEMA` (already validated — `resolveDbSchema`): every
+ * connection of the pool has its `search_path` pinned to it, which is how the
+ * runtime's unqualified SQL lands in the schema its tables were created in.
  *
  * Close the lease when you are done with it, exactly as you would a handle of
  * your own; the pool outlives it if anybody else still holds one.
@@ -78,14 +88,19 @@ const pools = new Map<string, PoolEntry>();
  */
 export function openAppDb(
   url: string,
-  create: (options: { url: string; max: number }) => CloseableDb = createPostgresDb,
+  options: { schema?: string | undefined } = {},
+  create: (
+    options: Pick<CreatePostgresDbOptions, "url" | "searchPath"> & { max: number },
+  ) => CloseableDb = createPostgresDb,
 ): CloseableDb {
-  const entry: PoolEntry = pools.get(url) ?? {
-    db: create({ url, max: APP_DB_POOL_MAX }),
+  const { schema } = options;
+  const key = schema === undefined ? url : `${url}\u0000${schema}`;
+  const entry: PoolEntry = pools.get(key) ?? {
+    db: create({ url, max: APP_DB_POOL_MAX, ...omitUndefined({ searchPath: schema }) }),
     leases: 0,
   };
   entry.leases += 1;
-  pools.set(url, entry);
+  pools.set(key, entry);
   let released = false;
   // Every mutation below this line is SYNCHRONOUS — the lease count moves and the
   // registry entry is dropped in the same tick, with the pool's `close()` awaited
@@ -113,7 +128,7 @@ export function openAppDb(
       if (entry.leases > 0) return;
       // Dropped from the registry BEFORE the await, so a lease taken while the
       // pool is draining gets a new pool rather than a closing one.
-      pools.delete(url);
+      pools.delete(key);
       await entry.db.close();
     },
   };

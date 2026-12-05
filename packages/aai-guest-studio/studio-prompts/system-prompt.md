@@ -4190,6 +4190,16 @@ caller's `?client=`. SIGTERM drains (new calls get 503, live ones finish within
 ~10s), SIGHUP replaces workers one at a time without dropping calls, and
 `--max-calls-per-worker` caps a worker's calls.
 
+The runtime creates its own `aai_*` tables in the `DATABASE_URL` database at
+boot. Each gets row-level security with no policies, so only the role that
+created it can read it. They go in `public` unless `AAI_DB_SCHEMA` (beside
+`DATABASE_URL` in `.env`) names a schema. The schema is then created if missing,
+and every connection's `search_path` is pinned to it. Use it on Supabase, or on
+any database that serves `public` over HTTP. Setting it on a deployment that
+already has data starts from empty tables, so move the old ones first
+(`alter table … set schema`). The `search_path` is sent when a connection
+starts, so connect directly or through a pooler's session mode.
+
 One thing to know: it binds **loopback by default**, because this server has no
 request authentication of its own; set `HOST=0.0.0.0` only behind your own proxy
 or auth.

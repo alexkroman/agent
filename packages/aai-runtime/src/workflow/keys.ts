@@ -58,6 +58,7 @@
 import type { Db } from "@alexkroman1/aai/internal";
 import { ensureOnce } from "../_ensure-once.ts";
 import { getOrCreate } from "../_get-or-create.ts";
+import { rowLevelSecurityDdl } from "../db-schema.ts";
 
 /** How many runs a keyed or keyless lookup returns when the caller names no limit. */
 export const DEFAULT_WORKFLOW_FIND_LIMIT = 20;
@@ -206,6 +207,9 @@ export function createPostgresKeyStore(db: Db): WorkflowKeyStore {
       create index if not exists ${WORKFLOW_KEYS_TABLE}_lookup
         on ${WORKFLOW_KEYS_TABLE} (workflow, key, created_at desc, run_id desc)
     `);
+    // Row-level security with no policies, like every table the runtime makes —
+    // guarded on ownership and on not being enabled yet (`../db-schema.ts`).
+    await db.query(rowLevelSecurityDdl(WORKFLOW_KEYS_TABLE));
   });
 
   return {

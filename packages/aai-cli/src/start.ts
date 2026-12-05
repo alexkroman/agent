@@ -250,8 +250,12 @@ async function buildProjectServer(
     // starts, reports `durable: true`, and every session dies at start with the
     // real reason (`relation "aai_session_events" does not exist`) visible only
     // in this process's log.
-    await ensureSessionStateSchema({ url: env.DATABASE_URL, logger });
-    await ensureWorkflowJournalSchema({ url: env.DATABASE_URL, logger });
+    //
+    // `AAI_DB_SCHEMA`, read beside it, puts both sets in that schema (created
+    // when missing) — the one the runtime then pins its pool's `search_path` to.
+    const schema = env.AAI_DB_SCHEMA;
+    await ensureSessionStateSchema({ url: env.DATABASE_URL, logger, schema });
+    await ensureWorkflowJournalSchema({ url: env.DATABASE_URL, logger, schema });
   } else if (!isStartWorker()) {
     // Say that this process is the only place the state lives, because the next
     // thing an operator does with a container is run two of them. It is not

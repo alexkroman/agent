@@ -31,6 +31,7 @@
 
 import { errorMessage } from "@alexkroman1/aai";
 import type { ProviderEnv } from "@alexkroman1/aai/host-internal";
+import { DB_SCHEMA_ENV } from "../db-schema.ts";
 import type { Logger } from "../logger.ts";
 import { ensureSessionStateSchema } from "../session-state/backends/postgres.ts";
 import { ensureWorkflowJournalSchema } from "../workflow/journal/schema.ts";
@@ -63,7 +64,22 @@ export function ownedSchemaUrl(options: {
 }
 
 /**
- * The DDL this process has already run, keyed by database URL.
+ * The schema `AAI_DB_SCHEMA` names for that database, read from the same env
+ * as {@link ownedSchemaUrl} for the same reason: it is the env `createRuntime`
+ * pins its pool's `search_path` from. Passed through RAW — the appliers
+ * validate it, and `createRuntime` refuses a bad one at boot.
+ *
+ * @internal
+ */
+export function ownedDbSchema(options: {
+  env: ProviderEnv;
+  providerEnv?: ProviderEnv | undefined;
+}): string | undefined {
+  return (options.providerEnv ?? options.env)[DB_SCHEMA_ENV];
+}
+
+/**
+ * The DDL this process has already run, keyed by database URL and schema.
  *
  * Two servers in one process is the ordinary shape rather than an edge case:
  * `aai dev` rebuilds its server on every file save, and an embedder may serve
@@ -92,13 +108,14 @@ const applied = new Map<string, Promise<void>>();
  *
  * @internal
  */
-export function ensureOwnedSchemas(url: string, logger: Logger): Promise<void> {
-  const inFlight = applied.get(url);
+export function ensureOwnedSchemas(url: string, logger: Logger, schema?: string): Promise<void> {
+  const key = schema === undefined ? url : `${url}\u0000${schema}`;
+  const inFlight = applied.get(key);
   if (inFlight !== undefined) return inFlight;
   const applying = (async () => {
     try {
-      await ensureSessionStateSchema({ url, logger });
-      await ensureWorkflowJournalSchema({ url, logger });
+      await ensureSessionStateSchema({ url, logger, schema });
+      await ensureWorkflowJournalSchema({ url, logger, schema });
     } catch (err) {
       logger.warn(
         `could not ensure this deployment's own tables in DATABASE_URL: ${errorMessage(err)}. ` +
@@ -106,6 +123,6 @@ export function ensureOwnedSchemas(url: string, logger: Logger): Promise<void> {
       );
     }
   })();
-  applied.set(url, applying);
+  applied.set(key, applying);
   return applying;
 }

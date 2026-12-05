@@ -104,6 +104,7 @@ export function agentServerEnv(env: Record<string, string>): Record<string, stri
 export function applyWorkflowJournalDdl(options: {
     db: Db_2;
     logger: Logger;
+    schema?: string | undefined;
 }): Promise<boolean>;
 
 // @public
@@ -914,7 +915,9 @@ export type SessionStateConformanceSuite = {
 };
 
 // @internal
-export function sessionStateDdl(schema?: string): string[];
+export function sessionStateDdl(schema?: string, options?: {
+    rowLevelSecurity?: boolean;
+}): string[];
 
 // @public
 export type SessionStateStore = {
@@ -1255,7 +1258,9 @@ export const WORKFLOW_DATA_DIR_ENV = "AAI_WORKFLOW_DATA_DIR";
 export const WORKFLOW_QUEUE_PATH = "/workflow-queue";
 
 // @internal
-export function workflowJournalDdl(schema?: string): string[];
+export function workflowJournalDdl(schema?: string, options?: {
+    rowLevelSecurity?: boolean;
+}): string[];
 
 // @public
 export type WorkflowKeyStore = {

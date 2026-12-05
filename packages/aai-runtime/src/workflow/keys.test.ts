@@ -95,6 +95,10 @@ describe("the Postgres key store", () => {
     await createPostgresKeyStore(db).record("digest", "caller", "wrun_1");
     expect(db.sql[0]).toContain(`create table if not exists ${WORKFLOW_KEYS_TABLE}`);
     expect(db.sql[1]).toContain(`create index if not exists ${WORKFLOW_KEYS_TABLE}_lookup`);
+    // Row-level security, like every table the runtime creates — guarded, so a
+    // table a migration made under another role is left as it is.
+    expect(db.sql[2]).toContain(`alter table ${WORKFLOW_KEYS_TABLE} enable row level security`);
+    expect(db.sql[2]).toContain("pg_has_role(relowner, 'USAGE')");
   });
 
   test("runs the DDL once across CONCURRENT first calls", async () => {
@@ -137,7 +141,8 @@ describe("the Postgres key store", () => {
   });
 
   test("maps rows to run ids", async () => {
-    const db = recordingDb([[], [], [{ run_id: "wrun_2" }, { run_id: "wrun_1" }]]);
+    // Three DDL statements (table, index, row-level security), then the read.
+    const db = recordingDb([[], [], [], [{ run_id: "wrun_2" }, { run_id: "wrun_1" }]]);
     expect(await createPostgresKeyStore(db).lookup("digest", "caller", 10)).toEqual([
       "wrun_2",
       "wrun_1",
