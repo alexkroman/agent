@@ -494,8 +494,13 @@ describe("createTextAgentEvents", () => {
   test("a call the SDK rejected is invalid; a tool that threw is failed", () => {
     const events: SessionEvent[] = [];
     const turn = createTextAgentEvents((event) => events.push(event), silentLogger).openTurn([]);
-    const errorChunk = (toolCallId: string, error: unknown): TextStreamPart<ToolSet> =>
-      ({ type: "tool-error", toolCallId, toolName: "look_up", input: {}, error }) as never;
+    const errorChunk = (toolCallId: string, error: unknown): TextStreamPart<ToolSet> => ({
+      type: "tool-error",
+      toolCallId,
+      toolName: "look_up",
+      input: {},
+      error,
+    });
     turn?.onChunk({
       chunk: errorChunk("c1", new NoSuchToolError({ toolName: "look_up", availableTools: [] })),
     });
@@ -511,8 +516,13 @@ describe("createTextAgentEvents", () => {
   test("a gate's refusal is refused, and a result past the wire cap is marked truncated", () => {
     const events: SessionEvent[] = [];
     const turn = createTextAgentEvents((event) => events.push(event), silentLogger).openTurn([]);
-    const resultChunk = (toolCallId: string, output: string): TextStreamPart<ToolSet> =>
-      ({ type: "tool-result", toolCallId, toolName: "pay", input: {}, output }) as never;
+    const resultChunk = (toolCallId: string, output: string): TextStreamPart<ToolSet> => ({
+      type: "tool-result",
+      toolCallId,
+      toolName: "pay",
+      input: {},
+      output,
+    });
     turn?.onChunk({ chunk: resultChunk("c1", '{"error":"Not yet.","reason":"persona"}') });
     turn?.onChunk({ chunk: resultChunk("c2", JSON.stringify({ rows: "x".repeat(20_000) })) });
     expect(events[0]).toMatchObject({ toolCallId: "c1", outcome: "refused" });
