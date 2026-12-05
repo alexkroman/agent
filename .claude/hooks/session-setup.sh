@@ -12,6 +12,8 @@
 # so it was never the timeout. `claude-hooks-gate.test.ts` fails on a second
 # SessionStart hook.
 #
+# (Then the pinned linters, session-linters.sh.)
+#
 # Each step's outcome is written to node_modules/.cache/aai-session/<step>:
 # `started` before it runs, then `ok` or `failed (exit N)`. A step this hook's
 # timeout killed stays at `started`, which says what happened. The root vitest
@@ -59,6 +61,9 @@ if run_step install "$hooks/session-deps.sh" install; then
 else
   echo "skipped (install failed)" >"$status_dir/build"
 fi
+# The pinned PATH linters (#1934). Independent of the install: a failure here
+# only means those gates fail by name in check:local.
+run_step linters "$hooks/session-linters.sh"
 # Exit 0: a SessionStart failure cannot stop the session, and the status files
 # (not this exit code) are what a later reader can find.
 exit 0

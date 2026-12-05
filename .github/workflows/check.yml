@@ -153,21 +153,15 @@ jobs:
       - name: Check for changeset
         if: github.event_name == 'pull_request' && github.head_ref != 'changeset-release/main' && !contains(github.event.pull_request.labels.*.name, 'no-release')
         run: pnpm changeset status --since=origin/main
-      # Pinned, and from PyPI because neither ships a pnpm package that pins a
-      # version — `scripts/check-workflows.mjs` carries the argument. pipx is on
-      # the ubuntu-latest image.
-      - name: Install workflow linters
+      # Pinned, and from PyPI because none ships a pnpm package that pins a
+      # version — `scripts/check-workflows.mjs` carries the argument. The pins
+      # live in `scripts/linter-pins.txt`, which cloud sessions install from
+      # too (#1934). pipx is on the ubuntu-latest image; ShellCheck is
+      # preinstalled there, so its pin is for cloud sessions only.
+      - name: Install workflow and polyglot linters
         run: |
-          pipx install zizmor==1.30.1
-          pipx install actionlint-py==1.7.12.25
-      # The same shape for the YAML, Python, SQL and Dockerfile linters
-      # `scripts/check-polyglot.mjs` runs.
-      - name: Install polyglot linters
-        run: |
-          pipx install yamllint==1.38.0
-          pipx install ruff==0.16.9
-          pipx install sqlfluff==4.3.0
-          pipx install hadolint-bin==2.15.1
+          grep -v -e '^#' -e '^$' -e '^shellcheck-py==' scripts/linter-pins.txt \
+            | while read -r pin; do pipx install "$pin" || exit 1; done
       # Every TURBO task this job owns, DERIVED: full mode's first turbo call
       # (`TURBO_TASKS.full` in scripts/_check-turbo-tasks.mjs) minus the tasks
       # another job runs (`CI_ELSEWHERE` there) — lint, the four typecheck

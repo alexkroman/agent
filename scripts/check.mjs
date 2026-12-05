@@ -615,6 +615,21 @@ if (FLAGS.catalogue !== undefined) {
 // let through: `engines` admits a range, and pnpm already warns past it.
 assertNodeMajor();
 
+// In a cloud session the PATH linters are provisioned from
+// `scripts/linter-pins.txt` (`.claude/hooks/session-linters.sh`), so a missing
+// one is a provisioning failure, not "this laptop has no actionlint": make
+// those gates FAIL on it, as CI does, rather than print SKIPPED under a green
+// run (#1934). An explicit value in the environment wins.
+if (process.env.CLAUDE_CODE_REMOTE === "true") {
+  for (const flag of [
+    "AAI_REQUIRE_WORKFLOW_LINT",
+    "AAI_REQUIRE_POLYGLOT",
+    "AAI_REQUIRE_SHELLCHECK",
+  ]) {
+    process.env[flag] ??= "1";
+  }
+}
+
 // And refuse a `node_modules` installed for another commit (#2018): its first
 // symptom is otherwise a test failing to resolve an import, ten minutes in. In a
 // cloud session it re-installs instead (`_assert-deps-in-sync.mjs`).
