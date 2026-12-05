@@ -111,7 +111,12 @@ describe("requiredEnvNames", () => {
     const names = requiredEnvNames({
       ...S2S_AGENT,
       builtinTools: ["think", "google_places"],
-      mcpServers: { docs: { tokenEnv: "DOCS_MCP_TOKEN" } },
+      mcpServers: {
+        docs: { url: "https://mcp.example.com/mcp", tokenEnv: "DOCS_MCP_TOKEN" },
+        // A url resolver is stripped from the wire: the server may be opt-in,
+        // so its token is not a variable every deploy must hold.
+        archive: { tokenEnv: "ARCHIVE_MCP_TOKEN" },
+      },
     });
     expect(names).toEqual(["ASSEMBLYAI_API_KEY", "DOCS_MCP_TOKEN", "GOOGLE_PLACES_API_KEY"]);
   });

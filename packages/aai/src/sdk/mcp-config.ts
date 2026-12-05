@@ -29,9 +29,10 @@
  * still only what a stored config may hold. A resolved URL is screened exactly
  * as a literal one is.
  *
- * Do not repeat a `tokenEnv` in `requiredEnv`: the deploy preflight derives it
- * (`derivedRequiredEnv`, `derived-env.ts`) the way it derives provider
- * credentials. A missing token still fails only that one server at connect
+ * Do not repeat a literal-`url` server's `tokenEnv` in `requiredEnv`: the
+ * deploy preflight derives it (`derivedRequiredEnv`, `derived-env.ts`) the way
+ * it derives provider credentials. A server whose `url` is a resolver may be
+ * opt-in, so its `tokenEnv` is NOT preflighted. A missing token still fails only that one server at connect
  * time, by name, and the session keeps every other tool it has.
  *
  * ## HTTP only
@@ -145,9 +146,8 @@ export type McpServerConfig = {
    *
    * A resolver that answers `undefined` marks the server NOT CONFIGURED for
    * this connection: it is skipped quietly rather than reported unavailable,
-   * and its `tokenEnv` is not checked. Pair that with a `headers` resolver
-   * rather than `tokenEnv` for an opt-in server's credential, because a
-   * declared `tokenEnv` is always one a deploy asks for.
+   * and its `tokenEnv` is not checked — nor preflighted: a deploy never asks
+   * for the `tokenEnv` of a server whose `url` is a resolver.
    */
   url: McpServerUrl;
   /**
@@ -167,9 +167,9 @@ export type McpServerConfig = {
    * Name of the environment variable holding a bearer token for this server —
    * the NAME, never the token. Omit it for a server that needs no credential.
    *
-   * The deploy preflight requires every declared `tokenEnv`, so an OPT-IN
-   * server (a `url` resolver that may answer `undefined`) reads its credential
-   * in a `headers` resolver instead.
+   * The deploy preflight requires it when `url` is a literal. When `url` is a
+   * resolver the server may be opt-in, so a deploy does not ask for it; list it
+   * in `requiredEnv` if every deploy needs it (an always-on per-user resolver).
    */
   tokenEnv?: string;
   /**

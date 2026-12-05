@@ -7,9 +7,9 @@ describe("derivedRequiredEnv", () => {
     expect(
       derivedRequiredEnv({
         mcpServers: {
-          docs: { tokenEnv: "DOCS_MCP_TOKEN" },
-          wiki: { tokenEnv: "DOCS_MCP_TOKEN" },
-          open: {},
+          docs: { url: "https://docs.example/mcp", tokenEnv: "DOCS_MCP_TOKEN" },
+          wiki: { url: "https://wiki.example/mcp", tokenEnv: "DOCS_MCP_TOKEN" },
+          open: { url: "https://open.example/mcp" },
         },
         builtinTools: ["think", "brave_search", "google_places", "text_me", "open_meteo"],
       }),
@@ -22,7 +22,24 @@ describe("derivedRequiredEnv", () => {
   });
 
   test("ignores a malformed tokenEnv rather than inventing a name", () => {
-    expect(derivedRequiredEnv({ mcpServers: { docs: { tokenEnv: 42 } } })).toEqual([]);
+    expect(
+      derivedRequiredEnv({
+        mcpServers: { docs: { url: "https://docs.example/mcp", tokenEnv: 42 } },
+      }),
+    ).toEqual([]);
+  });
+
+  test("skips the tokenEnv of a server whose url is computed — it may be opt-in", () => {
+    // A resolver is stripped from the wire, so the server arrives with no url;
+    // the host reads its token only if the resolver answers a URL.
+    expect(derivedRequiredEnv({ mcpServers: { archive: { tokenEnv: "ARCHIVE_TOKEN" } } })).toEqual(
+      [],
+    );
+    expect(
+      derivedRequiredEnv({
+        mcpServers: { archive: { url: () => undefined, tokenEnv: "ARCHIVE_TOKEN" } },
+      }),
+    ).toEqual([]);
   });
 
   test("agentRequiredEnv is requiredEnv first, then the derived names", () => {
@@ -30,7 +47,7 @@ describe("derivedRequiredEnv", () => {
       agentRequiredEnv({
         requiredEnv: ["ORDERS_API_KEY", "BRAVE_API_KEY"],
         builtinTools: ["brave_search"],
-        mcpServers: { docs: { tokenEnv: "DOCS_MCP_TOKEN" } },
+        mcpServers: { docs: { url: "https://docs.example/mcp", tokenEnv: "DOCS_MCP_TOKEN" } },
       }),
     ).toEqual(["ORDERS_API_KEY", "BRAVE_API_KEY", "DOCS_MCP_TOKEN"]);
   });

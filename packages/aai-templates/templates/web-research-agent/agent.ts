@@ -62,14 +62,14 @@ export const ARCHIVE_TOKEN_ENV = "SCOUT_ARCHIVE_MCP_TOKEN";
  *    configured for this deployment": the host skips the server with one info
  *    line — no connect attempt, no `unavailable` warning — and Scout runs as
  *    exactly its two builtins.
- * 2. **The token is a `headers` resolver, not `tokenEnv`.** `tokenEnv` is the
- *    plainer spelling, and the right one for a server that is always there —
- *    but the deploy preflight derives every `tokenEnv` into the variables a
- *    deploy REQUIRES, and a starter must deploy with no credential at all. So
- *    the bearer is read the same way the URL is, and sent only when set; both
- *    header spellings are host-only and dropped on a cross-origin redirect.
- * 3. **The wire records only that the server exists.** `toAgentConfig` strips
- *    a url resolver and every header, so neither value reaches a stored config.
+ * 2. **The token is a `tokenEnv`.** The host sends it as a bearer when the
+ *    resolver answers a URL and never reads it when it does not; and because
+ *    the URL is computed, the deploy preflight does not require it either, so
+ *    the starter deploys with no credential at all. The bearer is dropped on a
+ *    cross-origin redirect.
+ * 3. **The wire records only the server and its variable NAME.**
+ *    `toAgentConfig` strips a url resolver, so no endpoint reaches a stored
+ *    config, and a `tokenEnv` is a name, never the token.
  * 4. **No `pinnedTools`.** An MCP server owns its own tool descriptions and can
  *    change them after you trusted it; pinning `remote name -> fingerprint`
  *    freezes the set a human reviewed. A template cannot know a real server's
@@ -85,10 +85,7 @@ export const ARCHIVE_TOKEN_ENV = "SCOUT_ARCHIVE_MCP_TOKEN";
  */
 const ARCHIVE: McpServerConfig = {
   url: ({ env }) => env[ARCHIVE_URL_ENV] || undefined,
-  headers: ({ env }): Record<string, string> => {
-    const token = env[ARCHIVE_TOKEN_ENV];
-    return token ? { authorization: `Bearer ${token}` } : {};
-  },
+  tokenEnv: ARCHIVE_TOKEN_ENV,
 };
 
 /**
