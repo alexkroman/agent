@@ -787,6 +787,10 @@ interface SessionContextArgs {
 // @public @input
 export type SessionContextOverrides = {
     [K in keyof SessionContextArgs]?: SessionContextArgs[K] | undefined;
+} & {
+    clientPhone?: string | undefined;
+    clientLocation?: string | undefined;
+    clientTimeZone?: string | undefined;
 };
 
 // @public @sealed
