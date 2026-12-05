@@ -92,6 +92,9 @@ export * from "./sdk/calendar.ts";
 // `agent.ts` names. Tool code reaches no database at all; the `Db` it bounds is
 // the runtime's own.
 
+// The constraint `ctx.step` puts on a name, so a helper that forwards a name to
+// `ctx.step` checks its caller's literal the same way.
+export type { StepName } from "./sdk/_workflow-ctx-literal.ts";
 /** `agent({ clientInbox })` defaults for `WS /inbox`. See `sdk/agent-client-inbox.ts`. */
 export type { AgentClientInbox, ClientInboxOptions } from "./sdk/agent-client-inbox.ts";
 /** `route()`'s door checks and a thrown `routeError(400, "…")`: `sdk/agent-route-helpers.ts`. */
@@ -449,6 +452,7 @@ export {
   instructionOf,
   isRecord,
   isToolFailure,
+  isToolRefusal,
   type KeyedLock,
   type KeyedLockOptions,
   KeyedLockTimeoutError,
@@ -512,6 +516,3 @@ export {
 // (`{ holdMs: DEFAULT_SIGNAL_HOLD_MS * 2 }`), which is the root's test. Also on
 // `/workflow-api`, where a caller outside the agent sizes its own hold.
 export { DEFAULT_SIGNAL_HOLD_MS } from "./sdk/workflow-options.ts";
-// The constraint `ctx.step` puts on a name, so a helper that forwards a name to
-// `ctx.step` checks its caller's literal the same way.
-export type { StepName } from "./sdk/_workflow-ctx-literal.ts";

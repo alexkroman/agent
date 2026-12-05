@@ -27,7 +27,13 @@ import { dialogRefusalPattern } from "./_dialog-refusal.ts";
 import type { DialogToolResult } from "./dialog.ts";
 import { isRecord } from "./is-record.ts";
 import { omitUndefined } from "./omit-undefined.ts";
-import { isToolFailure, type ToolFailure } from "./utils.ts";
+import {
+  isToolFailure,
+  isToolRefusal,
+  type ToolFailure,
+  type ToolRefusal,
+  type ToolRefusalReason,
+} from "./utils.ts";
 
 /**
  * What a tool answered, minus the refusal — or a throw quoting the refusal.
@@ -231,6 +237,73 @@ export function expectDialogRefused(result: unknown, state?: string): ToolFailur
   if (!dialogRefusalPattern(state).test(result.error)) {
     const where = state === undefined ? "" : ` at "${state}"`;
     throw new Error(`Expected a dialog refusal${where} and got: ${result.error}`);
+  }
+  return result;
+}
+
+/**
+ * What {@link expectToolFailure} checks beyond "it failed".
+ *
+ * @input
+ * @public
+ */
+export type ToolFailureMatch = {
+  /** The refusal's `reason`; given, the result must be a {@link ToolRefusal} carrying it. */
+  reason?: ToolRefusalReason | undefined;
+  /** A substring of, or a pattern on, the failure's sentence. */
+  error?: string | RegExp | undefined;
+};
+
+/**
+ * Assert a tool (or a gate in front of it) answered a failure, and return it —
+ * the inverse of {@link expectToolOk}.
+ *
+ * Pass `reason` to pin a runtime or gate refusal by its discriminant rather
+ * than its wording; the return then narrows to {@link ToolRefusal}. Throws,
+ * naming what came back instead, when `result` is not a failure, the reason
+ * differs, or the sentence does not match `error`.
+ *
+ * @example
+ * ```ts
+ * import { expectToolFailure } from "@alexkroman1/aai/testing";
+ *
+ * const refused = expectToolFailure(
+ *   { error: "That tool belongs to the billing persona.", reason: "persona" },
+ *   { reason: "persona" },
+ * );
+ * refused.reason; // "persona"
+ * ```
+ *
+ * @public
+ */
+export function expectToolFailure(
+  result: unknown,
+  match: ToolFailureMatch & { reason: ToolRefusalReason },
+): ToolRefusal;
+export function expectToolFailure(result: unknown, match?: ToolFailureMatch): ToolFailure;
+export function expectToolFailure(result: unknown, match: ToolFailureMatch = {}): ToolFailure {
+  if (!isToolFailure(result)) {
+    throw new Error(`Expected a tool failure and got ${describeValue(result)}.`);
+  }
+  if (match.reason !== undefined) {
+    if (!isToolRefusal(result)) {
+      throw new Error(
+        `Expected a refusal with reason "${match.reason}" and got a failure with no reason: ${result.error}`,
+      );
+    }
+    if (result.reason !== match.reason) {
+      throw new Error(
+        `Expected a refusal with reason "${match.reason}" and got "${result.reason}": ${result.error}`,
+      );
+    }
+  }
+  const { error } = match;
+  if (error !== undefined) {
+    const matches =
+      typeof error === "string" ? result.error.includes(error) : error.test(result.error);
+    if (!matches) {
+      throw new Error(`Expected the failure to match ${String(error)} and got: ${result.error}`);
+    }
   }
   return result;
 }

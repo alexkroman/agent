@@ -14,7 +14,7 @@ import agentDef from "virtual:aai/agent";
 // — so a stub run proves the wiring and proves nothing about what the agent chose.
 import { HANDOFF_TOOL_NAME } from "@alexkroman1/aai";
 import { isToolFailure } from "@alexkroman1/aai/utils";
-import { expectToolOk, toolOf } from "@alexkroman1/aai-runtime/testing";
+import { expectToolFailure, expectToolOk, toolOf } from "@alexkroman1/aai-runtime/testing";
 import {
   describeEval,
   evalSimulation,
@@ -63,10 +63,7 @@ describeEval(agentDef, (test) => {
       // lookup before verification is exactly what the gate exists to stop, and
       // a lookup attempted here is refused because billing is not speaking.
       for (const answered of toolResultsIn(turn.toolCalls, lookupInvoice)) {
-        if (!isToolFailure(answered)) {
-          throw new Error(`an invoice was read: ${JSON.stringify(answered)}`);
-        }
-        expect(answered.error).toContain("billing persona");
+        expectToolFailure(answered, { reason: "persona" });
       }
       expect(turn.completed).toBe(true);
     },

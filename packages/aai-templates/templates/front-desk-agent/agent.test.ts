@@ -1,7 +1,6 @@
 import agentDef from "virtual:aai/agent";
 import { HANDOFF_TOOL_NAME } from "@alexkroman1/aai";
-import { isToolFailure } from "@alexkroman1/aai/utils";
-import { createToolContext, toolOf } from "@alexkroman1/aai-runtime/testing";
+import { createToolContext, expectToolFailure, toolOf } from "@alexkroman1/aai-runtime/testing";
 import { describeAgent } from "@alexkroman1/aai-runtime/testing/vitest";
 import { describe, expect, test } from "vitest";
 import {
@@ -16,10 +15,9 @@ import {
 } from "./shared.ts";
 import verifyAccount from "./tools/verify_account.ts";
 
-/** Whether a result is the desk's "not verified" refusal. */
+/** The sentence of a failure the result must be. */
 function refusal(result: unknown): string {
-  if (!isToolFailure(result)) throw new Error(`expected a refusal, got ${JSON.stringify(result)}`);
-  return result.error;
+  return expectToolFailure(result).error;
 }
 
 // `run` takes a tool's DEF and is typed by it: the one FILE tool's default
@@ -92,9 +90,9 @@ describeAgent(agentDef, (run) => {
   describe("a desk's tools are its own", () => {
     test("a billing tool called while triage speaks is refused, naming who is and how to hand off", async () => {
       const ctx = createToolContext();
-      const error = refusal(await run(lookupInvoice, ctx));
-      expect(error).toContain("belongs to the billing persona");
-      expect(error).toContain("triage is speaking");
+      // The persona gate refused: pinned by its reason, not its wording. The
+      // sentence must still name the tool that gets the caller there.
+      const { error } = expectToolFailure(await run(lookupInvoice, ctx), { reason: "persona" });
       expect(error).toContain(HANDOFF_TOOL_NAME);
     });
 
@@ -119,7 +117,7 @@ describeAgent(agentDef, (run) => {
         "already been refunded",
       );
       // And support's tools are still not billing's.
-      expect(refusal(await run(runDiagnostic, ctx))).toContain("support persona");
+      expectToolFailure(await run(runDiagnostic, ctx), { reason: "persona" });
     });
 
     test("support verifies a caller who came straight to it, then diagnoses and books", async () => {

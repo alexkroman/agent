@@ -360,6 +360,29 @@ export type ToolRefusalReason =
  */
 export type ToolRefusal = ToolFailure & { reason: ToolRefusalReason };
 
+/**
+ * Whether a value is a {@link ToolRefusal} — a {@link ToolFailure} that also
+ * carries a string `reason`.
+ *
+ * Branch on `reason` rather than the sentence: a gate's wording can change, its
+ * discriminant does not.
+ *
+ * @example
+ * ```ts
+ * import { isToolRefusal } from "@alexkroman1/aai/utils";
+ *
+ * const answer: unknown = { error: "That tool belongs to the billing persona.", reason: "persona" };
+ * if (isToolRefusal(answer) && answer.reason === "persona") {
+ *   // the persona gate refused, whatever its sentence says
+ * }
+ * ```
+ *
+ * @public
+ */
+export function isToolRefusal(value: unknown): value is ToolRefusal {
+  return isToolFailure(value) && typeof (value as { reason?: unknown }).reason === "string";
+}
+
 /** Build a {@link ToolRefusal}. @public */
 export function toolRefusal(reason: ToolRefusalReason, message: string): ToolRefusal {
   return { error: message, reason };

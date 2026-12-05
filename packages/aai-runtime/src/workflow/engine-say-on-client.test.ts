@@ -41,6 +41,9 @@ describe("ctx.sayOnClient", () => {
     expect((await engine.getRun(runId))?.output).toBe("Time to go.");
     expect((await journal.readSteps(runId)).map((s) => s.key)).toEqual(["announce#0"]);
     expect(notify).toHaveBeenCalledTimes(1);
-    expect(notify.mock.calls[0]?.[1]).toMatchObject({ id: `${runId}:announce#0`, event: "reminder" });
+    expect(notify.mock.calls[0]?.[1]).toMatchObject({
+      id: `${runId}:announce#0`,
+      event: "reminder",
+    });
   });
 });

@@ -86,7 +86,9 @@ export {
   dialogResultSchema,
   expectDialogOk,
   expectDialogRefused,
+  expectToolFailure,
   expectToolOk,
+  type ToolFailureMatch,
 } from "./_testing-tool-results.ts";
 export {
   type StubTranscribe,
