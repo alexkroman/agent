@@ -30,6 +30,7 @@ import {
   createSessionEmitter,
   createSessionEventStream,
   type SessionEmitter,
+  type ToolCallDialogs,
 } from "../session/index.ts";
 import { createMemoryStateBackend, createSessionStateStore } from "../session-state/store.ts";
 import { createClientToolBroker, executeToolCall } from "../tools/index.ts";
@@ -73,7 +74,11 @@ function claimConnection(emitters: OwnedMap<string, SessionEmitter>, events: Ses
  * A self-hosted tool surface whose single tool parks until released, so a
  * reconnect can land mid-call.
  */
-function parkedToolRuntime(agentOverrides: Partial<AgentDef>, logger: Logger = consoleLogger) {
+function parkedToolRuntime(
+  agentOverrides: Partial<AgentDef>,
+  logger: Logger = consoleLogger,
+  dialogs?: ToolCallDialogs,
+) {
   const { promise: parked, resolve: release } = Promise.withResolvers<void>();
   const emitters = createOwnedMap<string, SessionEmitter>();
   const agent = makeAgent(agentOverrides);
@@ -95,6 +100,7 @@ function parkedToolRuntime(agentOverrides: Partial<AgentDef>, logger: Logger = c
       turn: () => 0,
       workflows: () => undefined,
       providerEnv: () => undefined,
+      dialogs: () => dialogs,
       speech: { of: () => makeSpeech() },
     },
     clientTools: createClientToolBroker(),
@@ -280,6 +286,48 @@ describe("ctx.send drops", () => {
   });
 });
 
+/**
+ * A gated tool moves a dialog through the call's OWN slot view, so the
+ * executor is the only thing that can time that write and re-arm the deadline
+ * it moved (`dialogs.ts`, "A TOOL's move re-arms too").
+ */
+describe("self-hosted tool surface: a tool call reaches its session's dialogs", () => {
+  test("the call writes through the dialogs' view, and they settle once it returns", async () => {
+    const seen: string[] = [];
+    const dialogs: ToolCallDialogs = {
+      watchTool: (slots) => ({
+        read: (key) => slots.read(key),
+        write: (key, value, options) => {
+          seen.push(`write:${key}`);
+          slots.write(key, value, options);
+        },
+      }),
+      afterTool: () => seen.push("afterTool"),
+    };
+    const { executeTool, release } = parkedToolRuntime(
+      {
+        tools: {
+          bump: {
+            description: "bump the counter",
+            execute: (_args: unknown, ctx: ToolContext) => {
+              countSlot.update(ctx, (state) => ++state.count);
+              seen.push("returned");
+              return "ok";
+            },
+          },
+        },
+      },
+      consoleLogger,
+      dialogs,
+    );
+    release();
+
+    await executeTool("bump", {}, SID, []);
+
+    expect(seen).toEqual(["write:count", "returned", "afterTool"]);
+  });
+});
+
 describe("a builtin shadowed by a tools/ file", () => {
   test("is announced, since the author declared it", async () => {
     // The file wins — that is the policy and it does not change. What was
@@ -358,6 +406,7 @@ describe("self-hosted tool surface: a tool's model call finds its session's mete
         turn: () => 0,
         workflows: () => undefined,
         providerEnv: () => undefined,
+        dialogs: () => undefined,
         speech: { of: () => makeSpeech() },
       },
       clientTools: createClientToolBroker(),
@@ -410,6 +459,7 @@ describe("self-hosted tool surface: a tool's model call finds its session's mete
         turn: () => 0,
         workflows: () => undefined,
         providerEnv: (id) => (id === SID ? aliceEnv : undefined),
+        dialogs: () => undefined,
         speech: { of: () => makeSpeech() },
       },
       clientTools: createClientToolBroker(),
@@ -449,6 +499,7 @@ describe("self-hosted tool surface: a clientTool waits for the page", () => {
         turn: () => 0,
         workflows: () => undefined,
         providerEnv: () => undefined,
+        dialogs: () => undefined,
         speech: { of: () => makeSpeech() },
       },
       clientTools,

@@ -304,12 +304,125 @@ describe("a per-state deadline", () => {
     const { bound, slots } = setup([claim]);
     bound.observe(configured());
 
-    // A gated tool writes through the executor's own view, so nothing here sees
-    // it — which is the whole reason the armed state is recorded.
+    // A move no `afterTool` has settled yet — a tool still in flight, or a
+    // write through a view nobody watched — which is the whole reason the
+    // armed state is recorded and re-checked when the timer fires.
     claim.send({ slots, sessionId: SID }, { type: "VERIFIED" });
     vi.advanceTimersByTime(5000);
 
     expect(claim.position({ slots, sessionId: SID }).state).toBe("quoting");
+  });
+
+  test("on a state a TOOL entered, fires afterMs after the tool's send, not after the old window", () => {
+    const claim = claimDialog();
+    const { bound, slots } = setup([claim]);
+    bound.observe(configured());
+    vi.advanceTimersByTime(3000);
+
+    // What the executor does: the call's own view, timed, then a settle once
+    // the tool has finished its awaits.
+    const toolCtx = { slots: bound.watchTool(slots), sessionId: SID };
+    claim.send(toolCtx, { type: "VERIFIED" });
+    vi.advanceTimersByTime(500);
+    bound.afterTool();
+
+    // `quoting`'s 9 s window runs from the send at 3 s — not from the 5 s the
+    // stale `verifying` timer would have expired at, and that timer is gone.
+    vi.advanceTimersByTime(3000 + 9000 - 3500 - 1);
+    expect(claim.position({ slots, sessionId: SID }).state).toBe("quoting");
+    expect(vi.getTimerCount()).toBe(1);
+    vi.advanceTimersByTime(1);
+    expect(claim.position({ slots, sessionId: SID }).state).toBe("abandoned");
+  });
+
+  test("on a state a TOOL entered from one with NO timer, is armed at the send", () => {
+    const intake = dialog("intake", {
+      initial: "greeting",
+      states: {
+        greeting: { on: { READY: "collecting" } },
+        collecting: {
+          timeout: { afterMs: 4000, send: "GAVE_UP" },
+          on: { GAVE_UP: "abandoned" },
+        },
+        abandoned: { final: true },
+      },
+    });
+    const { bound, slots } = setup([intake]);
+    bound.observe(configured());
+    vi.advanceTimersByTime(10_000);
+    expect(vi.getTimerCount()).toBe(0);
+
+    intake.send({ slots: bound.watchTool(slots), sessionId: SID }, { type: "READY" });
+    vi.advanceTimersByTime(1000);
+    bound.afterTool();
+
+    // The regression: nothing else would ever arm `collecting`.
+    vi.advanceTimersByTime(2999);
+    expect(intake.position({ slots, sessionId: SID }).state).toBe("collecting");
+    vi.advanceTimersByTime(1);
+    expect(intake.position({ slots, sessionId: SID }).state).toBe("abandoned");
+  });
+
+  test("a stale timer firing before the tool settles re-arms from the send, and fires nothing", () => {
+    const claim = claimDialog();
+    const { bound, slots } = setup([claim]);
+    bound.observe(configured());
+    vi.advanceTimersByTime(4000);
+
+    claim.send({ slots: bound.watchTool(slots), sessionId: SID }, { type: "VERIFIED" });
+    // `verifying`'s timer expires at 5 s while the tool is still in flight.
+    vi.advanceTimersByTime(2000);
+    expect(claim.position({ slots, sessionId: SID }).state).toBe("quoting");
+    bound.afterTool();
+
+    vi.advanceTimersByTime(4000 + 9000 - 6000 - 1);
+    expect(claim.position({ slots, sessionId: SID }).state).toBe("quoting");
+    vi.advanceTimersByTime(1);
+    expect(claim.position({ slots, sessionId: SID }).state).toBe("abandoned");
+  });
+
+  test("a tool's move is re-armed ONCE: a second settle, or a session event's own move, wins", () => {
+    const flow = dialog("flow", {
+      initial: "asking",
+      states: {
+        asking: {
+          timeout: { afterMs: 5000, send: "GAVE_UP" },
+          on: { GOT: "confirming", GAVE_UP: "abandoned" },
+        },
+        confirming: {
+          timeout: { afterMs: 9000, send: "GAVE_UP" },
+          on: { GAVE_UP: "abandoned", "@userTranscript.committed": "confirming" },
+        },
+        abandoned: { final: true },
+      },
+    });
+    const { bound, slots } = setup([flow]);
+    bound.observe(configured());
+
+    flow.send({ slots: bound.watchTool(slots), sessionId: SID }, { type: "GOT" });
+    bound.afterTool();
+    // A second settle of the same move does not restart the window.
+    vi.advanceTimersByTime(4000);
+    bound.afterTool();
+    vi.advanceTimersByTime(4999);
+    expect(flow.position({ slots, sessionId: SID }).state).toBe("confirming");
+    vi.advanceTimersByTime(1);
+    expect(flow.position({ slots, sessionId: SID }).state).toBe("abandoned");
+
+    // Again, with a session event that moves the dialog before the tool settles:
+    // that move re-arms, and the settle leaves its window alone.
+    const second = setup([flow], { slots: createDetachedSlotStore() });
+    second.bound.observe(configured());
+    const ctx2 = { slots: second.slots, sessionId: SID };
+    flow.send({ slots: second.bound.watchTool(second.slots), sessionId: SID }, { type: "GOT" });
+    vi.advanceTimersByTime(2000);
+    second.bound.observe(heard("yes, that's right"));
+    second.bound.afterTool();
+    vi.advanceTimersByTime(9000 - 1);
+    expect(flow.position(ctx2).state).toBe("confirming");
+    expect(vi.getTimerCount()).toBe(1);
+    vi.advanceTimersByTime(1);
+    expect(flow.position(ctx2).state).toBe("abandoned");
   });
 
   test("is DISARMED by stop(), so nothing is left holding the event loop", () => {

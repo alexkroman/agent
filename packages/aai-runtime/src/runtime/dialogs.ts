@@ -72,6 +72,22 @@
  * declaration two meanings depending on which events happened to arrive. The
  * author names the events that count, which is the same thing `@`-prefixed
  * transitions already are.
+ *
+ * ## A TOOL's move re-arms too, from the moment of its send
+ *
+ * A gated tool's `send`/`sendFrom` writes the dialog's slot through the tool
+ * executor's own view, so no session event carries the move. The executor
+ * therefore wraps each call's view in `watchTool` (a write to a dialog's slot is
+ * timed) and calls `afterTool` once the call settles, which re-arms every dialog
+ * whose state path differs from the one it was last armed from. The window is
+ * measured from the timed write, not from the settle — a tool that sends and
+ * then awaits a lookup does not stretch the deadline by the lookup. A state
+ * entered from one with no timer is armed here and nowhere else.
+ *
+ * A tool's SELF-transition is not seen: `send` writes the slot whether or not
+ * the machine handled the event, so a write is no evidence of a move, and the
+ * state path is all that can be compared. A window that must restart on a
+ * tool's self-transition belongs on a session event instead.
  */
 
 import type { AnyDialog, SessionEvent, SlotHolder, SlotStore } from "@alexkroman1/aai";
@@ -115,6 +131,15 @@ type BoundDialog = {
   readonly timer: RestartableTimer;
   /** The deadline currently running, or `undefined` when none is. */
   armed: ArmedDeadline | undefined;
+  /**
+   * The state path the deadline was last (re)armed from, timer or not.
+   *
+   * Separate from `armed`, which is `undefined` on a state with no timer — and
+   * that is exactly the state a tool's move out of has to be noticed from.
+   */
+  at: string | undefined;
+  /** When a tool call last wrote this dialog's slot (`Date.now()`), until `afterTool` reads it. */
+  sentAt: number | undefined;
 };
 
 /** What `createSession` holds for one session's dialogs. @internal */
@@ -140,6 +165,16 @@ export interface SessionDialogs {
    */
   readonly turnKnobs: DialogTurnSource | undefined;
   /**
+   * Wrap one tool call's slot view so a write to a declared dialog's slot is
+   * timed — the moment a tool's deadline window opens. See the module doc.
+   */
+  watchTool(slots: SlotStore): SlotStore;
+  /**
+   * A tool call has settled: re-arm every dialog it moved, from the moment of
+   * its send. Called by the tool executor's `finally`.
+   */
+  afterTool(): void;
+  /**
    * Disarm every deadline. Called when the session stops.
    *
    * A pending `setTimeout` keeps the event loop alive, so a deadline armed on a
@@ -157,6 +192,8 @@ function noDialogs(prompt: SessionSystemPrompt): SessionDialogs {
     prompt,
     observe: () => undefined,
     turnKnobs: undefined,
+    watchTool: (slots) => slots,
+    afterTool: () => undefined,
     stop: () => undefined,
   };
 }
@@ -237,9 +274,13 @@ export function openSessionDialogs(
       dialog,
       timer: createRestartableTimer(() => onDeadline(entry)),
       armed: undefined,
+      at: undefined,
+      sentAt: undefined,
     };
     return entry;
   });
+  /** The bound dialogs by slot key — what `watchTool` times a write against. */
+  const byKey = new Map(bound.map((entry) => [entry.dialog.key, entry]));
   /** True while a transition and everything it owes are being settled. */
   let advancing = false;
   /** The suffix last pushed to the transport — see `settle`. */
@@ -288,23 +329,29 @@ export function openSessionDialogs(
   }
 
   /**
-   * (Re)arm one dialog's deadline from the state it is in NOW.
+   * (Re)arm one dialog's deadline from the state it is in NOW, its window
+   * opened at `since` (default: now).
    *
    * The armed state path is recorded with it, and `onDeadline` compares: a
-   * gated TOOL can move the dialog without this module ever being called, so a
-   * timer that survives such a move would fire the event the state it was armed
-   * for declared, into a conversation that has left it.
+   * tool's move is only re-armed once the call settles (`afterTool`), so a
+   * timer that fires in between would otherwise send the event the state it
+   * was armed for declared, into a conversation that has left it.
    */
-  function rearm(entry: BoundDialog): void {
+  function rearm(entry: BoundDialog, since?: number): void {
     guarded(entry.dialog, "timeout", () => {
+      const state = entry.dialog.position(ctx).state;
+      entry.at = state;
       const declared = entry.dialog.timeout(ctx);
       if (declared === undefined) {
         entry.armed = undefined;
         entry.timer.clear();
         return;
       }
-      entry.armed = { state: entry.dialog.position(ctx).state, event: declared.event };
-      entry.timer.arm(declared.afterMs);
+      entry.armed = { state, event: declared.event };
+      const elapsed = since === undefined ? 0 : Math.max(0, Date.now() - since);
+      // At least 1 ms: a window already spent fires on the next tick rather
+      // than being dropped — `arm` treats a non-positive window as "disabled".
+      entry.timer.arm(Math.max(1, declared.afterMs - elapsed));
     });
   }
 
@@ -348,16 +395,22 @@ export function openSessionDialogs(
    *
    * The state is re-checked first. `armed` records what the window was opened
    * for, so a dialog a tool moved in the meantime re-arms from where it actually
-   * is instead of firing a transition the conversation has already left — the
-   * one move this module cannot observe, since a gated tool writes the slot
-   * through the tool executor's own view.
+   * is instead of firing a transition the conversation has already left. A
+   * tool's move is normally re-armed by `afterTool` before this can run; the
+   * check covers the gap while the call is still in flight.
    */
   function onDeadline(entry: BoundDialog): void {
     const deadline = entry.armed;
     if (deadline === undefined || advancing) return;
     advancing = true;
+    // When the dialog was moved under the timer (a tool still in flight), the
+    // new state's window opens at that tool's send, not now.
+    let since: number | undefined;
     try {
-      if (entry.dialog.position(ctx).state !== deadline.state) return;
+      if (entry.dialog.position(ctx).state !== deadline.state) {
+        since = entry.sentAt;
+        return;
+      }
       logger.debug("Dialog deadline fired", {
         sessionId,
         dialog: entry.dialog.key,
@@ -372,7 +425,7 @@ export function openSessionDialogs(
       // INTO is itself armed — a ladder whose every rung is a deadline is the
       // ordinary shape, and one that armed only its first rung would stall on
       // the second.
-      rearm(entry);
+      rearm(entry, since);
     }
   }
 
@@ -413,6 +466,32 @@ export function openSessionDialogs(
     // transport exactly as it was — including its preemptive generation, which
     // the transport turns off whenever this is present.
     turnKnobs: live ? () => mergeTurnKnobs(list, ctx) : undefined,
+    watchTool(slots: SlotStore): SlotStore {
+      return {
+        read: (key) => slots.read(key),
+        write: (key, value, options) => {
+          slots.write(key, value, options);
+          const entry = byKey.get(key);
+          if (entry !== undefined) entry.sentAt = Date.now();
+        },
+      };
+    },
+    afterTool(): void {
+      // A tool before the first session event would otherwise be compared
+      // against nothing; priming arms every dialog from where it is.
+      prime();
+      for (const entry of bound) {
+        const since = entry.sentAt;
+        entry.sentAt = undefined;
+        guarded(entry.dialog, "position", () => {
+          // Compared against the state last ARMED from, so a move a session
+          // event already observed (and re-armed) is not re-armed twice, and a
+          // second settle of the same move leaves the running window alone.
+          if (entry.dialog.position(ctx).state === entry.at) return;
+          rearm(entry, since);
+        });
+      }
+    },
     stop(): void {
       for (const entry of bound) entry.timer.clear();
     },

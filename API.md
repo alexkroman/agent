@@ -20595,6 +20595,7 @@ export type SessionDirectory = {
     turn(sessionId: string): number;
     workflows(sessionId: string): WorkflowClient | undefined;
     providerEnv(sessionId: string): Record<string, string> | undefined;
+    dialogs(sessionId: string): ToolCallDialogs | undefined;
     readonly speech: SpeechDirectory;
     live(): IterableIterator<ServerSession>;
     ids(): IterableIterator<string>;
@@ -20741,6 +20742,7 @@ export type SessionWiring = {
     turns: TurnCounter;
     workflows: WorkflowClient | undefined;
     providerEnv: Record<string, string>;
+    dialogs: ToolCallDialogs;
 };
 
 // @internal
@@ -20881,6 +20883,12 @@ type TextTurnResult = {
 
 // @internal
 type ToolCallDefaults = Omit<ExecuteToolCallOptions, "toolset">;
+
+// @internal
+type ToolCallDialogs = {
+    watchTool(slots: SlotStore): SlotStore;
+    afterTool(): void;
+};
 
 // @internal
 export function traceIdOf(header: string | null | undefined): string | undefined;

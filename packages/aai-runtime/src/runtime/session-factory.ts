@@ -102,6 +102,9 @@ export function createSessionFactory(
       // (`tools.ts`), as the meter and the turn count are.
       workflows: withNotify(deps.workflows, deps.notifier, sessionOpts.id),
       providerEnv,
+      // A gated tool moves a dialog through the call's own slot view; this is
+      // how the executor times that write and re-arms the deadline it moved.
+      dialogs,
     };
     const releaseWiring = sessions.claimWiring(sessionOpts.id, wiring);
 

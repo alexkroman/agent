@@ -32,7 +32,7 @@ export {
 } from "./context.ts";
 export { createSessionCore } from "./core.ts";
 export type { ServerSession } from "./core-types.ts";
-export type { SessionDirectory, SessionWiring } from "./directory.ts";
+export type { SessionDirectory, SessionWiring, ToolCallDialogs } from "./directory.ts";
 export { createSessionDirectory } from "./directory.ts";
 export type { SessionEmitter, SessionEventHookDeps } from "./emitter.ts";
 export { createSessionEmitter, hookDepsFor } from "./emitter.ts";
