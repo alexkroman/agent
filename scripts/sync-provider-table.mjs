@@ -27,12 +27,13 @@
  *   node scripts/sync-provider-table.mjs --check   # fail if it is stale
  */
 
-import { readFileSync, writeFileSync } from "node:fs";
+import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { pathToFileURL } from "node:url";
 
 import { parseCheckFlag } from "./_args.mjs";
 import { repoRoot } from "./_fs.mjs";
+import { syncFiles } from "./_sync.mjs";
 
 const ROOT = repoRoot(import.meta.url).replace(/\/$/, "");
 const CATALOG = join(ROOT, "packages/aai/src/sdk/providers/catalog.ts");
@@ -84,25 +85,16 @@ if (start === -1 || end === -1 || end < start) {
 }
 const expected = `${doc.slice(0, start + START.length)}\n\n${rendered}\n\n${doc.slice(end)}`;
 
-if (!CHECK) {
-  if (expected !== doc) writeFileSync(DOC, expected);
-  console.log(
-    `sync-provider-table: ${DOC_PATH} ${expected === doc ? "already current" : "rewritten"}.`,
-  );
-  process.exit(0);
-}
-
-if (expected === doc) {
-  console.log(`sync-provider-table: ${DOC_PATH} matches the provider catalog. ✓`);
-  process.exit(0);
-}
-
-console.error(
-  `\nsync-provider-table: the provider table in ${DOC_PATH} is stale.\n\n` +
-    "It is generated from PROVIDER_CATALOG (packages/aai/src/sdk/providers/catalog.ts),\n" +
-    "the one record per vendor its factory, runtime registry and credential\n" +
-    "preflight are derived from too — so a stale table is a provider an author\n" +
-    "cannot find, or a key the docs name and the runtime does not read.\n\n" +
-    "Run `pnpm sync:provider-table` and commit the result.\n",
-);
-process.exit(1);
+syncFiles({
+  name: "sync-provider-table",
+  check: CHECK,
+  targets: [{ path: DOC, label: DOC_PATH, expected }],
+  matches: "matches the provider catalog",
+  why:
+    "Its provider table is generated from PROVIDER_CATALOG\n" +
+    "(packages/aai/src/sdk/providers/catalog.ts), the one record per vendor its\n" +
+    "factory, runtime registry and credential preflight are derived from too — so\n" +
+    "a stale table is a provider an author cannot find, or a key the docs name and\n" +
+    "the runtime does not read.",
+  fix: "pnpm sync:provider-table",
+});

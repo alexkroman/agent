@@ -167,6 +167,20 @@ export const byCodeUnit = (a: string, b: string): number => {
   return a < b ? -1 : 1;
 };
 
+/**
+ * A non-null, non-array object, narrowed so its fields can be read.
+ *
+ * The SDK's `isRecord` (`@alexkroman1/aai/utils`) is what `guard-invariants`
+ * rule 17 sends everyone else to, and this package may import no workspace
+ * package ("What it may depend on: nothing" in this package's guide). So the
+ * gate suite keeps its own copy, like {@link byCodeUnit} and {@link sole}, and
+ * rule 17's message points here for `packages/aai-gates`. An AST walk that
+ * checks `instanceof Object` instead sidesteps the rule rather than following
+ * it — and admits arrays, which a field read then has to cast around.
+ */
+export const isRecord = (value: unknown): value is Record<string, unknown> =>
+  typeof value === "object" && value !== null && !Array.isArray(value);
+
 /** A two-space-indented job key — the only nesting level a workflow's jobs sit at. */
 const JOB_KEY = /^ {2}([A-Za-z0-9_-]+):\s*$/;
 

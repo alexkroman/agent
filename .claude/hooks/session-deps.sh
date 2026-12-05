@@ -3,8 +3,9 @@
 # session-start.sh provisioned. Usage: session-deps.sh install|build|lefthook
 #
 # session-start.sh puts its Node on PATH only through CLAUDE_ENV_FILE, which
-# the session's later Bash tool calls read and sibling SessionStart hooks do
-# NOT. Run bare, `pnpm install` and `turbo run build` resolve the image's
+# the session's later Bash tool calls read and other hook processes do NOT.
+# session-setup.sh runs this after session-start.sh, in order (hooks of one
+# event run in parallel, which raced the build against provisioning: #2026). Run bare, `pnpm install` and `turbo run build` resolve the image's
 # Node 22, warn "Unsupported engine" once per package, and leave node_modules
 # and every dist/ built on a Node the repo does not support (#1929). So this
 # sources that file first, and in a cloud session REFUSES to run when the

@@ -274,10 +274,32 @@ const ABSOLUTE_RULES = [
  */
 const BASELINED_RULES = [...LINE_RULES, ...NODE_RULES].sort((a, b) => a.id - b.id);
 
-const { values: FLAGS } = parseScriptArgs({
+const { values: FLAGS, positionals: STAGED_FILES } = parseScriptArgs({
   script: import.meta.url,
-  options: { rules: { type: "boolean" }, update: { type: "boolean" } },
+  options: {
+    rules: { type: "boolean" },
+    update: { type: "boolean" },
+    staged: { type: "boolean" },
+  },
+  allowPositionals: true,
 });
+
+/**
+ * `--staged <file>…` (lefthook's pre-commit, #1926): the same scan, but only
+ * violations IN the named files are reported and fail the commit. A rule that
+ * holds at zero used to report a one-line slip only at `git push`, after the
+ * full gate — so the fix was a follow-up commit and a second full run. The
+ * scan still reads the working tree (about 4 s), so an unstaged hunk in a
+ * staged file counts too; pre-push and CI run the whole thing regardless.
+ */
+const STAGED = FLAGS.staged === true;
+if (!STAGED && STAGED_FILES.length > 0) {
+  console.error(`guard-invariants: file arguments need --staged (got ${STAGED_FILES[0]}).`);
+  process.exit(2);
+}
+const STAGED_SET = new Set(STAGED_FILES);
+/** Whether a finding in `file` is reported in this run. */
+const inScope = (file) => !STAGED || STAGED_SET.has(file);
 
 const GATE = "guard-invariants";
 const UPDATE_COMMAND = "node scripts/guard-invariants.mjs --update";
@@ -399,9 +421,9 @@ function annotate(file, line, message) {
 }
 
 for (const { id, label, scan, remedy } of ABSOLUTE_RULES) {
-  const found = scan();
+  const found = scan().filter(({ file }) => inScope(file));
   if (found.length === 0) {
-    console.log(`  rule ${String(id).padStart(2)}  ${label.padEnd(34)}  0 ✓`);
+    if (!STAGED) console.log(`  rule ${String(id).padStart(2)}  ${label.padEnd(34)}  0 ✓`);
     continue;
   }
   failed = true;
@@ -434,12 +456,15 @@ for (const rule of BASELINED_RULES) {
 
   const over = [];
   for (const [file, count] of current) {
-    if (count > (allowed[file] ?? 0)) over.push({ file, budget: allowed[file] ?? 0, count });
+    if (inScope(file) && count > (allowed[file] ?? 0))
+      over.push({ file, budget: allowed[file] ?? 0, count });
   }
 
   const summary = `allowed=${allowedTotal} now=${currentTotal}`;
   if (over.length === 0) {
-    console.log(`  rule ${String(rule.id).padStart(2)}  ${rule.label.padEnd(34)}  ${summary} ✓`);
+    if (!STAGED) {
+      console.log(`  rule ${String(rule.id).padStart(2)}  ${rule.label.padEnd(34)}  ${summary} ✓`);
+    }
     continue;
   }
 
@@ -478,6 +503,11 @@ assertNotUniversallyEmpty({
   currentTotal: treeTotal,
   updateCommand: UPDATE_COMMAND,
 });
+
+if (STAGED) {
+  console.log(`guard-invariants: no violation in ${STAGED_SET.size} staged file(s). ✓`);
+  process.exit(0);
+}
 
 warnStale({ gate: GATE, stale, updateCommand: UPDATE_COMMAND, maxShown: MAX_SHOWN });
 

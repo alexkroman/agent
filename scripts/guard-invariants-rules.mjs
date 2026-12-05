@@ -70,7 +70,7 @@
 import { RUNTIME_RULES } from "./guard-invariants-rules-runtime.mjs";
 import { SHAPE_RULES } from "./guard-invariants-rules-shape.mjs";
 import { STATE_RULES } from "./guard-invariants-rules-state.mjs";
-import { TESTING_RULES } from "./guard-invariants-rules-testing.mjs";
+import { TESTING_LINE_RULES, TESTING_RULES } from "./guard-invariants-rules-testing.mjs";
 import { TIMING_RULES } from "./guard-invariants-rules-timing.mjs";
 import { WORKFLOW_BODY_RULES } from "./guard-invariants-rules-workflow.mjs";
 
@@ -157,9 +157,12 @@ export {
  *
  * @type {LineRule[]}
  */
-export const LINE_RULES = [...SHAPE_RULES, ...STATE_RULES, ...WORKFLOW_BODY_RULES].sort(
-  (a, b) => a.id - b.id,
-);
+export const LINE_RULES = [
+  ...SHAPE_RULES,
+  ...STATE_RULES,
+  ...WORKFLOW_BODY_RULES,
+  ...TESTING_LINE_RULES,
+].sort((a, b) => a.id - b.id);
 
 /**
  * Every node rule, SORTED BY ID — the timing family, the testing one, and the

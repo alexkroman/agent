@@ -278,8 +278,8 @@ the studio surface AND the composition root, whose entry every deployment runs
 `platform/surface.test.ts` fails on an entry nobody imports and on a module the
 studio reaches that no entry names. Widening the surface is a deliberate
 `package.json` edit; if the map starts growing for convenience, the answer is
-the merge, not an eighth barrel. (This package uses vitest **forks**; the studio
-uses threads.)
+the merge, not an eighth barrel. (Both this package and the studio use vitest
+**forks**, with a 20 s `testTimeout`.)
 
 - **A resolved public origin may be used WITHIN the request that asked for it
   and never stored for a later one** — `Host` / `x-forwarded-*` are

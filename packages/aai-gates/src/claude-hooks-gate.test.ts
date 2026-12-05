@@ -14,7 +14,11 @@
  * It also fails on a SessionStart hook that runs `pnpm`, `npx`, `node` or
  * `turbo` without going through `session-deps.sh` (#2000): sibling
  * SessionStart hooks do not see the Node `session-start.sh` provisions, so a
- * direct call quietly runs on the image's older Node — filed five times. And a
+ * direct call quietly runs on the image's older Node — filed five times. It
+ * fails on a SECOND SessionStart hook too: Claude Code runs an event's matching
+ * hooks in parallel, so provisioning, install and build as sibling hooks raced
+ * and the build quietly left no `dist` (#2026); `session-setup.sh` runs them in
+ * order from one hook. And a
  * Bash hook must classify its command through `claude-hook-command.mjs`, never
  * grep the raw string, which fired on text that only MENTIONED `git commit`
  * (#2017).
@@ -57,6 +61,17 @@ const missingScripts = (commands: string[], present: string[]) =>
       .map((m) => m[1] ?? "")
       .filter((name) => !present.includes(name)),
   );
+
+/**
+ * SessionStart hook commands, counted across every entry. More than one runs in
+ * PARALLEL, which is the race `session-setup.sh` exists to remove.
+ */
+function sessionStartCommands(text: string): string[] {
+  const parsed = JSON.parse(text) as { hooks?: { SessionStart?: HookEntry[] } };
+  return (parsed.hooks?.SessionStart ?? []).flatMap((entry) =>
+    (entry.hooks ?? []).map((hook) => hook.command ?? ""),
+  );
+}
 
 /** SessionStart commands that run a Node tool without going through `session-deps.sh`. */
 function bypassesSessionDeps(text: string): string[] {
@@ -136,6 +151,32 @@ describe("claude-hooks gate", () => {
     expect(
       bypassesSessionDeps(sample("$CLAUDE_PROJECT_DIR/.claude/hooks/session-start.sh")),
     ).toEqual([]);
+  });
+
+  test("SessionStart is one hook, so its steps run in order", () => {
+    expect(sessionStartCommands(settings)).toEqual([
+      "$CLAUDE_PROJECT_DIR/.claude/hooks/session-setup.sh",
+    ]);
+    // The shape that raced (#2026): sibling hooks, which Claude Code runs at once.
+    const siblings = JSON.stringify({
+      hooks: {
+        SessionStart: [
+          {
+            matcher: "",
+            hooks: [{ command: "a/session-start.sh" }, { command: "a/session-deps.sh build" }],
+          },
+        ],
+      },
+    });
+    expect(sessionStartCommands(siblings)).toHaveLength(2);
+  });
+
+  test("session-setup.sh runs provisioning, install and build in that order", () => {
+    const setup = hookSources["../../../.claude/hooks/session-setup.sh"] ?? "";
+    const at = (needle: string) => setup.indexOf(needle);
+    expect(at('session-start.sh"')).toBeGreaterThan(0);
+    expect(at('session-deps.sh" install')).toBeGreaterThan(at('session-start.sh"'));
+    expect(at('session-deps.sh" build')).toBeGreaterThan(at('session-deps.sh" install'));
   });
 
   test("no hook script greps the raw command for git or PR calls", () => {

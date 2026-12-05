@@ -425,12 +425,27 @@ describe("the coverage test matrix", () => {
       .sort(byCodeUnit);
   }
 
-  /** The `package: [...]` list of the `test` job's matrix. */
-  function matrixPackages(): string[] {
+  /** The entries of the `test` job's `package: [...]` matrix, as written. */
+  function matrixEntries(): string[] {
     const found = /^\s*package:\s*\[([^\]]*)\]/m.exec(jobBody("test"));
     if (found === null) throw new Error("the test job declares no bracketed `package:` matrix");
-    return bracketList(found[1]).sort(byCodeUnit);
+    return bracketList(found[1]);
   }
+
+  /**
+   * Every package the matrix runs. An entry with spaces is a GROUP sharing one
+   * leg (#1937), so the members are what must match, not the entries.
+   */
+  const membersOf = (entries: string[]): string[] =>
+    entries.flatMap((entry) => entry.split(/\s+/).filter(Boolean));
+
+  function matrixPackages(): string[] {
+    return membersOf(matrixEntries()).sort(byCodeUnit);
+  }
+
+  /** Members named by more than one entry: each would run (and be gated) twice. */
+  const duplicated = (entries: string[]): string[] =>
+    membersOf(entries).filter((name, i, all) => all.indexOf(name) !== i);
 
   test("both sides parse to something", () => {
     // The floor every gate in this package carries: two empty lists agree, and
@@ -453,6 +468,27 @@ describe("the coverage test matrix", () => {
     expect(matrixPackages(), "a package with a test:coverage script is not in CI's matrix").toEqual(
       packagesWithCoverage(),
     );
+  });
+
+  test("a group entry's members count, and no package is in two entries", () => {
+    expect(duplicated(matrixEntries())).toEqual([]);
+    // A group is read as its members, and a package listed alone AND in a
+    // group is caught.
+    expect(membersOf(["aai", "aai-guest-core aai-evals"])).toEqual([
+      "aai",
+      "aai-guest-core",
+      "aai-evals",
+    ]);
+    expect(duplicated(["aai-evals", "aai-guest-core aai-evals"])).toEqual(["aai-evals"]);
+  });
+
+  test("each step reads the entry's members, not the entry as one filter", () => {
+    // A group entry interpolated straight into `--filter "./packages/…"` names
+    // a directory that does not exist, and turbo runs nothing for it.
+    const body = withoutYamlComments(jobBody("test"));
+    expect(body).not.toContain('--filter "./packages/${{ matrix.package }}"');
+    expect(body).toContain('for pkg in $PACKAGES; do filters+=(--filter "./packages/$pkg")');
+    expect(body).toContain('--package "${PACKAGES// /,}"');
   });
 });
 

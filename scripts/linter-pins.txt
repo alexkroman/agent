@@ -1,0 +1,13 @@
+# The PATH linters `check:workflows` and `check:polyglot` run, pinned, from
+# PyPI (none ships a pnpm package that pins a version). ONE list for both the
+# CI `lint-typecheck-and-checks` job (pipx) and cloud sessions
+# (.claude/hooks/session-linters.sh, uv or pip), so the two cannot drift (#1934).
+# One `name==version` per line; `#` starts a comment.
+zizmor==1.30.1
+actionlint-py==1.7.12.25
+yamllint==1.38.0
+ruff==0.16.9
+sqlfluff==4.3.0
+hadolint-bin==2.15.1
+# ShellCheck is preinstalled on ubuntu-latest; cloud images lack it.
+shellcheck-py==0.11.0.1

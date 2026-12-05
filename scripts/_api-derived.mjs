@@ -26,6 +26,21 @@ import { relative } from "node:path";
 import { reportSource, stripPackageDocumentationMarker } from "./_api-surface.mjs";
 import { repoRoot } from "./_fs.mjs";
 
+/**
+ * What a stale derived artifact usually means on a PR, and the one command
+ * (#1992). These files — the reports, `API.md`, `API-EXPORTS.json`,
+ * `API-INDEX.md` and `docs/api/**` — are derived from the UNION of both sides'
+ * exports, so a textually clean merge of two correct copies (GitHub's "Update
+ * branch") is not the correct copy for the merged tree. Printed by
+ * `check:api-report` and `check:docs-md` on failure.
+ */
+export const REGENERATE_AFTER_MERGE =
+  "If this branch was green and has since merged main (e.g. GitHub's \"Update\n" +
+  'branch"), nothing in your diff is wrong: these files are derived from the union\n' +
+  "of both sides' exports, and a clean git merge of two correct copies is not the\n" +
+  "correct copy. Regenerate all of them in one go and commit the result:\n\n" +
+  "  pnpm build && pnpm api-report && pnpm docs:md\n";
+
 /** The combined file: every entry point's report, in reading order. */
 export const COMBINED_FILE = "API.md";
 

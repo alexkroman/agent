@@ -29,7 +29,62 @@
  */
 
 import { isConstantAssertion, isModuleMock } from "./guard-invariants-nodes.mjs";
-import { TEST_FILE_PATHSPECS } from "./guard-invariants-scopes.mjs";
+import { TEST_FILE_PATHSPECS, UNIT_TEST_FILE_PATHSPECS } from "./guard-invariants-scopes.mjs";
+
+/** 10_000 to 999_999 ms, with or without the digit separator. */
+const TEN_SECONDS_OR_MORE = "[1-9][0-9]{1,2}_?[0-9]{3}";
+
+/**
+ * Line rules over the unit-tier test files (#1891).
+ *
+ * A LINE rule, unlike 33 and 34: the banned thing is a literal — a timeout of
+ * ten seconds or more — and the two spellings a test writes it in are a
+ * `timeout:`-style key and the number closing a `test(…, () => {…}, N)` call
+ * on its own line. A `setTimeout(() => {…}, 10_000)` closed on its own line
+ * matches the second too; a fake timer in a unit test should not wait that
+ * long either, so the false positive is the same smell.
+ *
+ * @type {import("./guard-invariants-rules.mjs").LineRule[]}
+ */
+export const TESTING_LINE_RULES = [
+  {
+    id: 41,
+    key: "rule41_unitTimeoutOverride",
+    label: "a unit-tier timeout of 10 s or more",
+    re:
+      `(timeout|testTimeout|hookTimeout):[ \t]*${TEN_SECONDS_OR_MORE}([^0-9_]|$)|` +
+      `^[ \t]*\\}[ \t]*,[ \t]*${TEN_SECONDS_OR_MORE}\\);`,
+    paths: UNIT_TEST_FILE_PATHSPECS,
+    skipComments: true,
+    samples: {
+      matches: [
+        'describe("deploy", { timeout: 120_000 }, () => {',
+        "vi.setConfig({ testTimeout: 30_000 });",
+        "  }, 60_000);",
+        "  }, 10000);",
+      ],
+      ignores: [
+        "  }, 5_000);",
+        'test("x", { timeout: 2_000 }, async () => {',
+        "await vi.advanceTimersByTime(10_000);",
+        "const IDLE_TIMEOUT_MS = 30_000;",
+      ],
+    },
+    remedy:
+      "Make the test fast enough for the tier's 5 s, or move it to the tier its\n" +
+      "resources put it in: a real subprocess, bundler, port or network is\n" +
+      "SCENARIO (`*.scenario.test.ts`, 120 s), several modules in memory is\n" +
+      "INTEGRATION (`*.integration.test.ts`, 30 s). See AGENTS.md's tier table.\n" +
+      "\n" +
+      "A unit test that needs ten seconds is usually doing a scenario test's\n" +
+      "work, and the override is how that stays invisible: the file keeps its\n" +
+      "unit name, its pool and its coverage floor while the suite's wall clock\n" +
+      "grows (aai-cli's unit run reached ~50 s on four such files). Virtual time\n" +
+      "(`vi.useFakeTimers()`, `.agents/testing.md`) replaces a real wait.\n" +
+      "Baselined per file at what stood when the rule landed; the budget only\n" +
+      "comes down.",
+  },
+];
 
 /**
  * Node rules over the test corpus.

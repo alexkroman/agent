@@ -153,21 +153,15 @@ jobs:
       - name: Check for changeset
         if: github.event_name == 'pull_request' && github.head_ref != 'changeset-release/main' && !contains(github.event.pull_request.labels.*.name, 'no-release')
         run: pnpm changeset status --since=origin/main
-      # Pinned, and from PyPI because neither ships a pnpm package that pins a
-      # version — `scripts/check-workflows.mjs` carries the argument. pipx is on
-      # the ubuntu-latest image.
-      - name: Install workflow linters
+      # Pinned, and from PyPI because none ships a pnpm package that pins a
+      # version — `scripts/check-workflows.mjs` carries the argument. The pins
+      # live in `scripts/linter-pins.txt`, which cloud sessions install from
+      # too (#1934). pipx is on the ubuntu-latest image; ShellCheck is
+      # preinstalled there, so its pin is for cloud sessions only.
+      - name: Install workflow and polyglot linters
         run: |
-          pipx install zizmor==1.30.1
-          pipx install actionlint-py==1.7.12.25
-      # The same shape for the YAML, Python, SQL and Dockerfile linters
-      # `scripts/check-polyglot.mjs` runs.
-      - name: Install polyglot linters
-        run: |
-          pipx install yamllint==1.38.0
-          pipx install ruff==0.16.9
-          pipx install sqlfluff==4.3.0
-          pipx install hadolint-bin==2.15.1
+          grep -v -e '^#' -e '^$' -e '^shellcheck-py==' scripts/linter-pins.txt \
+            | while read -r pin; do pipx install "$pin" || exit 1; done
       # Every TURBO task this job owns, DERIVED: full mode's first turbo call
       # (`TURBO_TASKS.full` in scripts/_check-turbo-tasks.mjs) minus the tasks
       # another job runs (`CI_ELSEWHERE` there) — lint, the four typecheck
@@ -232,9 +226,14 @@ jobs:
         # in CI" asymmetry running backwards, and fully green for a PR that
         # breaks them. This is NOT the documented eval-tier exemption: that is
         # scoped to `check:eval`, which is separately and deliberately absent.
+        # An entry with SPACES is a group sharing one leg (#1937): packages whose
+        # suites take seconds should not each pay for a checkout, a ~1.2 GB
+        # cache restore and an install. `ci-gate-job.test.ts` requires the
+        # members of all entries to be exactly the packages with a
+        # `test:coverage` script, each in one entry.
         # Kept on one line: `ci-gate-job.test.ts` parses this bracketed list.
         # prettier-ignore
-        package: [aai, aai-ui, aai-runtime, aai-cli, aai-guest, aai-guest-core, aai-guest-studio, aai-server, aai-studio-server, aai-studio-client, aai-templates, aai-gates, aai-evals]
+        package: [aai, aai-ui, aai-runtime, aai-cli, aai-guest, aai-guest-studio, aai-server, aai-studio-server, aai-studio-client, aai-templates, aai-gates, aai-guest-core aai-evals]
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -264,7 +263,13 @@ jobs:
       # `aai-guest/harness` — with an error that names a file nothing in the
       # package touches. Under turbo those builds are cache hits from the setup
       # job in the normal case and a real rebuild in the abnormal one.
-      - run: pnpm exec turbo run test:coverage --filter "./packages/${{ matrix.package }}"
+      - name: test:coverage (one --filter per member of the entry)
+        env:
+          PACKAGES: ${{ matrix.package }}
+        run: |
+          filters=()
+          for pkg in $PACKAGES; do filters+=(--filter "./packages/$pkg"); done
+          pnpm exec turbo run test:coverage "${filters[@]}"
       # The PER-FILE floor, in the job that has the data. The thresholds in each
       # vitest.config.ts are package-wide and cannot see one new module landing
       # untested — a ~300-line aai-ui module once came in at 1.44% line coverage
@@ -282,7 +287,12 @@ jobs:
       # line: the per-file coverage floor for every package in this matrix,
       # green over a measurement of nothing. It is now exit 2 with the reason
       # named, so a broken matrix reddens the job instead.
-      - run: node scripts/check-coverage-per-file.mjs --package "${{ matrix.package }}"
+      #
+      # A group entry is passed comma-joined (`--package a,b`).
+      - name: Per-file coverage floor
+        env:
+          PACKAGES: ${{ matrix.package }}
+        run: node scripts/check-coverage-per-file.mjs --package "${PACKAGES// /,}"
 
   # The two middle tiers, as two PARALLEL jobs. They used to share one job, on
   # the argument that splitting would pay for checkout, install and build twice

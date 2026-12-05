@@ -81,9 +81,9 @@ const MIN_STATEMENTS = 10;
 const MIN_FILES = 350;
 
 /**
- * `--package <name>` narrows the run to one package, because CI runs
- * `test:coverage` in a MATRIX — one job per package — so a job only ever holds
- * its own coverage output. Without this the gate could run only in
+ * `--package <name>` narrows the run to one package (or `a,b`, a group), because
+ * CI runs `test:coverage` in a MATRIX — one job per package or group — so a job
+ * only ever holds its own coverage output. Without this the gate could run only in
  * `scripts/check.mjs`, which CI never invokes, and it would be enforced by the
  * pre-push hook alone; `git push --no-verify` then skips it entirely. That is the
  * exact gap the quality-ratchet section of AGENTS.md documents.
@@ -109,6 +109,16 @@ const packageArg =
   flags.package === undefined
     ? undefined
     : requiredValue(flags.package, "package", import.meta.url);
+/**
+ * `--package a,b` names a GROUP (#1937): CI folds packages whose suites finish
+ * in seconds into one matrix leg, so one run checks each member's files. An
+ * empty member (`a,,b`, a trailing comma) is refused like an empty value.
+ */
+const packageNames = packageArg === undefined ? undefined : packageArg.split(",");
+if (packageNames?.some((name) => name.trim() === "")) {
+  console.error(`check-coverage-per-file: --package "${packageArg}" has an empty member.`);
+  process.exit(2);
+}
 
 /** Packages that produce coverage — derived, never listed. */
 function coveragePackages() {
@@ -136,10 +146,11 @@ if (packageArg !== undefined && seed) {
 
 let packages = coveragePackages();
 if (packageArg !== undefined) {
-  const only = packages.filter((p) => p.name === packageArg);
-  if (only.length === 0) {
+  const only = packages.filter((p) => packageNames?.includes(p.name));
+  const unknown = (packageNames ?? []).filter((name) => !only.some((p) => p.name === name));
+  if (unknown.length > 0) {
     console.error(
-      `check-coverage-per-file: no package "${packageArg}" with a test:coverage script.\n` +
+      `check-coverage-per-file: no package "${unknown.join('", "')}" with a test:coverage script.\n` +
         `Known: ${packages.map((p) => p.name).join(", ")}`,
     );
     process.exit(1);
@@ -160,8 +171,9 @@ if (missing.length > 0) {
   process.exit(1);
 }
 
-/** Whether `file` belongs to this run: every file, or the `--package` one's. */
-const inScope = (file) => packageArg === undefined || file.startsWith(`packages/${packageArg}/`);
+/** Whether `file` belongs to this run: every file, or the `--package` group's. */
+const inScope = (file) =>
+  packageNames === undefined || packageNames.some((name) => file.startsWith(`packages/${name}/`));
 
 /** The command that reproduces this run with `--update`. */
 const updateCommand =
@@ -201,6 +213,17 @@ if (measured.length < corpusFloor) {
     `check-coverage-per-file: only ${measured.length} file(s) measured, expected at least ${corpusFloor}.\n` +
       "Either the coverage output is partial or this script stopped reading it correctly.\n" +
       "A count this low is a broken gate, not a clean tree.",
+  );
+  process.exit(1);
+}
+// In a group, EACH member must measure something: one member's files cannot
+// stand in for another's empty output.
+const unmeasured = (packageNames ?? []).filter(
+  (name) => !measured.some((m) => m.path.startsWith(`packages/${name}/`)),
+);
+if (unmeasured.length > 0) {
+  console.error(
+    `check-coverage-per-file: nothing measured for ${unmeasured.join(", ")} — a broken gate, not a clean tree.`,
   );
   process.exit(1);
 }
