@@ -1,16 +1,12 @@
 // Copyright 2025 the AAI authors. MIT license.
 
+import { pinVoiceAudioSession } from "../_audio-session.ts";
 import {
   PLAYBACK_DONE_MAX_WAIT_MS,
   PLAYBACK_DONE_POLL_MS,
   VOICE_CAPTURE_CONSTRAINTS,
 } from "../types.ts";
-import {
-  assertGranted,
-  pinVoiceAudioSession,
-  releaseStreamOnFailure,
-  workletCrash,
-} from "./capture.ts";
+import { assertGranted, releaseStreamOnFailure, workletCrash } from "./capture.ts";
 import { type PreConnectCapture, startCapture } from "./preconnect.ts";
 
 /**

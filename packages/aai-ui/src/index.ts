@@ -398,8 +398,9 @@ export { type UseSessionControlsResult, useSessionControls } from "./use-session
 export { useClientId, useSessionId } from "./use-session-id.ts";
 // Tap to go live, tap to hang up — the toggle counterpart of `usePushToTalk`
 // for an automatic-turn agent: resumable hang-up, mute unless live, a typed
-// turn that opens the session, and the self-hang-up clocks.
+// turn that opens the session, the self-hang-up clocks, and one `look` to show.
 export {
+  type TapToTalkLook,
   type UseTapToTalkOptions,
   type UseTapToTalkResult,
   useTapToTalk,

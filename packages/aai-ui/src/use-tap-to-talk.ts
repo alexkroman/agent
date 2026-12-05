@@ -23,6 +23,11 @@
  *   leaves live mode — otherwise the next tap would read as "hang up".
  * - The talk key's auto-repeat is not a tap, it is ignored in a text field, and
  *   the button's own Space activation is suppressed so it does not count twice.
+ * - **Something to do before dialing** (`beforeConnect`, e.g. asking for the
+ *   browser's location so this very call carries it): a tap awaits it, showing
+ *   `connecting`, and a second tap meanwhile is ignored.
+ * - **What the page shows** is one value, `look`, rather than a ladder of
+ *   phase, agent state, live and failed in every page.
  *
  * The decisions are a statechart (`_tap-to-talk-state.ts`); this hook feeds it
  * the session and runs its effects.
@@ -31,6 +36,7 @@
  */
 
 import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
+import { pinVoiceAudioSession } from "./_audio-session.ts";
 import {
   createTapToTalk,
   type TapToTalkPhase,
@@ -68,7 +74,47 @@ export type UseTapToTalkOptions = {
   thinkingHangupMs?: number | undefined;
   /** Give up on a connection attempt after this long, and report `failed`. Default 8000 ms. */
   connectTimeoutMs?: number | undefined;
+  /**
+   * Awaited by a tap before it goes live — e.g. `browserLocation().request`,
+   * so the call carries the fix it asks for. Meanwhile `look` is
+   * `"connecting"`, the mic stays muted, another tap is ignored and
+   * {@link UseTapToTalkResult.hangUp} abandons the attempt. A rejection is
+   * logged and the call still connects: what it prepares is optional to the
+   * call, as a declined location is. Without it, a tap connects at once,
+   * inside the gesture. Read per tap, so it may change between renders.
+   */
+  beforeConnect?: (() => Promise<void>) | undefined;
+  /**
+   * Pin the page's audio session to `"play-and-record"` at mount, rather than
+   * when the mic first opens: on iOS Safari, a sound played before then (a
+   * start chime) is cut and clicks when the mic's opening reconfigures the
+   * output. Elsewhere it does nothing. Default `false`.
+   */
+  pinAudioSession?: boolean | undefined;
 };
+
+/**
+ * What a tap-to-talk page shows, derived from the call, the agent and the
+ * live flag — one value for a light ring or a status line:
+ *
+ * - `"off"` — no call, or a call opened by typing that is quiet.
+ * - `"connecting"` — awaiting `beforeConnect`, or dialing.
+ * - `"listening"` — live, the agent waiting for the caller.
+ * - `"thinking"` / `"speaking"` — what the agent is doing, live or not.
+ * - `"error"` — the last attempt failed, or the session reports an error.
+ *
+ * Open (`| (string & {})`) so a look added later is not a break.
+ *
+ * @public
+ */
+export type TapToTalkLook =
+  | "off"
+  | "connecting"
+  | "listening"
+  | "thinking"
+  | "speaking"
+  | "error"
+  | (string & {});
 
 /**
  * What {@link useTapToTalk} returns.
@@ -85,6 +131,8 @@ export type UseTapToTalkResult = {
   phase: "idle" | "connecting" | "active" | (string & {});
   /** Whether the caller is live — mic open, in a realtime conversation. The button is ON. */
   live: boolean;
+  /** What to show; see {@link TapToTalkLook}. */
+  look: TapToTalkLook;
   /**
    * Whether the last attempt failed: the connection timed out or the session
    * reported an error. Cleared by the next tap or typed turn.
@@ -117,7 +165,7 @@ const DEFAULT_TIMING: TapToTalkTiming = {
   connectTimeoutMs: 8000,
 };
 
-const IDLE_VIEW: TapToTalkView = { live: false, failed: false };
+const IDLE_VIEW: TapToTalkView = { live: false, failed: false, preparing: false };
 const NO_SUBSCRIPTION = (): (() => void) => () => undefined;
 
 /** The published phase: not meant to run, connecting, or up. */
@@ -128,6 +176,16 @@ function phaseOf(running: boolean, agent: AgentState): TapToTalkPhase {
 
 // Module scope for a stable selection identity — see `use-user-transcript.ts`.
 const selectPhase = (s: SessionSnapshot): TapToTalkPhase => phaseOf(s.running, s.state);
+const selectAgent = (s: SessionSnapshot): AgentState => s.state;
+
+/** The {@link TapToTalkLook} for a phase, an agent state and the machine's view. */
+function lookOf(phase: TapToTalkPhase, agent: AgentState, view: TapToTalkView): TapToTalkLook {
+  if (view.preparing || phase === "connecting") return "connecting";
+  if (phase === "idle") return view.failed ? "error" : "off";
+  if (agent === "error") return "error";
+  if (agent === "speaking" || agent === "thinking") return agent;
+  return view.live ? "listening" : "off";
+}
 
 /**
  * Feed `store` what the session does, out of band of React: a `SESSION` event
@@ -191,8 +249,10 @@ function feedSession(store: TapToTalkStore, session: BrowserSession): () => void
  * }
  * ```
  *
- * @param options - The talk key and the three clocks; see {@link UseTapToTalkOptions}.
- * @returns The phase, the live flag and the controls; see {@link UseTapToTalkResult}.
+ * @param options - The talk key, the three clocks, what to await before
+ *   dialing and the audio-session pin; see {@link UseTapToTalkOptions}.
+ * @returns The phase, the live flag, the look and the controls; see
+ *   {@link UseTapToTalkResult}.
  *
  * @public
  */
@@ -201,6 +261,8 @@ export function useTapToTalk(options: UseTapToTalkOptions = {}): UseTapToTalkRes
   // The one session fact the view shows. Activity and errors reach the machine
   // through `feedSession`, never through a render.
   const phase = useSessionSelector(selectPhase);
+  // The agent's state for `look`: it changes per turn, not per transcript delta.
+  const agent = useSessionSelector(selectAgent);
 
   // Read per use by the machine's clocks, so new options need no restart.
   const timing = useRef(DEFAULT_TIMING);
@@ -209,6 +271,13 @@ export function useTapToTalk(options: UseTapToTalkOptions = {}): UseTapToTalkRes
     thinkingHangupMs: options.thinkingHangupMs ?? DEFAULT_TIMING.thinkingHangupMs,
     connectTimeoutMs: options.connectTimeoutMs ?? DEFAULT_TIMING.connectTimeoutMs,
   };
+  const beforeConnect = useRef(options.beforeConnect);
+  beforeConnect.current = options.beforeConnect;
+
+  const pin = options.pinAudioSession === true;
+  useEffect(() => {
+    if (pin) pinVoiceAudioSession();
+  }, [pin]);
 
   // Created in an effect (and stopped in its cleanup) so a StrictMode double
   // mount gets a fresh machine rather than a stopped one.
@@ -225,6 +294,7 @@ export function useTapToTalk(options: UseTapToTalkOptions = {}): UseTapToTalkRes
         setMuted: (muted) => session.setMicMuted(muted),
       },
       () => timing.current,
+      () => beforeConnect.current,
     );
     const unfeed = feedSession(next, session);
     setStore(next);
@@ -272,8 +342,18 @@ export function useTapToTalk(options: UseTapToTalkOptions = {}): UseTapToTalkRes
     return { onClick: toggle, onKeyDown: guard, onKeyUp: guard, "aria-pressed": view.live };
   }, [key, toggle, view.live]);
 
+  const look = lookOf(phase, agent, view);
   return useMemo(
-    () => ({ phase, live: view.live, failed: view.failed, toggle, send, hangUp, buttonProps }),
-    [phase, view, toggle, send, hangUp, buttonProps],
+    () => ({
+      phase,
+      live: view.live,
+      look,
+      failed: view.failed,
+      toggle,
+      send,
+      hangUp,
+      buttonProps,
+    }),
+    [phase, view, look, toggle, send, hangUp, buttonProps],
   );
 }

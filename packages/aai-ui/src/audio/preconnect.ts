@@ -7,12 +7,12 @@
  * @module
  */
 
+import { pinVoiceAudioSession } from "../_audio-session.ts";
 import { MIC_BUFFER_SECONDS, VOICE_CAPTURE_CONSTRAINTS } from "../types.ts";
 import {
   assertGranted,
   type CaptureNode,
   createCaptureNode,
-  pinVoiceAudioSession,
   releaseStreamOnFailure,
 } from "./capture.ts";
 

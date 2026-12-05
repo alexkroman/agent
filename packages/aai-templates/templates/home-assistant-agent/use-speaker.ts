@@ -1,5 +1,6 @@
 import {
   type InboxNotice,
+  type TapToTalkLook,
   useConversationLog,
   useEvent,
   useInbox,
@@ -72,23 +73,15 @@ export function useSpeaker() {
     addNote("New conversation");
   }, [session, tap, addNote, stopCues]);
 
-  const led: Led =
-    tap.phase === "connecting"
-      ? "connecting"
-      : tap.phase === "idle"
-        ? tap.failed
-          ? "error"
-          : "off"
-        : session.state === "speaking"
-          ? "speaking"
-          : session.state === "thinking"
-            ? "thinking"
-            : tap.live
-              ? "listening"
-              : "off";
-
-  return { led, tap, restart, history: log.entries, inboxUp: inbox.connected };
+  return { led: ledOf(tap.look), tap, restart, history: log.entries, inboxUp: inbox.connected };
 }
+
+/** The ring shows useTapToTalk's look as is; a look it has no color for is dark. */
+function ledOf(look: TapToTalkLook): Led {
+  return LEDS.find((led) => led === look) ?? "off";
+}
+
+const LEDS: readonly Led[] = ["off", "connecting", "listening", "thinking", "speaking", "error"];
 
 /** The history line for a notice that carries no `said`. */
 function noticeText(n: InboxNotice): string {

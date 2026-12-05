@@ -39,7 +39,7 @@ const session = (phase: TapToTalkPhase, agent: AgentState = "listening") =>
 describe("tap-to-talk statechart", () => {
   test("starts muted and not live", () => {
     expect(calls).toEqual(["mute"]);
-    expect(store.getView()).toEqual({ live: false, failed: false });
+    expect(store.getView()).toEqual({ live: false, failed: false, preparing: false });
   });
 
   test("a tap unmutes BEFORE it connects; the next cancels, hangs up and mutes", () => {
@@ -98,10 +98,10 @@ describe("tap-to-talk statechart", () => {
     expect(calls).toEqual([]);
     vi.advanceTimersByTime(1);
     expect(calls).toEqual(["hangUp", "mute"]);
-    expect(store.getView()).toEqual({ live: false, failed: true });
+    expect(store.getView()).toEqual({ live: false, failed: true, preparing: false });
     session("idle");
     store.send({ type: "TAP" });
-    expect(store.getView()).toEqual({ live: true, failed: false });
+    expect(store.getView()).toEqual({ live: true, failed: false, preparing: false });
   });
 
   test("activity while connecting does not restart the connect clock", () => {
@@ -146,5 +146,116 @@ describe("tap-to-talk statechart", () => {
     session("active");
     session("active", "thinking");
     expect(store.getView()).toBe(before);
+  });
+
+  describe("beforeConnect", () => {
+    function withBefore(before: (() => Promise<void>) | undefined) {
+      store.stop();
+      calls = [];
+      store = createTapToTalk(
+        {
+          connect: () => calls.push("connect"),
+          hangUp: () => calls.push("hangUp"),
+          cancel: () => calls.push("cancel"),
+          setMuted: (muted) => calls.push(muted ? "mute" : "unmute"),
+        },
+        () => TIMING,
+        () => before,
+      );
+      calls = [];
+    }
+    function deferred() {
+      let resolve!: () => void;
+      let reject!: (err: unknown) => void;
+      const promise = new Promise<void>((res, rej) => {
+        resolve = res;
+        reject = rej;
+      });
+      return { promise, resolve, reject };
+    }
+
+    test("a tap waits for it, muted, then unmutes and connects", async () => {
+      const gate = deferred();
+      let asked = 0;
+      withBefore(() => {
+        asked++;
+        return gate.promise;
+      });
+      store.send({ type: "TAP" });
+      expect(store.getView()).toEqual({ live: false, failed: false, preparing: true });
+      await vi.advanceTimersByTimeAsync(0);
+      expect(calls).toEqual([]);
+      gate.resolve();
+      await vi.advanceTimersByTimeAsync(0);
+      expect(calls).toEqual(["unmute", "connect"]);
+      expect(store.getView()).toEqual({ live: true, failed: false, preparing: false });
+      expect(asked).toBe(1);
+    });
+
+    test("a second tap while it is pending is ignored", async () => {
+      const gate = deferred();
+      let asked = 0;
+      withBefore(() => {
+        asked++;
+        return gate.promise;
+      });
+      store.send({ type: "TAP" });
+      store.send({ type: "TAP" });
+      await vi.advanceTimersByTimeAsync(0);
+      store.send({ type: "TAP" });
+      gate.resolve();
+      await vi.advanceTimersByTimeAsync(0);
+      expect(asked).toBe(1);
+      expect(calls).toEqual(["unmute", "connect"]);
+      expect(store.getView().live).toBe(true);
+    });
+
+    test("a rejection is reported and still goes live", async () => {
+      const warn = vi.spyOn(console, "warn").mockImplementation(() => undefined);
+      try {
+        const boom = new Error("no fix");
+        withBefore(() => Promise.reject(boom));
+        store.send({ type: "TAP" });
+        await vi.advanceTimersByTimeAsync(0);
+        expect(calls).toEqual(["unmute", "connect"]);
+        expect(store.getView()).toEqual({ live: true, failed: false, preparing: false });
+        expect(warn).toHaveBeenCalledWith(expect.stringContaining("beforeConnect failed"), boom);
+      } finally {
+        warn.mockRestore();
+      }
+    });
+
+    test("a synchronous throw is a rejection too", async () => {
+      const warn = vi.spyOn(console, "warn").mockImplementation(() => undefined);
+      try {
+        withBefore(() => {
+          throw new Error("sync");
+        });
+        store.send({ type: "TAP" });
+        await vi.advanceTimersByTimeAsync(0);
+        expect(calls).toEqual(["unmute", "connect"]);
+        expect(warn).toHaveBeenCalledOnce();
+      } finally {
+        warn.mockRestore();
+      }
+    });
+
+    test("a hang-up while it is pending abandons the attempt", async () => {
+      const gate = deferred();
+      withBefore(() => gate.promise);
+      store.send({ type: "TAP" });
+      store.send({ type: "HANG_UP" });
+      expect(store.getView().preparing).toBe(false);
+      gate.resolve();
+      await vi.advanceTimersByTimeAsync(0);
+      expect(calls).toEqual(["hangUp", "mute"]);
+      expect(store.getView().live).toBe(false);
+    });
+
+    test("without one, a tap goes live synchronously, inside the gesture", () => {
+      withBefore(undefined);
+      store.send({ type: "TAP" });
+      expect(calls).toEqual(["unmute", "connect"]);
+    });
   });
 });

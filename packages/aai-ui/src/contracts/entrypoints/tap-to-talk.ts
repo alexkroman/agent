@@ -16,4 +16,9 @@
  * `scripts/api-contracts.mjs`.
  */
 
-export { type UseTapToTalkOptions, type UseTapToTalkResult, useTapToTalk } from "../../index.ts";
+export {
+  type TapToTalkLook,
+  type UseTapToTalkOptions,
+  type UseTapToTalkResult,
+  useTapToTalk,
+} from "../../index.ts";
