@@ -109,8 +109,9 @@ function indexReport(source) {
   const declared = new Map();
   for (const statement of sourceFile.statements) {
     for (const name of declarationNames(statement)) {
-      if (!declared.has(name)) declared.set(name, []);
-      declared.get(name).push(statement);
+      const statements = declared.get(name) ?? [];
+      statements.push(statement);
+      declared.set(name, statements);
     }
   }
   const isInternal = (statement) =>
@@ -192,8 +193,9 @@ export function checkUnexportedReferences(pkg) {
     if (!entryPoints.has(report.types.replace(/^\.\//, ""))) continue;
     const source = reportSource(report.text, rel(report.path));
     for (const { name, chain } of unexportedReferences(source, { published, excused })) {
-      if (!found.has(name)) found.set(name, { chain, subpaths: [] });
-      found.get(name).subpaths.push(report.subpath);
+      const entry = found.get(name) ?? { chain, subpaths: [] };
+      entry.subpaths.push(report.subpath);
+      found.set(name, entry);
     }
   }
   if (found.size === 0) return [];

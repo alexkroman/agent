@@ -284,6 +284,7 @@
     "EvalSimulationOptions",
     "EvalSleep",
     "EvalStepsOptions",
+    "EvalSuiteSimulationOptions",
     "EvalTest",
     "EvalTextAgent",
     "EvalTextAgentOptions",
