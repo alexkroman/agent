@@ -1,5 +1,75 @@
 # aai-server
 
+## 0.4.7
+
+### Patch Changes
+
+- e707327: Bring the platform env docs back in line with the server: the example env file
+  moves to the repo root (the only .env dev-server.mjs loads), drops the dead
+  SUPABASE_S3_*, SUPABASE_ACCESS_TOKEN, SUPABASE_PROJECT_REF and APP_DB_URLS
+  entries, and documents AAI_PUBLIC_ORIGIN and AAI_LOCAL_DEV; modal_deploy.py and
+  dev-server --print stop describing per-app databases and a Management API
+  stand-in.
+- 79c00a0: createVmRunCode now runs a snippet with the guest run_code semantics: top-level
+  await, every console level captured, String-formatted arguments, trimmed output
+  capped at 100,000 characters, "Code ran successfully (no output)" (exported as
+  RUN_CODE_NO_OUTPUT) for a silent snippet, and a 5000 ms default timeout. The
+  guest and the Deno executor now share the same constants from the SDK.
+- f95b485: Parse the server's numeric env knobs once through a typed catalog
+  (server-env.ts), and generate the repo-root .env.example from it
+- aebf5d1: Merge the duplicated capped body readers into readBody/readStreamCapped on
+  @alexkroman1/aai/host-internal. The studio chat and session-init surfaces now
+  answer an over-cap body with 413 instead of a dropped connection, and the
+  workflow API's reader settles when a client closes mid-upload instead of parking
+  forever.
+- Updated dependencies [cccdb13]
+- Updated dependencies [e707327]
+- Updated dependencies [d25636e]
+- Updated dependencies [0caa5fe]
+- Updated dependencies [e707327]
+- Updated dependencies [d25636e]
+- Updated dependencies [0caa5fe]
+- Updated dependencies [d25636e]
+- Updated dependencies [d9c27a1]
+- Updated dependencies [79c00a0]
+- Updated dependencies [8353f69]
+- Updated dependencies [0caa5fe]
+- Updated dependencies [79c00a0]
+- Updated dependencies [d25636e]
+- Updated dependencies [d25636e]
+- Updated dependencies [af5ec08]
+- Updated dependencies [e707327]
+- Updated dependencies [18a3880]
+- Updated dependencies [18a3880]
+- Updated dependencies [18a3880]
+- Updated dependencies [18a3880]
+- Updated dependencies [18a3880]
+- Updated dependencies [18a3880]
+- Updated dependencies [18a3880]
+- Updated dependencies [9727c63]
+- Updated dependencies [79c00a0]
+- Updated dependencies [a5a38d8]
+- Updated dependencies [d25636e]
+- Updated dependencies [e707327]
+- Updated dependencies [e707327]
+- Updated dependencies [e707327]
+- Updated dependencies [79c00a0]
+- Updated dependencies [aebf5d1]
+- Updated dependencies [0caa5fe]
+- Updated dependencies [e321ddf]
+- Updated dependencies [b7835fd]
+- Updated dependencies [0caa5fe]
+- Updated dependencies [d25636e]
+- Updated dependencies [79c00a0]
+- Updated dependencies [01919cf]
+- Updated dependencies [4ac432c]
+- Updated dependencies [e3d117d]
+- Updated dependencies [0caa5fe]
+- Updated dependencies [aebf5d1]
+  - @alexkroman1/aai@0.29.0
+  - @alexkroman1/aai-runtime@0.29.0
+  - aai-guest@0.6.39
+
 ## 0.4.6
 
 ### Patch Changes

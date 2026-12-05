@@ -1,5 +1,88 @@
 # @alexkroman1/aai-ui
 
+## 0.29.0
+
+### Minor Changes
+
+- 79c00a0: `@alexkroman1/aai-ui/testing` now exports `stubGeolocation(permission)`, a fake
+  `navigator.geolocation` and `navigator.permissions` for specs of a page that
+  uses `browserLocation()`. The rest of `navigator` is left alone, so `userAgent`
+  is still there for react-dom. The stub records each `getCurrentPosition` in
+  `asks`. Each call waits in `pending` until the spec answers it with
+  `pending[i].ok(lat, lng)` or `.fail(code)`. A spec can change the permission by
+  assigning to `permission`, and `"unsupported"` removes the Permissions API.
+  `restore()` puts back exactly what was there before.
+- 18a3880: `createTestSession()` from `@alexkroman1/aai-ui/testing` now drives the real
+  `useInbox()`. A `useInbox()` mounted over a test session holds `session.inbox`
+  instead of opening a `WS /inbox` socket. `session.inbox.deliver(notice)` hands a
+  notice to the hook through its real busy, playback and `onNotice` path, plus the
+  same repeat rules as a socket. It returns `"ack"` or `"busy"`. Assign
+  `session.inbox.connected` to drop or restore the inbox. `session.inbox.options`
+  is the hook's last options. Specs no longer need to mock `useInbox`. Pass
+  `inbox: false` to keep the real socket for a spec that stubs `WebSocket` itself.
+- 18a3880: `useTapToTalk` takes `beforeConnect`, a promise a tap awaits before it dials.
+  Pass `browserLocation().request` so the call carries the location it asks for.
+  It is called inside the tap, a second tap while it is pending is ignored, and a
+  hang-up abandons the attempt. If it rejects, the rejection is logged and the
+  call still connects, because a missing location only means no `location` is
+  sent.
+  
+  The hook also returns `look`: `"off"`, `"connecting"`, `"listening"`,
+  `"thinking"`, `"speaking"` or `"error"`, one value for a light ring or a status
+  line. The new `TapToTalkLook` type names it.
+  
+  `pinAudioSession: true` pins the iOS audio session to `"play-and-record"` at
+  mount, so a start chime played before the mic opens is not cut off.
+  
+  The home-assistant template's ring now shows `look` instead of deriving its six
+  states by hand.
+
+### Patch Changes
+
+- 18a3880: The SDK's doc comments and the shipped templates now describe the replay engine
+  as it is: durability is `ctx.step(...)`, and "the engine" retries a step. They
+  no longer mention `"use step"` / `"use workflow"` directives, a builder that
+  scans `workflows/`, or the removed Workflow DevKit. `publicWebhookUrl`'s doc
+  names the webhook route it composes. The studio's coding agent is told the same
+  rule: a workflow body lives in `workflows/*.ts`, and clocks, randomness and
+  network calls go inside a `ctx.step(...)` callback.
+- 79c00a0: `useToolCallStart` and `useToolResult` keep firing after a reconnect whose
+  `history.restored` carries fewer tool calls than the page had seen (for example
+  after a reset). A restore no longer renumbers tool calls from 1: a call the page
+  already holds keeps its `seq`, and any other call continues the session's
+  counter, so `ToolCallInfo.seq` stays unique and ascending for the session's
+  lifetime.
+- Updated dependencies [cccdb13]
+- Updated dependencies [e707327]
+- Updated dependencies [d25636e]
+- Updated dependencies [e707327]
+- Updated dependencies [d25636e]
+- Updated dependencies [d9c27a1]
+- Updated dependencies [d25636e]
+- Updated dependencies [d25636e]
+- Updated dependencies [af5ec08]
+- Updated dependencies [e707327]
+- Updated dependencies [18a3880]
+- Updated dependencies [18a3880]
+- Updated dependencies [18a3880]
+- Updated dependencies [18a3880]
+- Updated dependencies [18a3880]
+- Updated dependencies [a5a38d8]
+- Updated dependencies [d25636e]
+- Updated dependencies [e707327]
+- Updated dependencies [e707327]
+- Updated dependencies [e707327]
+- Updated dependencies [79c00a0]
+- Updated dependencies [aebf5d1]
+- Updated dependencies [e321ddf]
+- Updated dependencies [d25636e]
+- Updated dependencies [79c00a0]
+- Updated dependencies [01919cf]
+- Updated dependencies [4ac432c]
+- Updated dependencies [e3d117d]
+- Updated dependencies [aebf5d1]
+  - @alexkroman1/aai@0.29.0
+
 ## 0.28.0
 
 ### Patch Changes

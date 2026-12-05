@@ -1,5 +1,217 @@
 # @alexkroman1/aai-cli
 
+## 0.29.0
+
+### Minor Changes
+
+- af5ec08: A scripted `describeEval` now refuses outbound requests nobody routed: a suite
+  that declares no `network` gets an empty `evalNetwork()`, each refused host is
+  announced against its case, and `network: "real"` restores live egress.
+  `stubFetchRoutes` and an eval network now also answer `fetchJson`,
+  `visitWebpage`, `webSearch` and the network builtins, behind the SSRF name
+  check. The quickstart template's `get_weather` uses `fetchJson`, and the
+  quickstart, medication-safety, research-planner and technical-support evals run
+  on faked networks or scripted models.
+
+### Patch Changes
+
+- 0caa5fe: `aai eval` takes `--only <pattern>` (run only the cases whose name contains it,
+  case-insensitively) and `--repeat <n>` (run each case n times and report the
+  spread), so iterating on a few failing cases no longer means bypassing the CLI.
+  They set `AAI_EVAL_ONLY` and `AAI_EVAL_REPEAT` for the eval run, which
+  `describeEval` already honours; a `--repeat` that is not a whole number from 1
+  to 100 fails as `bad_repeat` before anything runs.
+- 79c00a0: `aai build` and `aai dev` warn (never fail) when the project's own modules read
+  `process.env` at module scope, naming file:line and pointing at `ctx.env`, a
+  resolver's `env` or `stepEnv` — a deployed agent's env never reaches
+  `process.env`. `process.env.NODE_ENV` is exempt.
+- 79c00a0: The last user-facing errors that surfaced as a hint-less `command_failed` now
+  carry a code: an unknown `aai build --target` and a bad `--workers`,
+  `--drain-timeout` or `--max-calls-per-worker` (or their env vars) fail `usage`
+  with a hint naming what is accepted; a `tools/` or `workflows/` file where the
+  directory belongs and a `system-prompt/` directory fail `invalid_agent`; a
+  client build with no output or an unwritable temporary `index.html` fail
+  `build_failed`. Errors from the published `/start`, `/worker-bundler` and
+  `/client-bundler` subpaths keep their guidance in the message, unchanged.
+- 8be71db: Every `--json` failure now reports a `code` from one catalogue
+  (`CLI_ERROR_CODES` in `_output.ts`, which `fail()` and `CliError` are typed
+  against). User-facing errors that used to surface as a hint-less
+  `command_failed` now carry their own code and a recovery hint: `no_agent`,
+  `no_deployment` (now the same code on every path), `project_exists` from
+  `aai init`, `nothing_to_push`, `invalid_dir`, `invalid_project_config`,
+  `untrusted_server`, `unknown_template`, `templates_missing`, `invalid_agent`,
+  `invalid_json` and `not_built`.
+- d25636e: `ClientTranscript` gains `supported: boolean`. It is `false` when the host keeps
+  no client log at all, so an empty `sessions` list no longer has to stand for
+  both "no conversations yet" and "nothing is kept". `stubClientTranscript`'s
+  reply leaves `supported` optional and defaults it to `true`
+  (`StubClientTranscriptReply`). A `createRouteContext` override of
+  `clientTranscript` must now return `supported`. `kitchen-coach-agent` says when
+  history isn't kept.
+- 80236a7: Templates: fix thirty per-template issues — race-safe applicant screening and
+  retail confirm gate, live call status in outbound-call, client time zone in
+  home-assistant, research-planner's one-step-per-turn rule, SDK helpers in place
+  of hand-rolled code, and durable specs for call-audit and transcription.
+- aebf5d1: travel-concierge-agent: say the gate's `abandoned` state is reached on an idle
+  timeout only, and document the known gap — a real disconnect leaves the staged
+  change in place, and a resumed session can confirm it.
+- c770aeb: Templates: front-door-agent dedupes a redelivered ring by webhook-id and its
+  digest quotes only messages that were passed on; medication-safety-agent's
+  shared label cache no longer lets one session's abort answer another's lookup
+  null, evicts by ownership and is capped.
+- 18a3880: `@alexkroman1/aai/step` now exports
+  `stepEndCall({ carrier: "twilio", callId })`. It hangs up a placed call: a call
+  still queued or ringing is canceled, and a call in progress is completed. It
+  resolves the status the call ended in. A call that is already over is left
+  alone, so the step is safe to retry and replay. Failures are `PlaceCallError`,
+  retryable for 429 and 5xx.
+  
+  `stubPlaceCall` now records hang-ups in `hangUps`, and sets `hungUp` on the
+  call, so a spec can assert that a run hung up before it gave up.
+  
+  The `outbound-call-agent` template hangs up when the ring budget runs out while
+  the phone still rings, and when the transcript window closes on a call that may
+  still be live.
+- 18a3880: Every `tool.called` now gets exactly one `tool.completed`, on every transport.
+  The pipeline transport used to skip the completion for an invalid call and for a
+  call cut off by a barge-in.
+  
+  `tool.completed` gains three optional fields. `toolName` names the tool.
+  `outcome` says how the call ended: `ok`, `failed`, `refused`, `invalid` or
+  `cancelled`. `truncated` is `true` when the result was cut to fit the frame.
+  They are optional because older servers and resumed logs omit them.
+  
+  The S2S step-limit refusal now reports the same failure the model received, with
+  `outcome: "refused"`. Dialog and persona gate refusals are `refused` too.
+  
+  New `toolOutcomeOf(event)` reads a completion: the outcome, the parsed value
+  with a dialog envelope removed, and the error text when the call did not
+  succeed. The `retail-orders-agent` template uses it in place of hand parsing.
+- 18a3880: The SDK's doc comments and the shipped templates now describe the replay engine
+  as it is: durability is `ctx.step(...)`, and "the engine" retries a step. They
+  no longer mention `"use step"` / `"use workflow"` directives, a builder that
+  scans `workflows/`, or the removed Workflow DevKit. `publicWebhookUrl`'s doc
+  names the webhook route it composes. The studio's coding agent is told the same
+  rule: a workflow body lives in `workflows/*.ts`, and clocks, randomness and
+  network calls go inside a `ctx.step(...)` callback.
+- d25636e: The deploy preflight no longer requires the `tokenEnv` of an MCP server whose
+  `url` is a resolver. Such a server may be opt-in (its resolver answers
+  `undefined` when unconfigured), so its token is checked at connect time only. A
+  server with a literal `url` is preflighted as before. `web-research-agent`'s
+  archive server declares its token with `tokenEnv` again.
+- e321ddf: Templates: `client.tsx` specs now run. The `pizza-ordering-agent` template moves
+  its sidebar into `order-sidebar.tsx` and ships `order-sidebar.test.tsx`, a jsdom
+  spec rendering it under `createTestSession()`. The scaffold gains `jsdom` and
+  `@testing-library/react` devDependencies, so a new project can run the
+  `render(<Page />, { wrapper: session.wrapper })` spec the agent guide describes,
+  and the guide now says to keep the component outside `client.tsx` (importing
+  that file runs `mountClient()`).
+- d25636e: `ctx.sayOnClient` gives each call its own default delivery id. The id is now
+  `<runId>:<name>#<n>`, where `n` counts that name's earlier calls in the walk, so
+  a loop that announces several times reaches the device on every call instead of
+  the device dropping each repeat as a duplicate of the first. A replay counts the
+  same way, so a re-delivered call keeps its id. `StepName<S>` (the literal-only
+  step-name type every `ctx` method takes) is now exported from the root.
+- aebf5d1: `web-research-agent` template: the archive MCP server now resolves its URL and
+  token from the agent env the host passes (`url`/`headers` resolvers) instead of
+  reading `process.env` at module scope, which a deployed guest never populates.
+  Its citation eval now derives public-suffix-aware outlet labels (`bbc` for
+  `bbc.co.uk`) and matches them as whole words.
+- 1f82720: Templates: correct stale comments and prompt text so the shipped examples
+  describe the current SDK — `deskGate`, `sessionSlot({ sync, view })`,
+  `agent({ roster })`/`speaker()`, the runtime replay engine instead of the
+  Workflow DevKit, idle timeouts rather than hang-ups, and the real reason
+  applicant-screening locks its re-scores. The spoken-summary eval drops its
+  `duplex` workaround and reads WAV facts through the SDK helpers, the link-digest
+  eval asserts which `summarize` prompt it grades, the code-interpreter prompt
+  stops asking the agent to explain its code aloud, and the text-adventure prompt
+  stops promising a command history the game never records.
+- d25636e: Template cleanups. Stale `syncState` wording now names
+  `sessionSlot(…, { sync: true })`. travel-concierge drops its `FrozenTripState`
+  alias. medication-safety-agent inlines its ownership-checked cache eviction, and
+  the authoring guide's TOOLS.md explains why a module-scope cache needs it.
+- e3cd85a: Template tool and workflow schemas now refuse bad input instead of accepting it:
+  
+  - `document-redline-workflow`: `brief` and `source.text` trim before they count
+    (`brief` uses `MIN_BRIEF_CHARS`), so a whitespace-only brief or draft is a 400
+    at `start()`, not a run that is created and then failed. The step guards stay
+    as defense in depth.
+  - `pizza-ordering-agent`: `add_pizza` and `update_pizza` refuse an off-menu
+    topping with the real topping list and leave the cart unchanged. The invented
+    $1.00 fallback price is gone.
+  - `push-to-talk-agent`: `save_note` trims before it counts, so a blank note is
+    refused instead of saved as "".
+  - `text-adventure-agent`: `game_state_score` takes only a whole, positive number
+    of points.
+  - `kitchen-coach-agent`: `scale_amount`'s `say` makes the unit agree with the
+    amount ("1 and a quarter cups", "half a cup", "three quarters of a teaspoon",
+    "450 g"). The unit is now passed in the singular.
+- 2e57b73: Template specs use the SDK's test helpers instead of hand-written copies:
+  `expectDialogOk`/`expectToolOk` in place of local `landed()` and `isToolFailure`
+  throws, `toolArgsIn`/`toolResultsIn` in place of name filters, and
+  `installStubFetchRoutes`/`installStubWorld` in place of
+  `vi.stubGlobal("fetch")`/`vi.stubEnv`. No behaviour change.
+- bb32096: The `transcription-workflow` template's doc comments no longer describe the
+  removed Workflow DevKit compile-time transform: the `node:vm` and directive
+  sections in `normalize.ts`, `downsample.ts`, `stitch.ts` and `sync-api.ts` now
+  state only the current reasons, and "the DevKit" reads "the engine".
+- aebf5d1: `word-game-agent` template: the round now closes when the dialog reaches `over`.
+  `over`'s `onEnter` stamps `endedAt` and folds the score into `best`, so the
+  scoreboard stops showing the word and the countdown as soon as time is up, and
+  no longer waits for the model to call `final_score`. The "Time's up!" line no
+  longer depends on `endedAt`, so the deadline's move cannot silence it.
+- Updated dependencies [79c00a0]
+- Updated dependencies [cccdb13]
+- Updated dependencies [e707327]
+- Updated dependencies [d25636e]
+- Updated dependencies [0caa5fe]
+- Updated dependencies [e707327]
+- Updated dependencies [d25636e]
+- Updated dependencies [0caa5fe]
+- Updated dependencies [d25636e]
+- Updated dependencies [d9c27a1]
+- Updated dependencies [79c00a0]
+- Updated dependencies [8353f69]
+- Updated dependencies [0caa5fe]
+- Updated dependencies [79c00a0]
+- Updated dependencies [d25636e]
+- Updated dependencies [d25636e]
+- Updated dependencies [af5ec08]
+- Updated dependencies [e707327]
+- Updated dependencies [18a3880]
+- Updated dependencies [18a3880]
+- Updated dependencies [18a3880]
+- Updated dependencies [18a3880]
+- Updated dependencies [18a3880]
+- Updated dependencies [18a3880]
+- Updated dependencies [18a3880]
+- Updated dependencies [18a3880]
+- Updated dependencies [18a3880]
+- Updated dependencies [9727c63]
+- Updated dependencies [79c00a0]
+- Updated dependencies [a5a38d8]
+- Updated dependencies [d25636e]
+- Updated dependencies [e707327]
+- Updated dependencies [e707327]
+- Updated dependencies [e707327]
+- Updated dependencies [79c00a0]
+- Updated dependencies [aebf5d1]
+- Updated dependencies [0caa5fe]
+- Updated dependencies [e321ddf]
+- Updated dependencies [b7835fd]
+- Updated dependencies [0caa5fe]
+- Updated dependencies [d25636e]
+- Updated dependencies [79c00a0]
+- Updated dependencies [01919cf]
+- Updated dependencies [4ac432c]
+- Updated dependencies [79c00a0]
+- Updated dependencies [e3d117d]
+- Updated dependencies [0caa5fe]
+- Updated dependencies [aebf5d1]
+  - @alexkroman1/aai-ui@0.29.0
+  - @alexkroman1/aai@0.29.0
+  - @alexkroman1/aai-runtime@0.29.0
+
 ## 0.28.0
 
 ### Minor Changes
