@@ -549,7 +549,10 @@ Off the platform there is no container, so `run_code` refuses
 `AAI_CHANNEL_OUTBOX`'s reason) makes `_run-code-deno.ts` hand the runtime an
 executor that runs each snippet as its own `deno` with no `--allow-*` flag:
 `--no-prompt` turns every file/net/env/run/ffi/sys request into a `NotCapable`,
-the code goes on stdin only, the child env is three fixed entries (`DENO_DIR`,
+the code goes on stdin only — inside the SDK's shared program
+(`runCodeDenoProgram`, `@alexkroman1/aai/host-internal`), so it answers what the
+guest and `createVmRunCode` answer, held to `RUN_CODE_PARITY_CASES` by the
+scenario spec — the child env is three fixed entries (`DENO_DIR`,
 `DENO_NO_UPDATE_CHECK`, `NO_COLOR`), and the process group is killed at 5s. The
 binary is `AAI_DENO_PATH`, else the first `deno` on `PATH`, probed for 2.x once
 at boot; enabled but missing, it warns once and keeps refusing. `aai start`

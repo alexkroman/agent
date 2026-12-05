@@ -6626,8 +6626,9 @@ What [createVmRunCode](#createvmruncode) takes.
 readonly globals?: Record<string, unknown>;
 ```
 
-Extra globals the evaluated code may see, merged over the capturing
-`console`.
+Extra globals the evaluated code may see. The capturing `console` is
+handed to the code as a parameter, as in the guest, so it wins over a
+`console` here.
 
 Every entry is a CAPABILITY GRANT into a context that can reach the host
 realm through any object it is handed, so add one deliberately. The default
