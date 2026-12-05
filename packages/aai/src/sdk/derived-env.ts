@@ -35,19 +35,30 @@ export const BUILTIN_TOOL_ENV: Readonly<Partial<Record<BuiltinTool, string>>> = 
  */
 export type DerivedEnvQuery = {
   readonly builtinTools?: readonly string[] | undefined;
-  readonly mcpServers?: Readonly<Record<string, { readonly tokenEnv?: unknown }>> | undefined;
+  readonly mcpServers?:
+    | Readonly<Record<string, { readonly url?: unknown; readonly tokenEnv?: unknown }>>
+    | undefined;
 };
 
 /**
  * Every MCP `tokenEnv` and keyed-builtin variable the agent declares, deduped,
  * in declaration order (MCP servers first).
  *
+ * A server's `tokenEnv` counts only when its `url` is a LITERAL. A `url`
+ * resolver may answer `undefined` — "not configured for this deployment" — and
+ * then the token is never read, so preflighting it would make every deploy ask
+ * for a credential the opt-in server may never use. On the wire a resolver is
+ * stripped, so a server with no string `url` is exactly one whose URL is
+ * computed. An always-on resolver whose token every deploy needs lists it in
+ * `requiredEnv`.
+ *
  * @internal
  */
 export function derivedRequiredEnv(agent: DerivedEnvQuery): string[] {
   const names = new Set<string>();
   for (const server of Object.values(agent.mcpServers ?? {})) {
-    if (typeof server?.tokenEnv === "string" && server.tokenEnv) names.add(server.tokenEnv);
+    if (typeof server?.url !== "string") continue;
+    if (typeof server.tokenEnv === "string" && server.tokenEnv) names.add(server.tokenEnv);
   }
   const keyed: Readonly<Record<string, string | undefined>> = BUILTIN_TOOL_ENV;
   for (const name of agent.builtinTools ?? []) {

@@ -45,9 +45,9 @@
  * });
  * ```
  *
- * The off-line fields — `expectedOutput`, `guardrail`/`maxRevisions`, `schema`,
- * `llm`, `builtinTools`, `maxSteps` — shape a DELEGATED run; `toolChoice` is
- * read only on the line. A speaking entry may still be delegated to in code.
+ * The off-line fields — `expectedOutput`, `guardrail`/`maxRevisions`,
+ * `emptyAnswerComplaint`, `schema`, `llm`, `builtinTools`, `maxSteps` — shape a
+ * DELEGATED run; `toolChoice` is read only on the line. A speaking entry may still be delegated to in code.
  */
 
 import type { ModelTuning } from "./agent-model-tuning.ts";
@@ -253,6 +253,20 @@ export interface SpeakerDef<N extends string = string> extends Omit<ModelTuning,
    * not the runtime — that decides what.
    */
   maxRevisions?: number;
+  /**
+   * The complaint a BLANK answer is sent back with.
+   *
+   * A delegated run that ends on an empty message — typically one that spent
+   * its whole step budget — is never accepted: the runtime sends it back with
+   * this complaint before any {@link SpeakerDef.schema} or
+   * {@link SpeakerDef.guardrail} is asked, and it counts against
+   * {@link SpeakerDef.maxRevisions}. Set it to say what an answer from nothing
+   * should look like for this speaker.
+   *
+   * @defaultValue a sentence telling the model to answer from what it has
+   * already found, and to say what it could not find rather than nothing.
+   */
+  emptyAnswerComplaint?: string;
   /**
    * Not a field. Typed as a message naming {@link SpeakerDef.maxRevisions}, so
    * `speaker({ maxRetries: 3 })` fails to compile with the fix in the error

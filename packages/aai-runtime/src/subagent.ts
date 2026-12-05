@@ -318,7 +318,7 @@ async function runUntilAccepted(run: GuardedRun): Promise<DelegateResult> {
     const { complaint } = settled;
     if (complaint === undefined) return { ...answer, ...settled, revisions };
     if (revisions >= maxRevisions) {
-      logGaveUp(run, settled, revisions, complaint);
+      logGaveUp(run, answer.text, settled, revisions, complaint);
       return { ...answer, ...settled, revisions };
     }
 
@@ -331,18 +331,19 @@ async function runUntilAccepted(run: GuardedRun): Promise<DelegateResult> {
 }
 
 /**
- * Log a run returning unaccepted, naming WHICH check rejected: "guardrail" and
- * "schema" are different problems for whoever reads the log — one is a
+ * Log a run returning unaccepted, naming WHICH check rejected: "blank answer",
+ * "guardrail" and "schema" are different problems for whoever reads the log — one is a
  * judgement the answer failed, the other is a reply that never had the right
  * shape. A schema'd reply carries `object` exactly when it parsed.
  */
 function logGaveUp(
   { sub, logger }: GuardedRun,
+  text: string,
   settled: { readonly object?: unknown },
   revisions: number,
   complaint: string,
 ): void {
-  const rejectedBy = sub.schema && !("object" in settled) ? "schema" : "guardrail";
+  const rejectedBy = rejectionKind(text, sub.schema !== undefined && !("object" in settled));
   logger.info?.(
     `subagent "${sub.name}": ${rejectedBy} still rejecting after ${revisions} ${revisions === 1 ? "revision" : "revisions"} — returning the last answer unaccepted (${complaint})`,
   );
@@ -422,4 +423,10 @@ function collectToolCalls(
   return steps.flatMap((step) =>
     step.toolCalls.map((call) => ({ name: call.toolName, input: call.input })),
   );
+}
+
+/** What a still-rejected answer was rejected by, for the give-up log line. */
+function rejectionKind(text: string, schemaFailed: boolean): string {
+  if (!text.trim()) return "blank answer";
+  return schemaFailed ? "schema" : "guardrail";
 }

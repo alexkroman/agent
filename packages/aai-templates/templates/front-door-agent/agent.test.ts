@@ -299,6 +299,7 @@ describeAgent(deployedDef, (run) => {
             session(["Hello"]),
             session(["Hello", "Hi it's Ana", "OK"], [left("Ana", "Call me")]),
           ],
+          supported: true,
         }),
       ).toBe('2 visits today. Messages: Sam: "Parcel by the bin"; Ana: "Call me".');
     });
@@ -321,13 +322,14 @@ describeAgent(deployedDef, (run) => {
               ],
             ),
           ],
+          supported: true,
         }),
       ).toBe('One visit today. Messages: Sam: "Parcel by the bin".');
     });
 
     test("says so when the day was quiet", () => {
-      expect(digestOf({ sessions: [] })).toBe("Nobody came to the door today.");
-      expect(digestOf({ sessions: [session(["Hello", "Wrong house"])] })).toBe(
+      expect(digestOf({ sessions: [], supported: true })).toBe("Nobody came to the door today.");
+      expect(digestOf({ sessions: [session(["Hello", "Wrong house"])], supported: true })).toBe(
         "One visit today, and no messages.",
       );
     });

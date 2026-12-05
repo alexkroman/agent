@@ -29,6 +29,7 @@ export {
   type StubClientTranscript,
   type StubClientTranscriptAnswer,
   type StubClientTranscriptCall,
+  type StubClientTranscriptReply,
   stubClientInbox,
   stubClientTranscript,
   type TranscriptSessionInput,

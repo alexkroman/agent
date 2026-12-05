@@ -27,10 +27,21 @@ import {
  */
 export type StubClientTranscriptCall = { clientId: string; options: StepClientTranscriptOptions };
 
+/**
+ * One staged read: a {@link ClientTranscript} whose `supported` defaults to
+ * `true` — pass `supported: false` to stand in for a backend that keeps no
+ * client log (the platform's).
+ *
+ * @input
+ */
+export type StubClientTranscriptReply = Omit<ClientTranscript, "supported"> & {
+  supported?: boolean | undefined;
+};
+
 /** What {@link stubClientTranscript} answers each read with. */
 export type StubClientTranscriptAnswer =
-  | ClientTranscript
-  | ((call: StubClientTranscriptCall) => ClientTranscript);
+  | StubClientTranscriptReply
+  | ((call: StubClientTranscriptCall) => StubClientTranscriptReply);
 
 /**
  * What {@link stubClientTranscript} returns: the call log, and how to put the slot back.
@@ -47,7 +58,9 @@ export type StubClientTranscript = {
 /**
  * Publish a reader that answers every `stepClientTranscript` with `answer` —
  * a fixed transcript, or one computed per call (e.g. honouring the cursor).
- * Omitted, every client has said nothing.
+ * Omitted, every client has said nothing. `supported` defaults to `true`;
+ * `{ sessions: [], supported: false }` pins the deployed platform, which keeps
+ * no client log.
  *
  * @public
  */
@@ -57,7 +70,10 @@ export function stubClientTranscript(
   return recordingSlot(
     publishClientTranscriptReader,
     (clientId, options): StubClientTranscriptCall => ({ clientId, options }),
-    (call) => Promise.resolve(typeof answer === "function" ? answer(call) : answer),
+    (call) => {
+      const reply = typeof answer === "function" ? answer(call) : answer;
+      return Promise.resolve({ ...reply, supported: reply.supported ?? true });
+    },
   );
 }
 

@@ -298,9 +298,9 @@ function ShiftControls({ logged }: { logged: number }) {
 }
 
 function App() {
-  // The agent's own board, projected by `syncState`. This replaced a
-  // useState mirror that merged incident deltas out of tool events — the
-  // projection is already the complete list, so there is nothing to merge.
+  // The agent's own board: the slot's `view`, read through `slot.projected`.
+  // The projection is already the complete list, so there is nothing to merge
+  // out of tool events.
   //
   // It is the ONLY subscription at this level: the session reads that used to
   // sit beside it moved into the four components above, so a partial transcript

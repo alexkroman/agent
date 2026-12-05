@@ -1140,18 +1140,20 @@ export default agent({
   mcpServers: {
     docs: { url: "https://mcp.example.com/mcp", tokenEnv: "DOCS_MCP_TOKEN" },
   },
-  requiredEnv: ["DOCS_MCP_TOKEN"],
 });
 ```
+
+A literal `url`'s `tokenEnv` is required by the deploy preflight on its own, so
+it is not repeated in `requiredEnv`.
 
 **An opt-in server is decided from the AGENT env, never `process.env`.** On the
 platform the agent env is the deploy's boot file and is never merged into
 `process.env`, so a module-scope `process.env` read in `agent.ts` works under
 `aai dev` and is silently off once deployed. Write the `url` as a resolver over
 `env` instead: answering `undefined` means "not configured for this deployment",
-and the server is skipped with one info line — no connect, no warning. Read its
-token in a `headers` resolver rather than `tokenEnv`, which a deploy always
-requires:
+and the server is skipped with one info line — no connect, no warning. Its
+`tokenEnv` is then read only when the resolver answers a URL, and a deploy does
+not require it (list it in `requiredEnv` if every deploy needs it):
 
 ```ts
 import { agent } from "@alexkroman1/aai";
@@ -1161,8 +1163,7 @@ export default agent({
   mcpServers: {
     archive: {
       url: ({ env }) => env.ARCHIVE_MCP_URL || undefined,
-      headers: ({ env }): Record<string, string> =>
-        env.ARCHIVE_MCP_TOKEN ? { authorization: `Bearer ${env.ARCHIVE_MCP_TOKEN}` } : {},
+      tokenEnv: "ARCHIVE_MCP_TOKEN",
     },
   },
 });
@@ -1757,6 +1758,26 @@ serialized to the model either way — and it reliably breaks the moment the too
 also returns an error, because `Promise<DrugInfo>` does not accept
 `{ error: "not found" }`. Every such annotation eventually costs a build round
 to widen into a union. Let it infer.
+
+**A module-scope cache is shared by every session in the sandbox.** Cache the
+PROMISE, so two sessions asking at once share one request, and drop an entry
+only if it is still the one you stored — a lookup that settles after its key was
+evicted and asked again must not delete the newer entry:
+
+```ts
+const cache = new Map<string, Promise<string | null>>();
+
+function lookup(key: string, load: (key: string) => Promise<string | null>) {
+  const cached = cache.get(key);
+  if (cached) return cached;
+  const started = load(key).then((value) => {
+    if (value === null && cache.get(key) === started) cache.delete(key);
+    return value;
+  });
+  cache.set(key, started);
+  return started;
+}
+```
 
 ### A missing key is FATAL, not something to retry — `onError`
 
@@ -3805,6 +3826,7 @@ const speech = createRecordingSpeech();
 export const ctx = createRouteContext({
   clientTranscript: async (clientId) => ({
     sessions: clientId === "u_me" ? [createTranscriptSession({ sessionId: "s1" })] : [],
+    supported: true,
   }),
   speech: (sessionId) => (sessionId === "s1" ? speech : undefined),
 });
@@ -3944,6 +3966,7 @@ const speech = createRecordingSpeech();
 const ctx = createRouteContext({
   clientTranscript: async (clientId) => ({
     sessions: clientId === "u_me" ? [createTranscriptSession({ sessionId: "s1" })] : [],
+    supported: true,
   }),
   speech: (sessionId) => (sessionId === "s1" ? speech : undefined),
 });

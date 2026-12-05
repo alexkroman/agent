@@ -642,6 +642,7 @@ export function clientTimeSection(timeZone: string, at: number): string;
 // @public @sealed
 type ClientTranscript = {
     sessions: ClientTranscriptSession[];
+    supported: boolean;
 };
 
 // @internal
@@ -1051,7 +1052,7 @@ export type KnownLlmProvider = KnownLiterals<LlmProviderName>;
 export function labelUpload(record: UploadRecord): UploadInfo;
 
 // @internal
-type Literal<S extends string> = string extends S ? never : S;
+type Literal<S extends string> = StepName<S>;
 
 // @internal
 export function liveSessionEntry<E extends {
@@ -1859,6 +1860,7 @@ export type SpawnCappedResult = {
 interface SpeakerDef<N extends string = string> extends Omit<ModelTuning, "maxRetries"> {
     builtinTools?: readonly BuiltinTool[];
     description?: string;
+    emptyAnswerComplaint?: string;
     expectedOutput?: string;
     guardrail?: SpeakerGuardrail;
     interruption?: PipelineTuning["interruption"];
@@ -2028,6 +2030,9 @@ type StepMcpServer = {
     readonly key: string;
     readonly tools: readonly string[];
 };
+
+// @public
+type StepName<S extends string> = string extends S ? never : S;
 
 // @public @input
 type StepOptions<S extends StandardSchemaV1 = StandardSchemaV1> = {

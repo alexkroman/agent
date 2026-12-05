@@ -5,9 +5,10 @@ import {
   dialogResultSchema,
   expectDialogOk,
   expectDialogRefused,
+  expectToolFailure,
   expectToolOk,
 } from "./testing.ts";
-import { toolFailure } from "./utils.ts";
+import { isToolRefusal, toolFailure, toolRefusal } from "./utils.ts";
 
 /** What a `dialog()` tool answers on success: the value, wrapped in the position. */
 const answered = {
@@ -152,5 +153,45 @@ describe("dialogResultSchema", () => {
 
   test("a refusal is not an envelope, so it does not parse as one", () => {
     expect(Quote.safeParse(toolFailure("Verify the caller first.")).success).toBe(false);
+  });
+});
+
+describe("expectToolFailure", () => {
+  const gated = toolRefusal("persona", "That tool belongs to the billing persona.");
+
+  test("returns the failure, and pins a refusal by its reason rather than its wording", () => {
+    expect(expectToolFailure(toolFailure("Order 7 not found."))).toEqual({
+      error: "Order 7 not found.",
+    });
+    expect(expectToolFailure(gated, { reason: "persona" }).reason).toBe("persona");
+    expect(expectToolFailure(gated, { error: "billing" })).toBe(gated);
+    expect(expectToolFailure(gated, { error: /billing persona\.$/ })).toBe(gated);
+  });
+
+  test("throws, naming what came back, when the call did not fail", () => {
+    expect(() => expectToolFailure({ id: "ord_1" })).toThrow(
+      "Expected a tool failure and got an object with keys: id.",
+    );
+  });
+
+  test("throws on a different reason, a reasonless failure, or a sentence that does not match", () => {
+    expect(() => expectToolFailure(gated, { reason: "dialog" })).toThrow(
+      'reason "dialog" and got "persona"',
+    );
+    expect(() => expectToolFailure(toolFailure("no"), { reason: "persona" })).toThrow(
+      "a failure with no reason",
+    );
+    expect(() => expectToolFailure(gated, { error: "support" })).toThrow(
+      "Expected the failure to match support",
+    );
+  });
+});
+
+describe("isToolRefusal", () => {
+  test("is true only for a failure carrying a string reason", () => {
+    expect(isToolRefusal(toolRefusal("roster", "Nobody by that name."))).toBe(true);
+    expect(isToolRefusal(toolFailure("no"))).toBe(false);
+    expect(isToolRefusal({ error: "no", reason: 3 })).toBe(false);
+    expect(isToolRefusal({ reason: "persona" })).toBe(false);
   });
 });

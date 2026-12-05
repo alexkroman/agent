@@ -404,10 +404,7 @@ export const tripSlot = sessionSlot("trip", seedTrip, {
   caps: { log: LOG_CAP },
 });
 
-/** The call as a read hands it out — what the pure helpers below take. */
-export type FrozenTripState = SlotValueOf<typeof tripSlot>;
-
-export function activeAssistant(state: FrozenTripState): DialogState {
+export function activeAssistant(state: SlotValueOf<typeof tripSlot>): DialogState {
   return state.dialogState.at(-1) ?? "primary";
 }
 
@@ -427,7 +424,7 @@ export function activeAssistant(state: FrozenTripState): DialogState {
  * the first time the model reaches past the stack.
  */
 export function deskGate(id: SpecialistId) {
-  return (state: FrozenTripState): ToolFailure | undefined => {
+  return (state: SlotValueOf<typeof tripSlot>): ToolFailure | undefined => {
     const at = activeAssistant(state);
     if (at === id) return undefined;
     const here = at === "primary" ? "the main concierge" : SPECIALISTS[at].title;

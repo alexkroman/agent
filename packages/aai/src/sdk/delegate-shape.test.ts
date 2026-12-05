@@ -8,7 +8,7 @@
 
 import { describe, expect, it, vi } from "vitest";
 import { z } from "zod";
-import { settleDelegateReply } from "./delegate-shape.ts";
+import { DEFAULT_EMPTY_ANSWER_COMPLAINT, settleDelegateReply } from "./delegate-shape.ts";
 import { speaker } from "./speaker.ts";
 
 const verdict = speaker({
@@ -19,6 +19,20 @@ const verdict = speaker({
 const pass = () => undefined;
 
 describe("settleDelegateReply", () => {
+  it("rejects a blank answer first, asking neither the schema nor the guardrail", async () => {
+    const judge = vi.fn(() => "never consulted");
+    expect(await settleDelegateReply(verdict, " \n", judge)).toEqual({
+      accepted: false,
+      complaint: DEFAULT_EMPTY_ANSWER_COMPLAINT,
+    });
+    expect(judge).not.toHaveBeenCalled();
+    const custom = speaker({ name: "w", systemPrompt: "Write.", emptyAnswerComplaint: "Say it." });
+    expect(await settleDelegateReply(custom, "", pass)).toEqual({
+      accepted: false,
+      complaint: "Say it.",
+    });
+  });
+
   it("accepts a schema-less subagent's prose with nothing parsed", async () => {
     const plain = speaker({ name: "plain", systemPrompt: "Answer." });
     expect(await settleDelegateReply(plain, "Just prose.", pass)).toEqual({ accepted: true });

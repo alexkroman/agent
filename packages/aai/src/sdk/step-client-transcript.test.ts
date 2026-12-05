@@ -32,6 +32,7 @@ describe("stepClientTranscript", () => {
           tools: [],
         },
       ],
+      supported: true,
     };
     const reader = vi.fn<ClientTranscriptReader>(async () => transcript);
     publishClientTranscriptReader(reader);
@@ -44,7 +45,7 @@ describe("stepClientTranscript", () => {
   });
 
   test("defaults the options to none", async () => {
-    const reader = vi.fn<ClientTranscriptReader>(async () => ({ sessions: [] }));
+    const reader = vi.fn<ClientTranscriptReader>(async () => ({ sessions: [], supported: true }));
     publishClientTranscriptReader(reader);
     await stepClientTranscript("kitchen");
     expect(reader).toHaveBeenCalledWith("kitchen", {});
@@ -57,14 +58,14 @@ describe("stepClientTranscript", () => {
   });
 
   test("a malformed client id is refused before the reader is asked", async () => {
-    const reader = vi.fn<ClientTranscriptReader>(async () => ({ sessions: [] }));
+    const reader = vi.fn<ClientTranscriptReader>(async () => ({ sessions: [], supported: true }));
     publishClientTranscriptReader(reader);
     await expect(stepClientTranscript("a b")).rejects.toBeInstanceOf(FatalError);
     expect(reader).not.toHaveBeenCalled();
   });
 
   test("the slot is global, so a second copy of this module reads the same reader", () => {
-    const reader: ClientTranscriptReader = async () => ({ sessions: [] });
+    const reader: ClientTranscriptReader = async () => ({ sessions: [], supported: true });
     publishClientTranscriptReader(reader);
     const slot = Symbol.for("@alexkroman1/aai.clientTranscriptReader");
     expect((globalThis as Record<symbol, unknown>)[slot]).toBe(reader);
@@ -125,6 +126,7 @@ describe("stepSearchClientTranscript", () => {
         ]),
         session("s2", [["plumber said TUESDAY works", 3]]),
       ],
+      supported: true,
     }));
     publishClientTranscriptReader(reader);
 
@@ -140,7 +142,7 @@ describe("stepSearchClientTranscript", () => {
   });
 
   test("a blank query answers nothing without reading the log", async () => {
-    const reader = vi.fn<ClientTranscriptReader>(async () => ({ sessions: [] }));
+    const reader = vi.fn<ClientTranscriptReader>(async () => ({ sessions: [], supported: true }));
     publishClientTranscriptReader(reader);
     await expect(stepSearchClientTranscript("kitchen", "   ")).resolves.toEqual([]);
     expect(reader).not.toHaveBeenCalled();

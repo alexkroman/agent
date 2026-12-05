@@ -41,6 +41,7 @@ const speech = createRecordingSpeech();
 export const ctx = createRouteContext({
   clientTranscript: async (clientId) => ({
     sessions: clientId === "u_me" ? [createTranscriptSession({ sessionId: "s1" })] : [],
+    supported: true,
   }),
   speech: (sessionId) => (sessionId === "s1" ? speech : undefined),
 });
@@ -180,6 +181,7 @@ const speech = createRecordingSpeech();
 const ctx = createRouteContext({
   clientTranscript: async (clientId) => ({
     sessions: clientId === "u_me" ? [createTranscriptSession({ sessionId: "s1" })] : [],
+    supported: true,
   }),
   speech: (sessionId) => (sessionId === "s1" ? speech : undefined),
 });

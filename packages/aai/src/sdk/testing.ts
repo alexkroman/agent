@@ -86,6 +86,7 @@ export {
   dialogResultSchema,
   expectDialogOk,
   expectDialogRefused,
+  expectToolFailure,
   expectToolOk,
 } from "./_testing-tool-results.ts";
 export {
@@ -109,6 +110,7 @@ export {
   type StubClientTranscript,
   type StubClientTranscriptAnswer,
   type StubClientTranscriptCall,
+  type StubClientTranscriptReply,
   stubClientTranscript,
   type TranscriptSessionInput,
 } from "./testing-client-transcript.ts";

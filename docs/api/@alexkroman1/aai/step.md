@@ -3393,6 +3393,7 @@ run sends one notice. At most 128 characters.
 ```ts
 type ClientTranscript = {
   sessions: ClientTranscriptSession[];
+  supported: boolean;
 };
 ```
 
@@ -3409,6 +3410,17 @@ sessions: ClientTranscriptSession[];
 ```
 
 Oldest session first.
+
+##### supported
+
+```ts
+supported: boolean;
+```
+
+`false` when this process keeps no client log at all (the platform's
+session-state backend keeps none), so `sessions` is empty because nothing
+is RECORDED, not because the client has said nothing yet. A page shows
+"history isn't kept for this agent" on `false` rather than an empty list.
 
 ***
 

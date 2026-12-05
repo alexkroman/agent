@@ -120,7 +120,8 @@ const PIPELINE_STAGES = ["stt", "llm", "tts"] as const;
  *   invites, and the studio lists a deployed agent by exactly this string.
  * - **Every stage its mode needs is filled, declared or defaulted** — asserted
  *   per MODE so it survives a swap. A pipeline agent has an `stt`, `llm` and
- *   `tts` kind, each declared stage surviving as declared and each unset one
+ *   `tts` kind, each declared stage surviving as declared — its `kind` and its
+ *   `options` — and each unset one
  *   filled by `defaultProviders`; a text agent has no audio stage (its `llm`
  *   may be absent — `createTextAgent` defaults the one stage it has); an `s2s`
  *   agent has an `s2s` kind and NO cascade, since speech-to-speech replaces the
@@ -193,6 +194,7 @@ export function expectDeployable<
     );
   }
   const mode = assertStagesFilled(def, config);
+  if (mode === "s2s") assertOptionsSurvived("s2s", "s2s" in def ? def.s2s : undefined, config.s2s);
   return { ...config, mode };
 }
 
@@ -272,5 +274,37 @@ function assertPipelineFilled(
           `did not survive the conversion — the config carries ${JSON.stringify(resolved)}`,
       );
     }
+    assertOptionsSurvived(stage, declared, config[stage]);
   }
+}
+
+/**
+ * A declared descriptor's `options` reach the config unchanged — the TUNING half
+ * of "survived as declared". A provider that survived with its options dropped
+ * runs its own default model or voice instead of the author's. The conversion
+ * passes `options` through untouched, so a correct config never trips this.
+ */
+function assertOptionsSurvived(stage: string, declared: unknown, resolved: unknown): void {
+  if (!isRecord(declared) || typeof declared.kind !== "string") return;
+  const want = canonicalJson(declared.options ?? {});
+  const got = canonicalJson((isRecord(resolved) ? resolved.options : undefined) ?? {});
+  if (want !== got) {
+    throw new Error(
+      `expectDeployable: the declared ${stage} stage's options did not survive the conversion — ` +
+        `the def has ${want}, the config ${got}`,
+    );
+  }
+}
+
+/** JSON with object keys sorted, so two equal option bags print the same. */
+function canonicalJson(value: unknown): string {
+  return JSON.stringify(value, (_key, v: unknown) =>
+    isRecord(v) && !Array.isArray(v)
+      ? Object.fromEntries(
+          Object.keys(v)
+            .sort((a, b) => a.localeCompare(b))
+            .map((k) => [k, v[k]]),
+        )
+      : v,
+  );
 }

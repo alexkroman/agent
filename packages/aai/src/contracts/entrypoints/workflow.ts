@@ -38,6 +38,8 @@ export {
   // `ctx.sayOnClient`'s notice: `stepSayOnClient`'s options with the id optional.
   type SayOnClientNotice,
   type SleepOptions,
+  // The name constraint `ctx.step` applies, for a helper that forwards a name.
+  type StepName,
   type StepOptions,
   // The schema-bearing halves of both bags. A step's output and a hook's
   // payload are the two values a body handles that it did not compute, so the

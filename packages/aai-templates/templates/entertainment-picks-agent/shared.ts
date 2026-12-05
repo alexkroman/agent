@@ -24,7 +24,7 @@ export type Rec = { category: Category; mood: Mood; picks: string[] };
 /**
  * The most picks one night keeps.
  *
- * A bound is not optional here: the log rides EVERY `syncState` frame, so an
+ * A bound is not optional here: the log rides EVERY sync frame, so an
  * unbounded list is a frame that grows for as long as the session lasts — and
  * a night owl asking for one more album at a time is exactly the session that
  * lasts. Twelve is a scroll of the sidebar; older than that is history nobody

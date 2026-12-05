@@ -29,7 +29,22 @@ export type SettledReply = Pick<DelegateResult, "accepted" | "complaint"> & {
 };
 
 /**
- * Settle one attempt: the SHAPE first, then the judgement.
+ * The complaint a BLANK answer is sent back with when the speaker names none
+ * ({@link SpeakerDef.emptyAnswerComplaint}).
+ *
+ * @internal
+ */
+export const DEFAULT_EMPTY_ANSWER_COMPLAINT =
+  "You ended without answering. Answer now from what you have already found — say what you could not find rather than saying nothing.";
+
+/**
+ * Settle one attempt: a BLANK answer first, then the SHAPE, then the judgement.
+ *
+ * A blank answer — a subagent that spent its step budget and ended on an empty
+ * message — is rejected before anything else, whatever the speaker declares: an
+ * empty answer is never one a caller can use, and neither a schema nor a
+ * guardrail is the right question to ask of it. It spends a revision like any
+ * other rejection.
  *
  * A subagent declaring a {@link SpeakerDef.schema} must answer JSON matching
  * it; a reply that does not is rejected with the schema's own issues, and the
@@ -49,6 +64,7 @@ export async function settleDelegateReply(
   text: string,
   judge: () => string | undefined | Promise<string | undefined>,
 ): Promise<SettledReply> {
+  if (!text.trim()) return rejected(sub.emptyAnswerComplaint ?? DEFAULT_EMPTY_ANSWER_COMPLAINT);
   let parsed: { object?: unknown } = {};
   if (sub.schema) {
     const json = safeJsonParse(stripJsonFence(text));

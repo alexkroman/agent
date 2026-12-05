@@ -100,10 +100,12 @@ export function fetchFdaLabel(name: string, options?: CallOptions): Promise<FdaL
   let p = labelCache.get(key);
   if (!p) {
     const started = fetchFdaLabelUncached(key, shared).then((label) => {
-      if (label === null) release();
+      // A miss is not cached — but evict by OWNERSHIP: a lookup settling null
+      // after its name was evicted and asked again must not drop the newer entry.
+      if (label === null && labelCache.get(key) === started) labelCache.delete(key);
       return label;
     });
-    const release = claimLabel(key, started);
+    labelCache.set(key, started);
     p = started;
     if (labelCache.size > MAX_CACHED_LABELS) {
       const oldest = labelCache.keys().next().value;
@@ -111,21 +113,6 @@ export function fetchFdaLabel(name: string, options?: CallOptions): Promise<FdaL
     }
   }
   return signal ? untilAborted(p, signal) : p;
-}
-
-/**
- * Cache `label` under `key`, and answer the ONLY way to drop it again: by
- * ownership, so a lookup settling null after its name was evicted and asked
- * again cannot drop the newer entry. The same claim/release shape as the SDK's
- * `createOwnedMap`, which lives on `/internal` and so is not a template's to
- * import.
- */
-function claimLabel(key: string, label: Promise<FdaLabel | null>): () => void {
-  labelCache.set(key, label);
-  return () => {
-    if (labelCache.get(key) !== label) return;
-    labelCache.delete(key);
-  };
 }
 
 /** `shared`'s answer, or null as soon as `signal` aborts — whichever comes first. */

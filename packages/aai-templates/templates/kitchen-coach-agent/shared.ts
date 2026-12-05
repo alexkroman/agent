@@ -174,5 +174,8 @@ export type PastConversation = {
   lines: number;
 };
 
-/** What GET /history answers. */
-export type History = { conversations: PastConversation[] };
+/**
+ * What GET /history answers. `kept: false` means this backend records no client
+ * log at all (the platform's), so the empty list is not "you haven't cooked yet".
+ */
+export type History = { conversations: PastConversation[]; kept: boolean };

@@ -52,6 +52,25 @@ describe("expectDeployable", () => {
     expect(config.tts?.kind).toBe("assemblyai");
   });
 
+  test("a declared stage whose options changed on the way to the config fails, naming both", () => {
+    // `toAgentConfig` passes options through untouched, so a real conversion
+    // cannot drift. A getter answering differently on each read stands in for
+    // one that rewrote the option: the config holds the first read, the check
+    // the second.
+    let reads = 0;
+    const options = {
+      get model() {
+        reads += 1;
+        return `model-${reads}`;
+      },
+    };
+    expect(() =>
+      expectDeployable(agent({ name: "Line", llm: { kind: "anthropic", options } })),
+    ).toThrow(
+      /the declared llm stage's options did not survive the conversion — the def has \{"model":"model-\d"\}, the config \{"model":"model-1"\}/,
+    );
+  });
+
   test("an s2s def derives s2s mode with NO cascade beside it", () => {
     const config = expectDeployable(agent({ name: "Line", mode: "s2s", s2s: assemblyAIS2s() }));
     expect(config.mode).toBe("s2s");

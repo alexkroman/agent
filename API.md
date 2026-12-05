@@ -371,7 +371,7 @@ interface InterruptionTuning {
 }
 
 // @internal
-type Literal<S extends string> = string extends S ? never : S;
+type Literal<S extends string> = StepName<S>;
 
 // @public
 type LlmDescriptorOptions = {
@@ -513,6 +513,7 @@ type SlotStore = {
 interface SpeakerDef<N extends string = string> extends Omit<ModelTuning, "maxRetries"> {
     builtinTools?: readonly BuiltinTool[];
     description?: string;
+    emptyAnswerComplaint?: string;
     expectedOutput?: string;
     guardrail?: SpeakerGuardrail;
     interruption?: PipelineTuning["interruption"];
@@ -582,6 +583,9 @@ type StartOptions = {
     client?: string;
     notify?: boolean | string;
 };
+
+// @public
+type StepName<S extends string> = string extends S ? never : S;
 
 // @public @input
 type StepOptions<S extends StandardSchemaV1 = StandardSchemaV1> = {
@@ -947,6 +951,7 @@ type ClientEventSender = <K extends keyof ClientEventMap | (string & {})>(event:
 // @public @sealed
 type ClientTranscript = {
     sessions: ClientTranscriptSession[];
+    supported: boolean;
 };
 
 // @public @sealed
@@ -1419,7 +1424,7 @@ interface JsonRequestInit {
 }
 
 // @internal
-type Literal<S extends string> = string extends S ? never : S;
+type Literal<S extends string> = StepName<S>;
 
 // @public
 type LlmDescriptorOptions = {
@@ -1663,6 +1668,7 @@ type SlotStore = {
 interface SpeakerDef<N extends string = string> extends Omit<ModelTuning, "maxRetries"> {
     builtinTools?: readonly BuiltinTool[];
     description?: string;
+    emptyAnswerComplaint?: string;
     expectedOutput?: string;
     guardrail?: SpeakerGuardrail;
     interruption?: PipelineTuning["interruption"];
@@ -1780,6 +1786,9 @@ export type StepMcpServer = {
     readonly key: string;
     readonly tools: readonly string[];
 };
+
+// @public
+type StepName<S extends string> = string extends S ? never : S;
 
 // @public @input
 type StepOptions<S extends StandardSchemaV1 = StandardSchemaV1> = {
@@ -2900,6 +2909,7 @@ export function clientTimeSection(timeZone: string, at: number): string;
 // @public @sealed
 type ClientTranscript = {
     sessions: ClientTranscriptSession[];
+    supported: boolean;
 };
 
 // @internal
@@ -3309,7 +3319,7 @@ export type KnownLlmProvider = KnownLiterals<LlmProviderName>;
 export function labelUpload(record: UploadRecord): UploadInfo;
 
 // @internal
-type Literal<S extends string> = string extends S ? never : S;
+type Literal<S extends string> = StepName<S>;
 
 // @internal
 export function liveSessionEntry<E extends {
@@ -4117,6 +4127,7 @@ export type SpawnCappedResult = {
 interface SpeakerDef<N extends string = string> extends Omit<ModelTuning, "maxRetries"> {
     builtinTools?: readonly BuiltinTool[];
     description?: string;
+    emptyAnswerComplaint?: string;
     expectedOutput?: string;
     guardrail?: SpeakerGuardrail;
     interruption?: PipelineTuning["interruption"];
@@ -4286,6 +4297,9 @@ type StepMcpServer = {
     readonly key: string;
     readonly tools: readonly string[];
 };
+
+// @public
+type StepName<S extends string> = string extends S ? never : S;
 
 // @public @input
 type StepOptions<S extends StandardSchemaV1 = StandardSchemaV1> = {
@@ -5089,6 +5103,7 @@ export type ClientToolDef<P extends ToolInputSchema = ToolInputSchema> = Omit<To
 // @public @sealed
 type ClientTranscript = {
     sessions: ClientTranscriptSession[];
+    supported: boolean;
 };
 
 // @public @sealed
@@ -5495,6 +5510,9 @@ export function isRecord(value: unknown): value is Record<string, unknown>;
 // @public
 export function isToolFailure(value: unknown): value is ToolFailure;
 
+// @public
+export function isToolRefusal(value: unknown): value is ToolRefusal;
+
 // @public @sealed (undocumented)
 export type KeyedLock = ((key: string, options?: KeyedLockOptions) => Promise<() => void>) & {
     readonly size: number;
@@ -5513,7 +5531,7 @@ export class KeyedLockTimeoutError extends Error {
 }
 
 // @internal
-type Literal<S extends string> = string extends S ? never : S;
+type Literal<S extends string> = StepName<S>;
 
 // @public
 type LlmDescriptorOptions = {
@@ -6366,6 +6384,7 @@ export function speaker<const N extends string>(def: SpeakerDef<N>): SpeakerDef<
 export interface SpeakerDef<N extends string = string> extends Omit<ModelTuning, "maxRetries"> {
     builtinTools?: readonly BuiltinTool[];
     description?: string;
+    emptyAnswerComplaint?: string;
     expectedOutput?: string;
     guardrail?: SpeakerGuardrail;
     interruption?: PipelineTuning["interruption"];
@@ -6486,6 +6505,9 @@ type StepClientTranscriptOptions = {
         index: number;
     } | undefined;
 };
+
+// @public
+export type StepName<S extends string> = string extends S ? never : S;
 
 // @public @input
 export type StepOptions<S extends StandardSchemaV1 = StandardSchemaV1> = {
@@ -7180,6 +7202,9 @@ export const DEFAULT_CLIENT_RETRY_MS: number;
 // @public
 export const DEFAULT_CONTINUATION_WINDOW_MS = 3500;
 
+// @internal
+export const DEFAULT_EMPTY_ANSWER_COMPLAINT = "You ended without answering. Answer now from what you have already found \u2014 say what you could not find rather than saying nothing.";
+
 // @public
 export const DEFAULT_ERROR_PHRASE = "Sorry, I had a problem just then. Could you say that again?";
 
@@ -7259,6 +7284,7 @@ interface DelegateToolCall {
 export type DerivedEnvQuery = {
     readonly builtinTools?: readonly string[] | undefined;
     readonly mcpServers?: Readonly<Record<string, {
+        readonly url?: unknown;
         readonly tokenEnv?: unknown;
     }>> | undefined;
 };
@@ -7390,7 +7416,7 @@ export type JitteredBackoffOptions = {
 export function linkConfirmationCode(code: string): string;
 
 // @internal
-type Literal<S extends string> = string extends S ? never : S;
+type Literal<S extends string> = StepName<S>;
 
 // @public
 type LlmDescriptorOptions = {
@@ -7685,6 +7711,7 @@ type SlotStore = {
 interface SpeakerDef<N extends string = string> extends Omit<ModelTuning, "maxRetries"> {
     builtinTools?: readonly BuiltinTool[];
     description?: string;
+    emptyAnswerComplaint?: string;
     expectedOutput?: string;
     guardrail?: SpeakerGuardrail;
     interruption?: PipelineTuning["interruption"];
@@ -7757,6 +7784,9 @@ type StartOptions = {
 
 // @public
 export const STEP_SPEAK_TIMEOUT_MS: number;
+
+// @public
+type StepName<S extends string> = string extends S ? never : S;
 
 // @public @input
 type StepOptions<S extends StandardSchemaV1 = StandardSchemaV1> = {
@@ -8495,6 +8525,7 @@ type ClientInboxOptions = {
 // @public @sealed
 type ClientTranscript = {
     sessions: ClientTranscriptSession[];
+    supported: boolean;
 };
 
 // @public @sealed
@@ -8732,7 +8763,7 @@ interface InterruptionTuning {
 }
 
 // @internal
-type Literal<S extends string> = string extends S ? never : S;
+type Literal<S extends string> = StepName<S>;
 
 // @public
 type LlmDescriptorOptions = {
@@ -9217,6 +9248,7 @@ type SlotStore = {
 interface SpeakerDef<N extends string = string> extends Omit<ModelTuning, "maxRetries"> {
     builtinTools?: readonly BuiltinTool[];
     description?: string;
+    emptyAnswerComplaint?: string;
     expectedOutput?: string;
     guardrail?: SpeakerGuardrail;
     interruption?: PipelineTuning["interruption"];
@@ -9313,6 +9345,9 @@ type StepClientTranscriptOptions = {
         index: number;
     } | undefined;
 };
+
+// @public
+type StepName<S extends string> = string extends S ? never : S;
 
 // @public @input
 type StepOptions<S extends StandardSchemaV1 = StandardSchemaV1> = {
@@ -10547,6 +10582,7 @@ export type ClientNotice = {
 // @public @sealed
 export type ClientTranscript = {
     sessions: ClientTranscriptSession[];
+    supported: boolean;
 };
 
 // @public @sealed
@@ -10701,7 +10737,7 @@ export function isCallOver(status: string): boolean;
 export function isTransientStatus(status: number): boolean;
 
 // @internal
-type Literal<S extends string> = string extends S ? never : S;
+type Literal<S extends string> = StepName<S>;
 
 // @public
 type LlmDescriptorOptions = {
@@ -11001,6 +11037,7 @@ type SlotStore = {
 interface SpeakerDef<N extends string = string> extends Omit<ModelTuning, "maxRetries"> {
     builtinTools?: readonly BuiltinTool[];
     description?: string;
+    emptyAnswerComplaint?: string;
     expectedOutput?: string;
     guardrail?: SpeakerGuardrail;
     interruption?: PipelineTuning["interruption"];
@@ -11181,6 +11218,9 @@ export type StepInfo = {
 
 // @public
 export function stepInfo(): StepInfo | undefined;
+
+// @public
+type StepName<S extends string> = string extends S ? never : S;
 
 // @public
 export function stepNotifyClient(clientId: string, notice: ClientNotice, options?: StepNotifyClientOptions): Promise<void>;
@@ -12180,6 +12220,7 @@ type ClientNotice = {
 // @public @sealed
 type ClientTranscript = {
     sessions: ClientTranscriptSession[];
+    supported: boolean;
 };
 
 // @public @sealed
@@ -12448,6 +12489,18 @@ export function expectPromptBuiltinsDeclared(def: {
 export function expectSlotContract<K extends string, T, V>(slot: SessionSlot<K, T, V>, options?: SlotContractOptions<T>): void;
 
 // @public
+export function expectToolFailure(result: unknown, match: {
+    reason: ToolRefusalReason;
+    error?: string | RegExp | undefined;
+}): ToolRefusal;
+
+// @public (undocumented)
+export function expectToolFailure(result: unknown, match?: {
+    reason?: ToolRefusalReason | undefined;
+    error?: string | RegExp | undefined;
+}): ToolFailure;
+
+// @public
 export function expectToolOk<R>(result: R): R extends DialogToolResult<infer V> ? V : Exclude<R, ToolFailure>;
 
 // @public
@@ -12570,7 +12623,7 @@ export function isEvent<E extends {
 }>;
 
 // @internal
-type Literal<S extends string> = string extends S ? never : S;
+type Literal<S extends string> = StepName<S>;
 
 // @public
 type LlmDescriptorOptions = {
@@ -13218,6 +13271,7 @@ interface SlotUpdateToolDef<P extends ToolInputSchema | undefined, T, R, R2 = R>
 interface SpeakerDef<N extends string = string> extends Omit<ModelTuning, "maxRetries"> {
     builtinTools?: readonly BuiltinTool[];
     description?: string;
+    emptyAnswerComplaint?: string;
     expectedOutput?: string;
     guardrail?: SpeakerGuardrail;
     interruption?: PipelineTuning["interruption"];
@@ -13304,6 +13358,9 @@ type StepClientTranscriptOptions = {
     } | undefined;
 };
 
+// @public
+type StepName<S extends string> = string extends S ? never : S;
+
 // @public @input
 type StepOptions<S extends StandardSchemaV1 = StandardSchemaV1> = {
     maxAttempts?: number;
@@ -13355,12 +13412,17 @@ export type StubClientTranscript = {
 export function stubClientTranscript(answer?: StubClientTranscriptAnswer): StubClientTranscript;
 
 // @public
-export type StubClientTranscriptAnswer = ClientTranscript | ((call: StubClientTranscriptCall) => ClientTranscript);
+export type StubClientTranscriptAnswer = StubClientTranscriptReply | ((call: StubClientTranscriptCall) => StubClientTranscriptReply);
 
 // @public @sealed
 export type StubClientTranscriptCall = {
     clientId: string;
     options: StepClientTranscriptOptions;
+};
+
+// @public @input
+export type StubClientTranscriptReply = Omit<ClientTranscript, "supported"> & {
+    supported?: boolean | undefined;
 };
 
 // @public @sealed
@@ -13811,6 +13873,14 @@ export function toolNameOf(def: ToolDef<ToolInputSchema>): string;
 export function toolOf(agent: ToolBearingAgent, name: string): ToolDef;
 
 // @public @sealed
+type ToolRefusal = ToolFailure & {
+    reason: ToolRefusalReason;
+};
+
+// @public
+type ToolRefusalReason = "unknown_tool" | "invalid_arguments" | "cancelled" | "persona" | "dialog" | "roster" | "no_client" | (string & {});
+
+// @public @sealed
 export type ToolRunner = <T extends {
     readonly execute: (...args: never[]) => unknown;
 }>(tool: T, argsOrCtx?: Parameters<T["execute"]>[0] | ToolContext, ctx?: ToolContext) => Promise<Awaited<ReturnType<T["execute"]>>>;
@@ -14148,6 +14218,7 @@ type ClientNotice = {
 // @public @sealed
 type ClientTranscript = {
     sessions: ClientTranscriptSession[];
+    supported: boolean;
 };
 
 // @public @sealed
@@ -14441,7 +14512,7 @@ interface InterruptionTuning {
 }
 
 // @internal
-type Literal<S extends string> = string extends S ? never : S;
+type Literal<S extends string> = StepName<S>;
 
 // @public
 type LlmDescriptorOptions = {
@@ -14774,6 +14845,7 @@ type SlotStore = {
 interface SpeakerDef<N extends string = string> extends Omit<ModelTuning, "maxRetries"> {
     builtinTools?: readonly BuiltinTool[];
     description?: string;
+    emptyAnswerComplaint?: string;
     expectedOutput?: string;
     guardrail?: SpeakerGuardrail;
     interruption?: PipelineTuning["interruption"];
@@ -14860,6 +14932,9 @@ type StepClientTranscriptOptions = {
     } | undefined;
 };
 
+// @public
+type StepName<S extends string> = string extends S ? never : S;
+
 // @public @input
 type StepOptions<S extends StandardSchemaV1 = StandardSchemaV1> = {
     maxAttempts?: number;
@@ -14902,12 +14977,17 @@ type StubClientTranscript = {
 };
 
 // @public
-type StubClientTranscriptAnswer = ClientTranscript | ((call: StubClientTranscriptCall) => ClientTranscript);
+type StubClientTranscriptAnswer = StubClientTranscriptReply | ((call: StubClientTranscriptCall) => StubClientTranscriptReply);
 
 // @public @sealed
 type StubClientTranscriptCall = {
     clientId: string;
     options: StepClientTranscriptOptions;
+};
+
+// @public @input
+type StubClientTranscriptReply = Omit<ClientTranscript, "supported"> & {
+    supported?: boolean | undefined;
 };
 
 // @public @sealed
@@ -15572,7 +15652,7 @@ interface InterruptionTuning {
 }
 
 // @internal
-type Literal<S extends string> = string extends S ? never : S;
+type Literal<S extends string> = StepName<S>;
 
 // @public
 type LlmDescriptorOptions = {
@@ -15714,6 +15794,7 @@ type SlotStore = {
 interface SpeakerDef<N extends string = string> extends Omit<ModelTuning, "maxRetries"> {
     builtinTools?: readonly BuiltinTool[];
     description?: string;
+    emptyAnswerComplaint?: string;
     expectedOutput?: string;
     guardrail?: SpeakerGuardrail;
     interruption?: PipelineTuning["interruption"];
@@ -15783,6 +15864,9 @@ type StartOptions = {
     client?: string;
     notify?: boolean | string;
 };
+
+// @public
+type StepName<S extends string> = string extends S ? never : S;
 
 // @public @input
 type StepOptions<S extends StandardSchemaV1 = StandardSchemaV1> = {
@@ -16487,7 +16571,7 @@ export function isRunOf<D extends AnyWorkflowDef>(run: WorkflowRunSnapshot | und
 export function isTerminal<R>(run: WorkflowRunSnapshot<R> | undefined): run is TerminalWorkflowRun<R>;
 
 // @internal
-type Literal<S extends string> = string extends S ? never : S;
+type Literal<S extends string> = StepName<S>;
 
 // @public @input
 export type PollFirstWait = {
@@ -16586,6 +16670,9 @@ export type StartOptions = {
     client?: string;
     notify?: boolean | string;
 };
+
+// @public
+type StepName<S extends string> = string extends S ? never : S;
 
 // @public @input
 export type StepOptions<S extends StandardSchemaV1 = StandardSchemaV1> = {
@@ -21042,6 +21129,7 @@ import { expectDialogOk } from '@alexkroman1/aai/testing';
 import { expectDialogRefused } from '@alexkroman1/aai/testing';
 import { expectPromptBuiltinsDeclared } from '@alexkroman1/aai/testing';
 import { expectSlotContract } from '@alexkroman1/aai/testing';
+import { expectToolFailure } from '@alexkroman1/aai/testing';
 import { expectToolOk } from '@alexkroman1/aai/testing';
 import { FetchRouteHandler } from '@alexkroman1/aai/testing';
 import { FetchRouteHit } from '@alexkroman1/aai/testing';
@@ -21097,6 +21185,7 @@ import { StubClientTranscript } from '@alexkroman1/aai/testing';
 import { stubClientTranscript } from '@alexkroman1/aai/testing';
 import { StubClientTranscriptAnswer } from '@alexkroman1/aai/testing';
 import { StubClientTranscriptCall } from '@alexkroman1/aai/testing';
+import { StubClientTranscriptReply } from '@alexkroman1/aai/testing';
 import { StubDelegate } from '@alexkroman1/aai/testing';
 import { stubDelegate } from '@alexkroman1/aai/testing';
 import { StubDelegateCall } from '@alexkroman1/aai/testing';
@@ -21222,6 +21311,8 @@ export { expectDialogRefused }
 export { expectPromptBuiltinsDeclared }
 
 export { expectSlotContract }
+
+export { expectToolFailure }
 
 export { expectToolOk }
 
@@ -21405,6 +21496,8 @@ export { stubClientTranscript }
 export { StubClientTranscriptAnswer }
 
 export { StubClientTranscriptCall }
+
+export { StubClientTranscriptReply }
 
 export { StubDelegate }
 

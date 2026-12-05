@@ -225,6 +225,9 @@ export const DEFAULT_CLIENT_RETRY_MS: number;
 // @public
 export const DEFAULT_CONTINUATION_WINDOW_MS = 3500;
 
+// @internal
+export const DEFAULT_EMPTY_ANSWER_COMPLAINT = "You ended without answering. Answer now from what you have already found \u2014 say what you could not find rather than saying nothing.";
+
 // @public
 export const DEFAULT_ERROR_PHRASE = "Sorry, I had a problem just then. Could you say that again?";
 
@@ -304,6 +307,7 @@ interface DelegateToolCall {
 export type DerivedEnvQuery = {
     readonly builtinTools?: readonly string[] | undefined;
     readonly mcpServers?: Readonly<Record<string, {
+        readonly url?: unknown;
         readonly tokenEnv?: unknown;
     }>> | undefined;
 };
@@ -435,7 +439,7 @@ export type JitteredBackoffOptions = {
 export function linkConfirmationCode(code: string): string;
 
 // @internal
-type Literal<S extends string> = string extends S ? never : S;
+type Literal<S extends string> = StepName<S>;
 
 // @public
 type LlmDescriptorOptions = {
@@ -730,6 +734,7 @@ type SlotStore = {
 interface SpeakerDef<N extends string = string> extends Omit<ModelTuning, "maxRetries"> {
     builtinTools?: readonly BuiltinTool[];
     description?: string;
+    emptyAnswerComplaint?: string;
     expectedOutput?: string;
     guardrail?: SpeakerGuardrail;
     interruption?: PipelineTuning["interruption"];
@@ -802,6 +807,9 @@ type StartOptions = {
 
 // @public
 export const STEP_SPEAK_TIMEOUT_MS: number;
+
+// @public
+type StepName<S extends string> = string extends S ? never : S;
 
 // @public @input
 type StepOptions<S extends StandardSchemaV1 = StandardSchemaV1> = {

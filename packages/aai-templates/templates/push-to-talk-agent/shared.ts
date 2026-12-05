@@ -6,7 +6,7 @@ export type Note = { id: number; text: string };
 /**
  * The most notes one session keeps.
  *
- * The notebook rides every `syncState` frame, so an unbounded list is a frame
+ * The notebook rides every sync frame, so an unbounded list is a frame
  * that grows for as long as the call lasts. Fifty is a long walk-through of a
  * site; older than that belongs in a real document.
  */

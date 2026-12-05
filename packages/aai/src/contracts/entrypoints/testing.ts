@@ -78,6 +78,8 @@ export {
   // `toolNameOf(def)` beside `toolOf`; `expectSlotContract` asserts the three
   // invariants of a slot's DECLARATION in one call.
   expectSlotContract,
+  // The inverse of `expectToolOk`, pinning a refusal by its `reason`.
+  expectToolFailure,
   expectToolOk,
   parseSchemaInput,
   parseToolInput,

@@ -153,7 +153,7 @@ interface InterruptionTuning {
 }
 
 // @internal
-type Literal<S extends string> = string extends S ? never : S;
+type Literal<S extends string> = StepName<S>;
 
 // @public
 type LlmDescriptorOptions = {
@@ -295,6 +295,7 @@ type SlotStore = {
 interface SpeakerDef<N extends string = string> extends Omit<ModelTuning, "maxRetries"> {
     builtinTools?: readonly BuiltinTool[];
     description?: string;
+    emptyAnswerComplaint?: string;
     expectedOutput?: string;
     guardrail?: SpeakerGuardrail;
     interruption?: PipelineTuning["interruption"];
@@ -364,6 +365,9 @@ type StartOptions = {
     client?: string;
     notify?: boolean | string;
 };
+
+// @public
+type StepName<S extends string> = string extends S ? never : S;
 
 // @public @input
 type StepOptions<S extends StandardSchemaV1 = StandardSchemaV1> = {

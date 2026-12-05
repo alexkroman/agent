@@ -18,7 +18,7 @@ describe("createRouteContext", () => {
       "workflows",
     ]);
     expect(ctx.env).toEqual({});
-    await expect(ctx.clientTranscript("c_1")).resolves.toEqual({ sessions: [] });
+    await expect(ctx.clientTranscript("c_1")).resolves.toEqual({ sessions: [], supported: true });
     await expect(ctx.sessionTranscript("s_1")).resolves.toEqual([]);
     expect(ctx.speech("s_1")).toBeUndefined();
     expect(ctx.signal.aborted).toBe(false);

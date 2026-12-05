@@ -266,6 +266,7 @@ type ClientInboxOptions = {
 // @public @sealed
 type ClientTranscript = {
     sessions: ClientTranscriptSession[];
+    supported: boolean;
 };
 
 // @public @sealed
@@ -503,7 +504,7 @@ interface InterruptionTuning {
 }
 
 // @internal
-type Literal<S extends string> = string extends S ? never : S;
+type Literal<S extends string> = StepName<S>;
 
 // @public
 type LlmDescriptorOptions = {
@@ -988,6 +989,7 @@ type SlotStore = {
 interface SpeakerDef<N extends string = string> extends Omit<ModelTuning, "maxRetries"> {
     builtinTools?: readonly BuiltinTool[];
     description?: string;
+    emptyAnswerComplaint?: string;
     expectedOutput?: string;
     guardrail?: SpeakerGuardrail;
     interruption?: PipelineTuning["interruption"];
@@ -1084,6 +1086,9 @@ type StepClientTranscriptOptions = {
         index: number;
     } | undefined;
 };
+
+// @public
+type StepName<S extends string> = string extends S ? never : S;
 
 // @public @input
 type StepOptions<S extends StandardSchemaV1 = StandardSchemaV1> = {

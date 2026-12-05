@@ -5,8 +5,8 @@ import type { WorkflowContext } from "@alexkroman1/aai";
 // open by the page's useInbox or a device's own). The step's retries are the redelivery: a
 // speaker that is offline or mid-conversation gets it when it can take it.
 //
-// ctx.sayOnClient is that one step: it speaks the text, pushes the audio, and uses the run
-// id as the notice id (a redelivery after a lost ack is a repeat the client drops, not a
+// ctx.sayOnClient is that one step: it speaks the text, pushes the audio, and gives the
+// notice one id per call (a redelivery after a lost ack is a repeat the client drops, not a
 // second reminder), with DEFAULT_CLIENT_DELIVERY_ATTEMPTS as its budget.
 
 export type RemindInput = { clientId: string; text: string; dueAt: number };

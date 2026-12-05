@@ -76,7 +76,7 @@ describeAgent(agentDef, (run) => {
     });
 
     test("the picks land in the session's own log, newest first", async () => {
-      // The log is STATE, not an event stream: `syncState` pushes this projection
+      // The log is STATE, not an event stream: the synced slot pushes its view
       // after every tool call, so a page that reloads mid-session resumes with it
       // rather than starting empty.
       const ctx = createToolContext();

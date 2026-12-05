@@ -112,7 +112,7 @@ describe("loadClientHistory", () => {
     const none = { ...deps, backend: plain };
     await bindClientSession(none, "s1", CLIENT);
     expect(await loadClientHistory(none, { clientId: CLIENT, excludeSessionId: "x" })).toEqual([]);
-    expect(await readClientTranscript(none, CLIENT)).toEqual({ sessions: [] });
+    expect(await readClientTranscript(none, CLIENT)).toEqual({ sessions: [], supported: false });
   });
 
   test("a failing read is a warning and answers what it had", async () => {
@@ -464,7 +464,7 @@ describe("publishClientTranscripts", () => {
       stream: createSessionEventStream({ backend: other }),
     });
     unpublishFirst();
-    await expect(stepClientTranscript(CLIENT)).resolves.toEqual({ sessions: [] });
+    await expect(stepClientTranscript(CLIENT)).resolves.toEqual({ sessions: [], supported: true });
     unpublishSecond();
     await expect(stepClientTranscript(CLIENT)).rejects.toThrow(/no session log/);
   });

@@ -91,6 +91,13 @@ export type ClientTranscriptSession = {
 export type ClientTranscript = {
   /** Oldest session first. */
   sessions: ClientTranscriptSession[];
+  /**
+   * `false` when this process keeps no client log at all (the platform's
+   * session-state backend keeps none), so `sessions` is empty because nothing
+   * is RECORDED, not because the client has said nothing yet. A page shows
+   * "history isn't kept for this agent" on `false` rather than an empty list.
+   */
+  supported: boolean;
 };
 
 /**

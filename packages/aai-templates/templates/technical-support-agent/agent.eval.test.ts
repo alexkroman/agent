@@ -164,7 +164,7 @@ describeEval(agentDef, (test) => {
 
       const latest = frames(session).at(-1);
       // The projection carries the REFERENCE and nothing else — that is why
-      // `supportView` exists rather than `syncState` taking the state itself.
+      // `supportView` is the slot's `view` rather than the state itself.
       expect(latest?.ticket).toMatch(/^TCK\d{4}$/);
       for (const frame of frames(session)) {
         expect(JSON.stringify(frame)).not.toMatch(/900123/);

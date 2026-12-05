@@ -199,6 +199,9 @@ function Earlier() {
 
   const conversations = data?.conversations ?? [];
   if (error) return <p className="text-xs text-red-500">{error}</p>;
+  if (data?.kept === false) {
+    return <p className="text-xs opacity-60">History isn't kept for this agent.</p>;
+  }
   if (conversations.length === 0) return null;
   return (
     <section className="flex flex-col gap-2" aria-label="Earlier">

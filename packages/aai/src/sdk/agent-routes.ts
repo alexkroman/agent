@@ -177,7 +177,7 @@ export interface RouteContext {
    * its length).
    *
    * Rejects for a malformed client id. A backend that keeps no client log (the
-   * platform's) answers no sessions.
+   * platform's) answers no sessions with `supported: false`.
    */
   clientTranscript(
     clientId: string,

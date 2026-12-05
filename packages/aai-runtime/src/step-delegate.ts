@@ -77,9 +77,9 @@ export function createStepDelegate(options: {
   const shared = createSubagentRunner({ llm, env, logger: options.logger });
   // A run under per-client keys (`RunContext.credentials`) delegates on THOSE,
   // in place of the published ones, through a runner of its own — one per keys
-  // object, which is stable for as long as the client's answer is
-  // (`providerKeysOf`), so a fan-out's models, and the next walk's, are built
-  // once.
+  // object, which `providerKeysOf` hands out per key CONTENT, so a fan-out's
+  // models, and the next walk's, are built once even when the lookup answers a
+  // fresh object each time.
   const byKeys = new WeakMap<object, { run: typeof shared; env: Record<string, string> }>();
   const runnerFor = (keys: ProviderKeys | undefined) => {
     if (keys === undefined) return { run: shared, env };

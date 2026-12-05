@@ -41,6 +41,8 @@ export {
   type InferToolInput,
   type InferToolOutput,
   isToolFailure,
+  // The guard for `ToolRefusal`, so a reader branches on `reason`.
+  isToolRefusal,
   type Message,
   MissingEnvError,
   orFail,

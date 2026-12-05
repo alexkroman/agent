@@ -53,6 +53,7 @@ type ClientNotice = {
 // @public @sealed
 type ClientTranscript = {
     sessions: ClientTranscriptSession[];
+    supported: boolean;
 };
 
 // @public @sealed
@@ -346,7 +347,7 @@ interface InterruptionTuning {
 }
 
 // @internal
-type Literal<S extends string> = string extends S ? never : S;
+type Literal<S extends string> = StepName<S>;
 
 // @public
 type LlmDescriptorOptions = {
@@ -679,6 +680,7 @@ type SlotStore = {
 interface SpeakerDef<N extends string = string> extends Omit<ModelTuning, "maxRetries"> {
     builtinTools?: readonly BuiltinTool[];
     description?: string;
+    emptyAnswerComplaint?: string;
     expectedOutput?: string;
     guardrail?: SpeakerGuardrail;
     interruption?: PipelineTuning["interruption"];
@@ -765,6 +767,9 @@ type StepClientTranscriptOptions = {
     } | undefined;
 };
 
+// @public
+type StepName<S extends string> = string extends S ? never : S;
+
 // @public @input
 type StepOptions<S extends StandardSchemaV1 = StandardSchemaV1> = {
     maxAttempts?: number;
@@ -807,12 +812,17 @@ type StubClientTranscript = {
 };
 
 // @public
-type StubClientTranscriptAnswer = ClientTranscript | ((call: StubClientTranscriptCall) => ClientTranscript);
+type StubClientTranscriptAnswer = StubClientTranscriptReply | ((call: StubClientTranscriptCall) => StubClientTranscriptReply);
 
 // @public @sealed
 type StubClientTranscriptCall = {
     clientId: string;
     options: StepClientTranscriptOptions;
+};
+
+// @public @input
+type StubClientTranscriptReply = Omit<ClientTranscript, "supported"> & {
+    supported?: boolean | undefined;
 };
 
 // @public @sealed

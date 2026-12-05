@@ -179,7 +179,11 @@ export {
 // enforce.
 export { type Db, MAX_DB_RESULT_ROWS } from "./sdk/db.ts";
 // How one delegated attempt settles, shared by the runner and `stubDelegate`.
-export { type SettledReply, settleDelegateReply } from "./sdk/delegate-shape.ts";
+export {
+  DEFAULT_EMPTY_ANSWER_COMPLAINT,
+  type SettledReply,
+  settleDelegateReply,
+} from "./sdk/delegate-shape.ts";
 // The env names an agent's `mcpServers` and keyed `builtinTools` imply, the
 // non-provider half of what a deploy preflight checks (`aai-cli`'s
 // `_preflight.ts`, `aai dev`'s warnings). Not authoring API: an author lists

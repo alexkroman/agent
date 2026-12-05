@@ -353,7 +353,7 @@ describeAgent(deployedDef, (run) => {
       ]);
     });
 
-    test("deliver says the reminder on the speaker under the run id", async () => {
+    test("deliver says the reminder on the speaker under its own delivery id", async () => {
       const speech = installStubSpeech({ pcmBytes: 3200 });
       const inbox = installStubClientInbox();
       const ctx = createWorkflowContext({ runId: "wrun_7" });
@@ -362,7 +362,7 @@ describeAgent(deployedDef, (run) => {
       const [{ clientId, notice }] = inbox.calls as [(typeof inbox.calls)[number]];
       expect(clientId).toBe("kitchen");
       expect(notice).toMatchObject({
-        id: "wrun_7",
+        id: "wrun_7:deliver#0",
         event: "reminder",
         // `said` is what the page shows as the speaker's turn: the words it spoke.
         data: { text: "flip the laundry", said: "Reminder: flip the laundry" },
@@ -410,8 +410,8 @@ describeAgent(deployedDef, (run) => {
 
       await handle.restart();
       expect(handle.status).toBe("completed");
-      // Said once, under the run id, so a repeat after a lost ack is one the client drops.
-      expect(inbox.calls.map((call) => call.notice.id)).toEqual([handle.runId]);
+      // Said once, under one delivery id, so a repeat after a lost ack is one the client drops.
+      expect(inbox.calls.map((call) => call.notice.id)).toEqual([`${handle.runId}:deliver#0`]);
     });
   });
 
@@ -582,7 +582,7 @@ describeAgent(deployedDef, (run) => {
       expect(gateway[0]?.system).toContain(BRIEF_SYSTEM);
     });
 
-    test("the announcement says the summary on the speaker under the run id", async () => {
+    test("the announcement says the summary on the speaker under its own delivery id", async () => {
       installStubSpeech({ pcmBytes: 3200 });
       const inbox = installStubClientInbox();
       const ctx = createWorkflowContext({ runId: "wrun_9", results: stages });
@@ -591,7 +591,7 @@ describeAgent(deployedDef, (run) => {
         {
           clientId: "kitchen",
           notice: {
-            id: "wrun_9",
+            id: "wrun_9:announce#0",
             event: "research",
             data: {
               topic: "heat pumps",

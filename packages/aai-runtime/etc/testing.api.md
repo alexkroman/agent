@@ -28,6 +28,7 @@ import { expectDialogOk } from '@alexkroman1/aai/testing';
 import { expectDialogRefused } from '@alexkroman1/aai/testing';
 import { expectPromptBuiltinsDeclared } from '@alexkroman1/aai/testing';
 import { expectSlotContract } from '@alexkroman1/aai/testing';
+import { expectToolFailure } from '@alexkroman1/aai/testing';
 import { expectToolOk } from '@alexkroman1/aai/testing';
 import { FetchRouteHandler } from '@alexkroman1/aai/testing';
 import { FetchRouteHit } from '@alexkroman1/aai/testing';
@@ -83,6 +84,7 @@ import { StubClientTranscript } from '@alexkroman1/aai/testing';
 import { stubClientTranscript } from '@alexkroman1/aai/testing';
 import { StubClientTranscriptAnswer } from '@alexkroman1/aai/testing';
 import { StubClientTranscriptCall } from '@alexkroman1/aai/testing';
+import { StubClientTranscriptReply } from '@alexkroman1/aai/testing';
 import { StubDelegate } from '@alexkroman1/aai/testing';
 import { stubDelegate } from '@alexkroman1/aai/testing';
 import { StubDelegateCall } from '@alexkroman1/aai/testing';
@@ -208,6 +210,8 @@ export { expectDialogRefused }
 export { expectPromptBuiltinsDeclared }
 
 export { expectSlotContract }
+
+export { expectToolFailure }
 
 export { expectToolOk }
 
@@ -391,6 +395,8 @@ export { stubClientTranscript }
 export { StubClientTranscriptAnswer }
 
 export { StubClientTranscriptCall }
+
+export { StubClientTranscriptReply }
 
 export { StubDelegate }
 
