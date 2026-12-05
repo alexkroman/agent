@@ -8,7 +8,8 @@
  */
 
 import { speaker, tool } from "@alexkroman1/aai";
-import { describe, expect, it } from "vitest";
+import { DEFAULT_EMPTY_ANSWER_COMPLAINT } from "@alexkroman1/aai/internal";
+import { describe, expect, it, vi } from "vitest";
 import { z } from "zod";
 import {
   createScriptedOneShotModel,
@@ -416,6 +417,48 @@ describe("createSubagentRunner", () => {
       // The malformed attempt never reached the guardrail: judging a reply that
       // is not the right shape is asking the wrong question.
       expect(seen).toEqual(['{"verdict":"confirmed","detail":"ok"}']);
+    });
+  });
+
+  describe("a blank answer", () => {
+    it("is sent back by default, with no guardrail, and the revision is accepted", async () => {
+      const { model, descriptor, env } = setup([{ text: "  " }, { text: "Nothing found." }]);
+      const run = createSubagentRunner({ llm: descriptor, env, logger: silent });
+
+      const result = await run(
+        speaker({ name: "writer", systemPrompt: "Write." }),
+        { task: "x" },
+        parentCall(),
+      );
+
+      expect(result).toMatchObject({ text: "Nothing found.", revisions: 1, accepted: true });
+      expect(JSON.stringify(promptOf(model.calls[1]))).toContain(DEFAULT_EMPTY_ANSWER_COMPLAINT);
+    });
+
+    it("uses the speaker's own complaint, ahead of its guardrail, within maxRevisions", async () => {
+      const { model, descriptor, env } = setup([{ text: "" }, { text: "" }]);
+      const run = createSubagentRunner({ llm: descriptor, env, logger: silent });
+      const guardrail = vi.fn(() => true as const);
+
+      const result = await run(
+        speaker({
+          name: "writer",
+          systemPrompt: "Write.",
+          emptyAnswerComplaint: "Write the paragraph now.",
+          guardrail,
+        }),
+        { task: "x" },
+        parentCall(),
+      );
+
+      expect(result).toMatchObject({
+        text: "",
+        revisions: 1,
+        accepted: false,
+        complaint: "Write the paragraph now.",
+      });
+      expect(model.calls).toHaveLength(2);
+      expect(guardrail).not.toHaveBeenCalled();
     });
   });
 
