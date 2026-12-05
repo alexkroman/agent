@@ -60,7 +60,10 @@ export interface AgentDeclaration extends PipelineTuning, PipelinePhrases, Agent
     telephony?: TelephonyAccess;
     toolChoice?: ToolChoice;
     tts?: TtsProvider;
-    workflowKey?: (ctx: Pick<ToolContext, "sessionId" | "env">) => string | undefined;
+    workflowKey?: (ctx: {
+        readonly sessionId: ToolContext["sessionId"];
+        readonly env: ToolContext["env"];
+    }) => string | undefined;
     workflows?: Readonly<Record<string, WorkflowDef>>;
 }
 

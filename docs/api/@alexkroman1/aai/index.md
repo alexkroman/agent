@@ -5438,7 +5438,10 @@ prompt's shape.
 ##### workflowKey?
 
 ```ts
-workflowKey?: (ctx: Pick<ToolContext, "sessionId" | "env">) => string | undefined;
+workflowKey?: (ctx: {
+  env: Readonly<Partial<Record<string, string>>>;
+  sessionId: string;
+}) => string | undefined;
 ```
 
 WHOSE runs a session's are: the key a tool's keyless
@@ -5450,7 +5453,13 @@ the literal key `"session"` on any `ctx.workflows` read) look runs up by.
 
 ###### ctx
 
-`Pick`\<[`ToolContext`](#toolcontext), `"sessionId"` \| `"env"`\>
+###### env
+
+`Readonly`\<`Partial`\<`Record`\<`string`, `string`\>\>\>
+
+###### sessionId
+
+`string`
 
 ###### Returns
 
@@ -6492,7 +6501,10 @@ prompt's shape.
 ##### workflowKey?
 
 ```ts
-workflowKey?: (ctx: Pick<ToolContext, "sessionId" | "env">) => string | undefined;
+workflowKey?: (ctx: {
+  env: Readonly<Partial<Record<string, string>>>;
+  sessionId: string;
+}) => string | undefined;
 ```
 
 WHOSE runs a session's are: the key a tool's keyless
@@ -6504,7 +6516,13 @@ the literal key `"session"` on any `ctx.workflows` read) look runs up by.
 
 ###### ctx
 
-`Pick`\<[`ToolContext`](#toolcontext), `"sessionId"` \| `"env"`\>
+###### env
+
+`Readonly`\<`Partial`\<`Record`\<`string`, `string`\>\>\>
+
+###### sessionId
+
+`string`
 
 ###### Returns
 

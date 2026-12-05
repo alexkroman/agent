@@ -25,7 +25,10 @@ import type { ToolContext } from "./tool-context.ts";
  *
  * @internal
  */
-export type WorkflowKeyContext = Pick<ToolContext, "sessionId" | "env">;
+export type WorkflowKeyContext = {
+  readonly sessionId: ToolContext["sessionId"];
+  readonly env: ToolContext["env"];
+};
 
 /**
  * The key a session's runs are filed under: the agent's `workflowKey(ctx)`

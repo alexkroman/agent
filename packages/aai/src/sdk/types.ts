@@ -334,7 +334,10 @@ export interface AgentDeclaration
    * client merely typed — `sessionClientPhone` is a claim. Host-only, like
    * `workflows`.
    */
-  workflowKey?: (ctx: Pick<ToolContext, "sessionId" | "env">) => string | undefined;
+  workflowKey?: (ctx: {
+    readonly sessionId: ToolContext["sessionId"];
+    readonly env: ToolContext["env"];
+  }) => string | undefined;
   /**
    * The dialogs this agent runs — see {@link dialog}. **Declaring one here is
    * what wires it to the SESSION**: its `@`-prefixed transitions fire (see

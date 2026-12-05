@@ -5012,7 +5012,10 @@ type WorkflowFailureHandler<I = unknown> = WorkflowFailureHook<I> | {
 type WorkflowFailureHook<I = unknown> = (error: Error, context: WorkflowFailureContext<I>) => Promise<void> | void;
 
 // @internal
-export type WorkflowKeyContext = Pick<ToolContext, "sessionId" | "env">;
+export type WorkflowKeyContext = {
+    readonly sessionId: ToolContext["sessionId"];
+    readonly env: ToolContext["env"];
+};
 
 // @public @sealed
 type WorkflowRunBase = {
@@ -5168,7 +5171,10 @@ export interface AgentDeclaration extends PipelineTuning, PipelinePhrases, Agent
     telephony?: TelephonyAccess;
     toolChoice?: ToolChoice;
     tts?: TtsProvider;
-    workflowKey?: (ctx: Pick<ToolContext, "sessionId" | "env">) => string | undefined;
+    workflowKey?: (ctx: {
+        readonly sessionId: ToolContext["sessionId"];
+        readonly env: ToolContext["env"];
+    }) => string | undefined;
     workflows?: Readonly<Record<string, WorkflowDef>>;
 }
 
@@ -8719,7 +8725,10 @@ interface AgentDeclaration extends PipelineTuning, PipelinePhrases, AgentModelTu
     telephony?: TelephonyAccess;
     toolChoice?: ToolChoice;
     tts?: TtsProvider;
-    workflowKey?: (ctx: Pick<ToolContext, "sessionId" | "env">) => string | undefined;
+    workflowKey?: (ctx: {
+        readonly sessionId: ToolContext["sessionId"];
+        readonly env: ToolContext["env"];
+    }) => string | undefined;
     workflows?: Readonly<Record<string, WorkflowDef>>;
 }
 

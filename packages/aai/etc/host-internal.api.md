@@ -2743,7 +2743,10 @@ type WorkflowFailureHandler<I = unknown> = WorkflowFailureHook<I> | {
 type WorkflowFailureHook<I = unknown> = (error: Error, context: WorkflowFailureContext<I>) => Promise<void> | void;
 
 // @internal
-export type WorkflowKeyContext = Pick<ToolContext, "sessionId" | "env">;
+export type WorkflowKeyContext = {
+    readonly sessionId: ToolContext["sessionId"];
+    readonly env: ToolContext["env"];
+};
 
 // @public @sealed
 type WorkflowRunBase = {
