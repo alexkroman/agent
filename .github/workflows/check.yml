@@ -72,41 +72,14 @@ jobs:
         with:
           persist-credentials: false
           fetch-depth: 0
-      - uses: pnpm/action-setup@0977fd99725f1db4007ccb2928dbb4e90d06cc86 # v6.0.10
-      - id: node
-        uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020 # v7.0.0
+      # `save`: install, build with the Turborepo cache, and save the workspace
+      # every other job restores. One copy of the prologue, in the action.
+      # `./` rather than the `$/` form zizmor's self-repository audit suggests,
+      # which nothing here was verified against; every local action ignores
+      # that audit by name.
+      - uses: ./.github/actions/setup-workspace # zizmor: ignore[self-repository]
         with:
-          node-version-file: .node-version
-          cache: pnpm
-      - run: pnpm install --frozen-lockfile
-      # NO .tsbuildinfo cache here. This job runs `turbo run build`, and the
-      # build configs set `incremental: false` — only `typecheck` writes
-      # `.tsbuildinfo/`, so the step that used to sit here restored into a job
-      # that never wrote the directory, and the job that does write it
-      # (lint-typecheck-and-checks) never saved. tsc therefore ran cold on
-      # every turbo cache miss. The cache now lives beside its producer.
-      - name: Cache Turborepo
-        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
-        with:
-          path: .turbo
-          key: turbo-${{ runner.os }}-${{ github.sha }}
-          restore-keys: turbo-${{ runner.os }}-
-      - run: pnpm exec turbo run build
-      # Keyed on the Node that setup-node RESOLVED (`steps.node`), not on a hash
-      # of `.node-version`: the matrix legs run `matrix.node` and never read that
-      # file, so a key hashing it claimed a version check it did not make, and a
-      # bump of `.node-version` past the engine floor would have restored a
-      # `node_modules` installed under one major into a job running another
-      # (#1936). A leg on a different Node now misses and installs fresh, which
-      # the pnpm store cache keeps cheap. `ci-gate-job.test.ts` holds every key.
-      - uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
-        with:
-          path: |
-            node_modules
-            packages/*/node_modules
-            packages/*/dist
-            .turbo
-          key: workspace-${{ runner.os }}-node${{ steps.node.outputs.node-version }}-${{ github.sha }}
+          mode: save
 
   lint-typecheck-and-checks:
     needs: setup
@@ -116,22 +89,7 @@ jobs:
         with:
           persist-credentials: false
           fetch-depth: 0
-      - uses: pnpm/action-setup@0977fd99725f1db4007ccb2928dbb4e90d06cc86 # v6.0.10
-      - id: node
-        uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020 # v7.0.0
-        with:
-          node-version-file: .node-version
-          cache: pnpm
-      - id: workspace-cache
-        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
-        with:
-          path: |
-            node_modules
-            packages/*/node_modules
-            packages/*/dist
-            .turbo
-          key: workspace-${{ runner.os }}-node${{ steps.node.outputs.node-version }}-${{ github.sha }}
-      - run: pnpm install --frozen-lockfile
+      - uses: ./.github/actions/setup-workspace # zizmor: ignore[self-repository]
       # Beside the only task that writes it (`typecheck`; the build configs set
       # `incremental: false`). Keyed on the tsconfigs and the lockfile — what
       # invalidates a tsc program — with the run's SHA appended so each run
@@ -239,22 +197,7 @@ jobs:
         with:
           persist-credentials: false
           fetch-depth: 0
-      - uses: pnpm/action-setup@0977fd99725f1db4007ccb2928dbb4e90d06cc86 # v6.0.10
-      - id: node
-        uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020 # v7.0.0
-        with:
-          node-version-file: .node-version
-          cache: pnpm
-      - id: workspace-cache
-        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
-        with:
-          path: |
-            node_modules
-            packages/*/node_modules
-            packages/*/dist
-            .turbo
-          key: workspace-${{ runner.os }}-node${{ steps.node.outputs.node-version }}-${{ github.sha }}
-      - run: pnpm install --frozen-lockfile
+      - uses: ./.github/actions/setup-workspace # zizmor: ignore[self-repository]
       # Through turbo rather than pnpm directly, for the `^build` ordering.
       # Running the package script straight assumes the workspace cache restore
       # above put every dependency's `dist` back; when it does not (an evicted
@@ -317,23 +260,10 @@ jobs:
         with:
           persist-credentials: false
           fetch-depth: 0
-      - uses: pnpm/action-setup@0977fd99725f1db4007ccb2928dbb4e90d06cc86 # v6.0.10
-      - id: node
-        uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020 # v7.0.0
+      - uses: ./.github/actions/setup-workspace # zizmor: ignore[self-repository]
         with:
           node-version: ${{ matrix.node }}
-          cache: pnpm
-      - id: workspace-cache
-        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
-        with:
-          path: |
-            node_modules
-            packages/*/node_modules
-            packages/*/dist
-            .turbo
-          key: workspace-${{ runner.os }}-node${{ steps.node.outputs.node-version }}-${{ github.sha }}
-      - run: pnpm install --frozen-lockfile
-      - run: pnpm exec turbo run build
+          build: "true"
       # Through `with-worker-budget.mjs`, like `pnpm test:integration`, and NOT
       # a bare `turbo run`: one task across every package is still a workspace
       # fan-out, and unbounded each package's vitest pool sizes itself from a
@@ -388,26 +318,10 @@ jobs:
         with:
           persist-credentials: false
           fetch-depth: 0
-      - uses: pnpm/action-setup@0977fd99725f1db4007ccb2928dbb4e90d06cc86 # v6.0.10
-      - id: node
-        uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020 # v7.0.0
+      - uses: ./.github/actions/setup-workspace # zizmor: ignore[self-repository]
         with:
           node-version: ${{ matrix.node }}
-          # The pnpm STORE, keyed on the OS and the lockfile: what keeps
-          # `pnpm install` from downloading ~1.2 GB cold whenever the workspace
-          # restore below misses (an evicted or not-yet-saved entry).
-          cache: pnpm
-      - id: workspace-cache
-        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
-        with:
-          path: |
-            node_modules
-            packages/*/node_modules
-            packages/*/dist
-            .turbo
-          key: workspace-${{ runner.os }}-node${{ steps.node.outputs.node-version }}-${{ github.sha }}
-      - run: pnpm install --frozen-lockfile
-      - run: pnpm exec turbo run build
+          build: "true"
       # Postgres for the platform SCENARIO tests: the per-slug advisory lock
       # and the migration + its stores. Both assert PostgreSQL semantics that
       # their unit suites can only assert in prose (see
@@ -584,49 +498,58 @@ jobs:
           # this job would pass — the exact "a check that exists without
           # running" failure their own comments say they must not become.
           echo "AAI_REQUIRE_PG=1" >> "$GITHUB_ENV"
-      # The runner image ships Google's Chrome apt repo, and nothing in this
-      # repository wants a package from it — ffmpeg comes from the Ubuntu
-      # archive and Playwright downloads its own browser. When that repo's
-      # `Release` and its `Packages.gz` disagree, `apt-get update` exits 100 on
-      # the Hash Sum mismatch and takes the whole step with it: on 2026-09-09
-      # the Release file was regenerated at 17:16:59Z while a mirror still
-      # served the 09:41:12Z index, and both Linux legs of this workflow died
-      # in an apt step before running one test.
-      #
-      # Dropping the source is narrower than `apt-get update || true`, which
-      # would also swallow a real failure to fetch what we DO need, and it is
-      # the only apt source in the image this repo can rule out by name. The
-      # removal is ANNOUNCED both ways: a run that finds nothing to remove has
-      # either been fixed upstream or is looking at a renamed file, and a
-      # silent no-op reads as neither.
-      - name: Drop the unused Chrome apt source
-        run: |
-          set -euo pipefail
-          removed=0
-          for src in /etc/apt/sources.list.d/*google-chrome*; do
-            [ -e "$src" ] || continue
-            echo "removing unused apt source: $src"
-            sudo rm -f "$src"
-            removed=1
-          done
-          [ "$removed" = 1 ] || echo "no google-chrome apt source found; the runner image may have changed"
       # ffmpeg for the SDK's real-binary scenario suite
       # (aai/host/ffmpeg.scenario.test.ts). A mocked child cannot check an argv,
       # so this is the only thing standing between a wrong flag and a user's
       # first recording — and it SKIPS without a binary, hence the require flag
       # below, exactly as AAI_REQUIRE_PG above.
-      - name: Install ffmpeg
+      #
+      # **A pinned static build, checksum-verified and cached — not apt.**
+      # `apt-get update && apt-get install ffmpeg` took anywhere from 20 s to
+      # 159 s (run 47418454507: longer than the tests it supports), and the
+      # variable part was the runner's apt mirrors (#1990). The binaries are the
+      # `b6.0` release of eugeneware/ffmpeg-static; the digests are of the
+      # downloaded `.gz` files and of the unpacked binaries, so a cache entry is
+      # verified as strictly as a fresh download. Bump all four together.
+      - name: Cache the pinned ffmpeg
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ~/.cache/aai-ffmpeg
+          key: ffmpeg-static-b6.0-${{ runner.os }}-x64
+      - name: Install ffmpeg (pinned static build)
         run: |
           set -euo pipefail
-          if ! command -v ffmpeg >/dev/null 2>&1; then
-            sudo apt-get update
-            sudo apt-get install -y --no-install-recommends ffmpeg
+          dir="$HOME/.cache/aai-ffmpeg"
+          base=https://github.com/eugeneware/ffmpeg-static/releases/download/b6.0
+          mkdir -p "$dir"
+          if ! (cd "$dir" && sha256sum -c --status) <<'SUMS'
+          ed652b2f32e0851d1946894fb8333f5b677c1b2ce6b9d187910a67f8b99da028  ffmpeg
+          a339171d90f7482b2db02234e261b9e00d51526391f87fa633d5da7b98a28cf4  ffprobe
+          SUMS
+          then
+            echo "ffmpeg cache missing or stale; downloading the pinned build"
+            for bin in ffmpeg ffprobe; do
+              curl -fsSL --retry 3 -o "$RUNNER_TEMP/$bin.gz" "$base/$bin-linux-x64.gz"
+            done
+            (cd "$RUNNER_TEMP" && sha256sum -c) <<'SUMS'
+          17c1ae10b52ac499180679fe6ba77e17642390c4eedb0f1e3b0ac045da55128f  ffmpeg.gz
+          88ca6818d82a70e87de2bb6166026ad411528c72eda0e4e11ed25d185116ee17  ffprobe.gz
+          SUMS
+            for bin in ffmpeg ffprobe; do
+              gunzip -c "$RUNNER_TEMP/$bin.gz" > "$dir/$bin"
+              chmod +x "$dir/$bin"
+            done
+            (cd "$dir" && sha256sum -c) <<'SUMS'
+          ed652b2f32e0851d1946894fb8333f5b677c1b2ce6b9d187910a67f8b99da028  ffmpeg
+          a339171d90f7482b2db02234e261b9e00d51526391f87fa633d5da7b98a28cf4  ffprobe
+          SUMS
           fi
+          echo "$dir" >> "$GITHUB_PATH"
           # `sed -n 1p` rather than `head -1`: head exits after the first line
           # and, under `pipefail`, a SIGPIPE'd producer would fail this step for
           # printing its own version. sed drains the input.
-          ffmpeg -version | sed -n 1p
-          ffprobe -version | sed -n 1p
+          "$dir/ffmpeg" -version | sed -n 1p
+          "$dir/ffprobe" -version | sed -n 1p
           echo "AAI_REQUIRE_FFMPEG=1" >> "$GITHUB_ENV"
       # Deno for the CLI's Deno-target scenario suite
       # (aai-cli/_deno-output.scenario.test.ts). Its portability case is the ONLY
@@ -690,65 +613,38 @@ jobs:
         # green, and a deployed voice agent went mute with no error anywhere.
         # A floor nothing runs on is a claim, not a floor.
         node: [24]
+        # SHARDED by file, one runner each (#1989). The tier is serial
+        # (`fileParallelism: false`) because the files share `aai-cli/dist` and
+        # patch package.json versions while publishing; on separate runners
+        # nothing is shared, so the two files run at once with no new
+        # concurrency rule in the test code. This was the workflow's critical
+        # path at ~480 s with both files in one job. A new `src/e2e*.test.ts`
+        # must be added here, or it runs in no CI job.
+        file: [e2e, e2e-browser]
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
           fetch-depth: 0
-      - uses: pnpm/action-setup@0977fd99725f1db4007ccb2928dbb4e90d06cc86 # v6.0.10
-      - id: node
-        uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020 # v7.0.0
+      - uses: ./.github/actions/setup-workspace # zizmor: ignore[self-repository]
         with:
           node-version: ${{ matrix.node }}
-          # The pnpm STORE, keyed on the OS and the lockfile: what keeps
-          # `pnpm install` from downloading ~1.2 GB cold whenever the workspace
-          # restore below misses (an evicted or not-yet-saved entry).
-          cache: pnpm
-      - id: workspace-cache
-        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
-        with:
-          path: |
-            node_modules
-            packages/*/node_modules
-            packages/*/dist
-            .turbo
-          key: workspace-${{ runner.os }}-node${{ steps.node.outputs.node-version }}-${{ github.sha }}
-      - run: pnpm install --frozen-lockfile
-      - run: pnpm exec turbo run build
-      - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+          build: "true"
+      # The browser and its apt dependencies only for the Playwright file.
+      - if: matrix.file == 'e2e-browser'
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: ~/.cache/ms-playwright
           key: playwright-${{ runner.os }}-${{ hashFiles('packages/aai-cli/package.json') }}
-      # The runner image ships Google's Chrome apt repo, and nothing in this
-      # repository wants a package from it — ffmpeg comes from the Ubuntu
-      # archive and Playwright downloads its own browser. When that repo's
-      # `Release` and its `Packages.gz` disagree, `apt-get update` exits 100 on
-      # the Hash Sum mismatch and takes the whole step with it: on 2026-09-09
-      # the Release file was regenerated at 17:16:59Z while a mirror still
-      # served the 09:41:12Z index, and both Linux legs of this workflow died
-      # in an apt step before running one test.
-      #
-      # Dropping the source is narrower than `apt-get update || true`, which
-      # would also swallow a real failure to fetch what we DO need, and it is
-      # the only apt source in the image this repo can rule out by name. The
-      # removal is ANNOUNCED both ways: a run that finds nothing to remove has
-      # either been fixed upstream or is looking at a renamed file, and a
-      # silent no-op reads as neither.
-      - name: Drop the unused Chrome apt source
-        run: |
-          set -euo pipefail
-          removed=0
-          for src in /etc/apt/sources.list.d/*google-chrome*; do
-            [ -e "$src" ] || continue
-            echo "removing unused apt source: $src"
-            sudo rm -f "$src"
-            removed=1
-          done
-          [ "$removed" = 1 ] || echo "no google-chrome apt source found; the runner image may have changed"
-      - run: pnpm --filter @alexkroman1/aai-cli exec playwright install --with-deps chromium
+      - if: matrix.file == 'e2e-browser'
+        uses: ./.github/actions/drop-chrome-apt-source # zizmor: ignore[self-repository]
+      - if: matrix.file == 'e2e-browser'
+        run: pnpm --filter @alexkroman1/aai-cli exec playwright install --with-deps chromium
       # --concurrency=1: the e2e run republishes every publishable package from
       # the live workspace, truncating shared dist/ directories while it does.
       # Nothing may run beside it. Matches `pnpm test:e2e` and scripts/check.mjs.
+      # The file after `--` reaches vitest as a filter (through `check:e2e` and
+      # `test:e2e`), selecting this leg's shard.
       #
       # AAI_REQUIRE_REGISTRY makes a failed install a FAILURE here rather than a
       # visible skip. Three of the four tests can excuse an install failure as a
@@ -757,9 +653,10 @@ jobs:
       # runner with real egress the excuse has to be off. Same shape and same
       # reason as AAI_REQUIRE_PG in the scenario job. It stays available
       # locally, where a developer behind a proxy cannot make the passthrough work.
-      - run: pnpm exec turbo run check:e2e --concurrency=1
+      - run: pnpm exec turbo run check:e2e --filter ./packages/aai-cli --concurrency=1 -- "src/${E2E_FILE}.test.ts"
         env:
           AAI_REQUIRE_REGISTRY: "1"
+          E2E_FILE: ${{ matrix.file }}
 
   # The PLATFORM arm: the local Supabase stack, which is the only configuration
   # anything runs `aai_platform` on.
@@ -784,27 +681,14 @@ jobs:
         with:
           persist-credentials: false
           fetch-depth: 0
-      - uses: pnpm/action-setup@0977fd99725f1db4007ccb2928dbb4e90d06cc86 # v6.0.10
-      - id: node
-        uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020 # v7.0.0
-        with:
-          node-version-file: .node-version
-          cache: pnpm
-      - id: workspace-cache
-        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
-        with:
-          path: |
-            node_modules
-            packages/*/node_modules
-            packages/*/dist
-            .turbo
-          key: workspace-${{ runner.os }}-node${{ steps.node.outputs.node-version }}-${{ github.sha }}
-      - run: pnpm install --frozen-lockfile
-      # Only what the two filtered packages below need: `...` takes each
+      # Builds only what the two filtered packages need: `...` takes each
       # package's dependencies with it. That is still most of the workspace
       # (aai-studio-server reaches nearly every package), but it drops what
       # no stack suite imports rather than building it by default.
-      - run: pnpm exec turbo run build --filter "./packages/aai-server..." --filter "./packages/aai-studio-server..."
+      - uses: ./.github/actions/setup-workspace # zizmor: ignore[self-repository]
+        with:
+          build: "true"
+          build-filter: ./packages/aai-server... ./packages/aai-studio-server...
       - uses: supabase/setup-cli@46f7f98c7f948ad727d22c1e67fab04c223a0520 # v3.0.0
         with:
           # PINNED, and pinned to the SAME version `ship.yml`'s migrate job

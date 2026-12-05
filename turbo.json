@@ -547,6 +547,7 @@
     "//#check:workflows": {
       "inputs": [
         ".github/workflows/**",
+        ".github/actions/**",
         ".github/zizmor.yml",
         ".github/actionlint.yaml",
         "scripts/check-workflows.mjs"

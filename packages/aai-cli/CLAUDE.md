@@ -260,7 +260,8 @@ production comes from Publish.
   `@alexkroman1/aai/workspace-files`).
 - **`aai init` scaffolds and stops** — no publish, no `--server`, no
   `--skip-deploy` (now an unknown flag via `findUnknownFlags`). `init.test.ts`
-  asserts it makes no `fetch`.
+  asserts it makes no `fetch`. `--skip-install` skips the dependency install
+  (the e2e suite installs from its mock registry; one leg keeps the real one).
 - **A dev-mode `aai init` links EVERY `@alexkroman1/*` the scaffold names**
   (`WORKSPACE_PKG_DIRS`, `_init.ts`). The spec in `init.test.ts` derives the
   expected set from `scaffold/package.json` with a floor — never hand-list it.

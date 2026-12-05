@@ -17,6 +17,9 @@
  * version. Do not reintroduce concurrency here without replacing this setup
  * with a `globalSetup`.
  *
+ * In CI each file runs in its own job (the `e2e` matrix in `check.yml`), so
+ * the per-file setup costs no extra wall time there.
+ *
  * Shared helpers live in `_e2e-test-utils.ts`; the provider-free workflow lab
  * the durable cases drive is in `_e2e-workflow-test-utils.ts`.
  *
@@ -120,7 +123,7 @@ describe("pack + build + boot: template workflows", () => {
     const projectDir = path.join(tmpDir, template);
 
     // Init + install from mock registry + test + build
-    aai(aaiBin, ["init", projectDir, "-t", template], tmpDir);
+    aai(aaiBin, ["init", projectDir, "-t", template, "--skip-install"], tmpDir);
     try {
       installDeps(registry, projectDir);
     } catch (err) {
@@ -192,7 +195,7 @@ describe("self-hosted server: npm start", () => {
    */
   test("boots a scaffolded pizza-ordering-agent project and serves it", async ({ skip }) => {
     const projectDir = path.join(tmpDir, "_self-hosted");
-    aai(aaiBin, ["init", projectDir, "-t", "pizza-ordering-agent"], tmpDir);
+    aai(aaiBin, ["init", projectDir, "-t", "pizza-ordering-agent", "--skip-install"], tmpDir);
     try {
       installDeps(registry, projectDir);
     } catch (err) {
@@ -265,7 +268,7 @@ describe("self-hosted server: durable workflows", () => {
    */
   test("runs a durable workflow end to end under npm start", async ({ skip }) => {
     const projectDir = path.join(tmpDir, "_self-hosted-workflow");
-    aai(aaiBin, ["init", projectDir, "-t", "research-handoff-agent"], tmpDir);
+    aai(aaiBin, ["init", projectDir, "-t", "research-handoff-agent", "--skip-install"], tmpDir);
     try {
       installDeps(registry, projectDir);
     } catch (err) {
@@ -333,7 +336,7 @@ describe("aai dev: a scaffolded workflow template", () => {
 
   beforeAll(async () => {
     const projectDir = path.join(tmpDir, "_dev-workflow");
-    aai(aaiBin, ["init", projectDir, "-t", "research-handoff-agent"], tmpDir);
+    aai(aaiBin, ["init", projectDir, "-t", "research-handoff-agent", "--skip-install"], tmpDir);
     try {
       installDeps(registry, projectDir);
     } catch (err) {
@@ -504,6 +507,10 @@ describe("bundled templates", () => {
     try {
       const detachedBin = detachedCli(aaiBin, detachedDir);
       const projectDir = path.join(tmpDir, "bundled-templates");
+      // The one init in the suite that runs its OWN install (no
+      // `--skip-install`), so that path stays exercised. Every other leg skips
+      // it: `installDeps` installs from the mock registry right after, and
+      // init's install against the real registry only threw time away (#1989).
       aai(detachedBin, ["init", projectDir, "-t", "custom-pipeline-agent"], tmpDir);
 
       // A template file and a scaffold file: both dirs have to ship.
