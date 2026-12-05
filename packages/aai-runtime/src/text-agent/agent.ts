@@ -273,8 +273,9 @@ export function createHostTextAgent(options: TextAgentOptions): HostTextAgent {
    * `forSession` the voice door's wiring applies (`runtime/session-factory.ts`,
    * `runtime/tools.ts`). Handed in RAW, a tool's `ctx.workflows.start(def,
    * input)` started a KEYLESS run: the body's `ctx.waitForSignal` threw, and
-   * the `workflow_*` builtins, keyed by `ctx.sessionId`, could not see what
-   * the conversation had started.
+   * the `workflow_*` builtins, keyed by the session's workflow key (the
+   * agent's `workflowKey`, else `ctx.sessionId`), could not see what the
+   * conversation had started.
    */
   const sessionKey = sessionKeyResolver(agent, env);
   const workflowsFor = (callSessionId: string): WorkflowClient | undefined =>
