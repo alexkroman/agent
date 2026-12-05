@@ -1,5 +1,352 @@
 # @alexkroman1/aai-runtime
 
+## 0.29.0
+
+### Minor Changes
+
+- cccdb13: `speech.announce()` can now tell you whether the caller actually heard the
+  announcement. Pass `{ onOutcome }` and it is called once with `"told"`,
+  `"interrupted"`, `"failed"` or `"dropped"`. `announce()` still returns `true` as
+  soon as the turn is queued, so keep anything you hand over (such as a run's
+  result you mark as told) until the outcome is `"told"`, then release it and
+  retry on anything else.
+  
+  An injected turn (an announcement or a silence nudge) whose model call fails is
+  now silent. The runtime no longer speaks `errorPhrase` ("Sorry, I had a
+  problem…") for a turn the caller never asked for, and it rolls the instruction
+  back out of history so a retry does not stack a second copy behind it. A
+  caller's own failed turn still hears `errorPhrase`.
+- 1c5711a: Add `agent({ workflowKey })`: one resolver for the key a session's runs are
+  filed and found under. A tool's keyless `ctx.workflows.start` (and the
+  `"session"` key literal) and the `workflow_status` / `workflow_progress` /
+  `workflow_cancel` builtins now both resolve it, falling back to the session id,
+  so a later phone call can find a run an earlier call started. Phone sessions now
+  expose the caller's number as `SessionCall.remoteNumber` (from the carrier's
+  signed webhook, carried as the reserved `aai_remote_number` stream parameter on
+  both the self-hosted and platform `/phone` webhooks), so
+  `workflowKey: (ctx) => sessionCall(ctx)?.remoteNumber` keys runs by caller. The
+  `research-handoff-agent` template now does exactly that.
+- d25636e: `ClientTranscript` gains `supported: boolean`. It is `false` when the host keeps
+  no client log at all, so an empty `sessions` list no longer has to stand for
+  both "no conversations yet" and "nothing is kept". `stubClientTranscript`'s
+  reply leaves `supported` optional and defaults it to `true`
+  (`StubClientTranscriptReply`). A `createRouteContext` override of
+  `clientTranscript` must now return `supported`. `kitchen-coach-agent` says when
+  history isn't kept.
+- d25636e: A delegated subagent that ends with a blank answer is now sent back for revision
+  by default, through the same revision loop a guardrail uses, instead of handing
+  an empty string to the caller. The complaint it hears can be set per speaker
+  with `SpeakerDef.emptyAnswerComplaint`. A run that is still blank after its
+  revisions returns `accepted: false` as before, and the log names it a "blank
+  answer".
+- d9c27a1: **Breaking:** removed the per-state `voice` field from `DialogStateSpec` and
+  `DialogVoiceConfig` (`aai:dialog` epoch 2). No transport ever applied it,
+  because the TTS voice is fixed when the provider stream opens. It also did harm:
+  a child state that declared only `voice` became the deepest declaration and
+  silently replaced its parent's live `interruption`/`toolChoice`/`temperature`.
+  `dialog()` now throws at declaration when a state sets `voice`, in both the spec
+  and machine forms. The error tells you to set the voice once on the TTS
+  descriptor instead (`agent({ tts: assemblyAITts({ voice }) })`).
+  `Dialog.voiceConfig` no longer reads `voice`, and the runtime's first-session
+  "inert knob" warning is gone.
+- 8353f69: Eval and testing helpers:
+  
+  - `evalAgentEnv()` (on `/eval`, `/eval/vitest` and `/testing/vitest`) returns
+    the agent env `aai eval` declared for the run, or `undefined` outside it.
+    `openEvalSession`, `openEvalTextAgent`, `evalSimulation`, `openEvalWorkflows`
+    and `describeWorkflowEval` now default `env` to it, as `describeEval` already
+    did.
+  - `describeEval({ settleRuns: { timeoutMs } })` bounds the settle. A run still
+    in flight past the deadline fails the case with each stuck run's workflow name
+    and run id, instead of hanging until the test timeout. Each run's own
+    `workflowOptions.timeoutMs` still applies.
+  - `EvalCaseOptions<State = unknown>` is generic over the suite's network state,
+    and a networked suite's `test` takes `EvalCaseOptions<State>`. A wrapper
+    around a suite's `test` can now name its options without a cast.
+- 79c00a0: Eval simulation defaults and a judge output budget:
+  
+  - The judge now sends an output-token budget on every request, so a long verdict
+    is no longer cut off mid-JSON. It defaults to 8000;
+    `judgeCall(input, { maxOutputTokens })` changes it.
+  - `describeEval` and `describeTextEval` take
+    `simulation: { callerLlm, judgeLlm, judgeMaxOutputTokens }`. Every
+    `evalSimulation` built inside one of their cases starts from these.
+  - `evalSimulation`'s `agent` is optional inside a running case:
+    `evalSimulation({ mode, target: session })` takes the agent and the suite's
+    `env`, `llm` and `providerEnv` from the suite. Anything the call passes wins.
+    `evalSimulation` also takes `judgeMaxOutputTokens`. Called outside a case with
+    no `agent`, it throws.
+- d25636e: New test helper `expectToolFailure(result, { reason?, error? })` on `/testing`,
+  the inverse of `expectToolOk`. It throws unless the result is a tool failure.
+  Given `reason`, it requires a refusal with that reason and narrows to
+  `ToolRefusal`. `error` matches the failure text with a string or `RegExp`.
+  `isToolRefusal(value)` is exported from the root, beside `isToolFailure`.
+- af5ec08: A scripted `describeEval` now refuses outbound requests nobody routed: a suite
+  that declares no `network` gets an empty `evalNetwork()`, each refused host is
+  announced against its case, and `network: "real"` restores live egress.
+  `stubFetchRoutes` and an eval network now also answer `fetchJson`,
+  `visitWebpage`, `webSearch` and the network builtins, behind the SSRF name
+  check. The quickstart template's `get_weather` uses `fetchJson`, and the
+  quickstart, medication-safety, research-planner and technical-support evals run
+  on faked networks or scripted models.
+- 18a3880: A workflow eval now runs each `ctx.step` under the step's own retry policy, the
+  same decision the replay engine makes. A thrown error is retried up to
+  `maxAttempts`, a `FatalError` fails at once, and a `Retry-After` is waited out
+  under `maxWaits` without spending an attempt. `stepInfo()` reports the real
+  attempt, so a body is measured on its primary branch rather than always on its
+  last-attempt one.
+  
+  `EvalWorkflowRun.steps` (type `EvalStepAttempts`) records each step's attempts
+  and the failures it retried. `EvalWorkflowsOptions.retries: false` runs every
+  step once, as before. `retryDelays` chooses whether a backoff is skipped
+  (`"record"`) or really waited out (`"wait"`); `describeWorkflowEval` waits in a
+  live run and skips in a scripted one.
+  
+  The workflow templates' eval headers drop the "no per-step retry" caveat, and
+  `link-digest-workflow`'s eval no longer re-runs the whole workflow by hand on a
+  malformed model reply.
+- 18a3880: A `Dialog` now lists its states: `dialog.states` gives each state's path,
+  whether it is a leaf or final, its effective instruction (its own or the deepest
+  containing state's), and for a spec-form dialog the state's own declaration. It
+  works for both the spec form and the machine form.
+  
+  A spec-form dialog that declares an instruction anywhere now throws at
+  declaration if a non-final leaf state has no effective instruction, since a
+  gated tool refused there gives the model no recovery text. Give the state an
+  `instruction` (or give one to a state containing it), or mark it `final: true`.
+  
+  `expectDialogInstructed(dialog)` on `@alexkroman1/aai/testing` (and
+  `@alexkroman1/aai-runtime/testing`) checks the same rule for either form, and
+  also fails a dialog that declares no instruction at all.
+  
+  The emergency-dispatch and roadside-assistance templates audit their dialogs
+  through `dialog.states` instead of walking the spec by hand.
+- a5a38d8: An MCP server can now be opt-in per deployment, decided from the agent env: a
+  `url` resolver may answer `undefined`, meaning "not configured". The host skips
+  that server with one info line — no connect attempt, no `unavailable` warning,
+  and its `tokenEnv` is never checked — and reports it as `notConfigured: true` on
+  `McpServerStatus`. `stepMcp` treats it the same way rather than rejecting. The
+  new `McpServerUrl` type names the field. The `web-research-agent` template uses
+  it for its archive, and the agent guide now says that `process.env` at
+  `agent.ts` module scope is not the agent env on the platform.
+- 1c5711a: Self-hosted runtime tables are now private by default, and can live in their own
+  schema.
+  
+  - **Every `aai_*` table the runtime creates gets row-level security, with no
+    policies.** Previously they sat in `public` with no RLS, so on Supabase the
+    anon key could read and write session transcripts and workflow runs through
+    PostgREST. The table owner, which is the role the runtime connects as, is
+    unaffected. A table owned by another role (one your own migration created) is
+    left alone. **If you granted these tables to a role that does not own them,
+    that role now sees no rows**; add a policy for it.
+  - **`AAI_DB_SCHEMA=<name>`**, set beside `DATABASE_URL`, puts the tables in that
+    schema. The boot creates the schema if it is missing, and every connection the
+    runtime opens pins its `search_path` to it. `public` stays the default:
+    setting the variable on a deployment that already has data starts from empty
+    tables until you move the old ones (`alter table … set schema`). An invalid
+    name stops the boot instead of falling back to `public`.
+  - `ensureSessionStateSchema` and `ensureWorkflowJournalSchema` take an optional
+    `schema`, and `createPostgresDb` takes an optional `searchPath`.
+- b7835fd: `describeEval`'s `stubGenerate` also takes the testing package's
+  `StubGenerateScript` — `{ reply }` or `{ routes }` keyed by system prompt, with
+  function routes receiving a `StubGenerateCall` — and answers each scripted
+  `ctx.generate` call by its `system`, the way `stubGenerate()` does. A tool that
+  is several model roles (a grader per retrieved document, a rewriter, an
+  answerer) can now be scripted without predicting the call count or order. A
+  schema call's routed reply is checked against the call's schema, and an unrouted
+  system prompt rejects, naming it. The positional `StubScript` form is unchanged.
+- d25636e: `ctx.sayOnClient` gives each call its own default delivery id. The id is now
+  `<runId>:<name>#<n>`, where `n` counts that name's earlier calls in the walk, so
+  a loop that announces several times reaches the device on every call instead of
+  the device dropping each repeat as a duplicate of the first. A replay counts the
+  same way, so a re-delivered call keeps its id. `StepName<S>` (the literal-only
+  step-name type every `ctx` method takes) is now exported from the root.
+- 1c5711a: Add the `session.stopped` session event
+  (`{ reason: "hangup" | "disconnect" | "ended" | "idle" }`, typed
+  `SessionStopReason`), emitted first in a session's stop and offered to declared
+  dialogs and `agent({ events })` handlers. A dialog transition on
+  `"@session.stopped"` is committed and flushed before the session's state is kept
+  for the resume window, so a `?sessionId=` resume finds the dialog where the stop
+  left it; a resume takeover emits nothing.
+  `fireEvent(agentDef, sessionEvent("session.stopped", { reason: "hangup" }), ctx)`
+  drives it in a spec. The `DialogSessionEventName` and dialog-bridge docs no
+  longer claim `session.timedOut` covers hang-ups, and `executive-inbox-agent` and
+  `travel-concierge-agent` now close their confirmation gates on a real hang-up.
+- 4ac432c: Workflow test clients and `runWorkflow` crash points now behave like the real
+  thing:
+  
+  - `installStubWorkflows` filters each read the way the real client does:
+    `get(runId, def?)` by id (an unknown id is `undefined`), `find`/`latest`/
+    `live`/`cancelAll` by workflow and key, `recent` by workflow, `findByKey` by
+    key. A snapshot built without a `key` still matches any key, and one without a
+    workflow name still matches any workflow, so existing specs keep passing. **A
+    spec whose `get(id)` relied on getting the first run for ANY id must now give
+    that run the id it asks for.**
+  - `createRecordingWorkflows` answers `cancelAll(workflow, key)` (each id lands
+    on `cancelled`, resolving the count it ended) and `findByKey(key, options)`
+    instead of rejecting. `started(def)` returns `RecordedStart<Input>[]`, typed
+    by the def's schema, and the new `startedInput(def)` returns the first start's
+    typed input or throws naming what did start.
+  - `isRunOf(run, def)` (`@alexkroman1/aai/workflow-api`) is a type guard that
+    matches a run to a declared workflow by its def and types its `output`, so a
+    renamed workflow key is a compile error rather than a string check that
+    silently stops matching.
+  - `runWorkflow`'s `crashAt` accepts a full journal key (`"reviseDraft#1"`) to
+    crash that occurrence of a looped step; a bare name still means the first
+    occurrence. A run that finishes without reaching its crash point now throws,
+    naming the point and the step keys it reached.
+
+### Patch Changes
+
+- 0caa5fe: Log every provider failover as "Provider failed over" with the stage, both
+  kinds, the reason and, for an LLM fallback, both model ids, so a switch between
+  two models of one provider (the AssemblyAI gateway on two endpoints or two
+  models) shows which model answered.
+- d25636e: A `credentials` lookup no longer has to answer the same object to reuse provider
+  clients. Provider keys are now memoized on their content, in a bounded cache, so
+  a lookup that builds a fresh `{ keys }` on every call reuses the models built
+  for an unchanged key across sessions and workflow walks.
+- 0caa5fe: judgeCall now retries the judge once when its verdict omits a criterion's
+  ruling, and if a ruling is still missing reports the case as INCONCLUSIVE:
+  explain() opens with a "judge error" line instead of reading as the agent
+  failing every criterion.
+- 79c00a0: A dialog state's `timeout` is now armed when a gated tool's `send`/`sendFrom`
+  moves the dialog into it, with the window measured from the tool's send. Before,
+  a state entered through a tool started its window only when the previous state's
+  timer expired, and a state entered from one with no timer was never armed until
+  some session event moved the dialog.
+- 0caa5fe: Evals: `timeZone` on `EvalSessionOptions` and `EvalCaseOptions` (per case,
+  `null` clears), the IANA zone a client reports as `?tz=`. It is recorded with
+  the client id before the session is built, so `sessionContext` and the system
+  prompt already see it: an opening built from the caller's zone is now testable
+  without wrapping the hook and calling `setSessionTimeZone` from
+  `@alexkroman1/aai/host-internal`. A zone the socket would drop throws, as an
+  invalid `phone` or `location` does. (`location` already shipped in the previous
+  release.)
+- d25636e: `expectDeployable` now checks that each declared stage's options (STT, LLM, TTS
+  or S2S) survive into the deployed config unchanged, not just the stage's kind. A
+  conversion that dropped or rewrote an option fails with both sides named.
+- 18a3880: Add `judgeAgentGuardrails(def, "input" | "output", text, { ctx })` to
+  `@alexkroman1/aai/testing` (re-exported from
+  `@alexkroman1/aai-runtime/testing`). It runs an agent's `inputGuardrails` or
+  `outputGuardrails` list the way the runtime does: the first refusal wins, `""`
+  counts as acceptance, and a guardrail that throws fails open and is reported in
+  `errors`. It answers `{ verdict, blocked, by?, errors }`, and throws when the
+  def declares no guardrails in that direction. `ctx` defaults to a fresh session
+  context with an empty slot store; pass the context your tools wrote to when a
+  guardrail reads slots.
+- 18a3880: A scripted `describeEval` run's refused requests now name the tool that made
+  them. The announcement reads "get_weather tried wttr.in", and the failure
+  transcript lists each refused request with `from <tool>`. `EvalRequest` gains an
+  optional `tool` field for this.
+  
+  A single case can now write `network: "real"` to reach the real network inside a
+  suite on the harness's default (fail-closed) network. A suite that declared its
+  own network refuses it, because its cases' `ctx.network` is typed as that
+  network.
+- 18a3880: Every `tool.called` now gets exactly one `tool.completed`, on every transport.
+  The pipeline transport used to skip the completion for an invalid call and for a
+  call cut off by a barge-in.
+  
+  `tool.completed` gains three optional fields. `toolName` names the tool.
+  `outcome` says how the call ended: `ok`, `failed`, `refused`, `invalid` or
+  `cancelled`. `truncated` is `true` when the result was cut to fit the frame.
+  They are optional because older servers and resumed logs omit them.
+  
+  The S2S step-limit refusal now reports the same failure the model received, with
+  `outcome: "refused"`. Dialog and persona gate refusals are `refused` too.
+  
+  New `toolOutcomeOf(event)` reads a completion: the outcome, the parsed value
+  with a dialog envelope removed, and the error text when the call did not
+  succeed. The `retail-orders-agent` template uses it in place of hand parsing.
+- 18a3880: The SDK's doc comments and the shipped templates now describe the replay engine
+  as it is: durability is `ctx.step(...)`, and "the engine" retries a step. They
+  no longer mention `"use step"` / `"use workflow"` directives, a builder that
+  scans `workflows/`, or the removed Workflow DevKit. `publicWebhookUrl`'s doc
+  names the webhook route it composes. The studio's coding agent is told the same
+  rule: a workflow body lives in `workflows/*.ts`, and clocks, randomness and
+  network calls go inside a `ctx.step(...)` callback.
+- 9727c63: A LIVE `describeWorkflowEval` suite now publishes the real AssemblyAI speech
+  synthesizer when it is given no `speech`, so a workflow whose step calls
+  `stepSpeak` really speaks in a live eval (a wrong voice id now fails there). It
+  is loaded lazily, keeping `ws` out of the `/eval/vitest` module graph. A suite's
+  own `speech` and a case's `installStubSpeech` still replace it, and a SCRIPTED
+  suite keeps the fail-by-name default. `spoken-summary-workflow`'s live case now
+  checks for audible audio. Closes #1874.
+- 79c00a0: createVmRunCode now runs a snippet with the guest run_code semantics: top-level
+  await, every console level captured, String-formatted arguments, trimmed output
+  capped at 100,000 characters, "Code ran successfully (no output)" (exported as
+  RUN_CODE_NO_OUTPUT) for a silent snippet, and a 5000 ms default timeout. The
+  guest and the Deno executor now share the same constants from the SDK.
+- e707327: `onSessionEnd` is told when the session opened and when it stopped:
+  `SessionEndContext` gains `startedAt` and `endedAt` (epoch ms), read off the
+  runtime's clock, and `runSessionEnd` defaults both to the test clock. The
+  `outbound-call-agent` template now reports `duration_seconds` from the session's
+  own span instead of the first and last transcript lines, so a voicemail call no
+  longer reports 0.
+- 0caa5fe: metrics.collected: add `llm.maxStepInputTokens`, the input tokens of the reply's
+  largest single model request, and document that `llm.inputTokens` is summed over
+  every step (a one-tool reply reads as about twice its prompt).
+- 056861e: Four fixes from a review of the changes since the last release:
+  
+  - `run_code` now answers with an error when the code throws a value that cannot
+    be turned into a string, such as `throw Object.create(null)`. Before, the Deno
+    executor wrote no result and the guest's worker posted nothing, so the call
+    failed differently on each backend. The answer is now `[object Object]` on
+    every executor, and a parity row pins it.
+  - Session-start database reads retry only a dropped connection
+    (`CONNECTION_CLOSED`, `ECONNRESET`), not a timeout (`CONNECT_TIMEOUT`,
+    `ETIMEDOUT`). A timed-out attempt has already used a whole connect timeout, so
+    retrying it could hold a bind for about 90 s after a start that had already
+    failed.
+  - `fatalOnMissingEnv` also treats a `MissingEnvError` thrown by a second copy of
+    the SDK as fatal, so the model no longer retries a tool on every step against
+    a variable that is still unset.
+  - A workflow announcement that the caller talks over is logged at info as
+    `Session announcement interrupted` instead of as a warning. Dropped and failed
+    announcements still warn.
+- 0caa5fe: Session start retries the client bind (and the resume-owner read) on a transient
+  Postgres connection error — CONNECTION_CLOSED, ECONNRESET, ETIMEDOUT,
+  CONNECT_TIMEOUT — twice with a short backoff, and a bind that still fails now
+  fails the start naming the backend's error, attached as its `cause`.
+- 0caa5fe: describeEval: each AAI_EVAL_REPEAT repeat after the first loads no client
+  history written before it started, so a repeat no longer opens on the previous
+  repeat's conversation
+- Updated dependencies [cccdb13]
+- Updated dependencies [e707327]
+- Updated dependencies [1c5711a]
+- Updated dependencies [d25636e]
+- Updated dependencies [e707327]
+- Updated dependencies [1c5711a]
+- Updated dependencies [d25636e]
+- Updated dependencies [d9c27a1]
+- Updated dependencies [d25636e]
+- Updated dependencies [d25636e]
+- Updated dependencies [af5ec08]
+- Updated dependencies [e707327]
+- Updated dependencies [18a3880]
+- Updated dependencies [18a3880]
+- Updated dependencies [18a3880]
+- Updated dependencies [18a3880]
+- Updated dependencies [18a3880]
+- Updated dependencies [a5a38d8]
+- Updated dependencies [d25636e]
+- Updated dependencies [e707327]
+- Updated dependencies [e707327]
+- Updated dependencies [e707327]
+- Updated dependencies [79c00a0]
+- Updated dependencies [aebf5d1]
+- Updated dependencies [e321ddf]
+- Updated dependencies [056861e]
+- Updated dependencies [d25636e]
+- Updated dependencies [1c5711a]
+- Updated dependencies [79c00a0]
+- Updated dependencies [01919cf]
+- Updated dependencies [4ac432c]
+- Updated dependencies [e3d117d]
+- Updated dependencies [aebf5d1]
+  - @alexkroman1/aai@0.29.0
+
 ## 0.28.0
 
 ### Minor Changes

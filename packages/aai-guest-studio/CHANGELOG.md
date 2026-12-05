@@ -1,5 +1,83 @@
 # aai-guest-studio
 
+## 0.6.39
+
+### Patch Changes
+
+- Updated dependencies [0caa5fe]
+- Updated dependencies [79c00a0]
+- Updated dependencies [cccdb13]
+- Updated dependencies [e707327]
+- Updated dependencies [1c5711a]
+- Updated dependencies [79c00a0]
+- Updated dependencies [1c5711a]
+- Updated dependencies [79c00a0]
+- Updated dependencies [8be71db]
+- Updated dependencies [d25636e]
+- Updated dependencies [0caa5fe]
+- Updated dependencies [e707327]
+- Updated dependencies [d25636e]
+- Updated dependencies [0caa5fe]
+- Updated dependencies [80236a7]
+- Updated dependencies [1c5711a]
+- Updated dependencies [d25636e]
+- Updated dependencies [d9c27a1]
+- Updated dependencies [79c00a0]
+- Updated dependencies [8353f69]
+- Updated dependencies [0caa5fe]
+- Updated dependencies [79c00a0]
+- Updated dependencies [d25636e]
+- Updated dependencies [d25636e]
+- Updated dependencies [aebf5d1]
+- Updated dependencies [c770aeb]
+- Updated dependencies [af5ec08]
+- Updated dependencies [e707327]
+- Updated dependencies [18a3880]
+- Updated dependencies [18a3880]
+- Updated dependencies [18a3880]
+- Updated dependencies [18a3880]
+- Updated dependencies [18a3880]
+- Updated dependencies [18a3880]
+- Updated dependencies [18a3880]
+- Updated dependencies [18a3880]
+- Updated dependencies [18a3880]
+- Updated dependencies [9727c63]
+- Updated dependencies [79c00a0]
+- Updated dependencies [a5a38d8]
+- Updated dependencies [d25636e]
+- Updated dependencies [e707327]
+- Updated dependencies [e707327]
+- Updated dependencies [e707327]
+- Updated dependencies [79c00a0]
+- Updated dependencies [aebf5d1]
+- Updated dependencies [0caa5fe]
+- Updated dependencies [e321ddf]
+- Updated dependencies [1c5711a]
+- Updated dependencies [056861e]
+- Updated dependencies [b7835fd]
+- Updated dependencies [0caa5fe]
+- Updated dependencies [d25636e]
+- Updated dependencies [aebf5d1]
+- Updated dependencies [1c5711a]
+- Updated dependencies [79c00a0]
+- Updated dependencies [1f82720]
+- Updated dependencies [01919cf]
+- Updated dependencies [4ac432c]
+- Updated dependencies [d25636e]
+- Updated dependencies [e3cd85a]
+- Updated dependencies [2e57b73]
+- Updated dependencies [79c00a0]
+- Updated dependencies [bb32096]
+- Updated dependencies [e3d117d]
+- Updated dependencies [0caa5fe]
+- Updated dependencies [aebf5d1]
+- Updated dependencies [aebf5d1]
+  - @alexkroman1/aai-cli@0.29.0
+  - @alexkroman1/aai-ui@0.29.0
+  - @alexkroman1/aai@0.29.0
+  - @alexkroman1/aai-runtime@0.29.0
+  - aai-guest-core@0.6.38
+
 ## 0.6.38
 
 ### Patch Changes

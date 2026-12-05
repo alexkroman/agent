@@ -1,5 +1,300 @@
 # @alexkroman1/aai
 
+## 0.29.0
+
+### Minor Changes
+
+- cccdb13: `speech.announce()` can now tell you whether the caller actually heard the
+  announcement. Pass `{ onOutcome }` and it is called once with `"told"`,
+  `"interrupted"`, `"failed"` or `"dropped"`. `announce()` still returns `true` as
+  soon as the turn is queued, so keep anything you hand over (such as a run's
+  result you mark as told) until the outcome is `"told"`, then release it and
+  retry on anything else.
+  
+  An injected turn (an announcement or a silence nudge) whose model call fails is
+  now silent. The runtime no longer speaks `errorPhrase` ("Sorry, I had a
+  problem…") for a turn the caller never asked for, and it rolls the instruction
+  back out of history so a retry does not stack a second copy behind it. A
+  caller's own failed turn still hears `errorPhrase`.
+- 1c5711a: Add `agent({ workflowKey })`: one resolver for the key a session's runs are
+  filed and found under. A tool's keyless `ctx.workflows.start` (and the
+  `"session"` key literal) and the `workflow_status` / `workflow_progress` /
+  `workflow_cancel` builtins now both resolve it, falling back to the session id,
+  so a later phone call can find a run an earlier call started. Phone sessions now
+  expose the caller's number as `SessionCall.remoteNumber` (from the carrier's
+  signed webhook, carried as the reserved `aai_remote_number` stream parameter on
+  both the self-hosted and platform `/phone` webhooks), so
+  `workflowKey: (ctx) => sessionCall(ctx)?.remoteNumber` keys runs by caller. The
+  `research-handoff-agent` template now does exactly that.
+- d25636e: `ClientTranscript` gains `supported: boolean`. It is `false` when the host keeps
+  no client log at all, so an empty `sessions` list no longer has to stand for
+  both "no conversations yet" and "nothing is kept". `stubClientTranscript`'s
+  reply leaves `supported` optional and defaults it to `true`
+  (`StubClientTranscriptReply`). A `createRouteContext` override of
+  `clientTranscript` must now return `supported`. `kitchen-coach-agent` says when
+  history isn't kept.
+- e707327: Type `webSearch` and `visitWebpage` (`@alexkroman1/aai/tools`) with their real
+  results: `webSearch` answers `WebSearchHit[] | ToolFailure` (a top-level array
+  of `{ title, url, description }`) and `visitWebpage` answers
+  `WebPage | ToolFailure` (`{ url, content }`, plus `truncated`/`totalChars` when
+  capped). Both types are exported from `@alexkroman1/aai/tools`. Breaking for
+  types only: neither function takes a type parameter any more, so a caller
+  passing one (e.g. `webSearch<{ results?: … }>`) must drop it, and reading
+  `.results` off a search is now a compile error, as it was always `undefined` at
+  run time. `fetchJson<T>` is unchanged. Fixes `research-planner-agent`, whose
+  `search` tool answered "No results." for every successful search.
+- d25636e: A delegated subagent that ends with a blank answer is now sent back for revision
+  by default, through the same revision loop a guardrail uses, instead of handing
+  an empty string to the caller. The complaint it hears can be set per speaker
+  with `SpeakerDef.emptyAnswerComplaint`. A run that is still blank after its
+  revisions returns `accepted: false` as before, and the log names it a "blank
+  answer".
+- d9c27a1: **Breaking:** removed the per-state `voice` field from `DialogStateSpec` and
+  `DialogVoiceConfig` (`aai:dialog` epoch 2). No transport ever applied it,
+  because the TTS voice is fixed when the provider stream opens. It also did harm:
+  a child state that declared only `voice` became the deepest declaration and
+  silently replaced its parent's live `interruption`/`toolChoice`/`temperature`.
+  `dialog()` now throws at declaration when a state sets `voice`, in both the spec
+  and machine forms. The error tells you to set the voice once on the TTS
+  descriptor instead (`agent({ tts: assemblyAITts({ voice }) })`).
+  `Dialog.voiceConfig` no longer reads `voice`, and the runtime's first-session
+  "inert knob" warning is gone.
+- d25636e: New test helper `expectToolFailure(result, { reason?, error? })` on `/testing`,
+  the inverse of `expectToolOk`. It throws unless the result is a tool failure.
+  Given `reason`, it requires a refusal with that reason and narrows to
+  `ToolRefusal`. `error` matches the failure text with a string or `RegExp`.
+  `isToolRefusal(value)` is exported from the root, beside `isToolFailure`.
+- af5ec08: A scripted `describeEval` now refuses outbound requests nobody routed: a suite
+  that declares no `network` gets an empty `evalNetwork()`, each refused host is
+  announced against its case, and `network: "real"` restores live egress.
+  `stubFetchRoutes` and an eval network now also answer `fetchJson`,
+  `visitWebpage`, `webSearch` and the network builtins, behind the SSRF name
+  check. The quickstart template's `get_weather` uses `fetchJson`, and the
+  quickstart, medication-safety, research-planner and technical-support evals run
+  on faked networks or scripted models.
+- 18a3880: A `Dialog` now lists its states: `dialog.states` gives each state's path,
+  whether it is a leaf or final, its effective instruction (its own or the deepest
+  containing state's), and for a spec-form dialog the state's own declaration. It
+  works for both the spec form and the machine form.
+  
+  A spec-form dialog that declares an instruction anywhere now throws at
+  declaration if a non-final leaf state has no effective instruction, since a
+  gated tool refused there gives the model no recovery text. Give the state an
+  `instruction` (or give one to a state containing it), or mark it `final: true`.
+  
+  `expectDialogInstructed(dialog)` on `@alexkroman1/aai/testing` (and
+  `@alexkroman1/aai-runtime/testing`) checks the same rule for either form, and
+  also fails a dialog that declares no instruction at all.
+  
+  The emergency-dispatch and roadside-assistance templates audit their dialogs
+  through `dialog.states` instead of walking the spec by hand.
+- 18a3880: `@alexkroman1/aai/step` now exports
+  `stepEndCall({ carrier: "twilio", callId })`. It hangs up a placed call: a call
+  still queued or ringing is canceled, and a call in progress is completed. It
+  resolves the status the call ended in. A call that is already over is left
+  alone, so the step is safe to retry and replay. Failures are `PlaceCallError`,
+  retryable for 429 and 5xx.
+  
+  `stubPlaceCall` now records hang-ups in `hangUps`, and sets `hungUp` on the
+  call, so a spec can assert that a run hung up before it gave up.
+  
+  The `outbound-call-agent` template hangs up when the ring budget runs out while
+  the phone still rings, and when the transcript window closes on a call that may
+  still be live.
+- a5a38d8: An MCP server can now be opt-in per deployment, decided from the agent env: a
+  `url` resolver may answer `undefined`, meaning "not configured". The host skips
+  that server with one info line — no connect attempt, no `unavailable` warning,
+  and its `tokenEnv` is never checked — and reports it as `notConfigured: true` on
+  `McpServerStatus`. `stepMcp` treats it the same way rather than rejecting. The
+  new `McpServerUrl` type names the field. The `web-research-agent` template uses
+  it for its archive, and the agent guide now says that `process.env` at
+  `agent.ts` module scope is not the agent env on the platform.
+- d25636e: `ctx.sayOnClient` gives each call its own default delivery id. The id is now
+  `<runId>:<name>#<n>`, where `n` counts that name's earlier calls in the walk, so
+  a loop that announces several times reaches the device on every call instead of
+  the device dropping each repeat as a duplicate of the first. A replay counts the
+  same way, so a re-delivered call keeps its id. `StepName<S>` (the literal-only
+  step-name type every `ctx` method takes) is now exported from the root.
+- 1c5711a: Add the `session.stopped` session event
+  (`{ reason: "hangup" | "disconnect" | "ended" | "idle" }`, typed
+  `SessionStopReason`), emitted first in a session's stop and offered to declared
+  dialogs and `agent({ events })` handlers. A dialog transition on
+  `"@session.stopped"` is committed and flushed before the session's state is kept
+  for the resume window, so a `?sessionId=` resume finds the dialog where the stop
+  left it; a resume takeover emits nothing.
+  `fireEvent(agentDef, sessionEvent("session.stopped", { reason: "hangup" }), ctx)`
+  drives it in a spec. The `DialogSessionEventName` and dialog-bridge docs no
+  longer claim `session.timedOut` covers hang-ups, and `executive-inbox-agent` and
+  `travel-concierge-agent` now close their confirmation gates on a real hang-up.
+- 01919cf: `stubGenerate` and `stubDelegate` routes may answer a promise, which holds that
+  call open until it settles, and both fakes report `peakInFlight` — the most
+  calls in flight at once, counted from the call to its settling. A spec can now
+  assert that a tool fans its runs out concurrently with
+  `expect(desk.peakInFlight).toBe(3)` instead of wrapping the fake's `delegate` in
+  a counter and casting it back to `DelegateFn`. A route function that throws now
+  rejects the call on `stubGenerate` too, as it already did on `stubDelegate`.
+- 4ac432c: Workflow test clients and `runWorkflow` crash points now behave like the real
+  thing:
+  
+  - `installStubWorkflows` filters each read the way the real client does:
+    `get(runId, def?)` by id (an unknown id is `undefined`), `find`/`latest`/
+    `live`/`cancelAll` by workflow and key, `recent` by workflow, `findByKey` by
+    key. A snapshot built without a `key` still matches any key, and one without a
+    workflow name still matches any workflow, so existing specs keep passing. **A
+    spec whose `get(id)` relied on getting the first run for ANY id must now give
+    that run the id it asks for.**
+  - `createRecordingWorkflows` answers `cancelAll(workflow, key)` (each id lands
+    on `cancelled`, resolving the count it ended) and `findByKey(key, options)`
+    instead of rejecting. `started(def)` returns `RecordedStart<Input>[]`, typed
+    by the def's schema, and the new `startedInput(def)` returns the first start's
+    typed input or throws naming what did start.
+  - `isRunOf(run, def)` (`@alexkroman1/aai/workflow-api`) is a type guard that
+    matches a run to a declared workflow by its def and types its `output`, so a
+    renamed workflow key is a compile error rather than a string check that
+    silently stops matching.
+  - `runWorkflow`'s `crashAt` accepts a full journal key (`"reviseDraft#1"`) to
+    crash that occurrence of a looped step; a bare name still means the first
+    occurrence. A run that finishes without reaching its crash point now throws,
+    naming the point and the step keys it reached.
+- e3d117d: `@alexkroman1/aai/step` now exports `uploadCovers`, `uploadStoredBytes` and
+  `uploadMissingBytes`: pure helpers over an upload's `size`, `complete` and
+  `ranges` that answer whether a window is stored, how many bytes have landed, and
+  how far a window is from being stored. `stepReadUpload`'s clamp and the parts
+  uploader's resume use the same rule, so a readiness check written with
+  `uploadCovers` cannot disagree with the read. The `transcription-workflow`
+  template drops its own copies (`segmentStored`, `storedBytes`,
+  `bytesUntilStored`) in favour of them.
+
+### Patch Changes
+
+- e707327: Add `stepTranscribeDelete(id)` to `@alexkroman1/aai/step`: deletes a transcript
+  job with the transcription family's key and deadline, resolves
+  `{ deleted: false }` on a 404 so a replayed undo is safe, and classifies every
+  other refusal like submit and poll. `stubTranscribe` answers the new `delete`
+  leg, and `meeting-recap-agent`'s compensation is now
+  `orFail(stepTranscribeDelete)`. The studio prompt's copy of the authoring guide
+  mentions it.
+- 1c5711a: run_code: one shared program for every executor. The capture program
+  (async-function wrapper, capturing console with String formatting, the
+  100,000-character cap) and the answer formatting now live on
+  @alexkroman1/aai/host-internal, and the guest's worker, the self-hosted
+  AAI_RUN_CODE=deno executor and createVmRunCode all run it, held to one parity
+  table. The Deno executor's answers now match the deployed guest's: objects print
+  with String, console.error/warn are captured in call order, a static import or a
+  TypeScript annotation is an error, and a thrown error answers its message. A
+  snippet awaiting a promise that never settles now times out in the guest instead
+  of answering 'ended without a result'. Ships to the platform through aai-server
+  (aai-guest-core is bundled into the guest harness).
+- d25636e: `expectDeployable` now checks that each declared stage's options (STT, LLM, TTS
+  or S2S) survive into the deployed config unchanged, not just the stage's kind. A
+  conversion that dropped or rewrote an option fails with both sides named.
+- e707327: requireEnv and requireStepEnv now throw a typed MissingEnvError (carrying
+  envName, same message), exported from @alexkroman1/aai and
+  @alexkroman1/aai/step, so a tool's onError can make only a missing credential
+  fatal. New fatalOnMissingEnv: a ready-made ToolErrorHandler that re-throws
+  MissingEnvError and returns toolFailure(errorMessage(err)) for every other
+  throw. topic-briefing-agent uses it instead of a blanket re-throw.
+- 18a3880: Add `judgeAgentGuardrails(def, "input" | "output", text, { ctx })` to
+  `@alexkroman1/aai/testing` (re-exported from
+  `@alexkroman1/aai-runtime/testing`). It runs an agent's `inputGuardrails` or
+  `outputGuardrails` list the way the runtime does: the first refusal wins, `""`
+  counts as acceptance, and a guardrail that throws fails open and is reported in
+  `errors`. It answers `{ verdict, blocked, by?, errors }`, and throws when the
+  def declares no guardrails in that direction. `ctx` defaults to a fresh session
+  context with an empty slot store; pass the context your tools wrote to when a
+  guardrail reads slots.
+- 18a3880: Every `tool.called` now gets exactly one `tool.completed`, on every transport.
+  The pipeline transport used to skip the completion for an invalid call and for a
+  call cut off by a barge-in.
+  
+  `tool.completed` gains three optional fields. `toolName` names the tool.
+  `outcome` says how the call ended: `ok`, `failed`, `refused`, `invalid` or
+  `cancelled`. `truncated` is `true` when the result was cut to fit the frame.
+  They are optional because older servers and resumed logs omit them.
+  
+  The S2S step-limit refusal now reports the same failure the model received, with
+  `outcome: "refused"`. Dialog and persona gate refusals are `refused` too.
+  
+  New `toolOutcomeOf(event)` reads a completion: the outcome, the parsed value
+  with a dialog envelope removed, and the error text when the call did not
+  succeed. The `retail-orders-agent` template uses it in place of hand parsing.
+- 18a3880: The SDK's doc comments and the shipped templates now describe the replay engine
+  as it is: durability is `ctx.step(...)`, and "the engine" retries a step. They
+  no longer mention `"use step"` / `"use workflow"` directives, a builder that
+  scans `workflows/`, or the removed Workflow DevKit. `publicWebhookUrl`'s doc
+  names the webhook route it composes. The studio's coding agent is told the same
+  rule: a workflow body lives in `workflows/*.ts`, and clocks, randomness and
+  network calls go inside a `ctx.step(...)` callback.
+- d25636e: The deploy preflight no longer requires the `tokenEnv` of an MCP server whose
+  `url` is a resolver. Such a server may be opt-in (its resolver answers
+  `undefined` when unconfigured), so its token is checked at connect time only. A
+  server with a literal `url` is preflighted as before. `web-research-agent`'s
+  archive server declares its token with `tokenEnv` again.
+- e707327: Type `Dialog.timeout()` against the dialog's own event union: `DialogTimeout` is
+  now generic (`DialogTimeout<E = { type: string }>`), so
+  `flow.send(ctx, flow.timeout(ctx)!.event)` type-checks with no cast.
+- e707327: Add `scriptedRandom(draws)` to `@alexkroman1/aai/testing` (re-exported from
+  `@alexkroman1/aai-runtime/testing`): a `RandomSource` that yields chosen
+  `{ of, is }` outcomes (die faces, list indices) or floats in order, producing
+  the midpoint float `randomInt` floors back to the outcome. It throws when the
+  script runs out, when an outcome is out of range, and when a `randomInt(n)`
+  consumes a draw scripted for a different `of`; `.remaining` lets a spec assert
+  every draw was used. `tabletop-rpg-agent`'s spec uses it in place of its
+  hand-inverted `dice()` and `rolling()` helpers.
+- e707327: `onSessionEnd` is told when the session opened and when it stopped:
+  `SessionEndContext` gains `startedAt` and `endedAt` (epoch ms), read off the
+  runtime's clock, and `runSessionEnd` defaults both to the test clock. The
+  `outbound-call-agent` template now reports `duration_seconds` from the session's
+  own span instead of the first and last transcript lines, so a voicemail call no
+  longer reports 0.
+- 79c00a0: `runSessionContext(def, overrides)` now takes `clientTimeZone`, `clientLocation`
+  and `clientPhone`, recorded under the generated session id the way
+  `createToolContext` records them, so the hook's real
+  `sessionClientTimeZone`/`sessionClientLocation`/`sessionClientPhone` read them
+  back — no more mocking the SDK's readers to test a `sessionContext` (#1740).
+- aebf5d1: createCodingTools: edit_file's rewrite-to-write_file hint now counts misses per
+  tool set and per absolute path, instead of in one process-wide map keyed by
+  relative path. A miss in one workspace or conversation no longer escalates
+  another's first miss; a successful delete_file, or any change to the file from
+  outside the tools, starts the count over.
+- e321ddf: Templates: `client.tsx` specs now run. The `pizza-ordering-agent` template moves
+  its sidebar into `order-sidebar.tsx` and ships `order-sidebar.test.tsx`, a jsdom
+  spec rendering it under `createTestSession()`. The scaffold gains `jsdom` and
+  `@testing-library/react` devDependencies, so a new project can run the
+  `render(<Page />, { wrapper: session.wrapper })` spec the agent guide describes,
+  and the guide now says to keep the component outside `client.tsx` (importing
+  that file runs `mountClient()`).
+- 056861e: Four fixes from a review of the changes since the last release:
+  
+  - `run_code` now answers with an error when the code throws a value that cannot
+    be turned into a string, such as `throw Object.create(null)`. Before, the Deno
+    executor wrote no result and the guest's worker posted nothing, so the call
+    failed differently on each backend. The answer is now `[object Object]` on
+    every executor, and a parity row pins it.
+  - Session-start database reads retry only a dropped connection
+    (`CONNECTION_CLOSED`, `ECONNRESET`), not a timeout (`CONNECT_TIMEOUT`,
+    `ETIMEDOUT`). A timed-out attempt has already used a whole connect timeout, so
+    retrying it could hold a bind for about 90 s after a start that had already
+    failed.
+  - `fatalOnMissingEnv` also treats a `MissingEnvError` thrown by a second copy of
+    the SDK as fatal, so the model no longer retries a tool on every step against
+    a variable that is still unset.
+  - A workflow announcement that the caller talks over is logged at info as
+    `Session announcement interrupted` instead of as a warning. Dropped and failed
+    announcements still warn.
+- 79c00a0: The coding `bash` tool now follows its call's deadline and abort signal:
+  `runCapped` takes a `signal` that kills the process group the way its own
+  deadline does, `bash` clamps its limit to `ctx.deadlineAt` and says "killed at
+  the tool deadline" when that clamp cut it off. A host `ToolDef` can declare its
+  own per-call `timeoutMs` (carried into `ToolsetEntry.timeoutMs`, as `clientTool`
+  already was), and `bash` declares one covering its advertised 300s maximum — so
+  the coding-agent template drops its global `toolTimeoutMs`.
+- aebf5d1: Merge the duplicated capped body readers into readBody/readStreamCapped on
+  @alexkroman1/aai/host-internal. The studio chat and session-init surfaces now
+  answer an over-cap body with 413 instead of a dropped connection, and the
+  workflow API's reader settles when a client closes mid-upload instead of parking
+  forever.
+
 ## 0.28.0
 
 ### Minor Changes

@@ -1,5 +1,99 @@
 # aai-studio-server
 
+## 0.14.13
+
+### Patch Changes
+
+- e707327: Add `stepTranscribeDelete(id)` to `@alexkroman1/aai/step`: deletes a transcript
+  job with the transcription family's key and deadline, resolves
+  `{ deleted: false }` on a 404 so a replayed undo is safe, and classifies every
+  other refusal like submit and poll. `stubTranscribe` answers the new `delete`
+  leg, and `meeting-recap-agent`'s compensation is now
+  `orFail(stepTranscribeDelete)`. The studio prompt's copy of the authoring guide
+  mentions it.
+- e707327: Type `webSearch` and `visitWebpage` (`@alexkroman1/aai/tools`) with their real
+  results: `webSearch` answers `WebSearchHit[] | ToolFailure` (a top-level array
+  of `{ title, url, description }`) and `visitWebpage` answers
+  `WebPage | ToolFailure` (`{ url, content }`, plus `truncated`/`totalChars` when
+  capped). Both types are exported from `@alexkroman1/aai/tools`. Breaking for
+  types only: neither function takes a type parameter any more, so a caller
+  passing one (e.g. `webSearch<{ results?: … }>`) must drop it, and reading
+  `.results` off a search is now a compile error, as it was always `undefined` at
+  run time. `fetchJson<T>` is unchanged. Fixes `research-planner-agent`, whose
+  `search` tool answered "No results." for every successful search.
+- 18a3880: The SDK's doc comments and the shipped templates now describe the replay engine
+  as it is: durability is `ctx.step(...)`, and "the engine" retries a step. They
+  no longer mention `"use step"` / `"use workflow"` directives, a builder that
+  scans `workflows/`, or the removed Workflow DevKit. `publicWebhookUrl`'s doc
+  names the webhook route it composes. The studio's coding agent is told the same
+  rule: a workflow body lives in `workflows/*.ts`, and clocks, randomness and
+  network calls go inside a `ctx.step(...)` callback.
+- e707327: Studio front-end: every font size is a step of the @theme type scale instead of
+  an arbitrary text-[Npx], so identical text gets identical leading. New steps:
+  text-2xs, text-step, text-lede, text-md, text-title, text-headline, text-hero;
+  guard-invariants rule 40 bans text-[Npx] in aai-studio-client/src.
+- Updated dependencies [79c00a0]
+- Updated dependencies [cccdb13]
+- Updated dependencies [e707327]
+- Updated dependencies [1c5711a]
+- Updated dependencies [e707327]
+- Updated dependencies [d25636e]
+- Updated dependencies [0caa5fe]
+- Updated dependencies [e707327]
+- Updated dependencies [d25636e]
+- Updated dependencies [0caa5fe]
+- Updated dependencies [1c5711a]
+- Updated dependencies [d25636e]
+- Updated dependencies [d9c27a1]
+- Updated dependencies [79c00a0]
+- Updated dependencies [8353f69]
+- Updated dependencies [0caa5fe]
+- Updated dependencies [79c00a0]
+- Updated dependencies [d25636e]
+- Updated dependencies [d25636e]
+- Updated dependencies [af5ec08]
+- Updated dependencies [e707327]
+- Updated dependencies [18a3880]
+- Updated dependencies [18a3880]
+- Updated dependencies [18a3880]
+- Updated dependencies [18a3880]
+- Updated dependencies [18a3880]
+- Updated dependencies [18a3880]
+- Updated dependencies [18a3880]
+- Updated dependencies [18a3880]
+- Updated dependencies [18a3880]
+- Updated dependencies [9727c63]
+- Updated dependencies [79c00a0]
+- Updated dependencies [a5a38d8]
+- Updated dependencies [d25636e]
+- Updated dependencies [e707327]
+- Updated dependencies [e707327]
+- Updated dependencies [e707327]
+- Updated dependencies [79c00a0]
+- Updated dependencies [aebf5d1]
+- Updated dependencies [0caa5fe]
+- Updated dependencies [e321ddf]
+- Updated dependencies [1c5711a]
+- Updated dependencies [f95b485]
+- Updated dependencies [e707327]
+- Updated dependencies [056861e]
+- Updated dependencies [b7835fd]
+- Updated dependencies [0caa5fe]
+- Updated dependencies [d25636e]
+- Updated dependencies [1c5711a]
+- Updated dependencies [79c00a0]
+- Updated dependencies [01919cf]
+- Updated dependencies [4ac432c]
+- Updated dependencies [79c00a0]
+- Updated dependencies [e3d117d]
+- Updated dependencies [0caa5fe]
+- Updated dependencies [aebf5d1]
+  - @alexkroman1/aai-ui@0.29.0
+  - @alexkroman1/aai@0.29.0
+  - @alexkroman1/aai-runtime@0.29.0
+  - aai-server@0.5.0
+  - aai-studio-client@0.7.35
+
 ## 0.14.12
 
 ### Patch Changes
