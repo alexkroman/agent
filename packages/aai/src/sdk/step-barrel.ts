@@ -46,7 +46,8 @@
  * - **Phone calls, outbound** — {@link stepPlaceCall} dials through Twilio and
  *   streams the answered call to an agent's `WS /phone`, with `<Parameter>`s
  *   the answering session reads as `call.parameters`; {@link stepCallStatus}
- *   follows it to one of the statuses that are over ({@link isCallOver}).
+ *   follows it to one of the statuses that are over ({@link isCallOver}), and
+ *   {@link stepEndCall} hangs it up when the body stops following it first.
  * - **The device and the owner** — {@link stepSayOnClient} says a sentence on a
  *   device ({@link sayFailureOnClient} is a run's failure, as
  *   `workflow({ onFailure })`), and {@link stepTextOwner} texts the owner by the
@@ -128,7 +129,7 @@ export {
   type StepNotifyClientOptions,
   stepNotifyClient,
 } from "./step-notify-client.ts";
-// The outbound half of telephony: dial through Twilio, and follow the call.
+// The outbound half of telephony: dial through Twilio, follow the call, hang it up.
 export {
   CALL_OVER_STATUSES,
   type CallStatusOptions,
@@ -139,6 +140,7 @@ export {
   type PlacedCall,
   type PlacedCallStatus,
   stepCallStatus,
+  stepEndCall,
   stepPlaceCall,
   TWILIO_ACCOUNT_SID_ENV,
   TWILIO_AUTH_TOKEN_ENV,

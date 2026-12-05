@@ -17,14 +17,17 @@
  * 2. **`ring`** — a `ctx.poll` of the carrier's status, until the call is
  *    answered or over. Polled, because a call nobody picks up never reaches a
  *    session, so nothing else would ever say "no answer". An answered call is
- *    REPORTED `in-progress`.
+ *    REPORTED `in-progress`. A ring budget spent with the phone still ringing
+ *    HANGS UP (`stepEndCall`) before it records `no-answer`, so nobody can
+ *    pick up a call whose run has already finished.
  * 3. **The call itself** — once it is answered the run PARKS on
  *    `ctx.waitForSignal("callEnded")` until the session's `onSessionEnd`
  *    signals the transcript (`agent.ts`, `signalRun(call, id, "callEnded")`):
  *    the token is derived from the run's own key — the call id — on both
  *    sides, so neither spells it. Suspended, not blocked: a ten-minute call
  *    costs nothing while it runs. The window is the call's own time limit plus
- *    slack, and closing unanswered is an outcome, not a failure.
+ *    slack, and closing unanswered is an outcome, not a failure — after
+ *    hanging up, since the call may still be live with nobody to hear it.
  * 4. **`summarize`** and **`webhook`** — one model call over the transcript,
  *    then one POST of the finished record to the caller's `webhook_url`.
  *
@@ -41,6 +44,13 @@
  * `outcome: "failed"` and the sentence as `error`, so the API caller and the
  * webhook get the reason rather than a run that died. A retryable refusal (a
  * 429, a 5xx) is still thrown, so the engine's retry gets its turn.
+ *
+ * ## Cancelling a run does not hang up
+ *
+ * A cancelled run stops where it is and runs nothing more, so a call it placed
+ * carries on with no run to receive its transcript. Every exit of the body
+ * that may leave a call live hangs it up first; a cancel is not an exit the
+ * body takes, so it cannot, and `cancelNote` says so.
  */
 
 import { MAX_CALL_BRIEF_PROMPT_CHARS, type WorkflowContext, workflow } from "@alexkroman1/aai";
@@ -50,6 +60,7 @@ import {
   type PlacedCallStatus,
   requireStepEnv,
   stepCallStatus,
+  stepEndCall,
   stepFetch,
   stepGenerateJson,
   stepPlaceCall,
@@ -158,6 +169,15 @@ export async function readStatus(callId: string): Promise<PlacedCallStatus> {
   return await stepCallStatus({ carrier: "twilio", callId });
 }
 
+/**
+ * Hang up a call the run is done waiting on — canceled if it is still ringing,
+ * completed if it is live, left alone if it is already over — and say where it
+ * ended up. Safe to retry: a call that is over is not touched again.
+ */
+export async function hangUp(callId: string): Promise<PlacedCallStatus> {
+  return await stepEndCall({ carrier: "twilio", callId });
+}
+
 /** Answered (or answered and already over) — the run should wait for the transcript. */
 function connected(status: PlacedCallStatus): boolean {
   return status === "in-progress" || status === "completed";
@@ -263,6 +283,9 @@ export async function callFlow(input: CallInput, ctx: WorkflowContext): Promise<
     done: (status) => connected(status) || isCallOver(status),
   });
   if (!connected(rang.value)) {
+    // Still ringing when the budget ran out: stop it ringing first, so a late
+    // pick-up does not open a session whose run is already finished.
+    if (!rang.done) await ctx.step("hang-up", () => hangUp(dialled.callId), { maxAttempts: 3 });
     return await finish(input, callRecord(input, unansweredOutcome(rang.value), {}), ctx);
   }
   await ctx.report("answered", "in-progress" satisfies LiveCallStatus);
@@ -271,6 +294,8 @@ export async function callFlow(input: CallInput, ctx: WorkflowContext): Promise<
   // (`api.ts` starts it so), and `onSessionEnd` answers with `signalRun`.
   const ended = await ctx.waitForSignal<CallEnded>("callEnded", { timeoutMs: CALL_WINDOW_MS });
   if (ended === undefined) {
+    // The call may still be live with nobody to hand its transcript to.
+    await ctx.step("hang-up", () => hangUp(dialled.callId), { maxAttempts: 3 });
     return await finish(
       input,
       callRecord(input, "answered", {
@@ -341,5 +366,6 @@ export default workflow({
         return `${who}: dialling.`;
     }
   },
-  cancelNote: "Cancelling the run does not hang up a call already in progress.",
+  cancelNote:
+    "Cancelling the run does not hang up the call: one still ringing or in progress carries on, and its transcript reaches no run.",
 });

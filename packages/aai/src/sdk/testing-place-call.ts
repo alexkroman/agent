@@ -1,7 +1,7 @@
 // Copyright 2026 the AAI authors. MIT license.
 /**
  * `stubPlaceCall()` — Twilio's Calls API on the other end of `stepPlaceCall` /
- * `stepCallStatus`, for a spec of a workflow that dials.
+ * `stepCallStatus` / `stepEndCall`, for a spec of a workflow that dials.
  *
  * Shaped like `stubClientInbox`: it records every call placed and answers
  * each one. It is a published `stepFetch` rather than a slot of its own,
@@ -23,7 +23,8 @@ import {
   type StubStepAnswer,
   type StubStepRequest,
 } from "./_testing-step-fetch.ts";
-import { TWILIO_API } from "./_twilio-calls.ts";
+import { normalizeCallStatus, TWILIO_API, TWILIO_CALL_NOT_LIVE } from "./_twilio-calls.ts";
+import { isCallOver } from "./call-status.ts";
 import { CALL_PARAMETER_PREFIX, callParametersFromQuery } from "./phone-webhook.ts";
 import {
   type PlacedCallStatus,
@@ -53,6 +54,13 @@ export type StubPlacedCall = {
   ringTimeoutS: number;
   /** How many times {@link StubPlaceCallOptions.status} has been asked about this call. */
   polls: number;
+  /**
+   * Where a hang-up (`stepEndCall`) left the call — `canceled` for one hung up
+   * while `queued`/`ringing`, `completed` for one hung up `in-progress` — or
+   * `undefined` while nothing has hung it up. Once set, every status read
+   * answers it.
+   */
+  hungUp: "canceled" | "completed" | undefined;
 };
 
 /**
@@ -106,6 +114,12 @@ export type StubPlaceCallOptions = {
 export type StubPlaceCall = {
   /** Every dial, in order — including refused ones. */
   calls: StubPlacedCall[];
+  /**
+   * Every call a hang-up ended, in the order they were ended — each the same
+   * object as its entry in `calls`, with `hungUp` set. A call already over when
+   * the hang-up arrived is not here: nothing was ended.
+   */
+  hangUps: StubPlacedCall[];
   /** Unpublish the `stepFetch` and the public URL. Call it in an `afterEach`. */
   restore(): void;
 };
@@ -127,7 +141,9 @@ function webhookOf(raw: string | null): {
   return { webhookUrl: url.toString(), parameters };
 }
 
-function dialed(body: StubStepRequest["body"]): Omit<StubPlacedCall, "callId" | "polls"> {
+function dialed(
+  body: StubStepRequest["body"],
+): Omit<StubPlacedCall, "callId" | "polls" | "hungUp"> {
   const form = new URLSearchParams(
     typeof body === "string" ? body : new TextDecoder().decode(body),
   );
@@ -163,6 +179,8 @@ function refusal(refused: StubPlaceCallRefusal): StubStepAnswer {
  * const twilio = stubPlaceCall({ status: (call) => (call.polls < 2 ? "ringing" : "completed") });
  * // … run the workflow, then read what it dialled, as the answering session sees it:
  * console.log(twilio.calls[0]?.parameters.call);
+ * // …and whether the run hung up before it gave up on the call:
+ * console.log(twilio.hangUps.length);
  * twilio.restore(); // in an `afterEach`
  * ```
  *
@@ -170,10 +188,16 @@ function refusal(refused: StubPlaceCallRefusal): StubStepAnswer {
  */
 export function stubPlaceCall(options: StubPlaceCallOptions = {}): StubPlaceCall {
   const calls: StubPlacedCall[] = [];
+  const hangUps: StubPlacedCall[] = [];
   let next = 0;
 
   function answerDial(request: StubStepRequest): StubStepAnswer {
-    const call: StubPlacedCall = { callId: undefined, polls: 0, ...dialed(request.body) };
+    const call: StubPlacedCall = {
+      callId: undefined,
+      polls: 0,
+      hungUp: undefined,
+      ...dialed(request.body),
+    };
     calls.push(call);
     const { dial = "accept" } = options;
     const answer = typeof dial === "function" ? dial(call) : dial;
@@ -183,14 +207,53 @@ export function stubPlaceCall(options: StubPlaceCallOptions = {}): StubPlaceCall
     return { status: 201, body: { sid: call.callId, status: "queued" } };
   }
 
+  function callOf(sid: string): StubPlacedCall | undefined {
+    return calls.find((one) => one.callId === decodeURIComponent(sid));
+  }
+
+  /** Where the call is now: where a hang-up left it, else what `status` says. */
+  function statusOf(call: StubPlacedCall): string {
+    if (call.hungUp !== undefined) return call.hungUp;
+    const { status = "completed" } = options;
+    return typeof status === "function" ? status(call) : status;
+  }
+
   function answerStatus(sid: string): StubStepAnswer {
-    const call = calls.find((one) => one.callId === decodeURIComponent(sid));
+    const call = callOf(sid);
     if (!call) return refusal({ status: 404, code: 20_404, message: "not found" });
     call.polls += 1;
-    const { status = "completed" } = options;
-    return {
-      body: { sid: call.callId, status: typeof status === "function" ? status(call) : status },
-    };
+    return { body: { sid: call.callId, status: statusOf(call) } };
+  }
+
+  /**
+   * Twilio's call update, as it treats `Status`: `canceled` ends a call still
+   * queued or ringing and leaves an answered one alone; `completed` ends any
+   * live call. A call already over is refused with Twilio's 21220.
+   */
+  function answerUpdate(sid: string, body: StubStepRequest["body"]): StubStepAnswer {
+    const call = callOf(sid);
+    if (!call) return refusal({ status: 404, code: 20_404, message: "not found" });
+    const form = new URLSearchParams(
+      typeof body === "string" ? body : new TextDecoder().decode(body),
+    );
+    const requested = form.get("Status");
+    if (requested !== "canceled" && requested !== "completed") {
+      return refusal({ status: 400, code: 21_218, message: `Invalid Status: ${requested}` });
+    }
+    const now = normalizeCallStatus(statusOf(call)) ?? statusOf(call);
+    if (isCallOver(now)) {
+      return refusal({
+        status: 400,
+        code: TWILIO_CALL_NOT_LIVE,
+        message: "Call is not in-progress. Cannot redirect.",
+      });
+    }
+    if (requested === "canceled" && now === "in-progress") {
+      return { body: { sid: call.callId, status: now } };
+    }
+    call.hungUp = now === "in-progress" ? "completed" : "canceled";
+    hangUps.push(call);
+    return { body: { sid: call.callId, status: call.hungUp } };
   }
 
   const previousPublicUrl = publishedStepPublicUrl();
@@ -201,6 +264,7 @@ export function stubPlaceCall(options: StubPlaceCallOptions = {}): StubPlaceCall
     if (request.method === "POST" && CALLS_PATH.test(path)) return answerDial(request);
     const sid = CALL_PATH.exec(path)?.[1];
     if (sid !== undefined && request.method === "GET") return answerStatus(sid);
+    if (sid !== undefined && request.method === "POST") return answerUpdate(sid, request.body);
     if (options.otherwise) return await options.otherwise(request);
     throw new Error(`stubPlaceCall: no route for ${request.method} ${url} (pass \`otherwise\`)`);
   });
@@ -208,5 +272,5 @@ export function stubPlaceCall(options: StubPlaceCallOptions = {}): StubPlaceCall
     restoreFetch();
     publishStepPublicUrl(previousPublicUrl);
   };
-  return { calls, restore };
+  return { calls, hangUps, restore };
 }

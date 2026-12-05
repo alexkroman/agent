@@ -525,9 +525,11 @@ describeAgent(agentDef, (run) => {
       // Each stage reported once, across every walk of the body.
       expect(reported.lines).toEqual(["ringing", "in-progress"]);
       expect(world.webhook).toHaveBeenCalledWith(expected);
-      // One dial, one model call, across every suspension.
+      // One dial, one model call, across every suspension — and no hang-up: the
+      // session ended the call itself.
       expect(world.twilio.calls).toHaveLength(1);
       expect(world.model).toHaveLength(1);
+      expect(world.twilio.hangUps).toEqual([]);
     });
 
     test("a worker that dies after dialling resumes without ringing the phone again", async () => {
@@ -560,13 +562,18 @@ describeAgent(agentDef, (run) => {
       expect(handle.output).toMatchObject({ outcome: "no-answer", transcript: [] });
       expect(world.model).toHaveLength(0);
       expect(world.webhook).toHaveBeenCalledOnce();
+      // Over already, so there was nothing to hang up.
+      expect(world.twilio.hangUps).toEqual([]);
     });
 
-    test("a phone that only ever rings gives up once the ring budget is spent", async () => {
-      stubWorld({ status: "ringing" });
+    test("a phone that only ever rings is hung up once the ring budget is spent", async () => {
+      const world = stubWorld({ status: "ringing" });
       const handle = await start();
       for (let i = 0; i < RING_BUDGET_MS / RING_POLL_MS; i++) await handle.advanceSleep();
       expect(handle.output).toMatchObject({ outcome: "no-answer" });
+      // The run hung up before it gave up: a late pick-up finds no call.
+      expect(world.twilio.hangUps).toEqual([world.twilio.calls[0]]);
+      expect(world.twilio.calls[0]?.hungUp).toBe("canceled");
     });
 
     test("a dial Twilio refuses completes as failed, with Twilio's reason", async () => {
@@ -579,8 +586,8 @@ describeAgent(agentDef, (run) => {
       expect(world.twilio.calls).toHaveLength(1);
     });
 
-    test("a transcript that never arrives closes the window instead of hanging", async () => {
-      stubWorld();
+    test("a transcript that never arrives closes the window and hangs up the call", async () => {
+      const world = stubWorld();
       const handle = await start();
       await handle.advanceSleep();
       await handle.expireWaits();
@@ -590,6 +597,9 @@ describeAgent(agentDef, (run) => {
         outcome: "answered",
         error: expect.stringMatching(/transcript/),
       });
+      // Still live by the carrier's word, so the run ended it rather than leave it.
+      expect(world.twilio.hangUps).toEqual([world.twilio.calls[0]]);
+      expect(world.twilio.calls[0]?.hungUp).toBe("completed");
     });
   });
 });
