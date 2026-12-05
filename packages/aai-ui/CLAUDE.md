@@ -52,7 +52,13 @@ Guides under `src/` are not published: `package.json` `files` is `dist` +
   hooks run over it. May not import `vitest` or Testing Library. The package's
   own `createMockSessionCore` (`_react-test-utils.ts`) delegates to it — one
   double, exercised by every hook spec. Its `restart`/`resume` call `end` and
-  `start` THROUGH the session, so a spy on either sees the pair.
+  `start` THROUGH the session, so a spy on either sees the pair. Also
+  `stubGeolocation(permission)` for a page reading `browserLocation()`: it
+  redefines only `navigator.geolocation`/`.permissions` (so `userAgent`, which
+  react-dom reads, survives), records `asks`, holds `pending[i].ok/fail` until
+  the spec answers, and takes a settable `permission`. Being runner-free, it
+  hands back a `restore()` the caller owns (the `published-testing-split`
+  rule); `browser-location.test.ts` uses it.
 - `./internal` — what `mountClient()` installs for itself and framework tuning
   constants (`SessionProvider`, `ThemeProvider`, `ToolConfigContext`, the URL
   chips, `buildAgentUrl`, `loadClientConfig`, `VOICE_CAPTURE_CONSTRAINTS`,

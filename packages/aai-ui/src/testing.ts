@@ -15,7 +15,13 @@
  * literal standing in for it does not type-check, and a cast one silently
  * misses each member the session gains.
  *
- * Framework-agnostic: it imports neither `vitest` nor Testing Library.
+ * {@link stubGeolocation} is the rest of a page's browser that a spec has to
+ * fake: a `navigator.geolocation` that answers only when the spec says so,
+ * and a `navigator.permissions.query` that reports the permission the spec
+ * sets, for a page that reads `browserLocation()`.
+ *
+ * Framework-agnostic: it imports neither `vitest` nor Testing Library, so a
+ * stub that replaces a global returns a `restore()` that the caller must call.
  *
  * @module testing
  */
@@ -204,4 +210,223 @@ export function createTestSession(options: TestSessionOptions = {}): TestSession
   };
   // The seal is this package's to grant: built without it, cast once here.
   return session as TestSession;
+}
+
+/**
+ * The geolocation permission a {@link GeolocationStub} reports: a browser's
+ * `PermissionState`, or `"unsupported"` for a browser with no Permissions API
+ * (older Safari), where `navigator.permissions` is `undefined`.
+ *
+ * @public
+ */
+export type StubPermission = PermissionState | "unsupported";
+
+/**
+ * Options for {@link stubGeolocation}.
+ *
+ * @input
+ * @public
+ */
+export type StubGeolocationOptions = {
+  /**
+   * Whether `navigator.geolocation` exists. With `false` it reads
+   * `undefined`, as in an insecure context. Defaults to `true`.
+   */
+  geolocation?: boolean | undefined;
+};
+
+/**
+ * One `getCurrentPosition` call a {@link GeolocationStub} is holding. The
+ * spec answers it when it is ready. Only the first answer counts, as in a
+ * browser.
+ *
+ * @sealed
+ * @public
+ */
+export type GeolocationAnswer = {
+  /**
+   * Call the success callback with a position at `latitude`,`longitude`
+   * (`accuracy` in metres, default 10). Answering this way while the
+   * permission is `"prompt"` grants it, as accepting the browser's prompt
+   * would.
+   */
+  readonly ok: (latitude: number, longitude: number, accuracy?: number) => void;
+  /**
+   * Call the error callback with a `GeolocationPositionError` of `code`:
+   * `1` permission denied, `2` position unavailable (the default), `3`
+   * timeout. `1` while the permission is `"prompt"` denies it, as declining
+   * the browser's prompt would.
+   */
+  readonly fail: (code?: 1 | 2 | 3) => void;
+};
+
+/**
+ * What {@link stubGeolocation} returns.
+ *
+ * @sealed
+ * @public
+ */
+export type GeolocationStub = {
+  /** The `options` of every `getCurrentPosition` call, oldest first. */
+  readonly asks: readonly PositionOptions[];
+  /** One answer per call, in the order of `asks`, answered ones included. */
+  readonly pending: readonly GeolocationAnswer[];
+  /**
+   * The permission `navigator.permissions.query({ name: "geolocation" })`
+   * reports. Assign to it to change it, as a person would in site settings.
+   */
+  permission: StubPermission;
+  /**
+   * Put back exactly what `navigator` had before. Safe to call more than
+   * once. It is also the stub's `Symbol.dispose`, so
+   * `using geo = stubGeolocation(…)` restores it too.
+   */
+  readonly restore: () => void;
+  readonly [Symbol.dispose]: () => void;
+};
+
+const PERMISSION_DENIED = 1;
+const POSITION_UNAVAILABLE = 2;
+const POSITION_ERROR_CODES = { PERMISSION_DENIED, POSITION_UNAVAILABLE, TIMEOUT: 3 } as const;
+
+/**
+ * Replace `navigator.geolocation` and `navigator.permissions` with fakes that
+ * answer on cue, for a page that reads `browserLocation()`.
+ *
+ * Only those two members change. The rest of `navigator` stays the same
+ * object, including `userAgent` (react-dom reads it) and `language`. Each
+ * `getCurrentPosition` call is recorded in `asks` and held in `pending` until
+ * the spec answers it: nothing answers by itself, whatever the permission.
+ * `permissions.query` reports `permission` for `"geolocation"`. It passes any
+ * other name to the `navigator.permissions` it replaced, and rejects if there
+ * was none. Call `restore()` when the spec is done.
+ *
+ * @example
+ * ```ts
+ * import { browserLocation } from "@alexkroman1/aai-ui";
+ * import { stubGeolocation } from "@alexkroman1/aai-ui/testing";
+ *
+ * const geo = stubGeolocation("granted");
+ * const here = browserLocation();
+ * const done = here.refresh();
+ * // Once the page has asked, geo.asks has one entry.
+ * await Promise.resolve();
+ * geo.pending[0]?.ok(48.8566, 2.3522);
+ * await done;
+ * here.current(); // "48.8566,2.3522"
+ * geo.permission = "denied"; // as if revoked in site settings
+ * geo.restore();
+ * ```
+ *
+ * @param permission - The geolocation permission to report at first.
+ * @param options - Whether `navigator.geolocation` exists at all.
+ * @returns The stub: `asks`, `pending`, a settable `permission`, and `restore`.
+ *
+ * @public
+ */
+export function stubGeolocation(
+  permission: StubPermission,
+  options: StubGeolocationOptions = {},
+): GeolocationStub {
+  const asks: PositionOptions[] = [];
+  const pending: GeolocationAnswer[] = [];
+
+  // Node before 21 has no `navigator`, so the stub provides one for its
+  // lifetime and removes it on restore.
+  const createdNavigator = globalThis.navigator === undefined;
+  if (createdNavigator) {
+    Object.defineProperty(globalThis, "navigator", {
+      value: {},
+      configurable: true,
+      writable: true,
+    });
+  }
+  const target: Navigator = globalThis.navigator;
+  const replaced = target.permissions as Permissions | undefined;
+  const saved = {
+    geolocation: Object.getOwnPropertyDescriptor(target, "geolocation"),
+    permissions: Object.getOwnPropertyDescriptor(target, "permissions"),
+  };
+
+  const geolocation = {
+    getCurrentPosition(
+      success: PositionCallback,
+      error?: PositionErrorCallback | null,
+      positionOptions?: PositionOptions,
+    ): void {
+      asks.push(positionOptions ?? {});
+      let answered = false;
+      const once = (answer: () => void) => {
+        if (answered) return;
+        answered = true;
+        answer();
+      };
+      pending.push({
+        ok: (latitude, longitude, accuracy = 10) =>
+          once(() => {
+            if (stub.permission === "prompt") stub.permission = "granted";
+            success({
+              coords: {
+                latitude,
+                longitude,
+                accuracy,
+                altitude: null,
+                altitudeAccuracy: null,
+                heading: null,
+                speed: null,
+              },
+              timestamp: Date.now(),
+            } as GeolocationPosition);
+          }),
+        fail: (code = POSITION_UNAVAILABLE) =>
+          once(() => {
+            if (code === PERMISSION_DENIED && stub.permission === "prompt") {
+              stub.permission = "denied";
+            }
+            error?.({ ...POSITION_ERROR_CODES, code, message: "" } as GeolocationPositionError);
+          }),
+      });
+    },
+    watchPosition(): number {
+      throw new Error("stubGeolocation: watchPosition is not stubbed");
+    },
+    clearWatch(): void {
+      /* nothing is ever watched */
+    },
+  };
+
+  const permissions = {
+    query(descriptor: PermissionDescriptor): Promise<PermissionStatus> {
+      if (descriptor.name !== "geolocation") {
+        return replaced
+          ? replaced.query(descriptor)
+          : Promise.reject(new TypeError(`no permission named "${descriptor.name}"`));
+      }
+      return Promise.resolve({ name: "geolocation", state: stub.permission } as PermissionStatus);
+    },
+  };
+
+  Object.defineProperty(target, "geolocation", {
+    configurable: true,
+    get: () => (options.geolocation === false ? undefined : geolocation),
+  });
+  Object.defineProperty(target, "permissions", {
+    configurable: true,
+    get: () => (stub.permission === "unsupported" ? undefined : permissions),
+  });
+
+  let restored = false;
+  const restore = () => {
+    if (restored) return;
+    restored = true;
+    for (const key of ["geolocation", "permissions"] as const) {
+      const descriptor = saved[key];
+      if (descriptor) Object.defineProperty(target, key, descriptor);
+      else Reflect.deleteProperty(target, key);
+    }
+    if (createdNavigator) Reflect.deleteProperty(globalThis, "navigator");
+  };
+
+  const stub: GeolocationStub = { asks, pending, permission, restore, [Symbol.dispose]: restore };
+  return stub;
 }

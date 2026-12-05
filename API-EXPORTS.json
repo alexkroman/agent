@@ -2658,9 +2658,14 @@
     "loadClientConfig"
   ],
   "@alexkroman1/aai-ui/testing": [
+    "GeolocationAnswer",
+    "GeolocationStub",
+    "StubGeolocationOptions",
+    "StubPermission",
     "TestSession",
     "TestSessionCall",
     "TestSessionOptions",
-    "createTestSession"
+    "createTestSession",
+    "stubGeolocation"
   ]
 }
