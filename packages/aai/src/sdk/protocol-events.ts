@@ -140,6 +140,12 @@ export type {
 // ─── The events ────────────────────────────────────────────────────────────
 
 /** Helper: an event carrying nothing but its own name and envelope. */
+/**
+ * `session.stopped`'s fields: `reason` is a string, because the set is open
+ * (`SessionStopReason`). Annotated so the schema below adds no inferred type.
+ */
+const SESSION_STOPPED_FIELDS: { reason: z.ZodString } = { reason: z.string() };
+
 const ev = <T extends string>(t: T) =>
   z.object({ type: z.literal(t), meta: SessionEventMetaSchema });
 
@@ -334,6 +340,11 @@ export const SESSION_EVENT_UNION = z.discriminatedUnion("type", [
    * socket itself, because the event alone retires nothing.
    */
   ev("session.timedOut"),
+  /**
+   * The session is stopping. `reason` is a string rather than an enum because
+   * the set is open (`SessionStopReason`).
+   */
+  ev("session.stopped").extend(SESSION_STOPPED_FIELDS),
   z.object({
     type: z.literal("error.reported"),
     meta: SessionEventMetaSchema,

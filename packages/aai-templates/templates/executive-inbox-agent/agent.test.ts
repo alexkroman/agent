@@ -685,19 +685,26 @@ describeAgent(agentDef, (run) => {
       expect(at(second.ctx)).toBe(AT_INBOX);
     });
 
-    test("an idle timeout ends the review with a draft still waiting, and accept can never run", async () => {
-      const { ctx } = scriptedDesk();
-      await openById("m2", ctx);
-      await run(draftReply, { content: "Yes." }, ctx);
-      await fireEvent(agentDef, sessionEvent("session.timedOut"), ctx);
-      const gone = reviewFlow.position(ctx);
-      expect(gone.state).toBe("abandoned");
-      expect(gone.done).toBe(true);
-      const refused = await run(accept, ctx);
-      expect(isToolFailure(refused) && refused.error).toContain('"abandoned"');
-      // The proposal is still there — the state is final, so nothing reads it.
-      expect(stateOf(ctx).proposal).not.toBeNull();
-      expect(stateOf(ctx).sent).toEqual([]);
-    });
+    test.each([
+      ["a caller who hangs up", sessionEvent("session.stopped", { reason: "hangup" })],
+      ["a dropped connection", sessionEvent("session.stopped", { reason: "disconnect" })],
+      ["an idle timeout", sessionEvent("session.timedOut")],
+    ])(
+      "%s ends the review with a draft still waiting, and accept can never run",
+      async (_name, leaving) => {
+        const { ctx } = scriptedDesk();
+        await openById("m2", ctx);
+        await run(draftReply, { content: "Yes." }, ctx);
+        await fireEvent(agentDef, leaving, ctx);
+        const gone = reviewFlow.position(ctx);
+        expect(gone.state).toBe("abandoned");
+        expect(gone.done).toBe(true);
+        const refused = await run(accept, ctx);
+        expect(isToolFailure(refused) && refused.error).toContain('"abandoned"');
+        // The proposal is still there — the state is final, so nothing reads it.
+        expect(stateOf(ctx).proposal).not.toBeNull();
+        expect(stateOf(ctx).sent).toEqual([]);
+      },
+    );
   });
 });

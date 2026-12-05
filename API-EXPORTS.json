@@ -645,6 +645,7 @@
     "SessionSlot",
     "SessionSlotOptions",
     "SessionSpeech",
+    "SessionStopReason",
     "SharedAgentParams",
     "SilenceNudge",
     "SilenceTuning",

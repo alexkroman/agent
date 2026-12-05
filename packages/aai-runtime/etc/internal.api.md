@@ -46,6 +46,7 @@ import type { SessionEventBody } from '@alexkroman1/aai';
 import type { SessionEventType } from '@alexkroman1/aai';
 import type { SessionSourcedEventType } from '@alexkroman1/aai/internal';
 import type { SessionSpeech } from '@alexkroman1/aai';
+import type { SessionStopReason } from '@alexkroman1/aai';
 import type { SlotStore } from '@alexkroman1/aai';
 import type { SpeakerDef } from '@alexkroman1/aai';
 import type { SpeechHandle } from '@alexkroman1/aai';
@@ -761,6 +762,7 @@ export type ServerSession = {
     configure(config: ReadyConfig): void;
     start(): Promise<void>;
     stop(): Promise<void>;
+    noteStopReason(reason: SessionStopCause): void;
     readonly faultCode: string | undefined;
     command(command: SessionCommand): void;
     onAudio(bytes: Uint8Array): void;
@@ -930,6 +932,9 @@ export type SessionStateStore = {
     clear(): void;
     readonly backend: Pick<SessionStateBackend, "name" | "durable">;
 };
+
+// @internal
+type SessionStopCause = SessionStopReason | "superseded";
 
 // @public
 type SessionVerifier = (token: string, req: http.IncomingMessage) => SessionIdentity | null | undefined | Promise<SessionIdentity | null | undefined>;

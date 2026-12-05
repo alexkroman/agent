@@ -1346,6 +1346,11 @@ export interface SessionEventMap {
         type: "session.reset";
         meta: SessionEventMeta;
     };
+    "session.stopped": {
+        type: "session.stopped";
+        meta: SessionEventMeta;
+        reason: SessionStopReason;
+    };
     "session.timedOut": {
         type: "session.timedOut";
         meta: SessionEventMeta;
@@ -1475,6 +1480,9 @@ export interface SessionSpeech {
     interrupt(): boolean;
     say(text: string, options?: SayOptions): SpeechHandle;
 }
+
+// @public
+export type SessionStopReason = "hangup" | "disconnect" | "ended" | "idle" | (string & {});
 
 // @public @input
 export type SharedAgentParams = Omit<AgentDeclaration, DefaultedAgentField | "systemPrompt" | "syncState" | "mode" | ProviderField | PipelineOnlyField | keyof AgentModelTuning> & Partial<Pick<AgentDeclaration, "greeting" | "maxSteps">> & {

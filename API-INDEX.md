@@ -18,7 +18,7 @@ of it — and want the import.
 
 ## Contents
 
-- [Agent authoring](#agent-authoring) — 677 names
+- [Agent authoring](#agent-authoring) — 678 names
 - [Browser client](#browser-client) — 218 names
 - [Testing and evals](#testing-and-evals) — 307 names
 - [Hosting and tooling](#hosting-and-tooling) — 264 names
@@ -284,6 +284,7 @@ What an `agent.ts`, its tools, its steps and its workflows import.
 | `SessionEventType` | type | `@alexkroman1/aai` | `aai:events` | Every event name a handler map, a dialog's `@` keys or a spec may name. |
 | `SessionSlot`, `SessionSlotOptions` | interface | `@alexkroman1/aai` | `aai:state` | A named slot of per-session state, created by `sessionSlot`. |
 | `SessionSpeech` | interface | `@alexkroman1/aai` |  | A live session's speech: say a sentence on the line, or stop the agent. |
+| `SessionStopReason` | type | `@alexkroman1/aai` | `aai:events` | Why a session STOPPED — `session.stopped`'s `reason`. |
 | `Settled` | type | `@alexkroman1/aai/step` | `aai:step` | What one item of a `mapSettled` came back as: its value, or the reason it failed, beside the item itself. |
 | `SharedAgentParams` | type | `@alexkroman1/aai` |  | What every SESSION member shares — pipeline, S2S and text: everything on `AgentDeclaration` minus the mode-owned fields, with the defaulted ones optional. |
 | `SignalOptions` | type | `@alexkroman1/aai/workflow-api` |  | Options for `WorkflowClient.signal` and `WorkflowClient.signalRun`. |

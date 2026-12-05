@@ -105,6 +105,21 @@ export type AttachSessionOptions = {
 export type DetachInfo = { code?: number | string; reason?: string };
 
 /**
+ * What a far end's close says about why the session stops: a normal WebSocket
+ * close (1000, 1001, or 1005 — a close frame with no code) or a caller-owned
+ * connection closed with no code at all is a deliberate `"hangup"`; any other
+ * code (1006 for a connection lost with no close frame, an error code) is a
+ * `"disconnect"`.
+ *
+ * @internal
+ */
+export function stopReasonOf(info: DetachInfo | undefined): "hangup" | "disconnect" {
+  const code = info?.code;
+  if (code === undefined || code === 1000 || code === 1001 || code === 1005) return "hangup";
+  return "disconnect";
+}
+
+/**
  * The input half of an attached session.
  *
  * Input arriving while the session is still starting is buffered and replayed
@@ -402,12 +417,21 @@ export function attachSession(client: ClientSink, options: AttachSessionOptions)
     // late teardown cannot touch the entries registered below.
     const superseded = sessions.session(sessionId);
     releaseSessionEntry = sessions.claim(sessionId, session);
-    releaseEnder = claimSessionEnder(sessionId, endOnRequest({ client, options, log, ctx, sid }));
+    const ender = endOnRequest({ client, options, log, ctx, sid });
+    const built = session;
+    releaseEnder = claimSessionEnder(sessionId, (request) => {
+      // Noted before the close it causes, whose detach would say "hangup".
+      built.noteStopReason("ended");
+      ender(request);
+    });
     releaseDtmf = claimDtmfSender(sessionId, dtmfSender(client, options.readyConfig.ttsSampleRate));
     sinkBySession.set(session, client);
     options.onSinkCreated?.(sessionId, client);
     if (superseded && superseded !== session) {
       log.warn("ws: session id already live; evicting the superseded session", { ...ctx, sid });
+      // The caller is still there, on THIS connection, and both sessions share
+      // one id's state: the old one must not report a stop a dialog would act on.
+      superseded.noteStopReason("superseded");
       sinkBySession.get(superseded)?.close?.("session resumed by another connection");
       void superseded.stop().catch((err: unknown) => {
         log.warn("ws: superseded session stop failed", { ...ctx, sid, error: errorMessage(err) });
@@ -463,6 +487,9 @@ export function attachSession(client: ClientSink, options: AttachSessionOptions)
         code: info?.code ?? "none",
         reason: info?.reason || "none",
       });
+      // Why the session is about to stop, as far as the far end says — a
+      // cause noted earlier (idle, `endSession`) wins over this.
+      session?.noteStopReason(stopReasonOf(info));
       // A close in `starting` stops the invoked `start()`, so its resolution can
       // no longer mark a stopped session ready or drain input into it.
       // `endSession` runs on this transition out of `starting` and `ready`, and

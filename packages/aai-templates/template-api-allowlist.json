@@ -94,6 +94,7 @@
     "SessionSlot",
     "SessionSlotOptions",
     "SessionSpeech",
+    "SessionStopReason",
     "SilenceNudge",
     "SilenceTuning",
     "SleepOptions",

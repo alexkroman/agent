@@ -61,6 +61,7 @@ describe("server→client event wire format", () => {
     { type: "reply.cancelled" },
     { type: "session.reset" },
     { type: "session.timedOut" },
+    { type: "session.stopped", reason: "hangup" },
     {
       type: "session.configured",
       audioFormat: "pcm16",

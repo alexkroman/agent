@@ -358,10 +358,12 @@ export const DRAFTING = "onCall.drafting";
 export const AWAITING = "onCall.awaitingDecision";
 
 /**
- * The call going idle, as the runtime delivers it: the idle watchdog's
- * `session.timedOut`. A disconnect (tab closed, network drop) sends no event,
- * and slot state is kept for a `?sessionId=` resume, so a resumed call is
- * still in `awaitingDecision` and `accept` still waits on the caller's yes.
+ * The caller gone, as the runtime delivers it: `session.stopped`, emitted when
+ * the session stops for ANY reason — a hang-up, a dropped connection,
+ * `endSession`, the idle close. The runtime commits the transition it causes
+ * before the slot state is kept for a `?sessionId=` resume, so a resumed call
+ * finds the review `abandoned` and `accept` refused, rather than a draft still
+ * waiting on a yes nobody on the new connection gave.
  *
  * An `@`-prefixed key is a SESSION event rather than one a tool sends, and it
  * is a plain string in the spec — so a misspelling declares a transition
@@ -370,22 +372,30 @@ export const AWAITING = "onCall.awaitingDecision";
  * compile error: `SessionEventType` is the union of what the runtime actually
  * delivers, and the literal type survives it, which the `as const` below needs.
  */
+const CALLER_GONE = "@session.stopped" satisfies `@${SessionEventType}`;
+
+/**
+ * The call going idle: the idle watchdog's `session.timedOut`. Its close is a
+ * `session.stopped` too, so this only closes the gate a moment sooner — at the
+ * silence itself rather than at the teardown that follows it.
+ */
 const IDLED_OUT = "@session.timedOut" satisfies `@${SessionEventType}`;
 
 /**
  * `as const` is load-bearing: the event union is synthesized from the `on` keys.
  *
- * The idle timeout is declared ONCE, on the parent (see `roadside-assistance-agent`),
- * and it matters more here than in most templates: a call that goes idle with a
- * draft waiting would otherwise leave `accept` legal for the rest of the
- * session, and `accept` is the one tool that sends email in their name.
+ * The caller leaving is declared ONCE, on the parent (see
+ * `roadside-assistance-agent`), and it matters more here than in most
+ * templates: a call that ends with a draft waiting would otherwise leave
+ * `accept` legal for whoever resumes the session, and `accept` is the one tool
+ * that sends email in their name.
  */
 const reviewSpec = {
   initial: "onCall",
   states: {
     onCall: {
       initial: "inbox",
-      on: { [IDLED_OUT]: "abandoned" },
+      on: { [CALLER_GONE]: "abandoned", [IDLED_OUT]: "abandoned" },
       states: {
         inbox: {
           instruction:

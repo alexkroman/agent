@@ -33,6 +33,19 @@ An UNDECLARED dialog is unchanged: its tool gate, `send`, `position` and
 hand from an `events` handler (`claim.receive(ctx, e)` — a `SessionEventContext`
 IS a `SlotHolder`).
 
+### A hang-up is `@session.stopped`, never `@session.timedOut`
+
+`session.timedOut` is the idle watchdog and nothing else. Every stop — a normal
+close (`"hangup"`), a lost connection or runtime shutdown (`"disconnect"`),
+`endSession(ctx)` (`"ended"`), the idle close (`"idle"`) — emits
+`session.stopped` FIRST in `session/core.ts`'s `stop()`, with the cause noted
+beforehand through `ServerSession.noteStopReason` (first note wins; `attach.ts`
+notes the close code and `endSession`, the idle watchdog notes itself). Its
+transition is committed by the bridge, and `attachSessionState` awaits a flush
+before scheduling the resume sweep, so a `?sessionId=` resume rehydrates the
+position the stop left. A resume TAKEOVER notes `"superseded"`, which emits
+nothing: the caller is still there and both sessions share one id's state.
+
 ## The four decisions
 
 ### The bridge runs BEFORE the agent's `events` hooks
@@ -193,16 +206,16 @@ transport holding its prompt as session state.
   slot cannot safely be timed out.** A deadline and a session event both SEND AN
   EVENT: the dialog moves, and nothing else does. That is fine when the target
   is terminal — `retail-orders-agent` and `travel-concierge-agent` both carry
-  `"@session.timedOut"` into a `final` state, where the point is that nothing
-  acts again and nobody reads the staged change either. It is NOT fine for the
-  shape it most looks like: a `timeout` on a confirmation gate that returns to
-  the browsing state would move the position while `pending` still holds a
-  staged change, which is exactly the position/store disagreement
-  `retail-orders-agent/store.ts` argues against in its own note on why
-  `IDENTIFIED` is not declared on `serving`. Closing it means letting a
-  transition name a tool, which is a real design question — a tool body is async
-  and a dialog's mutation window is not — and not a gap to paper over at a call
-  site.
+  `"@session.timedOut"` (and the latter `"@session.stopped"`) into a `final`
+  state, where the point is that nothing acts again and nobody reads the staged
+  change either. It is NOT fine for the shape it most looks like: a `timeout` on
+  a confirmation gate that returns to the browsing state would move the position
+  while `pending` still holds a staged change, which is exactly the
+  position/store disagreement `retail-orders-agent/store.ts` argues against in
+  its own note on why `IDENTIFIED` is not declared on `serving`. Closing it
+  means letting a transition name a tool, which is a real design question — a
+  tool body is async and a dialog's mutation window is not — and not a gap to
+  paper over at a call site.
 
 - **`voice` on the AssemblyAI S2S transport.** That service takes `voice` in
   `session.update`, so a per-state voice is reachable there in a way it is not

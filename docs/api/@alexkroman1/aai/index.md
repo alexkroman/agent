@@ -1131,8 +1131,9 @@ export default tool({
 });
 ```
 
-The end is a normal stop: `onSessionEnd` fires and the session's events are
-flushed. A phone session's carrier stream is closed, which with
+The end is a normal stop: `session.stopped` is emitted with `reason:
+"ended"` (so a dialog can move on `"@session.stopped"`), `onSessionEnd` fires
+and the session's events are flushed. A phone session's carrier stream is closed, which with
 `<Connect><Stream>` hangs the call up; a browser or device socket is closed
 with a normal (1000) close. A second call is a no-op.
 
@@ -11910,6 +11911,41 @@ meta: SessionEventMeta;
 type: "session.reset";
 ```
 
+##### session.stopped
+
+```ts
+"session.stopped": {
+  meta: SessionEventMeta;
+  reason: SessionStopReason;
+  type: "session.stopped";
+};
+```
+
+The session is stopping, for `reason`. Emitted once, as the stop begins and
+BEFORE the session's state is committed and kept for the resume window — so
+a dialog transition on `"@session.stopped"` (or a slot a handler writes) is
+what a `?sessionId=` resume finds. The client usually never sees it: its
+socket has gone by then. Not emitted when a resume takes the session over,
+since the caller is still there.
+
+###### meta
+
+```ts
+meta: SessionEventMeta;
+```
+
+###### reason
+
+```ts
+reason: SessionStopReason;
+```
+
+###### type
+
+```ts
+type: "session.stopped";
+```
+
 ##### session.timedOut
 
 ```ts
@@ -17493,9 +17529,14 @@ unconstrained, so a dialog that declared `on: { "reply.completed": … }` for
 its own purposes would otherwise start firing on every reply the agent made.
 
 Declaring one is what lets a dialog move on something the model did not do —
-the caller went quiet, barged in, hung up, or said something that called no
-tool. The runtime sends them through [Dialog.receive](#receive), which is wired up
-by listing the dialog in [AgentDeclaration.dialogs](#dialogs).
+the caller went quiet (`"@session.timedOut"`, the idle watchdog ONLY), barged
+in, said something that called no tool, or the session stopped for any
+reason: a hang-up, a dropped connection, `endSession(ctx)` or the idle
+timeout (`"@session.stopped"`, whose `reason` says which). A transition on
+`"@session.stopped"` is committed before the session's state is kept for the
+resume window, so a resumed session finds the dialog where the stop left it.
+The runtime sends them through [Dialog.receive](#receive), which is wired up by
+listing the dialog in [AgentDeclaration.dialogs](#dialogs).
 
 ***
 
@@ -19444,6 +19485,31 @@ import type { SessionEventType } from "@alexkroman1/aai";
 
 const AUDITED: readonly SessionEventType[] = ["tool.called", "error.reported"];
 ```
+
+***
+
+### SessionStopReason
+
+```ts
+type SessionStopReason = 
+  | "hangup"
+  | "disconnect"
+  | "ended"
+  | "idle"
+  | string & {
+};
+```
+
+Why a session STOPPED — `session.stopped`'s `reason`. Open: a new reason is
+not a break.
+
+- `"hangup"` — the far end closed the connection on purpose: a WebSocket
+  closed normally (a tab closed, the client ended the call), or a caller-owned
+  connection (a phone call's bridge) was closed by its owner.
+- `"disconnect"` — the connection was lost: an abnormal close, a network
+  drop, or the runtime shutting the session down.
+- `"ended"` — the agent ended it, with `endSession(ctx)`.
+- `"idle"` — silence outlasted `idleTimeoutMs`; `session.timedOut` came first.
 
 ***
 

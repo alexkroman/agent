@@ -479,27 +479,32 @@ const gateSpec = {
     browsing: {
       instruction:
         "Nothing is waiting for the caller's yes. Stage a change with a booking tool first.",
-      on: { STAGED: "awaitingConfirmation", "@session.timedOut": "abandoned" },
+      on: {
+        STAGED: "awaitingConfirmation",
+        "@session.stopped": "abandoned",
+        "@session.timedOut": "abandoned",
+      },
     },
     awaitingConfirmation: {
       instruction:
         "Read the staged change back and hear a clear yes or no, then use confirm_action or cancel_action.",
-      on: { SETTLED: "browsing", "@session.timedOut": "abandoned" },
+      on: {
+        SETTLED: "browsing",
+        "@session.stopped": "abandoned",
+        "@session.timedOut": "abandoned",
+      },
     },
     /**
-     * The session hit its IDLE TIMEOUT — `"@session.timedOut"`, silence past
-     * `idleTimeoutMs` — and is the only way in.
+     * The caller is gone: the session STOPPED — `"@session.stopped"`, for a
+     * hang-up, a dropped connection, `endSession` or the idle close — or went
+     * quiet past `idleTimeoutMs` (`"@session.timedOut"`, a moment before its
+     * own stop). Those are the only ways in.
      *
-     * **Known gap: a real hang-up or disconnect does not reach this state.** No
-     * session event reports one to a dialog, so the gate stays where it was,
-     * `pending` included, and a session resumed with `?sessionId=` rehydrates
-     * that position — in `awaitingConfirmation`, `confirm_action` is legal
-     * again and can apply the change staged before the drop. The runtime gives
-     * a template no sound way to close it yet: `history.restored` goes to the
-     * client without passing the dialogs or `events` hooks, and
-     * `session.configured` is emitted before a resume's slot hydrate, so a
-     * handler on it reads (and writes) the wrong state. When the platform gains
-     * a session-ended event, add its transition here.
+     * The runtime emits `session.stopped` before it keeps the session's state
+     * for a `?sessionId=` resume, and commits this move with it, so a resumed
+     * session rehydrates `abandoned` — never `awaitingConfirmation`, where
+     * `confirm_action` could apply a change staged before the drop that nobody
+     * on the new connection agreed to.
      *
      * What the move does NOT do is settle the staged action: a session event
      * sends an event, it does not run a tool, so `pending` is still whatever
