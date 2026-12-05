@@ -87,7 +87,15 @@ export const STATE_RULES = [
     key: "rule8_handRolledOwnedMap",
     label: "hand-rolled owned-map eviction",
     re: `${MAP_GET} === ${IDENT}\\) ${MEMBER}\\.delete\\(`,
-    paths: SOURCE_PATHSPECS,
+    // Not templates or the scaffold: they are example code a user copies, and
+    // `createOwnedMap` is on `/internal`, which a template must not import. The
+    // pattern is taught there instead ("A module-scope cache is shared by every
+    // session in the sandbox", `scaffold/agent-guide/TOOLS.md`).
+    paths: [
+      ...SOURCE_PATHSPECS,
+      ":!packages/aai-templates/templates/**",
+      ":!packages/aai-templates/scaffold/**",
+    ],
     skipComments: true,
     remedy:
       "Use `createOwnedMap()` from @alexkroman1/aai/internal. `claim(key, value)`\n" +

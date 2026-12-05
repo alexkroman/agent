@@ -1759,6 +1759,26 @@ also returns an error, because `Promise<DrugInfo>` does not accept
 `{ error: "not found" }`. Every such annotation eventually costs a build round
 to widen into a union. Let it infer.
 
+**A module-scope cache is shared by every session in the sandbox.** Cache the
+PROMISE, so two sessions asking at once share one request, and drop an entry
+only if it is still the one you stored — a lookup that settles after its key was
+evicted and asked again must not delete the newer entry:
+
+```ts
+const cache = new Map<string, Promise<string | null>>();
+
+function lookup(key: string, load: (key: string) => Promise<string | null>) {
+  const cached = cache.get(key);
+  if (cached) return cached;
+  const started = load(key).then((value) => {
+    if (value === null && cache.get(key) === started) cache.delete(key);
+    return value;
+  });
+  cache.set(key, started);
+  return started;
+}
+```
+
 ### A missing key is FATAL, not something to retry — `onError`
 
 By default every throw from `execute` goes back to the model as that call's
