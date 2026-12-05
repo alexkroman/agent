@@ -164,6 +164,7 @@ export {
   type PhoneTreeWalk,
   type RecordingWorkflows,
   type RecordingWorkflowsOptions,
+  RUN_CODE_NO_OUTPUT,
   type RunCodeExecutor,
   resolveEvalMode,
   resolveWorkflowEvalMode,

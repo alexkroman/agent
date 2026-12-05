@@ -37,7 +37,14 @@ export {
   readBody,
   readStreamCapped,
 } from "./host/body-readers.ts";
-export { RUN_CODE_REFUSAL, type RunCodeExecutor } from "./host/builtin-run-code.ts";
+export {
+  RUN_CODE_NO_OUTPUT,
+  RUN_CODE_OUTPUT_MAX_CHARS,
+  RUN_CODE_REFUSAL,
+  RUN_CODE_TIMEOUT_MS,
+  type RunCodeExecutor,
+  runCodeTruncationNote,
+} from "./host/builtin-run-code.ts";
 export {
   type BuiltinToolOptions,
   type ResolvedBuiltins,

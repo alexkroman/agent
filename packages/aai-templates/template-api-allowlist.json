@@ -351,6 +351,7 @@
     "TtsSession",
     "TtsWordTiming",
     "Unsubscribe",
+    "VmRunCodeOptions",
     "WalkPhoneTreeOptions",
     "completedOutput",
     "createStubSttOpener",

@@ -445,6 +445,9 @@ export type PhoneTreeWalk = {
 };
 
 // @public
+export const RUN_CODE_NO_OUTPUT: string;
+
+// @public
 export type RunCodeExecutor = (code: string) => Promise<string | {
     error: string;
 }>;

@@ -209,6 +209,7 @@ export {
   type PhoneTreeLeaf,
   type PhoneTreeStep,
   type PhoneTreeWalk,
+  RUN_CODE_NO_OUTPUT,
   type RunCodeExecutor,
   runCodeIn,
   runCodeOutput,

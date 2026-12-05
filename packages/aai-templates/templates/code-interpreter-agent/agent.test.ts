@@ -63,7 +63,8 @@ describeAgent(agentDef, () => {
     // (`runCode` in `aai-guest`'s `trial.ts`), and that worker posts back the
     // lines an injected `console` collected — the async wrapper's completion
     // value is awaited and DISCARDED. So a snippet ending in a bare expression
-    // comes back as "Code ran successfully (no output)", and a model that was
+    // comes back as "Code ran successfully (no output)" (`RUN_CODE_NO_OUTPUT`,
+    // which the eval's `createVmRunCode` answers too), and a model that was
     // told the last expression is captured writes exactly that snippet, reads
     // a sentence with no number in it, and then reports a number anyway. That
     // is the failure the CRITICAL RULES exist to prevent, arrived at by

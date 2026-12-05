@@ -49,6 +49,7 @@ describe("guest limits mirror the SDK constants", () => {
       (m) => m[1] as string,
     );
     expect(specifiers.toSorted((a, b) => a.localeCompare(b))).toEqual([
+      "@alexkroman1/aai/host-internal",
       "@alexkroman1/aai/internal",
       "@alexkroman1/aai/workspace-files",
     ]);

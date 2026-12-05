@@ -33,32 +33,13 @@ import {
   describeTurn,
   expectCalled,
   expectToolBeforeSpeech,
+  RUN_CODE_NO_OUTPUT,
   type RunCodeExecutor,
   runCodeIn,
   runCodeOutput,
   toolNames,
-  type VmRunCodeOptions,
 } from "@alexkroman1/aai-runtime/testing/vitest";
 import { expect } from "vitest";
-
-/**
- * The vm executor's budget, set to the DEPLOYED one rather than left at the
- * default.
- *
- * `createVmRunCode` defaults to one second, which is the smallest thing that
- * stops a model's `while (true) {}` from hanging a case to the suite deadline.
- * The guest sandbox gives a real `run_code` call five (`RUN_CODE_TIMEOUT_MS`,
- * enforced by terminating the worker thread the snippet runs in), so at the
- * default this suite is four seconds STRICTER than production: a snippet that
- * a deployed Coda completes — a sieve over a big range, a brute-force search,
- * the kind of thing a prompt forbidding mental arithmetic invites — comes back
- * as a timed-out `{ "error": … }` here, and the case measures the harness's
- * deadline instead of the agent. The other knob is `globals`, and
- * everything in it is a capability grant into a context that can reach the
- * host realm; this suite needs none, so the executor sees `console.log` and
- * nothing else.
- */
-const VM_RUN_CODE: VmRunCodeOptions = { timeoutMs: 5000 };
 
 /**
  * What makes these cases about the ANSWER and not just the call.
@@ -69,9 +50,11 @@ const VM_RUN_CODE: VmRunCodeOptions = { timeoutMs: 5000 };
  * own doc carries why the builtin refuses without one, and why a `node:vm`
  * context — an isolation boundary for accidents, not for adversaries — is the
  * right thing to hand it on a developer's own machine and the wrong thing to
- * deploy.
+ * deploy. Its defaults ARE the guest's — the five-second budget, top-level
+ * `await`, every `console` level, the no-output sentence — so the suite takes
+ * them as they are and grants no `globals`.
  */
-const runCode: RunCodeExecutor = createVmRunCode(VM_RUN_CODE);
+const runCode: RunCodeExecutor = createVmRunCode();
 
 describeEval(
   agentDef,
@@ -129,10 +112,11 @@ describeEval(
         expectCalled(turn, builtinTool("run_code"));
         expect(runCodeIn(turn.toolCalls)).toMatch(/Date|2000/);
         // The code RAN rather than being refused (`runCodeOutput` throws on the
-        // refusal) and rather than THROWING: a snippet that threw comes back as
-        // `{"error":…}` text, which is not empty, so without the second check a
-        // Coda whose date code failed and who then named a weekday from memory
-        // would pass.
+        // refusal), PRINTED rather than ending on a bare expression (which comes
+        // back as `RUN_CODE_NO_OUTPUT`, the sentence a deployed Coda reads), and
+        // did not THROW: a snippet that threw comes back as `{"error":…}` text,
+        // so without the last check a Coda whose date code failed and who then
+        // named a weekday from memory would pass.
         //
         // The ANSWER is deliberately not asserted, and the reason is worth
         // knowing before adding it back. Coda writes
@@ -146,7 +130,7 @@ describeEval(
         // process's own environment. The two arithmetic cases in this suite have
         // no such dependency and do assert their answers.
         const output = runCodeOutput(turn.toolCalls);
-        expect(output).not.toBe("");
+        expect(output).not.toBe(RUN_CODE_NO_OUTPUT);
         expect(output, `run_code printed: ${output}`).not.toMatch(/^\{"error"/m);
       },
       { live: true },

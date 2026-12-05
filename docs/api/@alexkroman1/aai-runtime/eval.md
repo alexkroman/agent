@@ -208,15 +208,32 @@ function createVmRunCode(options?: VmRunCodeOptions): RunCodeExecutor;
 ```
 
 Build a `run_code` executor that evaluates in a fresh `node:vm` context and
-answers with whatever the code PRINTED.
+answers with whatever the code PRINTED, with the guest's semantics:
+
+- the code is the body of an `async` function, so top-level `await` works,
+  and that function's promise is awaited before the output is read (a `.then`
+  that logs is captured);
+- `console.log`/`info`/`warn`/`error`/`debug` are all captured, each argument
+  formatted with `String` and joined by a space (so an object prints as
+  `[object Object]`, as it does deployed — a model that wants JSON writes
+  `JSON.stringify`);
+- the output is trimmed and capped at the guest's 100,000 characters with its
+  truncation note, and a snippet that printed nothing answers
+  [RUN\_CODE\_NO\_OUTPUT](#run_code_no_output) rather than `""`.
 
 Pass it as `openEvalSession`'s / `describeEval`'s `runCode`, and the cases can
 assert both halves — that the agent reached for code, and what the code came
 back with.
 
-A throw from the evaluated code (a `SyntaxError`, a `ReferenceError`, the
-timeout) comes back as `{ error }` rather than propagating, so the model is
-handed its own failure and the case measures what it did next.
+A throw from the evaluated code (a `SyntaxError`, a `ReferenceError`, a
+rejected `await`, the timeout) comes back as `{ error }` rather than
+propagating, so the model is handed its own failure and the case measures
+what it did next.
+
+The timeout interrupts SYNCHRONOUS code (`node:vm`'s own `timeout`) and bounds
+the wait on a promise that never settles. A busy loop AFTER an `await` runs on
+the host's microtask queue, where nothing in-process can stop it; the guest
+runs each call in a worker thread it can terminate.
 
 ```ts no-check
 import { createVmRunCode } from "@alexkroman1/aai-runtime/eval";
@@ -6426,8 +6443,8 @@ Extra globals the evaluated code may see, merged over the capturing
 
 Every entry is a CAPABILITY GRANT into a context that can reach the host
 realm through any object it is handed, so add one deliberately. The default
-is `console.log` and nothing else, which is what the four templates needed
-and the smallest thing that makes an answer readable.
+is `console` and nothing else, which is what the templates needed and the
+smallest thing that makes an answer readable.
 
 ##### timeoutMs?
 
@@ -6435,7 +6452,9 @@ and the smallest thing that makes an answer readable.
 readonly timeoutMs?: number;
 ```
 
-Wall-clock budget for one evaluation, in milliseconds. Defaults to 1000.
+Wall-clock budget for one evaluation, in milliseconds. Defaults to 5000,
+the guest's own `run_code` budget, so an eval is held to what a deployed
+agent gets — no stricter and no looser.
 
 A `while (true) {}` is a thing a model emits, and without this the case
 hangs to the suite deadline and reads as a broken harness.
@@ -6515,6 +6534,20 @@ const END_CALL_TOOL: "end_call" = "end_call";
 ```
 
 The name of the caller-side hang-up tool.
+
+***
+
+### RUN\_CODE\_NO\_OUTPUT
+
+```ts
+const RUN_CODE_NO_OUTPUT: string;
+```
+
+What a `run_code` executor answers when the code ran and printed nothing:
+`"Code ran successfully (no output)"`, the sentence a deployed model reads.
+
+[createVmRunCode](#createvmruncode) answers it exactly as the guest does, so a case can
+assert the silent-snippet result against this rather than re-typing it.
 
 ***
 
