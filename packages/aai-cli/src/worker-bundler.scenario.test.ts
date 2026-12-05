@@ -1,0 +1,305 @@
+// Copyright 2026 the AAI authors. MIT license.
+/**
+ * Tool discovery, which is the one thing the generated worker entry does that
+ * `agent.ts` cannot do for itself.
+ *
+ * A tool is registered by EXISTING under `tools/`, and the lowering that makes
+ * that work has to happen here: the guest sandbox is handed one ESM string and
+ * has no directory to scan, so the entry enumerates the directory at build time
+ * and emits static imports the bundler follows. These specs drive the real Vite
+ * pass rather than asserting on the entry's source text, because the property
+ * that matters is that the built worker's default export CARRIES the tools —
+ * source text can look right and resolve to nothing.
+ *
+ * SCENARIO tier: every case spawns a Vite/rolldown pass, ~50ms alone but
+ * starved well past the unit tier's 5s on a contended two-core runner. The
+ * directory read itself, which needs no build, is `worker-bundler.test.ts`.
+ */
+
+import fs from "node:fs/promises";
+import path from "node:path";
+import { pathToFileURL } from "node:url";
+import { DEFAULT_SYSTEM_PROMPT } from "@alexkroman1/aai";
+import { describe, expect, vi } from "vitest";
+import { linkSdkNodeModules, test } from "./_test-utils.ts";
+import { buildWorker } from "./worker-bundler.ts";
+
+const AGENT = `import { agent } from "@alexkroman1/aai";\nexport default agent({ name: "T" });\n`;
+
+const toolSource = (description: string) =>
+  `import { tool } from "@alexkroman1/aai";\n` +
+  `export default tool({ description: ${JSON.stringify(description)}, execute: () => 1 });\n`;
+
+/** Build `dir` and evaluate the worker, returning its default export. */
+async function loadWorker(
+  dir: string,
+): Promise<{ tools: Record<string, unknown>; systemPrompt: string; promptContext?: string }> {
+  const code = await buildWorker(dir, { runtime: false });
+  const out = path.join(dir, "worker.mjs");
+  await fs.writeFile(out, code, "utf-8");
+  const mod = (await import(pathToFileURL(out).href)) as {
+    default: { tools: Record<string, unknown>; systemPrompt: string; promptContext?: string };
+  };
+  return mod.default;
+}
+
+describe("tool discovery", () => {
+  test("a file in tools/ becomes a tool named for the file", async ({ tmpDir: dir }) => {
+    await linkSdkNodeModules(dir);
+    await fs.writeFile(path.join(dir, "agent.ts"), AGENT, "utf-8");
+    await fs.mkdir(path.join(dir, "tools"));
+    await fs.writeFile(path.join(dir, "tools", "roll_dice.ts"), toolSource("Roll"), "utf-8");
+    await fs.writeFile(path.join(dir, "tools", "read_menu.ts"), toolSource("Menu"), "utf-8");
+
+    const agentDef = await loadWorker(dir);
+    // Registered under the FILE name, with nothing in agent.ts saying so.
+    expect(Object.keys(agentDef.tools).sort((a, b) => Number(a > b) - Number(a < b))).toEqual([
+      "read_menu",
+      "roll_dice",
+    ]);
+  });
+
+  test("a project with no tools/ directory builds and declares none", async ({ tmpDir: dir }) => {
+    await linkSdkNodeModules(dir);
+    await fs.writeFile(path.join(dir, "agent.ts"), AGENT, "utf-8");
+
+    // The ENOENT path: a workflow app has no tools/, and a missing directory
+    // is normal rather than a build failure.
+    const agentDef = await loadWorker(dir);
+    expect(agentDef.tools).toEqual({});
+  });
+
+  test("a co-located spec in tools/ is not a tool", async ({ tmpDir: dir }) => {
+    await linkSdkNodeModules(dir);
+    await fs.writeFile(path.join(dir, "agent.ts"), AGENT, "utf-8");
+    await fs.mkdir(path.join(dir, "tools"));
+    await fs.writeFile(path.join(dir, "tools", "roll_dice.ts"), toolSource("Roll"), "utf-8");
+    // Would otherwise register as `roll_dice.test`, and would be bundled.
+    await fs.writeFile(
+      path.join(dir, "tools", "roll_dice.test.ts"),
+      "export default { nope: true };\n",
+      "utf-8",
+    );
+
+    const agentDef = await loadWorker(dir);
+    expect(Object.keys(agentDef.tools)).toEqual(["roll_dice"]);
+  });
+
+  test("a NESTED file fails the build, naming it, rather than being skipped", async ({
+    tmpDir: dir,
+  }) => {
+    await linkSdkNodeModules(dir);
+    await fs.writeFile(path.join(dir, "agent.ts"), AGENT, "utf-8");
+    await fs.mkdir(path.join(dir, "tools", "billing"), { recursive: true });
+    await fs.writeFile(
+      path.join(dir, "tools", "billing", "refund.ts"),
+      toolSource("Refund"),
+      "utf-8",
+    );
+
+    // "`tools/` is flat" was a documented rule that nothing enforced: a
+    // one-level readdir skipped the subdirectory, so this project built an
+    // agent with NO tools and no error — the silent absence discovery exists
+    // to kill. Discovery is recursive now, and `toolRegistry` owns the
+    // rejection, so the rule has one implementation rather than two.
+    await expect(loadWorker(dir)).rejects.toThrow(/billing\/refund\.ts/);
+  });
+
+  test("a file that does not default-export a tool fails the build, naming it", async ({
+    tmpDir: dir,
+  }) => {
+    await linkSdkNodeModules(dir);
+    await fs.writeFile(path.join(dir, "agent.ts"), AGENT, "utf-8");
+    await fs.mkdir(path.join(dir, "tools"));
+    await fs.writeFile(
+      path.join(dir, "tools", "broken.ts"),
+      `export const notDefault = 1;\nexport default { description: "no execute" };\n`,
+      "utf-8",
+    );
+
+    // The whole point of discovery: this class of mistake is named at build
+    // time instead of becoming a tool that fails on every turn.
+    await expect(loadWorker(dir)).rejects.toThrow(/broken\.ts/);
+  });
+});
+
+describe("workflow discovery", () => {
+  const workflowSource = (description: string) =>
+    `import { workflow } from "@alexkroman1/aai";\n` +
+    `export default workflow({ description: ${JSON.stringify(description)}, run: async () => 1 });\n`;
+
+  /** The built worker's workflow names and descriptions. */
+  async function loadWorkflows(dir: string): Promise<Record<string, string | undefined>> {
+    const code = await buildWorker(dir, { runtime: false });
+    const out = path.join(dir, "worker.mjs");
+    await fs.writeFile(out, code, "utf-8");
+    const mod = (await import(pathToFileURL(out).href)) as {
+      default: { workflows?: Record<string, { description?: string }> };
+    };
+    return Object.fromEntries(
+      Object.entries(mod.default.workflows ?? {}).map(([name, def]) => [name, def.description]),
+    );
+  }
+
+  test("a workflows/ file default-exporting a def is registered under the file name", async ({
+    tmpDir: dir,
+  }) => {
+    await linkSdkNodeModules(dir);
+    await fs.writeFile(path.join(dir, "agent.ts"), AGENT, "utf-8");
+    await fs.mkdir(path.join(dir, "workflows"));
+    await fs.writeFile(path.join(dir, "workflows", "digest.ts"), workflowSource("Digest"), "utf-8");
+    // A body's helper, and a spec: imported (the helper) or skipped (the spec),
+    // registered neither way.
+    await fs.writeFile(path.join(dir, "workflows", "prompts.ts"), "export const P = 1;\n", "utf-8");
+    await fs.writeFile(
+      path.join(dir, "workflows", "digest.test.ts"),
+      "export default { nope: true };\n",
+      "utf-8",
+    );
+
+    expect(await loadWorkflows(dir)).toEqual({ digest: "Digest" });
+  });
+
+  test("an explicit agent({ workflows }) entry wins a clash and the rest merge", async ({
+    tmpDir: dir,
+  }) => {
+    await linkSdkNodeModules(dir);
+    await fs.writeFile(
+      path.join(dir, "agent.ts"),
+      `import { agent, workflow } from "@alexkroman1/aai";\n` +
+        `export default agent({ name: "T", workflows: { digest: workflow({ description: "Declared", run: async () => 1 }) } });\n`,
+      "utf-8",
+    );
+    await fs.mkdir(path.join(dir, "workflows"));
+    await fs.writeFile(path.join(dir, "workflows", "digest.ts"), workflowSource("File"), "utf-8");
+    await fs.writeFile(path.join(dir, "workflows", "recap.ts"), workflowSource("Recap"), "utf-8");
+
+    const warn = vi.spyOn(console, "warn").mockImplementation(() => undefined);
+    try {
+      expect(await loadWorkflows(dir)).toEqual({ digest: "Declared", recap: "Recap" });
+      expect(warn).toHaveBeenCalledWith(expect.stringMatching(/workflows\/digest\.ts/));
+    } finally {
+      warn.mockRestore();
+    }
+  });
+});
+
+describe("system-prompt.md discovery", () => {
+  const PROMPT = "You are a terse assistant.\n\n- One sentence.\n";
+
+  test("the file becomes the agent's systemPrompt, with nothing in agent.ts", async ({
+    tmpDir: dir,
+  }) => {
+    await linkSdkNodeModules(dir);
+    await fs.writeFile(path.join(dir, "agent.ts"), AGENT, "utf-8");
+    await fs.writeFile(path.join(dir, "system-prompt.md"), PROMPT, "utf-8");
+
+    const agentDef = await loadWorker(dir);
+    expect(agentDef.systemPrompt).toBe(PROMPT);
+  });
+
+  test("no file leaves the framework default in place", async ({ tmpDir: dir }) => {
+    await linkSdkNodeModules(dir);
+    await fs.writeFile(path.join(dir, "agent.ts"), AGENT, "utf-8");
+
+    // Five templates deliberately run on DEFAULT_SYSTEM_PROMPT, so an absent
+    // file is a normal shape rather than a build failure.
+    const agentDef = await loadWorker(dir);
+    expect(agentDef.systemPrompt).toContain("voice agent");
+  });
+
+  test("computed text beside the file rides as promptContext, the file untouched", async ({
+    tmpDir: dir,
+  }) => {
+    await linkSdkNodeModules(dir);
+    await fs.writeFile(
+      path.join(dir, "agent.ts"),
+      `import { agent } from "@alexkroman1/aai";\n` +
+        `export default agent({ name: "T", promptContext: "TODAY: fish" });\n`,
+      "utf-8",
+    );
+    await fs.writeFile(path.join(dir, "system-prompt.md"), PROMPT, "utf-8");
+
+    // `pizza-ordering-agent`'s shape — the file plus a computed suffix, which is
+    // `promptContext` now that `agent()` takes no prompt: the file is still
+    // applied, and the context stays its own field for the builder to append.
+    const agentDef = await loadWorker(dir);
+    expect(agentDef.systemPrompt).toBe(PROMPT);
+    expect(agentDef.promptContext).toBe("TODAY: fish");
+  });
+
+  test("a raw config's RESOLVER survives the build, and puts nothing on the wire", async ({
+    tmpDir: dir,
+  }) => {
+    await linkSdkNodeModules(dir);
+    // A raw `export default {...}` is the one author-side place a prompt
+    // resolver can still be written (`agent()` refuses the key); the host's
+    // `withSystemPrompt` is the other.
+    await fs.writeFile(
+      path.join(dir, "agent.ts"),
+      `import prompt from "./system-prompt.md?raw";\n` +
+        `export default { name: "T", systemPrompt: (ctx) => \`\${prompt}\\nSession \${ctx.sessionId}.\` };\n`,
+      "utf-8",
+    );
+    await fs.writeFile(path.join(dir, "system-prompt.md"), PROMPT, "utf-8");
+
+    // Discovery must not apply the file a second time and must not call the
+    // function a mistake — it used to THROW here.
+    const code = await buildWorker(dir, { runtime: false });
+    const out = path.join(dir, "worker-resolver.mjs");
+    await fs.writeFile(out, code, "utf-8");
+    const mod = (await import(pathToFileURL(out).href)) as {
+      default: { systemPrompt: (ctx: { sessionId: string }) => string };
+      __aaiConfig: Record<string, unknown>;
+    };
+
+    expect(typeof mod.default.systemPrompt).toBe("function");
+    expect(mod.default.systemPrompt({ sessionId: "s_1" })).toBe(`${PROMPT}\nSession s_1.`);
+    // A function cannot be serialized, so `toAgentConfig` drops it and the
+    // schema fills the framework default in its place — what a resolver adds
+    // is APPENDED to that, by the runtime, which is the side that can call it.
+    // What this pins against is a config carrying the resolver's SOURCE TEXT,
+    // which nothing downstream rejects.
+    expect(mod.__aaiConfig.systemPrompt).toBe(DEFAULT_SYSTEM_PROMPT);
+  });
+
+  test("a file nothing reads fails the build, rather than being ignored", async ({
+    tmpDir: dir,
+  }) => {
+    await linkSdkNodeModules(dir);
+    // A raw config, since `agent({ systemPrompt })` is refused before the
+    // file is ever compared.
+    await fs.writeFile(
+      path.join(dir, "agent.ts"),
+      `export default { name: "T", systemPrompt: "Inline, and not the file." };\n`,
+      "utf-8",
+    );
+    await fs.writeFile(path.join(dir, "system-prompt.md"), PROMPT, "utf-8");
+
+    // "I edited system-prompt.md and nothing changed" is the silent-absence
+    // failure discovery exists to kill, pointing the other way.
+    await expect(loadWorker(dir)).rejects.toThrow(/nothing reads it/);
+  });
+
+  test("a system-prompt/ DIRECTORY is rejected, not ignored", async ({ tmpDir: dir }) => {
+    await linkSdkNodeModules(dir);
+    await fs.writeFile(path.join(dir, "agent.ts"), AGENT, "utf-8");
+    await fs.mkdir(path.join(dir, "system-prompt"));
+    await fs.writeFile(path.join(dir, "system-prompt", "intro.md"), PROMPT, "utf-8");
+
+    // Declining a directory is the decision; declining it SILENTLY is not.
+    // Before this was checked, the author got DEFAULT_SYSTEM_PROMPT with
+    // nothing saying why their prompt had no effect.
+    await expect(loadWorker(dir)).rejects.toThrow(/is a directory/);
+  });
+
+  test("an empty file is an error, not a silent fall-through to the default", async ({
+    tmpDir: dir,
+  }) => {
+    await linkSdkNodeModules(dir);
+    await fs.writeFile(path.join(dir, "agent.ts"), AGENT, "utf-8");
+    await fs.writeFile(path.join(dir, "system-prompt.md"), "   \n\n", "utf-8");
+
+    await expect(loadWorker(dir)).rejects.toThrow(/is empty/);
+  });
+});

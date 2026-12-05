@@ -1131,8 +1131,9 @@ export default tool({
 });
 ```
 
-The end is a normal stop: `onSessionEnd` fires and the session's events are
-flushed. A phone session's carrier stream is closed, which with
+The end is a normal stop: `session.stopped` is emitted with `reason:
+"ended"` (so a dialog can move on `"@session.stopped"`), `onSessionEnd` fires
+and the session's events are flushed. A phone session's carrier stream is closed, which with
 `<Connect><Stream>` hangs the call up; a browser or device socket is closed
 with a normal (1000) close. A second call is a no-op.
 
@@ -5435,6 +5436,66 @@ prompt's shape.
 
 [`AgentVoicePresets`](#agentvoicepresets).[`voicePresets`](#voicepresets-2)
 
+##### workflowKey?
+
+```ts
+workflowKey?: (ctx: {
+  env: Readonly<Partial<Record<string, string>>>;
+  sessionId: string;
+}) => string | undefined;
+```
+
+WHOSE runs a session's are: the key a tool's keyless
+`ctx.workflows.start` files a run under, and the one the
+`workflow_status`, `workflow_progress` and `workflow_cancel` builtins (and
+the literal key `"session"` on any `ctx.workflows` read) look runs up by.
+
+###### Parameters
+
+###### ctx
+
+###### env
+
+`Readonly`\<`Partial`\<`Record`\<`string`, `string`\>\>\>
+
+###### sessionId
+
+`string`
+
+###### Returns
+
+`string` \| `undefined`
+
+###### Default Value
+
+the session id — `undefined` or `""` falls back to it too
+
+Without it a run is the SESSION's: findable for the rest of the call and
+after a resume of the same session, but a caller who hangs up and rings
+back is a new session and finds nothing. Key it on something that
+outlives the session — the number on the other end of a phone call, a
+device's `?client=` id — and the next call finds the run:
+
+```ts
+import { agent, sessionCall } from "@alexkroman1/aai";
+
+export default agent({
+  name: "Research desk",
+  telephony: ["twilio"],
+  builtinTools: ["workflow_status", "workflow_cancel"],
+  workflowKey: (ctx) => sessionCall(ctx)?.remoteNumber,
+});
+```
+
+Called per keyed call, synchronously, with the session id and env (so
+`sessionCall(ctx)`, `sessionClientId(ctx)` and `sessionClientPhone(ctx)`
+read from it). A throw fails the call that asked, rather than quietly
+filing the run under the session id. **Whatever it returns is an access
+key**: any session that resolves the same string can read and cancel the
+runs under it, so key on an identity the session has PROVED, not one a
+client merely typed — `sessionClientPhone` is a claim. Host-only, like
+`workflows`.
+
 ##### workflows?
 
 ```ts
@@ -6437,6 +6498,70 @@ prompt's shape.
 ###### Inherited from
 
 [`AgentDeclaration`](#agentdeclaration).[`voicePresets`](#voicepresets)
+
+##### workflowKey?
+
+```ts
+workflowKey?: (ctx: {
+  env: Readonly<Partial<Record<string, string>>>;
+  sessionId: string;
+}) => string | undefined;
+```
+
+WHOSE runs a session's are: the key a tool's keyless
+`ctx.workflows.start` files a run under, and the one the
+`workflow_status`, `workflow_progress` and `workflow_cancel` builtins (and
+the literal key `"session"` on any `ctx.workflows` read) look runs up by.
+
+###### Parameters
+
+###### ctx
+
+###### env
+
+`Readonly`\<`Partial`\<`Record`\<`string`, `string`\>\>\>
+
+###### sessionId
+
+`string`
+
+###### Returns
+
+`string` \| `undefined`
+
+###### Default Value
+
+the session id — `undefined` or `""` falls back to it too
+
+Without it a run is the SESSION's: findable for the rest of the call and
+after a resume of the same session, but a caller who hangs up and rings
+back is a new session and finds nothing. Key it on something that
+outlives the session — the number on the other end of a phone call, a
+device's `?client=` id — and the next call finds the run:
+
+```ts
+import { agent, sessionCall } from "@alexkroman1/aai";
+
+export default agent({
+  name: "Research desk",
+  telephony: ["twilio"],
+  builtinTools: ["workflow_status", "workflow_cancel"],
+  workflowKey: (ctx) => sessionCall(ctx)?.remoteNumber,
+});
+```
+
+Called per keyed call, synchronously, with the session id and env (so
+`sessionCall(ctx)`, `sessionClientId(ctx)` and `sessionClientPhone(ctx)`
+read from it). A throw fails the call that asked, rather than quietly
+filing the run under the session id. **Whatever it returns is an access
+key**: any session that resolves the same string can read and cancel the
+runs under it, so key on an identity the session has PROVED, not one a
+client merely typed — `sessionClientPhone` is a claim. Host-only, like
+`workflows`.
+
+###### Inherited from
+
+[`AgentDeclaration`](#agentdeclaration).[`workflowKey`](#workflowkey)
 
 ##### workflows?
 
@@ -11784,6 +11909,41 @@ meta: SessionEventMeta;
 
 ```ts
 type: "session.reset";
+```
+
+##### session.stopped
+
+```ts
+"session.stopped": {
+  meta: SessionEventMeta;
+  reason: SessionStopReason;
+  type: "session.stopped";
+};
+```
+
+The session is stopping, for `reason`. Emitted once, as the stop begins and
+BEFORE the session's state is committed and kept for the resume window — so
+a dialog transition on `"@session.stopped"` (or a slot a handler writes) is
+what a `?sessionId=` resume finds. The client usually never sees it: its
+socket has gone by then. Not emitted when a resume takes the session over,
+since the caller is still there.
+
+###### meta
+
+```ts
+meta: SessionEventMeta;
+```
+
+###### reason
+
+```ts
+reason: SessionStopReason;
+```
+
+###### type
+
+```ts
+type: "session.stopped";
 ```
 
 ##### session.timedOut
@@ -17369,9 +17529,14 @@ unconstrained, so a dialog that declared `on: { "reply.completed": … }` for
 its own purposes would otherwise start firing on every reply the agent made.
 
 Declaring one is what lets a dialog move on something the model did not do —
-the caller went quiet, barged in, hung up, or said something that called no
-tool. The runtime sends them through [Dialog.receive](#receive), which is wired up
-by listing the dialog in [AgentDeclaration.dialogs](#dialogs).
+the caller went quiet (`"@session.timedOut"`, the idle watchdog ONLY), barged
+in, said something that called no tool, or the session stopped for any
+reason: a hang-up, a dropped connection, `endSession(ctx)` or the idle
+timeout (`"@session.stopped"`, whose `reason` says which). A transition on
+`"@session.stopped"` is committed before the session's state is kept for the
+resume window, so a resumed session finds the dialog where the stop left it.
+The runtime sends them through [Dialog.receive](#receive), which is wired up by
+listing the dialog in [AgentDeclaration.dialogs](#dialogs).
 
 ***
 
@@ -18865,6 +19030,7 @@ type SessionCall = {
   callId?: string;
   carrier: string;
   parameters: Readonly<Record<string, string>>;
+  remoteNumber?: string;
 };
 ```
 
@@ -18908,6 +19074,28 @@ elements, by name. Telnyx Call Control's `client_state`, when set, is here
 as `client_state`, still base64 as Telnyx sends it. Empty when there were
 none. Bounded by the bridge: at most 32 entries, each name plus value
 under 500 characters (Twilio's own limit), non-string values dropped.
+
+##### remoteNumber?
+
+```ts
+readonly remoteNumber?: string;
+```
+
+The number on the OTHER end of the line, in E.164 — `"+15035550123"`: the
+caller's for a call that rang in, the number dialled for one the app
+placed (`stepPlaceCall`). Read from the carrier's call-answering webhook
+(Twilio's and TeXML's `From`/`To` by `Direction`, Telnyx's
+`data.payload`), which the answering server carries onto the stream as
+the reserved parameter `CALL_REMOTE_NUMBER_PARAMETER` — so it is
+never among `parameters`. Absent when the webhook named none (a
+withheld caller id, a stream opened without one) or not in E.164.
+
+The stable identity a phone session has: a caller who hangs up and rings
+back is a new session with the same number, which is what
+`agent({ workflowKey })` keys runs on. Like the rest of `call`, what the
+stream CLAIMED — the webhook is signed when the agent sets
+`TWILIO_AUTH_TOKEN`/`TELNYX_PUBLIC_KEY`, the media stream on the platform
+is not. Personal data: never log it.
 
 ***
 
@@ -19297,6 +19485,31 @@ import type { SessionEventType } from "@alexkroman1/aai";
 
 const AUDITED: readonly SessionEventType[] = ["tool.called", "error.reported"];
 ```
+
+***
+
+### SessionStopReason
+
+```ts
+type SessionStopReason = 
+  | "hangup"
+  | "disconnect"
+  | "ended"
+  | "idle"
+  | string & {
+};
+```
+
+Why a session STOPPED — `session.stopped`'s `reason`. Open: a new reason is
+not a break.
+
+- `"hangup"` — the far end closed the connection on purpose: a WebSocket
+  closed normally (a tab closed, the client ended the call), or a caller-owned
+  connection (a phone call's bridge) was closed by its owner.
+- `"disconnect"` — the connection was lost: an abnormal close, a network
+  drop, or the runtime shutting the session down.
+- `"ended"` — the agent ended it, with `endSession(ctx)`.
+- `"idle"` — silence outlasted `idleTimeoutMs`; `session.timedOut` came first.
 
 ***
 
@@ -20495,9 +20708,12 @@ must outlive the call.
 
 A voice tool cannot do slow work inline: the caller is on the line. So it
 starts a run and answers in the same turn ("I've kicked that off, I'll text
-you"), and the run continues on the queue after the session ends. Pass
-`{ key: ctx.sessionId }` so a later turn — or a later CALL — can find it
-again; see `StartOptions.key` (`@alexkroman1/aai/workflow-api`).
+you"), and the run continues on the queue after the session ends. A start
+with no `key` is filed under the session's key, so a later turn, or a
+resumed session, can find it again; a later CALL is a new session and finds
+it only when the agent keys runs on something that outlives the session —
+`agent({ workflowKey })`, e.g. the caller's number. See `StartOptions.key`
+(`@alexkroman1/aai/workflow-api`).
 
 Every method rejects when the app declares no workflows or has no workflow
 backend configured, naming which.

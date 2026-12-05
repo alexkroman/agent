@@ -70,6 +70,9 @@ const init = defineExec({
       alias: "t",
       description: "Template to use (prompted when omitted)",
     },
+    // Scaffolds without the dependency install, for a caller that installs
+    // itself (another registry, a lockfile it brings, CI's e2e suite).
+    "skip-install": { type: "boolean", description: "Scaffold without installing dependencies" },
     // No `--server` and no `--skip-deploy`: `init` scaffolds and stops, so it
     // never talks to a platform. Publishing is `aai publish`, in the project.
     yes: sharedArgs.yes,
@@ -84,6 +87,7 @@ const init = defineExec({
         dir: args.dir,
         force: args.force,
         template: args.template,
+        install: args["skip-install"] !== true,
         // JSON mode is non-interactive — accept defaults as if --yes was passed.
         yes: mode === "json" ? true : args.yes,
       },

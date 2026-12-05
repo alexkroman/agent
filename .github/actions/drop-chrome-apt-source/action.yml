@@ -1,0 +1,33 @@
+name: Drop the unused Chrome apt source
+description: >-
+  Remove the runner image's Google Chrome apt source before any `apt-get
+  update`, so a mismatched index there cannot fail the step.
+
+# The runner image ships Google's Chrome apt repo, and nothing in this
+# repository wants a package from it — Playwright downloads its own browser and
+# ffmpeg comes from a pinned static build. When that repo's `Release` and its
+# `Packages.gz` disagree, `apt-get update` exits 100 on the Hash Sum mismatch
+# and takes the whole step with it: on 2026-09-09 the Release file was
+# regenerated at 17:16:59Z while a mirror still served the 09:41:12Z index, and
+# both Linux legs of check.yml died in an apt step before running one test.
+#
+# Dropping the source is narrower than `apt-get update || true`, which would
+# also swallow a real failure to fetch what we DO need, and it is the only apt
+# source in the image this repo can rule out by name. The removal is ANNOUNCED
+# both ways: a run that finds nothing to remove has either been fixed upstream
+# or is looking at a renamed file, and a silent no-op reads as neither.
+
+runs:
+  using: composite
+  steps:
+    - shell: bash
+      run: |
+        set -euo pipefail
+        removed=0
+        for src in /etc/apt/sources.list.d/*google-chrome*; do
+          [ -e "$src" ] || continue
+          echo "removing unused apt source: $src"
+          sudo rm -f "$src"
+          removed=1
+        done
+        [ "$removed" = 1 ] || echo "no google-chrome apt source found; the runner image may have changed"

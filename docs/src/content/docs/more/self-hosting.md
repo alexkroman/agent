@@ -159,6 +159,53 @@ your own migration already made them, gets one warning and keeps serving.
 `@alexkroman1/aai-runtime` for exactly that operator, and running them yourself
 is safe either way.
 
+### Keeping the tables private: `AAI_DB_SCHEMA`
+
+By default the tables go in `public`. They hold session transcripts and run
+inputs, so a database that serves `public` over HTTP exposes them. Supabase
+does: PostgREST serves `public`, and its default privileges grant the `anon` and
+`authenticated` roles every table the `postgres` role creates there. Anyone
+holding your project's anon key could then read and write them.
+
+Two things protect them:
+
+- **Every table the runtime creates gets row-level security, with no policies.**
+  Only the role that owns a table can read or write it, along with superusers
+  and roles with `BYPASSRLS`. The runtime connects as the role that created its
+  tables, so it is unaffected. The anon key gets no rows. If a table was created
+  by another role (your own migration, say), the runtime leaves it as it is.
+- **`AAI_DB_SCHEMA=aai`** moves the tables into a schema of their own. Set it
+  beside `DATABASE_URL` in the same `env` (a project's `.env`, or the `env` you
+  hand `createAgentServer`). The boot creates the schema if it is missing and
+  creates the tables there. Every connection the runtime opens then has its
+  `search_path` pinned to that schema. PostgREST does not serve a schema you
+  have not listed, and no default privileges grant it to `anon`.
+
+```sh
+DATABASE_URL=postgres://postgres:…@db.example.supabase.co:5432/postgres
+AAI_DB_SCHEMA=aai
+```
+
+The name must be lowercase letters, digits and underscores. The server refuses
+to start on anything else rather than fall back to `public`.
+
+Some cautions:
+
+- **Setting it on a deployment that already has data starts from empty tables.**
+  The old rows stay in `public`. Move them first, for example with
+  `alter table public.aai_session_state set schema aai;` for each `aai_*` table,
+  then set the variable.
+- **Grant a table to another role and that role sees nothing**, because RLS
+  without policies denies it. Add a policy for it, or run the runtime as the
+  owner.
+- **The `search_path` is sent when each connection starts.** A connection pooler
+  that does not pass startup parameters through refuses the connection or
+  ignores the setting. Behind Supabase's pooler, use the direct connection or
+  session mode (port 5432).
+
+If you run `ensureSessionStateSchema` and `ensureWorkflowJournalSchema`
+yourself, pass the same value as `schema`.
+
 `PUBLIC_URL` is the other half, and it only matters if a workflow hands a URL to
 somebody else. Behind a proxy that URL is not the socket the server binds, so it
 is never sniffed.

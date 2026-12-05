@@ -30,9 +30,13 @@
  * a script (so `await` was a `SyntaxError`), captured `console.log` alone (so
  * `console.error` threw), printed nothing for a silent snippet where the
  * deployed model reads "Code ran successfully (no output)", and allowed one
- * second against the guest's five. The budgets and the sentences are the SDK's
- * (`@alexkroman1/aai/host-internal`), the same constants the guest's worker and
- * the self-hosted Deno executor answer with.
+ * second against the guest's five. Now it carries no copy at all: the program
+ * the context runs and the formatting of its answer are the SDK's
+ * (`RUN_CODE_CONTEXT_PROGRAM`, `runCodeAnswer` on
+ * `@alexkroman1/aai/host-internal`), the same ones the guest's worker and the
+ * self-hosted Deno executor use, and `RUN_CODE_PARITY_CASES` holds all three to
+ * one table. What is this executor's own is the transport — a `node:vm`
+ * context, and how its deadline is enforced (below).
  *
  * **The wrong version was easy to write two ways**, and both were in the copies:
  *
@@ -59,9 +63,12 @@
 
 import { runInNewContext } from "node:vm";
 import {
-  RUN_CODE_OUTPUT_MAX_CHARS,
+  RUN_CODE_CONTEXT_INPUT,
+  RUN_CODE_CONTEXT_PROGRAM,
   RUN_CODE_TIMEOUT_MS,
-  runCodeTruncationNote,
+  runCodeAnswer,
+  runCodeInput,
+  runCodeTimeoutMessage,
   RUN_CODE_NO_OUTPUT as SHARED_NO_OUTPUT,
 } from "@alexkroman1/aai/host-internal";
 import { errorMessage } from "@alexkroman1/aai/utils";
@@ -93,8 +100,9 @@ export type VmRunCodeOptions = {
    */
   readonly timeoutMs?: number;
   /**
-   * Extra globals the evaluated code may see, merged over the capturing
-   * `console`.
+   * Extra globals the evaluated code may see. The capturing `console` is
+   * handed to the code as a parameter, as in the guest, so it wins over a
+   * `console` here.
    *
    * Every entry is a CAPABILITY GRANT into a context that can reach the host
    * realm through any object it is handed, so add one deliberately. The default
@@ -103,38 +111,6 @@ export type VmRunCodeOptions = {
    */
   readonly globals?: Record<string, unknown>;
 };
-
-type Capture = {
-  readonly console: Readonly<Record<string, (...args: unknown[]) => void>>;
-  text(): string;
-};
-
-/**
- * The guest worker's capturing console: every level writes, each argument is
- * `String`-ed, and the kept output stops at the shared character cap with the
- * shared truncation note.
- */
-function capturingConsole(): Capture {
-  const lines: string[] = [];
-  let kept = 0;
-  let dropped = false;
-  const push = (...args: unknown[]): void => {
-    if (dropped) return;
-    const line = args.map(String).join(" ");
-    if (kept + line.length > RUN_CODE_OUTPUT_MAX_CHARS) {
-      lines.push(line.slice(0, Math.max(0, RUN_CODE_OUTPUT_MAX_CHARS - kept)));
-      lines.push(runCodeTruncationNote(RUN_CODE_OUTPUT_MAX_CHARS));
-      dropped = true;
-      return;
-    }
-    kept += line.length + 1;
-    lines.push(line);
-  };
-  return {
-    console: { log: push, info: push, warn: push, error: push, debug: push },
-    text: () => lines.join("\n").trim(),
-  };
-}
 
 /**
  * Build a `run_code` executor that evaluates in a fresh `node:vm` context and
@@ -175,22 +151,34 @@ function capturingConsole(): Capture {
 export function createVmRunCode(options: VmRunCodeOptions = {}): RunCodeExecutor {
   const timeout = options.timeoutMs ?? RUN_CODE_TIMEOUT_MS;
   return async (code) => {
-    const captured = capturingConsole();
     try {
-      // The code is a function BODY, as in the guest's worker; the newlines
-      // keep a trailing `//` comment from swallowing the closing brace.
+      // The shared capture program runs INSIDE the context, so the code is
+      // compiled by the context's own `Function` and sees its globals; the
+      // input rides on a context global the program deletes before the code
+      // runs, never spliced into the source.
       const done: unknown = runInNewContext(
-        `(async () => {\n${code}\n})()`,
-        { console: captured.console, ...options.globals },
+        RUN_CODE_CONTEXT_PROGRAM,
+        { ...options.globals, [RUN_CODE_CONTEXT_INPUT]: runCodeInput(code) },
         { timeout },
       );
-      await pTimeout(Promise.resolve(done), {
+      const result = await pTimeout(Promise.resolve(done), {
         milliseconds: timeout,
-        message: `run_code timed out after ${timeout}ms`,
+        message: runCodeTimeoutMessage(timeout),
       });
+      return runCodeAnswer(result);
     } catch (err) {
+      // vm's own deadline (synchronous code) says "Script execution timed
+      // out"; the answer is the one every executor gives.
+      if (isVmTimeout(err)) return { error: runCodeTimeoutMessage(timeout) };
       return { error: errorMessage(err) };
     }
-    return captured.text() || RUN_CODE_NO_OUTPUT;
   };
+}
+
+function isVmTimeout(err: unknown): boolean {
+  return (
+    err !== null &&
+    typeof err === "object" &&
+    (err as { code?: unknown }).code === "ERR_SCRIPT_EXECUTION_TIMEOUT"
+  );
 }

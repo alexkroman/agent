@@ -20,6 +20,12 @@
 import type { Db } from "@alexkroman1/aai/internal";
 import { errorMessage } from "@alexkroman1/aai/utils";
 import { withSchemaLock } from "../../_schema-lock.ts";
+import {
+  createSchemaDdl,
+  qualifyTable,
+  validateDbSchema,
+  withRowLevelSecurity,
+} from "../../db-schema.ts";
 import type { Logger } from "../../logger.ts";
 import { createPostgresDb } from "../../postgres-db.ts";
 
@@ -212,11 +218,22 @@ const CREATE_PROGRESS_TAILS = (t: string) => `create table if not exists ${t} (
 /**
  * The seven tables, for whoever owns the database.
  *
+ * With a `schema`, it is created when missing and the tables go there. Every
+ * table is created with row-level security enabled and no policies — a run's
+ * input and output are an author's data, and on Supabase `public` is served to
+ * the anon key (`../../db-schema.ts` has the argument and the guards).
+ * `rowLevelSecurity: false` leaves it off, for a caller granting the tables to
+ * a role that does not own them, which RLS with no policy would deny.
+ *
  * @internal
  */
-export function workflowJournalDdl(schema?: string): string[] {
-  const q = (table: string) => (schema ? `"${schema}".${table}` : table);
-  return [
+export function workflowJournalDdl(
+  schema?: string,
+  options: { rowLevelSecurity?: boolean } = {},
+): string[] {
+  const q = (table: string) => qualifyTable(table, schema);
+  const statements = [
+    ...(schema ? [createSchemaDdl(schema)] : []),
     CREATE_RUNS(q(WORKFLOW_RUN_TABLE)),
     ALTER_RUNS_META(q(WORKFLOW_RUN_TABLE)),
     CREATE_RUNS_INDEX(q(WORKFLOW_RUN_TABLE)),
@@ -227,6 +244,7 @@ export function workflowJournalDdl(schema?: string): string[] {
     CREATE_PROGRESS(q(WORKFLOW_PROGRESS_TABLE)),
     CREATE_PROGRESS_TAILS(q(WORKFLOW_PROGRESS_TAIL_TABLE)),
   ];
+  return options.rowLevelSecurity === false ? statements : withRowLevelSecurity(statements);
 }
 
 /**
@@ -252,16 +270,26 @@ export function workflowJournalDdl(schema?: string): string[] {
  * afterwards, and a pool held open for six statements would sit against the
  * connection budget for the life of the process.
  *
+ * `schema` is `AAI_DB_SCHEMA`, exactly as for `ensureSessionStateSchema`: the
+ * schema is created when missing and the tables go there; unset (or `public`)
+ * keeps them where they always were. Every table gets row-level security with
+ * no policies either way.
+ *
  * @public
  */
 export async function ensureWorkflowJournalSchema(options: {
   url: string;
   logger: Logger;
+  /** The schema to create the tables in, as `AAI_DB_SCHEMA` names it. Defaults to `public`. */
+  schema?: string | undefined;
 }): Promise<boolean> {
   // `max: 1` for the advisory lock's transaction — see `_schema-lock.ts`.
   const db = createPostgresDb({ url: options.url, max: 1 });
   try {
-    return await withSchemaLock(db, () => applyWorkflowJournalDdl({ db, logger: options.logger }));
+    const schema = validateDbSchema(options.schema);
+    return await withSchemaLock(db, () =>
+      applyWorkflowJournalDdl({ db, logger: options.logger, schema }),
+    );
   } catch (err: unknown) {
     // `begin` or the lock failed — best-effort, as the statements are.
     options.logger.warn?.("Workflow journal schema not applied", { error: errorMessage(err) });
@@ -284,9 +312,10 @@ export async function ensureWorkflowJournalSchema(options: {
 export async function applyWorkflowJournalDdl(options: {
   db: Db;
   logger: Logger;
+  schema?: string | undefined;
 }): Promise<boolean> {
   try {
-    for (const statement of workflowJournalDdl()) await options.db.query(statement);
+    for (const statement of workflowJournalDdl(options.schema)) await options.db.query(statement);
     return true;
   } catch (err: unknown) {
     options.logger.warn?.("Workflow journal schema not applied", { error: errorMessage(err) });

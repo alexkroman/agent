@@ -2839,6 +2839,7 @@ export type BuiltinToolOptions = {
     fetch?: typeof globalThis.fetch;
     runCode?: RunCodeExecutor;
     workflows?: Readonly<Record<string, AnyWorkflowDef>> | undefined;
+    workflowKey?: ((ctx: WorkflowKeyContext) => string | undefined) | undefined;
 };
 
 // @public
@@ -3549,6 +3550,9 @@ export type OpenUpload = {
 export function outputWithKillNote(result: SpawnCappedResult, timeoutMs: number): string;
 
 // @public
+export function parityTimeoutMs(row: RunCodeParityCase): number;
+
+// @public
 export function parseBearer(header: string | null | undefined): string;
 
 // @public
@@ -3744,6 +3748,9 @@ export function readRouteError(err: unknown): {
 // @internal
 export function readRouteResponse(value: unknown): RouteResponse | undefined;
 
+// @public
+export function readRunCodeResult(stdout: string): unknown;
+
 // @internal
 export function readStoredRunMeta(stored: unknown): WorkflowRunMeta | undefined;
 
@@ -3876,6 +3883,9 @@ export function resolveSonioxSttSettings(options: SonioxSttOptions): {
     languageHints?: readonly string[];
 };
 
+// @internal
+export function resolveWorkflowKey(resolver: ((ctx: WorkflowKeyContext) => string | undefined) | undefined, ctx: WorkflowKeyContext): string;
+
 // @public @sealed
 interface RestoredToolCall {
     afterMessageIndex: number;
@@ -3948,16 +3958,34 @@ export type RouteTable<V> = {
 export function routeTable<V>(table: Readonly<Record<string, V>>): RouteTable<V>;
 
 // @public
+export const RUN_CODE_CAPTURE_SOURCE: string;
+
+// @public
+export const RUN_CODE_CONTEXT_INPUT: string;
+
+// @public
+export const RUN_CODE_CONTEXT_PROGRAM: string;
+
+// @public
 export const RUN_CODE_NO_OUTPUT = "Code ran successfully (no output)";
 
 // @public
 export const RUN_CODE_OUTPUT_MAX_CHARS = 100000;
 
 // @public
+export const RUN_CODE_PARITY_CASES: readonly RunCodeParityCase[];
+
+// @public
 export const RUN_CODE_REFUSAL = "run_code is only available in the sandboxed runtime and cannot run in this environment.";
 
 // @public
+export const RUN_CODE_RESULT_MARKER: string;
+
+// @public
 export const RUN_CODE_TIMEOUT_MS = 5000;
+
+// @public
+export const RUN_CODE_WORKER_SOURCE: string;
 
 // @internal
 export function runAgentGuardrails(guardrails: readonly AgentGuardrail[] | undefined, text: string, ctx: AgentSessionContext, onError: (err: unknown) => void): Promise<string | undefined>;
@@ -3976,9 +4004,40 @@ export type RunCappedOptions = {
 };
 
 // @public
+export function runCodeAnswer(result: unknown): string | {
+    error: string;
+};
+
+// @public
+export function runCodeDenoProgram(code: string): string;
+
+// @public
 export type RunCodeExecutor = (code: string) => Promise<string | {
     error: string;
 }>;
+
+// @public
+export type RunCodeInput = {
+    readonly code: string;
+    readonly maxChars: number;
+    readonly truncationNote: string;
+};
+
+// @public
+export function runCodeInput(code: string): RunCodeInput;
+
+// @public
+export type RunCodeParityCase = {
+    readonly name: string;
+    readonly code: string;
+    readonly timeoutMs?: number;
+    readonly expected: string | {
+        readonly error: string;
+    };
+};
+
+// @public
+export function runCodeTimeoutMessage(timeoutMs: number): string;
 
 // @public
 export function runCodeTruncationNote(maxChars: number): string;
@@ -4052,6 +4111,7 @@ type SessionCall = {
     readonly carrier: string;
     readonly callId?: string;
     readonly parameters: Readonly<Record<string, string>>;
+    readonly remoteNumber?: string;
 };
 
 // @public
@@ -4162,6 +4222,11 @@ interface SessionEventMap {
         type: "session.reset";
         meta: SessionEventMeta;
     };
+    "session.stopped": {
+        type: "session.stopped";
+        meta: SessionEventMeta;
+        reason: SessionStopReason;
+    };
     "session.timedOut": {
         type: "session.timedOut";
         meta: SessionEventMeta;
@@ -4252,6 +4317,9 @@ interface SessionSpeech {
     interrupt(): boolean;
     say(text: string, options?: SayOptions): SpeechHandle;
 }
+
+// @public
+type SessionStopReason = "hangup" | "disconnect" | "ended" | "idle" | (string & {});
 
 // @internal
 export function setSessionCall(sessionId: string, call: SessionCall): void;
@@ -4951,6 +5019,12 @@ type WorkflowFailureHandler<I = unknown> = WorkflowFailureHook<I> | {
 // @public
 type WorkflowFailureHook<I = unknown> = (error: Error, context: WorkflowFailureContext<I>) => Promise<void> | void;
 
+// @internal
+export type WorkflowKeyContext = {
+    readonly sessionId: ToolContext["sessionId"];
+    readonly env: ToolContext["env"];
+};
+
 // @public @sealed
 type WorkflowRunBase = {
     runId: string;
@@ -5105,6 +5179,10 @@ export interface AgentDeclaration extends PipelineTuning, PipelinePhrases, Agent
     telephony?: TelephonyAccess;
     toolChoice?: ToolChoice;
     tts?: TtsProvider;
+    workflowKey?: (ctx: {
+        readonly sessionId: ToolContext["sessionId"];
+        readonly env: ToolContext["env"];
+    }) => string | undefined;
     workflows?: Readonly<Record<string, WorkflowDef>>;
 }
 
@@ -6213,6 +6291,7 @@ export type SessionCall = {
     readonly carrier: string;
     readonly callId?: string;
     readonly parameters: Readonly<Record<string, string>>;
+    readonly remoteNumber?: string;
 };
 
 // @public
@@ -6386,6 +6465,11 @@ export interface SessionEventMap {
         type: "session.reset";
         meta: SessionEventMeta;
     };
+    "session.stopped": {
+        type: "session.stopped";
+        meta: SessionEventMeta;
+        reason: SessionStopReason;
+    };
     "session.timedOut": {
         type: "session.timedOut";
         meta: SessionEventMeta;
@@ -6515,6 +6599,9 @@ export interface SessionSpeech {
     interrupt(): boolean;
     say(text: string, options?: SayOptions): SpeechHandle;
 }
+
+// @public
+export type SessionStopReason = "hangup" | "disconnect" | "ended" | "idle" | (string & {});
 
 // @public @input
 export type SharedAgentParams = Omit<AgentDeclaration, DefaultedAgentField | "systemPrompt" | "syncState" | "mode" | ProviderField | PipelineOnlyField | keyof AgentModelTuning> & Partial<Pick<AgentDeclaration, "greeting" | "maxSteps">> & {
@@ -7066,7 +7153,7 @@ export type WorkflowAppAgentParams = Omit<SharedAgentParams, "sttPrompt" | "tele
 };
 
 // @public
-type WorkflowAppOnlyField = "promptContext" | "voicePresets" | "maxSteps" | "toolChoice" | "builtinTools" | "roster" | "events" | "sessionContext" | "onSessionEnd" | "idleTimeoutMs";
+type WorkflowAppOnlyField = "promptContext" | "voicePresets" | "maxSteps" | "toolChoice" | "builtinTools" | "roster" | "events" | "sessionContext" | "onSessionEnd" | "idleTimeoutMs" | "workflowKey";
 
 // @public
 type WorkflowBody<I = unknown, R = unknown> = (input: I, ctx: WorkflowContext) => Promise<R> | R;
@@ -7334,6 +7421,9 @@ type BuiltinTool = "web_search" | "visit_webpage" | "get_page_design" | "fetch_j
 
 // @public
 export const CALL_PARAMETER_PREFIX = "param.";
+
+// @public
+export const CALL_REMOTE_NUMBER_PARAMETER = "aai_remote_number";
 
 // @public
 export function callParametersFromQuery(query: URLSearchParams): Record<string, string>;
@@ -7899,7 +7989,7 @@ type SayOptions = {
 };
 
 // @public
-export const SESSION_SOURCED_EVENT_TYPES: readonly ["session.configured", "session.reset", "session.timedOut", "custom.emitted", "state.updated", "usage.updated", "guardrail.blocked", "history.restored"];
+export const SESSION_SOURCED_EVENT_TYPES: readonly ["session.configured", "session.reset", "session.timedOut", "session.stopped", "custom.emitted", "state.updated", "usage.updated", "guardrail.blocked", "history.restored"];
 
 // @public
 export type SessionSourcedEventType = (typeof SESSION_SOURCED_EVENT_TYPES)[number];
@@ -8291,6 +8381,9 @@ type WakeUpOptions = {
 };
 
 // @public
+export function withRemoteNumber(parameters: Readonly<Record<string, string>>, rawBody: string): Record<string, string>;
+
+// @public
 export const WORKFLOW_API_PREFIX = "/workflows";
 
 // @public
@@ -8648,6 +8741,10 @@ interface AgentDeclaration extends PipelineTuning, PipelinePhrases, AgentModelTu
     telephony?: TelephonyAccess;
     toolChoice?: ToolChoice;
     tts?: TtsProvider;
+    workflowKey?: (ctx: {
+        readonly sessionId: ToolContext["sessionId"];
+        readonly env: ToolContext["env"];
+    }) => string | undefined;
     workflows?: Readonly<Record<string, WorkflowDef>>;
 }
 
@@ -9031,7 +9128,7 @@ interface HandoffResult {
 }
 
 // @public
-export const HOST_ONLY_AGENT_FIELDS: readonly ["tools", "syncState", "workflows", "roster", "toolsets", "dialogs", "events", "inputGuardrails", "outputGuardrails", "sessionContext", "onSessionEnd", "routes"];
+export const HOST_ONLY_AGENT_FIELDS: readonly ["tools", "syncState", "workflows", "roster", "toolsets", "dialogs", "events", "inputGuardrails", "outputGuardrails", "sessionContext", "onSessionEnd", "workflowKey", "routes"];
 
 // @public
 export type HostOnlyAgentField = (typeof HOST_ONLY_AGENT_FIELDS)[number];
@@ -9261,6 +9358,7 @@ type SessionCall = {
     readonly carrier: string;
     readonly callId?: string;
     readonly parameters: Readonly<Record<string, string>>;
+    readonly remoteNumber?: string;
 };
 
 // @public @sealed
@@ -9414,6 +9512,11 @@ interface SessionEventMap {
         type: "session.reset";
         meta: SessionEventMeta;
     };
+    "session.stopped": {
+        type: "session.stopped";
+        meta: SessionEventMeta;
+        reason: SessionStopReason;
+    };
     "session.timedOut": {
         type: "session.timedOut";
         meta: SessionEventMeta;
@@ -9495,6 +9598,9 @@ interface SessionSpeech {
     interrupt(): boolean;
     say(text: string, options?: SayOptions): SpeechHandle;
 }
+
+// @public
+type SessionStopReason = "hangup" | "disconnect" | "ended" | "idle" | (string & {});
 
 // @public @input
 type SignalOptions = {
@@ -10670,6 +10776,11 @@ interface SessionEventMap {
         type: "session.reset";
         meta: SessionEventMeta;
     };
+    "session.stopped": {
+        type: "session.stopped";
+        meta: SessionEventMeta;
+        reason: SessionStopReason;
+    };
     "session.timedOut": {
         type: "session.timedOut";
         meta: SessionEventMeta;
@@ -10747,6 +10858,9 @@ export const SessionEventSchema: z.ZodType<SessionEvent>;
 
 // @public
 type SessionEventType = Extract<keyof SessionEventMap, string>;
+
+// @public
+type SessionStopReason = "hangup" | "disconnect" | "ended" | "idle" | (string & {});
 
 // @public
 type ToolOutcome = "ok" | "failed" | "refused" | "invalid" | "cancelled" | (string & {});
@@ -13262,6 +13376,7 @@ type SessionCall = {
     readonly carrier: string;
     readonly callId?: string;
     readonly parameters: Readonly<Record<string, string>>;
+    readonly remoteNumber?: string;
 };
 
 // @public @sealed
@@ -13437,6 +13552,11 @@ interface SessionEventMap {
         type: "session.reset";
         meta: SessionEventMeta;
     };
+    "session.stopped": {
+        type: "session.stopped";
+        meta: SessionEventMeta;
+        reason: SessionStopReason;
+    };
     "session.timedOut": {
         type: "session.timedOut";
         meta: SessionEventMeta;
@@ -13556,6 +13676,9 @@ interface SessionSpeech {
     interrupt(): boolean;
     say(text: string, options?: SayOptions): SpeechHandle;
 }
+
+// @public
+type SessionStopReason = "hangup" | "disconnect" | "ended" | "idle" | (string & {});
 
 // @public @input
 type SignalOptions = {
@@ -15132,6 +15255,11 @@ interface SessionEventMap {
         type: "session.reset";
         meta: SessionEventMeta;
     };
+    "session.stopped": {
+        type: "session.stopped";
+        meta: SessionEventMeta;
+        reason: SessionStopReason;
+    };
     "session.timedOut": {
         type: "session.timedOut";
         meta: SessionEventMeta;
@@ -15210,6 +15338,9 @@ interface SessionSpeech {
     interrupt(): boolean;
     say(text: string, options?: SayOptions): SpeechHandle;
 }
+
+// @public
+type SessionStopReason = "hangup" | "disconnect" | "ended" | "idle" | (string & {});
 
 // @public @input
 type SignalOptions = {
@@ -19650,6 +19781,7 @@ export type CreatePostgresDbOptions = {
     queryTimeoutMs?: number;
     reservedQueryTimeoutMs?: number;
     reserveTimeoutMs?: number;
+    searchPath?: string;
 };
 
 // @public
@@ -19682,12 +19814,14 @@ export const DEFAULT_WORKFLOW_FIND_LIMIT = 20;
 export function ensureSessionStateSchema(options: {
     url: string;
     logger: Logger;
+    schema?: string | undefined;
 }): Promise<boolean>;
 
 // @public
 export function ensureWorkflowJournalSchema(options: {
     url: string;
     logger: Logger;
+    schema?: string | undefined;
 }): Promise<boolean>;
 
 // @public @input
@@ -20274,6 +20408,7 @@ import type { SessionEventBody } from '@alexkroman1/aai';
 import type { SessionEventType } from '@alexkroman1/aai';
 import type { SessionSourcedEventType } from '@alexkroman1/aai/internal';
 import type { SessionSpeech } from '@alexkroman1/aai';
+import type { SessionStopReason } from '@alexkroman1/aai';
 import type { SlotStore } from '@alexkroman1/aai';
 import type { SpeakerDef } from '@alexkroman1/aai';
 import type { SpeechHandle } from '@alexkroman1/aai';
@@ -20332,6 +20467,7 @@ export function agentServerEnv(env: Record<string, string>): Record<string, stri
 export function applyWorkflowJournalDdl(options: {
     db: Db_2;
     logger: Logger;
+    schema?: string | undefined;
 }): Promise<boolean>;
 
 // @public
@@ -20988,6 +21124,7 @@ export type ServerSession = {
     configure(config: ReadyConfig): void;
     start(): Promise<void>;
     stop(): Promise<void>;
+    noteStopReason(reason: SessionStopCause): void;
     readonly faultCode: string | undefined;
     command(command: SessionCommand): void;
     onAudio(bytes: Uint8Array): void;
@@ -21142,7 +21279,9 @@ export type SessionStateConformanceSuite = {
 };
 
 // @internal
-export function sessionStateDdl(schema?: string): string[];
+export function sessionStateDdl(schema?: string, options?: {
+    rowLevelSecurity?: boolean;
+}): string[];
 
 // @public
 export type SessionStateStore = {
@@ -21155,6 +21294,9 @@ export type SessionStateStore = {
     clear(): void;
     readonly backend: Pick<SessionStateBackend, "name" | "durable">;
 };
+
+// @internal
+export type SessionStopCause = SessionStopReason | "superseded";
 
 // @public
 type SessionVerifier = (token: string, req: http.IncomingMessage) => SessionIdentity | null | undefined | Promise<SessionIdentity | null | undefined>;
@@ -21483,7 +21625,9 @@ export const WORKFLOW_DATA_DIR_ENV = "AAI_WORKFLOW_DATA_DIR";
 export const WORKFLOW_QUEUE_PATH = "/workflow-queue";
 
 // @internal
-export function workflowJournalDdl(schema?: string): string[];
+export function workflowJournalDdl(schema?: string, options?: {
+    rowLevelSecurity?: boolean;
+}): string[];
 
 // @public
 export type WorkflowKeyStore = {

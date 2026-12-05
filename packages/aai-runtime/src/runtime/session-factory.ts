@@ -21,6 +21,7 @@ import {
 } from "../session/index.ts";
 import type { ClientToolBroker } from "../tools/index.ts";
 import type { TransportCallbacks } from "../transports/types.ts";
+import { sessionKeyResolver } from "../workflow/client-session.ts";
 import { type RunNotifier, withNotify } from "../workflow/notify.ts";
 import { openSessionWiring } from "./session-controls.ts";
 import { openSessionMemory } from "./session-memory.ts";
@@ -62,6 +63,9 @@ export function createSessionFactory(
   deps: SessionFactoryDeps,
 ): (sessionOpts: SessionBuildOpts) => ServerSession {
   const { agent, env, agentConfig, logger, sessionState, sessions, tools } = deps;
+  // `agent({ workflowKey })`, resolved per session: whose runs a keyless start
+  // files and `"session"` reads — the same key the run builtins resolve.
+  const sessionKey = sessionKeyResolver(agent, env);
 
   return function createSession(sessionOpts) {
     // A resume under this id (same key, new socket) reclaims its tool state —
@@ -100,7 +104,7 @@ export function createSessionFactory(
       turns,
       // Scoped to THIS session once, here, and read per tool call by id
       // (`tools.ts`), as the meter and the turn count are.
-      workflows: withNotify(deps.workflows, deps.notifier, sessionOpts.id),
+      workflows: withNotify(deps.workflows, deps.notifier, sessionOpts.id, sessionKey),
       providerEnv,
       // A gated tool moves a dialog through the call's own slot view; this is
       // how the executor times that write and re-arms the deadline it moved.

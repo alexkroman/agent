@@ -18,7 +18,7 @@
 
 import { describe, expect, test, vi } from "vitest";
 import { makeLogger } from "../_logger-test-utils.ts";
-import { ensureOwnedSchemas, ownedSchemaUrl } from "./agent-server-schemas.ts";
+import { ensureOwnedSchemas, ownedDbSchema, ownedSchemaUrl } from "./agent-server-schemas.ts";
 
 describe("ownedSchemaUrl", () => {
   test("no DATABASE_URL, nothing owned", () => {
@@ -102,5 +102,28 @@ describe("ensureOwnedSchemas", () => {
 
     const one = ensureOwnedSchemas(dead("first"), logger);
     expect(ensureOwnedSchemas(dead("second"), logger)).not.toBe(one);
+  });
+
+  test("a different SCHEMA on the same database is provisioned too", async () => {
+    // Two servers on one database naming different `AAI_DB_SCHEMA`s own two
+    // sets of tables, and the second must not read the first's work as its own.
+    const logger = makeLogger();
+    const url = dead("per-schema");
+
+    const plain = ensureOwnedSchemas(url, logger);
+    const scoped = ensureOwnedSchemas(url, logger, "aai");
+    expect(scoped).not.toBe(plain);
+    expect(ensureOwnedSchemas(url, logger, "aai")).toBe(scoped);
+    await Promise.all([plain, scoped]);
+  });
+});
+
+describe("ownedDbSchema", () => {
+  test("reads AAI_DB_SCHEMA from the env the pool is opened from", () => {
+    expect(ownedDbSchema({ env: { AAI_DB_SCHEMA: "aai" } })).toBe("aai");
+    expect(
+      ownedDbSchema({ env: { AAI_DB_SCHEMA: "declared" }, providerEnv: { AAI_DB_SCHEMA: "aai" } }),
+    ).toBe("aai");
+    expect(ownedDbSchema({ env: {} })).toBeUndefined();
   });
 });

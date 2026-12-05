@@ -491,6 +491,11 @@ interface SessionEventMap {
         type: "session.reset";
         meta: SessionEventMeta;
     };
+    "session.stopped": {
+        type: "session.stopped";
+        meta: SessionEventMeta;
+        reason: SessionStopReason;
+    };
     "session.timedOut": {
         type: "session.timedOut";
         meta: SessionEventMeta;
@@ -568,6 +573,9 @@ export const SessionEventSchema: z.ZodType<SessionEvent>;
 
 // @public
 type SessionEventType = Extract<keyof SessionEventMap, string>;
+
+// @public
+type SessionStopReason = "hangup" | "disconnect" | "ended" | "idle" | (string & {});
 
 // @public
 type ToolOutcome = "ok" | "failed" | "refused" | "invalid" | "cancelled" | (string & {});

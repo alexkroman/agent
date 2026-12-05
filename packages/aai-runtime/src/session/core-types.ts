@@ -8,7 +8,13 @@
  * `aai-ui/session-core-types.ts`, which made the same cut for the same reason.
  */
 
-import type { AnnounceOptions, Message, SayOptions, SpeechHandle } from "@alexkroman1/aai";
+import type {
+  AnnounceOptions,
+  Message,
+  SayOptions,
+  SessionStopReason,
+  SpeechHandle,
+} from "@alexkroman1/aai";
 import type { ExecuteTool } from "@alexkroman1/aai/host-internal";
 import type { AgentConfig, ToolSchema } from "@alexkroman1/aai/manifest";
 import type {
@@ -22,6 +28,15 @@ import type { ClientToolBroker } from "../tools/index.ts";
 import type { Transport, TransportEventBody } from "../transports/types.ts";
 import type { SessionEmitter } from "./emitter.ts";
 import type { TurnCounter } from "./turn-counter.ts";
+
+/**
+ * Why a session stops, as the runtime records it: every published
+ * {@link SessionStopReason}, plus `"superseded"`, which emits nothing — see
+ * {@link ServerSession.noteStopReason}.
+ *
+ * @internal
+ */
+export type SessionStopCause = SessionStopReason | "superseded";
 
 /**
  * Configuration for {@link createSessionCore}.
@@ -100,7 +115,23 @@ export type ServerSession = {
    */
   configure(config: ReadyConfig): void;
   start(): Promise<void>;
+  /**
+   * Stop the session. The first thing a stop does is emit `session.stopped`
+   * with the reason {@link ServerSession.noteStopReason} recorded (or
+   * `"disconnect"` when nothing did), so a dialog transition or a handler's
+   * slot write on it is committed before the state is kept for the resume
+   * window.
+   */
   stop(): Promise<void>;
+  /**
+   * Record WHY the coming stop happens, before the stop itself. The FIRST note
+   * wins: the idle watchdog and `endSession(ctx)` close the socket, and the close
+   * that follows must not overwrite the cause with "hangup". `"superseded"` — a
+   * resume took the id over — suppresses `session.stopped` entirely: the caller
+   * is still there, on the new connection, and the two sessions share one slot
+   * state. A note after the stop began changes nothing.
+   */
+  noteStopReason(reason: SessionStopCause): void;
   /**
    * The code of the first FATAL error this session reported, if it reported one.
    *

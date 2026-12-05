@@ -38,7 +38,11 @@
  * why an app verifies them in `sessionContext`.
  */
 
-import { callParametersFromQuery, connectStreamTwiml } from "@alexkroman1/aai/internal";
+import {
+  callParametersFromQuery,
+  connectStreamTwiml,
+  withRemoteNumber,
+} from "@alexkroman1/aai/internal";
 import { verifyPhoneWebhook } from "@alexkroman1/aai-runtime/internal";
 import { HTTPException } from "hono/http-exception";
 import type { AppContext } from "./context.ts";
@@ -234,7 +238,9 @@ export function createPhoneHandler(
     }
 
     const query = new URL(c.req.url).searchParams;
-    const parameters = queryParameters(query);
+    // The far end's number from the SIGNED form, under the reserved name the
+    // guest lifts into `call.remoteNumber`; a `param.` claiming it is dropped.
+    const parameters = withRemoteNumber(queryParameters(query), rawBody);
     const attempt = Number(c.req.query("attempt") ?? "0");
     const brokered = await brokerSessionUrl(slug, {
       ...broker,

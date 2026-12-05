@@ -178,8 +178,10 @@ export async function executeConsole(opts: {
   // The same reason `aai dev` does this: a project with a DATABASE_URL keeps
   // session state there, and nothing else in a local run creates the tables.
   if (env.DATABASE_URL) {
-    await seams.ensureSessionStateSchema({ url: env.DATABASE_URL, logger });
-    await seams.ensureWorkflowJournalSchema({ url: env.DATABASE_URL, logger });
+    // In `AAI_DB_SCHEMA` when the project names one, as the runtime's pool reads it.
+    const schema = env.AAI_DB_SCHEMA;
+    await seams.ensureSessionStateSchema({ url: env.DATABASE_URL, logger, schema });
+    await seams.ensureWorkflowJournalSchema({ url: env.DATABASE_URL, logger, schema });
   }
 
   const runtime = seams.startRuntime({

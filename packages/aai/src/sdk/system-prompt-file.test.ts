@@ -2,7 +2,7 @@
 /**
  * The four outcomes of attaching a discovered `system-prompt.md`.
  *
- * `aai-cli`'s `worker-bundler.test.ts` drives the same rules through a real Vite
+ * `aai-cli`'s `worker-bundler.scenario.test.ts` drives the same rules through a real Vite
  * pass, which is what proves the lowering resolves; these pin the DECISION,
  * which is the half that has to be right for a composed prompt not to be called
  * a mistake.

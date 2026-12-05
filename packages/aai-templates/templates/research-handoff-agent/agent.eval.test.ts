@@ -74,6 +74,8 @@ function readbacks(calls: readonly EvalToolCall[]): readonly EvalToolCall[] {
 
 /** The one utterance every case that starts work opens with. */
 const ASK = "Please research the second-hand cargo bike market in Amsterdam for me.";
+/** The number a phone case's caller rings from — what `workflowKey` keys runs by. */
+const CALLER = "+15035550123";
 
 /** The scripted session turn that answers {@link ASK}. */
 const START_TURN = [
@@ -213,21 +215,43 @@ describeEval(
     );
 
     test(
-      "the run is keyed by THIS session, so a later call cannot find it",
+      "on a call, the run is filed under the CALLER's number, where a callback looks",
       async ({ session, workflowClient }) => {
         scriptSteps();
 
         const turn = await session.say(ASK);
         const runId = evalRunOf(turn, research);
 
-        // A tool's start is keyed by `ctx.sessionId`, and the run builtins read
-        // by that id alone — so this session finds its run…
+        // `workflowKey` answers the caller's number, so the keyless start is
+        // filed there, not under this session's id…
+        const theirs = await (workflowClient?.findByKey(CALLER) ?? []);
+        expect(theirs.map((one) => one.runId)).toContain(runId);
+        expect(await (workflowClient?.findByKey(session.id) ?? [])).toEqual([]);
+        // …which is the key a NEW session from the same number resolves, so its
+        // run builtins find the research this call started.
+        expect((await workflowClient?.live(research, CALLER))?.runId).toBe(runId);
+      },
+      {
+        stubReply: [...START_TURN],
+        call: { carrier: "twilio", callId: "CA1", parameters: {}, remoteNumber: CALLER },
+      },
+    );
+
+    test(
+      "with no number, the run is keyed by THIS session, so another one cannot find it",
+      async ({ session, workflowClient }) => {
+        scriptSteps();
+
+        const turn = await session.say(ASK);
+        const runId = evalRunOf(turn, research);
+
+        // A browser session has no caller number: `workflowKey` answers nothing
+        // and the key falls back to the session id — so this session finds its
+        // run, and a session with any other id finds nothing.
         const mine = await (workflowClient?.findByKey(session.id) ?? []);
         expect(mine.map((one) => one.runId)).toContain(runId);
-        // …and a caller who hangs up and rings back, a NEW session with its own
-        // id, finds nothing: what reaches them is the filed report.
-        expect(await (workflowClient?.findByKey(`${session.id}-callback`) ?? [])).toEqual([]);
-        expect(await workflowClient?.live(research, `${session.id}-callback`)).toBeUndefined();
+        expect(await (workflowClient?.findByKey(`${session.id}-other`) ?? [])).toEqual([]);
+        expect(await workflowClient?.live(research, `${session.id}-other`)).toBeUndefined();
       },
       { stubReply: [...START_TURN] },
     );

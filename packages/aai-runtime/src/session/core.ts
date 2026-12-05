@@ -38,7 +38,7 @@ import { createCommandDispatcher } from "./commands.ts";
 // Imported as well as re-exported below: a re-export does not bring the names
 // into scope, and `createSessionCore`'s signature needs both. Same trap the
 // root guide records for `ToolContext` in `sdk/types.ts`.
-import type { ServerSession, ServerSessionOptions } from "./core-types.ts";
+import type { ServerSession, ServerSessionOptions, SessionStopCause } from "./core-types.ts";
 import { clientHistoryFrame, historyMessageOf, modelHistoryOf } from "./event-history.ts";
 import { stampSessionEvent } from "./event-stream.ts";
 import { createIdleWatchdog } from "./idle.ts";
@@ -71,6 +71,8 @@ export function createSessionCore(opts: ServerSessionOptions): ServerSession {
     estimateConversationTokens,
   );
   let stopped = false;
+  /** Why the coming stop happens — see {@link ServerSession.noteStopReason}. First wins. */
+  let stopCause: SessionStopCause | undefined;
   /** For {@link ServerSession.faultCode} — see there for the log it exists to fix. */
   let faultCode: string | undefined;
   const emit = opts.emitter.emit;
@@ -85,7 +87,12 @@ export function createSessionCore(opts: ServerSessionOptions): ServerSession {
     idleMs: rawIdleMs,
     logger: log,
     notify: () => emit({ type: "session.timedOut" }),
-    close: () => opts.client.close?.("idle timeout"),
+    close: () => {
+      // Noted BEFORE the close: the close comes back as a detach, whose own
+      // note ("hangup") must not overwrite this one.
+      stopCause ??= "idle";
+      opts.client.close?.("idle timeout");
+    },
   });
 
   /** Re-arm the idle deadline. Transport-observed conversation only. */
@@ -225,6 +232,22 @@ export function createSessionCore(opts: ServerSessionOptions): ServerSession {
       if (stopped) return;
       stopped = true;
       idle.clear();
+      // FIRST, while the session is whole: the emitter offers it to the dialogs
+      // and the `events` hooks and commits what they wrote, and every wrapper
+      // around this `stop` (`attachSessionState`'s flush and resume-window
+      // schedule, the event log's flush) runs after it — so a dialog's
+      // `"@session.stopped"` transition is what a resume finds. Before the tool
+      // abort, too: a gate that closes on a hang-up is closed before anything
+      // in flight can settle into it. A takeover by a resume emits nothing:
+      // the caller is on the new connection, sharing this session's state.
+      const cause = stopCause ?? "disconnect";
+      if (cause !== "superseded") {
+        try {
+          emit({ type: "session.stopped", reason: cause });
+        } catch (err: unknown) {
+          log.warn("session.stopped emit failed", { sid: opts.id, error: errorMessage(err) });
+        }
+      }
       // Cancel in-flight tools so the drain below settles promptly instead
       // of holding the session (and provider sockets) open for up to the
       // full tool timeout after a disconnect.
@@ -232,6 +255,11 @@ export function createSessionCore(opts: ServerSessionOptions): ServerSession {
       const turnPromise = replies.turnPromise();
       if (turnPromise !== null) await turnPromise;
       await opts.transport.stop();
+    },
+
+    noteStopReason(reason) {
+      if (stopped) return;
+      stopCause ??= reason;
     },
 
     onAudio(bytes) {

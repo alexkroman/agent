@@ -38,6 +38,20 @@
  * become an argument; the working directory is the filesystem root, so
  * `Deno.cwd()` names nothing of the project's.
  *
+ * ## What the snippet MEANS is the SDK's, not this file's
+ *
+ * Stdin carries `runCodeDenoProgram(code)` (`@alexkroman1/aai/host-internal`),
+ * not the bare code: the same capture program the guest's worker and the eval's
+ * `createVmRunCode` run — the code as an `async` function body, an injected
+ * capturing `console` with `String` formatting, the 100,000-character cap — with
+ * the code inside it as a JSON string literal. Run bare, as it used to be, the
+ * code was a Deno MODULE: an object printed as `{ a: 1 }`, `console.error` went
+ * to stderr after every stdout line, a type annotation compiled, and the cap was
+ * in bytes, so the self-hosted answer differed from the deployed one. The
+ * program ends by writing one result frame to stdout and calling `Deno.exit(0)`;
+ * `runCodeAnswer` formats it exactly as the guest does. What is left here is the
+ * transport: argv, env, the process-group kill and the frame read.
+ *
  * ## The child env is built, not inherited
  *
  * An explicit three-entry record ({@link denoRunCodeEnv}), never
@@ -63,7 +77,13 @@ import { accessSync, constants as fsConstants } from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import type { Readable, Writable } from "node:stream";
-import { RUN_CODE_NO_OUTPUT, RUN_CODE_TIMEOUT_MS } from "@alexkroman1/aai/host-internal";
+import {
+  RUN_CODE_TIMEOUT_MS,
+  readRunCodeResult,
+  runCodeAnswer,
+  runCodeDenoProgram,
+  runCodeTimeoutMessage,
+} from "@alexkroman1/aai/host-internal";
 import type { Logger, RunCodeExecutor } from "@alexkroman1/aai-runtime";
 import pTimeout from "p-timeout";
 
@@ -74,8 +94,13 @@ export const DENO_PATH_ENV = "AAI_DENO_PATH";
 
 /** Wall-clock budget for one snippet — the guest's `RUN_CODE_TIMEOUT_MS`. */
 export const DENO_RUN_CODE_TIMEOUT_MS: number = RUN_CODE_TIMEOUT_MS;
-/** What a snippet may print to stdout before it is cut off (and killed). */
-export const DENO_RUN_CODE_STDOUT_CAP_BYTES = 64 * 1024;
+/**
+ * What the process may write to stdout before it is killed. The answer itself
+ * is capped in characters by the capture program; this bounds the FRAME that
+ * carries it (JSON-escaped, so up to six bytes a character) and anything a
+ * snippet writes past the capture with `Deno.stdout`.
+ */
+export const DENO_RUN_CODE_STDOUT_CAP_BYTES = 1024 * 1024;
 /** What is kept of stderr: enough for an uncaught error and its first frames. */
 export const DENO_RUN_CODE_STDERR_CAP_BYTES = 16 * 1024;
 /** The V8 old-space cap for one snippet, in MiB. */
@@ -215,9 +240,9 @@ export interface DenoRunCodeOptions {
 /**
  * The executor: one fresh zero-permission `deno` per call, code on stdin.
  *
- * Answers what the guest's executor answers — the printed output (stdout, then
- * anything written to stderr), `RUN_CODE_NO_OUTPUT` for none,
- * `{ error }` for an uncaught error, a non-zero exit or the deadline.
+ * Answers what the guest's executor answers (`runCodeAnswer` over the program's
+ * result frame), and `{ error }` for a process that ended without a frame (an
+ * OOM, a snippet that called `Deno.exit`, stdout past its cap) or the deadline.
  */
 export function createDenoRunCode(options: DenoRunCodeOptions): RunCodeExecutor {
   const start = options.spawn ?? spawnDeno;
@@ -251,21 +276,21 @@ export function createDenoRunCode(options: DenoRunCodeOptions): RunCodeExecutor 
     // A child that dies before reading all of stdin answers EPIPE here; its
     // exit is the answer, so the write error is not a second one.
     child.stdin?.on("error", () => undefined);
-    child.stdin?.end(code);
+    child.stdin?.end(runCodeDenoProgram(code));
     try {
       const { code: exitCode, signal } = await pTimeout(ended, {
         milliseconds: timeoutMs,
-        message: `run_code timed out after ${timeoutMs}ms`,
+        message: runCodeTimeoutMessage(timeoutMs),
       });
+      const frame = readRunCodeResult(stdout.text());
+      if (frame !== undefined) return runCodeAnswer(frame);
       if (stdout.full) {
-        return `${stdout.text()}\n… (output cut at ${DENO_RUN_CODE_STDOUT_CAP_BYTES} bytes)`;
+        return {
+          error: `run_code wrote more than ${DENO_RUN_CODE_STDOUT_CAP_BYTES} bytes to stdout`,
+        };
       }
       if (exitCode !== 0) return { error: failureMessage(stderr.text(), exitCode, signal) };
-      const text = [stdout.text(), stderr.text()]
-        .map((part) => part.trim())
-        .filter(Boolean)
-        .join("\n");
-      return text || RUN_CODE_NO_OUTPUT;
+      return { error: `run_code ended without a result (exit code ${exitCode})` };
     } catch (err) {
       return { error: err instanceof Error ? err.message : String(err) };
     } finally {

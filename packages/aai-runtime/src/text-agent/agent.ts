@@ -86,7 +86,7 @@ import {
   withFatalSignal,
 } from "../tools/index.ts";
 import { createUsageMeter } from "../usage-meter.ts";
-import { forSession } from "../workflow/client-session.ts";
+import { forSession, sessionKeyResolver } from "../workflow/client-session.ts";
 import { createTextAgentEvents } from "./events.ts";
 import { toContextMessages } from "./messages.ts";
 // Imported as well as re-exported below: a re-export does not bring a name into
@@ -268,15 +268,19 @@ export function createHostTextAgent(options: TextAgentOptions): HostTextAgent {
 
   /**
    * `ctx.workflows` for one tool call: the runtime's client with `"session"`
-   * (and an absent start key) resolved to the call's session id — the same
+   * (and an absent start key) resolved to the call's session KEY (`agent({
+   * workflowKey })`, else its session id) — the same
    * `forSession` the voice door's wiring applies (`runtime/session-factory.ts`,
    * `runtime/tools.ts`). Handed in RAW, a tool's `ctx.workflows.start(def,
    * input)` started a KEYLESS run: the body's `ctx.waitForSignal` threw, and
-   * the `workflow_*` builtins, keyed by `ctx.sessionId`, could not see what
-   * the conversation had started.
+   * the `workflow_*` builtins, keyed by the session's workflow key (the
+   * agent's `workflowKey`, else `ctx.sessionId`), could not see what the
+   * conversation had started.
    */
+  const sessionKey = sessionKeyResolver(agent, env);
   const workflowsFor = (callSessionId: string): WorkflowClient | undefined =>
-    options.workflows && forSession(options.workflows, callSessionId);
+    options.workflows &&
+    forSession(options.workflows, callSessionId, sessionKey && (() => sessionKey(callSessionId)));
 
   const executeTool = createToolDispatcher(toolsets, (toolset, call) =>
     executeToolCall(call.name, call.args, {

@@ -380,10 +380,11 @@ in every guest image.
 
 ## Building the harness for a test run
 
-`scripts/ensure-guest-harness.mjs` is the aai-server vitest `globalSetup` (the
-only config declaring it): it builds `aai-guest` when `dist/harness.mjs` is
-missing or older than this package's or `packages/aai`'s sources.
-`GUEST_HARNESS_PATH` skips it.
+`scripts/ensure-guest-harness.mjs` is aai-server's SCENARIO-tier vitest
+`globalSetup` (`PACKAGE_GLOBAL_SETUP` in `vitest.slow.config.ts`; the unit tier
+names the path with `GUEST_HARNESS_PATH` and runs no harness): it builds
+`aai-guest` when `dist/harness.mjs` is missing or older than this package's or
+`packages/aai`'s sources. `GUEST_HARNESS_PATH` skips it.
 
 **Inside a turbo task (`TURBO_HASH`) it VERIFIES and throws, never builds** — a
 turbo cache hit restores an old mtime, so the heuristic misfires, and a nested

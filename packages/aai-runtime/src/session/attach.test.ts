@@ -9,6 +9,7 @@
 
 import type { SessionEvent } from "@alexkroman1/aai";
 
+import { endSession } from "@alexkroman1/aai";
 import { sendDtmf } from "@alexkroman1/aai/experimental";
 import type { ClientSink } from "@alexkroman1/aai/protocol";
 import { describe, expect, test, vi } from "vitest";
@@ -197,5 +198,35 @@ describe("attachSession", () => {
     expect(sessions.session(first.id)).toBe(newCore);
     expect(oldClient.close).toHaveBeenCalledWith("session resumed by another connection");
     expect(oldCore.stop).toHaveBeenCalled();
+    // A takeover is not the caller leaving: no `session.stopped` for a dialog.
+    expect(oldCore.noteStopReason).toHaveBeenCalledWith("superseded");
+  });
+
+  test("a detach notes why the session stops, from the close code", async () => {
+    const core = makeMockCore();
+    const { attached } = attach(core);
+    await Promise.resolve();
+
+    attached.detach({ code: 1006 });
+    await attached.ended;
+
+    expect(core.noteStopReason).toHaveBeenCalledWith("disconnect");
+  });
+
+  test("endSession notes 'ended' BEFORE the close it causes", async () => {
+    const core = makeMockCore();
+    const notes: string[] = [];
+    vi.mocked(core.noteStopReason).mockImplementation((reason) => {
+      notes.push(reason);
+    });
+    const { attached, client } = attach(core);
+    // The far end answers the close the way a socket does: with a normal close.
+    client.close = () => attached.detach({ code: 1000 });
+    await Promise.resolve();
+
+    expect(endSession({ sessionId: attached.id })).toBe(true);
+    await attached.ended;
+
+    expect(notes).toEqual(["ended", "hangup"]);
   });
 });

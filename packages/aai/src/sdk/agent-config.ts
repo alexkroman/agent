@@ -321,6 +321,9 @@ export const HOST_ONLY_AGENT_FIELDS = [
   // the runtime holding the agent's own module — see `agent-session-lifecycle.ts`.
   "sessionContext",
   "onSessionEnd",
+  // The run-key resolver is a function, called by the runtime holding the
+  // agent's own module — see `workflow-key.ts`.
+  "workflowKey",
   // Route handlers are functions as well, served by the runtime holding the
   // agent's own module — see `agent-routes.ts`.
   "routes",

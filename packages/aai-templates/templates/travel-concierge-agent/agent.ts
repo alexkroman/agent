@@ -18,14 +18,14 @@ import { gateFlow, tripSlot } from "./shared.ts";
 export default agent({
   name: "Swiss Air Concierge",
   listing: "Changes flights, hotels, car rentals and excursions for a booked traveller",
-  // Declared so the CALL can move the gate: an IDLE TIMEOUT
-  // (`session.timedOut`) with a change staged leaves the gate on `abandoned`,
-  // where nothing may apply it. Known gap: a real hang-up or disconnect sends
-  // the dialog no event, so the staged change survives it, and a session
-  // resumed with `?sessionId=` is back in `awaitingConfirmation` where
-  // `confirm_action` is legal — see `abandoned` in `shared.ts`.
+  // Declared so the CALL can move the gate: a hang-up, a dropped connection
+  // (`session.stopped`) or an idle timeout (`session.timedOut`) with a change
+  // staged leaves the gate on `abandoned`, where nothing may apply it. The
+  // runtime commits that move before it keeps the session's state, so a
+  // session resumed with `?sessionId=` comes back `abandoned` too, never in
+  // `awaitingConfirmation` — see `abandoned` in `shared.ts`.
   dialogs: [gateFlow],
-  // The timeout's line on the call log is `abandoned`'s own `onEnter`; this
+  // The hang-up's line on the call log is `abandoned`'s own `onEnter`; this
   // is the other thing that happens TO a call rather than in it.
   events: {
     "error.reported": (event, ctx) =>

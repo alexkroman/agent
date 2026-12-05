@@ -45,12 +45,12 @@ published subpath names each file); `logger.ts`, `s2s-config.ts` and the small
 leaves every directory imports (`_timer`, `_pcm`, `_base64`, `_ws`,
 `_audio-gate`, `_get-or-create`, `_ensure-once`, `_path-decode`,
 `_compact-records`, `usage-meter`); `guest-host.ts` (the surface `/internal`
-hands the guest); `_egress-*`, `app-db.ts` and `postgres-db.ts`, which
-`workflow/` imports and so cannot sit behind `server/` or `runtime/` without a
-cycle; `subagent.ts`, whose model resolution would pull the provider registry
-into the `tools/` index (and back into the pipeline); the `step-*` primitives;
-`generate.ts`; the tracing and metrics internals; and the test helpers several
-directories share (`_*-test-utils.ts`, `_fake-llm.ts`,
+hands the guest); `_egress-*`, `app-db.ts`, `db-schema.ts` and `postgres-db.ts`,
+which `workflow/` imports and so cannot sit behind `server/` or `runtime/`
+without a cycle; `subagent.ts`, whose model resolution would pull the provider
+registry into the `tools/` index (and back into the pipeline); the `step-*`
+primitives; `generate.ts`; the tracing and metrics internals; and the test
+helpers several directories share (`_*-test-utils.ts`, `_fake-llm.ts`,
 `_pipeline-test-fakes.ts`, …). **Before adding a directory, find what discovers
 files by NAME** (scans, `guard-invariants-scopes.mjs`, baseline JSONs) — see
 "Layout" in [`../CLAUDE.md`](../CLAUDE.md).
@@ -90,6 +90,23 @@ over processes; the runtime keeps no knowledge of that beyond three seams:
   their DDL in one transaction behind `pg_advisory_xact_lock`, so concurrent
   boots serialize instead of racing the catalog. It needs a ONE-connection `Db`
   (the wrappers' `max: 1` pool), never a caller's pool.
+
+## Every table the runtime creates gets RLS, and `AAI_DB_SCHEMA` moves them
+
+`db-schema.ts` has the argument (on Supabase `public` is served to the anon
+key).
+
+- **A `create table` the runtime issues is followed by `rowLevelSecurityDdl`**:
+  the boot DDL lists derive it with `withRowLevelSecurity`, and a lazily-created
+  table (`workflow/keys.ts`, `uploads/records.ts`) issues it after its own
+  create. It is guarded on OWNERSHIP and on `relrowsecurity`, so a table a
+  migration made under another role is left alone and no boot takes an
+  `ACCESS EXCLUSIVE` lock twice. Never `FORCE` it: the runtime is the owner.
+- **`AAI_DB_SCHEMA` is read beside `DATABASE_URL`, from the same env**, at every
+  pool site (`runtime/runtime.ts`, `workflow/install.ts`, via `openAppDb`'s
+  `schema`, which is part of the pool key) and every DDL caller
+  (`ensureOwnedSchemas`, the CLI's three). `public` stays the default: moving
+  existing tables orphans their rows.
 
 ## Subagents: `ctx.delegate` is a second tool loop
 

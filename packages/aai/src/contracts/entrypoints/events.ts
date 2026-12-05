@@ -43,6 +43,7 @@ export type {
   SessionEventHandlers,
   SessionEventMap,
   SessionEventType,
+  SessionStopReason,
   ToolCompletedView,
   ToolOutcome,
 } from "../../index.ts";

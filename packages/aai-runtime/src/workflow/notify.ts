@@ -287,12 +287,18 @@ export function withNotify(
   workflows: WorkflowClient | undefined,
   notifier: RunNotifier | undefined,
   sessionId: string | undefined,
+  sessionKey?: (sessionId: string) => string,
 ): WorkflowClient | undefined {
   if (!(workflows && sessionId)) return workflows;
   // The session scope FIRST, so the key the notifier's `start` passes down is
   // already the session's — and so a tool's client is scoped with or without
-  // a notifier to wrap it.
-  const scoped = forSession(workflows, sessionId);
+  // a notifier to wrap it. `sessionKey` is `agent({ workflowKey })` resolved
+  // (`forSession`); absent, the session id.
+  const scoped = forSession(
+    workflows,
+    sessionId,
+    sessionKey === undefined ? undefined : () => sessionKey(sessionId),
+  );
   if (!notifier) return scoped;
   // `start` takes a definition or a name, and the watcher needs neither: the
   // run it polls reports its own declared name.

@@ -279,11 +279,19 @@ describe("applySessionStateDdl", () => {
     const { logger, warnings } = capturingLogger();
 
     expect(await applySessionStateDdl({ db, logger })).toBe(true);
-    expect(calls).toHaveLength(4);
+    // Four creates, then row-level security on each of the three tables.
+    expect(calls).toHaveLength(7);
     expect(calls[0]?.sql).toContain(SESSION_STATE_TABLE);
     expect(calls[1]?.sql).toContain(SESSION_EVENT_TABLE);
     expect(calls[2]?.sql).toContain(`create table if not exists ${SESSION_CLIENT_TABLE}`);
     expect(calls[3]?.sql).toContain("create index if not exists");
+    for (const [i, table] of [
+      SESSION_STATE_TABLE,
+      SESSION_EVENT_TABLE,
+      SESSION_CLIENT_TABLE,
+    ].entries()) {
+      expect(calls[4 + i]?.sql).toContain(`alter table ${table} enable row level security`);
+    }
     expect(warnings).toEqual([]);
   });
 
@@ -291,7 +299,19 @@ describe("applySessionStateDdl", () => {
     const { db, calls } = recordingDb();
     const { logger } = capturingLogger();
     await applySessionStateDdl({ db, logger });
-    for (const call of calls) expect(call.sql).toMatch(/create (table|index) if not exists/);
+    // The RLS statements are guarded instead (`not relrowsecurity`), which is
+    // the same promise for an `alter`.
+    for (const call of calls) {
+      expect(call.sql).toMatch(/create (table|index) if not exists|not relrowsecurity/);
+    }
+  });
+
+  test("a schema is created first and every table goes in it", async () => {
+    const { db, calls } = recordingDb();
+    const { logger } = capturingLogger();
+    expect(await applySessionStateDdl({ db, logger, schema: "aai" })).toBe(true);
+    expect(calls[0]?.sql).toContain('create schema "aai"');
+    expect(calls[1]?.sql).toContain(`create table if not exists "aai".${SESSION_STATE_TABLE}`);
   });
 
   test("a failure WARNS and returns false rather than throwing", async () => {

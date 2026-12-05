@@ -17,10 +17,12 @@ export default tool({
   }),
   execute: async ({ topic, requestedBy }, ctx) => {
     // The definition, not the string "research": that types the input against
-    // the workflow's own schema. The run is keyed by this session by default,
-    // which is what the run builtins and `file_it_now` look it up by — and also
-    // the only correlation the run needs, so the session id is not passed as
-    // "who asked": a reader of the filed report could do nothing with it.
+    // the workflow's own schema. With no `key`, the run is filed under the
+    // session's key — `agent({ workflowKey })`: the caller's number on a call,
+    // else the session id — which is what the run builtins and `file_it_now`
+    // look it up by, on this call or a later one. That is the only correlation
+    // the run needs, so it is not passed as "who asked": a reader of the filed
+    // report could do nothing with it.
     const runId = await ctx.workflows.start(
       research,
       { topic, requestedBy },

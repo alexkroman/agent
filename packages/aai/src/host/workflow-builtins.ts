@@ -5,9 +5,13 @@
  * wrote by hand, and the `workflow_status` the `WorkflowClient` docs promised
  * before it existed.
  *
- * Each is keyed by the SESSION: the caller on the phone asks about "that
- * thing I started", which is the run their session started, so the key is
- * `ctx.sessionId` — the default a tool's `start` records (`StartOptions.key`).
+ * Each reads the runs under the session's WORKFLOW KEY: the caller on the
+ * phone asks about "that thing I started", so the key is the one a tool's
+ * keyless `start` records — `agent({ workflowKey })` resolved against the call
+ * (`resolveWorkflowKey`, `sdk/workflow-key.ts`), the session id when the agent
+ * declares none or it answers nothing. Resolved here rather than left to the
+ * client's `"session"` literal, so a spec's recording client sees the key the
+ * runtime would.
  * An optional `workflow` argument narrows to one declared workflow; omitted,
  * every workflow the agent declares is read (`findByKey`).
  *
@@ -30,6 +34,8 @@ import { z } from "zod";
 import type { ToolContext } from "../sdk/tool-context.ts";
 import type { ToolDef } from "../sdk/types.ts";
 import { type AnyWorkflowDef, describeRun } from "../sdk/workflow.ts";
+import type { WorkflowClient } from "../sdk/workflow-client.ts";
+import { resolveWorkflowKey, type WorkflowKeyContext } from "../sdk/workflow-key.ts";
 import type { WorkflowRunSnapshot } from "../sdk/workflow-run.ts";
 import { builtinCover } from "./_builtin-cover.ts";
 
@@ -68,6 +74,16 @@ type RunLine = {
 /** What the three builtins share: the declared defs, for the describer. */
 type Declared = Readonly<Record<string, AnyWorkflowDef>> | undefined;
 
+/** The agent's `workflowKey`, when it declares one. */
+type KeyResolver = ((ctx: WorkflowKeyContext) => string | undefined) | undefined;
+
+/** One call's view: the client, and the key this session's runs are under. */
+type RunScope = { workflows: WorkflowClient; key: string };
+
+function scopeOf(ctx: ToolContext, workflowKey: KeyResolver): RunScope {
+  return { workflows: ctx.workflows, key: resolveWorkflowKey(workflowKey, ctx) };
+}
+
 function lineOf(declared: Declared, run: WorkflowRunSnapshot): RunLine {
   return {
     runId: run.runId,
@@ -79,15 +95,15 @@ function lineOf(declared: Declared, run: WorkflowRunSnapshot): RunLine {
 
 /** The session's newest runs, of one workflow or of every one. */
 async function recentRuns(
-  ctx: ToolContext,
+  scope: RunScope,
   workflow: string | undefined,
   limit: number,
 ): Promise<WorkflowRunSnapshot[]> {
   // Through the client's own string overloads, so an unknown `workflow` is the
   // client's refusal naming the declared set — a `WorkflowRequestError` the
   // model can recover from by asking differently.
-  if (workflow !== undefined) return ctx.workflows.find(workflow, ctx.sessionId, { limit });
-  return ctx.workflows.findByKey(ctx.sessionId, { limit, withOutput: false });
+  if (workflow !== undefined) return scope.workflows.find(workflow, scope.key, { limit });
+  return scope.workflows.findByKey(scope.key, { limit, withOutput: false });
 }
 
 /**
@@ -97,15 +113,15 @@ async function recentRuns(
  * live one out of the newest ten missed it.
  */
 async function liveRuns(
-  ctx: ToolContext,
+  scope: RunScope,
   workflow: string | undefined,
   limit: number,
 ): Promise<WorkflowRunSnapshot[]> {
   if (workflow !== undefined) {
-    const live = await ctx.workflows.live(workflow, ctx.sessionId);
+    const live = await scope.workflows.live(workflow, scope.key);
     return live === undefined ? [] : [live];
   }
-  return ctx.workflows.findByKey(ctx.sessionId, {
+  return scope.workflows.findByKey(scope.key, {
     limit,
     statuses: LIVE_STATUSES,
     withOutput: false,
@@ -119,13 +135,13 @@ async function liveRuns(
  * runs finished after it.
  */
 async function statusRuns(
-  ctx: ToolContext,
+  scope: RunScope,
   workflow: string | undefined,
   limit: number,
 ): Promise<WorkflowRunSnapshot[]> {
   const [live, recent] = await Promise.all([
-    liveRuns(ctx, workflow, limit),
-    recentRuns(ctx, workflow, limit),
+    liveRuns(scope, workflow, limit),
+    recentRuns(scope, workflow, limit),
   ]);
   const seen = new Set(live.map((run) => run.runId));
   return [...live, ...recent.filter((run) => !seen.has(run.runId))].slice(0, limit);
@@ -137,11 +153,11 @@ async function statusRuns(
  * "nothing to stop" from "nothing ever started".
  */
 async function newestLive(
-  ctx: ToolContext,
+  scope: RunScope,
 ): Promise<WorkflowRunSnapshot | undefined | typeof NOT_STARTED> {
-  const [live] = await liveRuns(ctx, undefined, 1);
+  const [live] = await liveRuns(scope, undefined, 1);
   if (live !== undefined) return live;
-  const [any] = await recentRuns(ctx, undefined, 1);
+  const [any] = await recentRuns(scope, undefined, 1);
   return any === undefined ? NOT_STARTED : undefined;
 }
 
@@ -153,13 +169,13 @@ const NOT_STARTED = Symbol("not started");
  * answers to the caller, and for ONE workflow telling them apart takes the
  * read `live` did not make.
  */
-async function nothingLive(ctx: ToolContext, workflow: string | undefined): Promise<string> {
+async function nothingLive(scope: RunScope, workflow: string | undefined): Promise<string> {
   if (workflow === undefined) return ALREADY_FINISHED;
-  const [latest] = await recentRuns(ctx, workflow, 1);
+  const [latest] = await recentRuns(scope, workflow, 1);
   return latest === undefined ? NOTHING_STARTED : ALREADY_FINISHED;
 }
 
-function createWorkflowStatus(declared: Declared): RunBuiltin {
+function createWorkflowStatus(declared: Declared, workflowKey: KeyResolver): RunBuiltin {
   return {
     guidance:
       "When the caller asks how something they started is going, use workflow_status and " +
@@ -171,14 +187,14 @@ function createWorkflowStatus(declared: Declared): RunBuiltin {
     inputSchema: workflowParams,
     messages: builtinCover("Let me check on that."),
     async execute(args, ctx) {
-      const runs = await statusRuns(ctx, args.workflow, STATUS_RUNS);
+      const runs = await statusRuns(scopeOf(ctx, workflowKey), args.workflow, STATUS_RUNS);
       if (runs.length === 0) return { runs: [], note: NOTHING_STARTED };
       return { runs: runs.map((run) => lineOf(declared, run)) };
     },
   };
 }
 
-function createWorkflowProgress(declared: Declared): RunBuiltin {
+function createWorkflowProgress(declared: Declared, workflowKey: KeyResolver): RunBuiltin {
   return {
     guidance:
       "When the caller asks what is happening right now with work in progress, use " +
@@ -190,7 +206,7 @@ function createWorkflowProgress(declared: Declared): RunBuiltin {
     inputSchema: workflowParams,
     messages: builtinCover("Let me see where that's up to."),
     async execute(args, ctx) {
-      const [run] = await recentRuns(ctx, args.workflow, 1);
+      const [run] = await recentRuns(scopeOf(ctx, workflowKey), args.workflow, 1);
       if (run === undefined) return { note: NOTHING_STARTED };
       const newest = await ctx.workflows.lastLine(run.runId);
       // The status line stands in for a run that has narrated nothing: a
@@ -202,7 +218,7 @@ function createWorkflowProgress(declared: Declared): RunBuiltin {
   };
 }
 
-function createWorkflowCancel(declared: Declared): RunBuiltin {
+function createWorkflowCancel(declared: Declared, workflowKey: KeyResolver): RunBuiltin {
   return {
     guidance:
       "When the caller asks to stop or call off work they started, use workflow_cancel and " +
@@ -214,16 +230,17 @@ function createWorkflowCancel(declared: Declared): RunBuiltin {
     inputSchema: workflowParams,
     messages: builtinCover("Let me stop that."),
     async execute(args, ctx) {
+      const scope = scopeOf(ctx, workflowKey);
       // The newest LIVE run, by STATUS: for one workflow `live` answers it,
       // across every workflow a status-filtered `findByKey` does, so a run
       // older than the session's newest few is still found.
       const live =
         args.workflow !== undefined
-          ? await ctx.workflows.live(args.workflow, ctx.sessionId)
-          : await newestLive(ctx);
+          ? await scope.workflows.live(args.workflow, scope.key)
+          : await newestLive(scope);
       if (live === NOT_STARTED) return { cancelled: false, note: NOTHING_STARTED };
       if (live === undefined)
-        return { cancelled: false, note: await nothingLive(ctx, args.workflow) };
+        return { cancelled: false, note: await nothingLive(scope, args.workflow) };
       const cancelled = await ctx.workflows.cancel(live.runId);
       if (!cancelled) return { cancelled, note: ALREADY_FINISHED };
       const note = declared?.[live.workflow]?.cancelNote ?? `Stopped the ${live.workflow} run.`;
@@ -234,13 +251,13 @@ function createWorkflowCancel(declared: Declared): RunBuiltin {
 
 /**
  * The three, keyed by builtin name, each built from the agent's declared
- * workflows.
+ * workflows and its `workflowKey`.
  *
  * @internal
  */
 export const WORKFLOW_BUILTINS: Record<
   string,
-  (workflows?: Declared) => ToolDef & { guidance?: string }
+  (workflows?: Declared, workflowKey?: KeyResolver) => ToolDef & { guidance?: string }
 > = {
   workflow_status: createWorkflowStatus,
   workflow_progress: createWorkflowProgress,

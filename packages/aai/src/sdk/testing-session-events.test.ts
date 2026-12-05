@@ -122,6 +122,24 @@ describe("fireEvent", () => {
     ).toEqual(["s"]);
   });
 
+  test("a hang-up is `session.stopped`, with its reason, and moves a dialog declared on it", async () => {
+    const gate = dialog("gate", {
+      initial: "waiting",
+      states: { waiting: { on: { "@session.stopped": "abandoned" } }, abandoned: { final: true } },
+    });
+    const reasons: string[] = [];
+    const def = agent({
+      name: "Phone",
+      dialogs: [gate],
+      events: { "session.stopped": (event) => reasons.push(event.reason) },
+    });
+    const ctx = createToolContext();
+    const fired = await fireEvent(def, sessionEvent("session.stopped", { reason: "hangup" }), ctx);
+    expect(fired.dialogs).toEqual(["gate"]);
+    expect(gate.position(ctx)).toMatchObject({ state: "abandoned", done: true });
+    expect(reasons).toEqual(["hangup"]);
+  });
+
   test("awaits an async handler, where the session would not", async () => {
     const def = agent({
       name: "Listener",

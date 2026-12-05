@@ -38,6 +38,7 @@ describe("session event names", () => {
       "reply.cancelled": true,
       "session.reset": true,
       "session.timedOut": true,
+      "session.stopped": true,
       "error.reported": true,
       "custom.emitted": true,
       "state.updated": true,

@@ -46,7 +46,7 @@ const scenario = describeWithMicrosandbox(await probeMicrosandbox());
 /**
  * A minimal but REAL bundle: the harness contract demands the
  * `__aaiCreateRuntime` factory, and an inert runtime is all agent-mode boot
- * needs. Same shape as `agent-server-integration.test.ts`.
+ * needs. Same shape as `agent-server.scenario.test.ts`.
  */
 const WORKER_CODE = `
 export const __aaiConfig = { name: "microvm-agent" };

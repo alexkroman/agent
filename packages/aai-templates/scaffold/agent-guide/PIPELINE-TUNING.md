@@ -140,12 +140,15 @@ logs failures instead of refusing while you migrate. `aai dev` checks nothing.
 
 **A call your app places** (below): the session starts on the carrier's `start`
 frame, so `sessionContext`/`onSessionEnd` get `call` —
-`{ carrier, callId?, parameters }` — and a tool reads `sessionCall(ctx)`.
-`/phone` is unauthenticated: check a parameter you issued and answer
-`{ refuse: "why" }` otherwise (hung up before the greeting or any model call; a
-WebSocket gets 1008). A tool hangs up with `endSession(ctx)` once the reply has
-been spoken (`{ afterReply: false }` cuts it); a spec reads
-`endSessionCalls(ctx)` (`/testing`). Tunnel to the port `aai dev` prints.
+`{ carrier, callId?, parameters, remoteNumber? }` — and a tool reads
+`sessionCall(ctx)`. `remoteNumber` is the E.164 number on the other end (the
+caller, or the number dialled), from the call-answering webhook — key runs on it
+with `agent({ workflowKey })` so a caller who rings back finds them. `/phone` is
+unauthenticated: check a parameter you issued and answer `{ refuse: "why" }`
+otherwise (hung up before the greeting or any model call; a WebSocket gets
+1008). A tool hangs up with `endSession(ctx)` once the reply has been spoken
+(`{ afterReply: false }` cuts it); a spec reads `endSessionCalls(ctx)`
+(`/testing`). Tunnel to the port `aai dev` prints.
 
 **Turn-taking tuning (`PipelineTuning`, pipeline only)** is three groups:
 

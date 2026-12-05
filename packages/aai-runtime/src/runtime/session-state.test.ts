@@ -241,6 +241,37 @@ describe("attachSessionState — reclamation", () => {
     expect(state.store.has(SID)).toBe(false);
   });
 
+  test("what the stop wrote (a `@session.stopped` transition) is COMMITTED before the sweep", async () => {
+    // The core emits `session.stopped` first in its stop, and the dialog's
+    // transition writes the slot; the emitter's commit is fire-and-forget. The
+    // stop wrapper awaits a flush, so a resume on ANOTHER process — a fresh
+    // store over the same backend — reads the final state.
+    const { state, backend } = makeState();
+    const order: string[] = [];
+    vi.spyOn(state.sweeps, "schedule").mockImplementation(() => {
+      order.push("schedule");
+    });
+    const core = makeMockCore({
+      stop: vi.fn(() => {
+        state.store.viewFor(SID).write("gate", { state: "abandoned" }, { durable: true });
+        return Promise.resolve();
+      }),
+    });
+    attachSessionState(core, {
+      state,
+      sessionId: SID,
+      emitter: makeEmitter(makeClientSink(), { sessionId: SID }).emitter,
+      release: () => true,
+    });
+
+    await core.stop();
+
+    const replacement = createSessionStateStore({ backend, logger: makeLogger() });
+    await replacement.hydrate(SID);
+    expect(replacement.viewFor(SID).read("gate")).toEqual({ state: "abandoned" });
+    expect(order).toEqual(["schedule"]);
+  });
+
   test("a session that stopped by FAILING is still reclaimed", async () => {
     const { state } = makeState();
     const schedule = vi.spyOn(state.sweeps, "schedule");

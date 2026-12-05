@@ -402,6 +402,8 @@ export async function executeInit(
     force?: boolean | undefined;
     template?: string | undefined;
     yes?: boolean | undefined;
+    /** `false` scaffolds and skips the dependency install (`--skip-install`). */
+    install?: boolean | undefined;
   },
   deps: InitDeps = {},
 ): Promise<CommandResult<InitData>> {
@@ -462,7 +464,7 @@ export async function executeInit(
   // creating a directory means a fresh `aai init` reached for credentials the
   // author may not have yet, and shipped a template agent nobody had run.
   // `aai publish` is the explicit step, once `aai dev` says the agent works.
-  await installDeps(cwd, pm.name, warn, io);
+  if (opts.install !== false) await installDeps(cwd, pm.name, warn, io);
 
   if (!suppressUi) {
     printPostInitInfo(ui, cwd, monorepoRoot);

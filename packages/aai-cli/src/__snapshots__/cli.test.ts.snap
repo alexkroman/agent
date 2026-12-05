@@ -90,6 +90,7 @@ ARGUMENTS
 OPTIONS
                 -f, --force    Overwrite existing files
   -t, --template=<template>    Template to use (prompted when omitted)
+             --skip-install    Scaffold without installing dependencies
                   -y, --yes    Accept defaults (no prompts)
                      --json    Output JSON (auto-detected in non-TTY)"
 `;

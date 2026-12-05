@@ -279,7 +279,7 @@ the studio surface AND the composition root, whose entry every deployment runs
 studio reaches that no entry names. Widening the surface is a deliberate
 `package.json` edit; if the map starts growing for convenience, the answer is
 the merge, not an eighth barrel. (Both this package and the studio use vitest
-**forks**, with a 20 s `testTimeout`.)
+**forks**; the studio keeps a 20 s `testTimeout`, this package the tier's 5 s.)
 
 - **A resolved public origin may be used WITHIN the request that asked for it
   and never stored for a later one** — `Host` / `x-forwarded-*` are

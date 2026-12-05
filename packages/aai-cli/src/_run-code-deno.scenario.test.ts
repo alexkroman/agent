@@ -7,14 +7,23 @@
  * the argv and env; only the binary can say that argv really denies what the
  * module doc claims — including the local-module import that no permission
  * flag covers, which is the case the import map exists for.
+ *
+ * It also runs the SDK's `RUN_CODE_PARITY_CASES` through the real binary and
+ * holds every answer to the eval's `createVmRunCode` (and so to the guest's
+ * worker, which `aai-guest-core`'s `run-code-parity.test.ts` holds to the same
+ * table): the Deno executor transports the shared program, and only a real
+ * `deno` can say it means the same thing there.
  */
 
+import { existsSync } from "node:fs";
 import { mkdtemp, rm, writeFile } from "node:fs/promises";
 import os from "node:os";
 import path from "node:path";
+import { parityTimeoutMs, RUN_CODE_PARITY_CASES } from "@alexkroman1/aai/host-internal";
 import type { RunCodeExecutor } from "@alexkroman1/aai-runtime";
+import { createVmRunCode } from "@alexkroman1/aai-runtime/eval";
 import { expect, onTestFinished, test } from "vitest";
-import { resolveDenoRunCode } from "./_run-code-deno.ts";
+import { createDenoRunCode, resolveDenoRunCode } from "./_run-code-deno.ts";
 import { type BinaryGate, describeWithBinary } from "./_test-utils.ts";
 
 const DENO: BinaryGate = {
@@ -41,11 +50,14 @@ describeWithBinary(DENO, "run_code in a zero-permission deno", () => {
     expect(await run("console.log(1+1)")).toBe("2");
   });
 
+  // The capture catches the throw and answers its MESSAGE, as the guest does,
+  // so Deno's "Requires net access to …" arrives without the class name.
+  const DENIED = /Requires \w+ access|NotCapable|PermissionDenied/;
   test.each([
-    ["the network", 'await fetch("https://example.com")', /NotCapable|PermissionDenied/],
-    ["a file", 'await Deno.readTextFile("/etc/hosts")', /NotCapable|PermissionDenied/],
-    ["the env", 'console.log(Deno.env.get("HOME"))', /NotCapable|PermissionDenied/],
-    ["a subprocess", 'new Deno.Command("/bin/ls").outputSync()', /NotCapable|PermissionDenied/],
+    ["the network", 'await fetch("https://example.com")', DENIED],
+    ["a file", 'await Deno.readTextFile("/etc/hosts")', DENIED],
+    ["the env", 'console.log(Deno.env.get("HOME"))', DENIED],
+    ["a subprocess", 'new Deno.Command("/bin/ls").outputSync()', DENIED],
     ["a remote module", 'await import("https://example.com/x.js")', /import access|remote/i],
   ])("cannot reach %s", async (_what, code, refused) => {
     expect(await run(code)).toEqual({ error: expect.stringMatching(refused) });
@@ -71,4 +83,24 @@ describeWithBinary(DENO, "run_code in a zero-permission deno", () => {
     expect(await run("while(true){}")).toEqual({ error: "run_code timed out after 5000ms" });
     expect(performance.now() - started).toBeLessThan(6500);
   });
+
+  // The binary the gate found on PATH, for an executor with a short deadline.
+  const deno = (process.env.PATH ?? "")
+    .split(path.delimiter)
+    .map((dir) => path.join(dir, "deno"))
+    .find((candidate) => existsSync(candidate));
+
+  test.each(RUN_CODE_PARITY_CASES.map((row) => [row.name, row] as const))(
+    "parity with the guest and eval executors: %s",
+    async (_name, row) => {
+      if (deno === undefined) throw new Error("deno answered the gate but is not on PATH");
+      const timeoutMs = parityTimeoutMs(row);
+      const [denoAnswer, vmAnswer] = await Promise.all([
+        createDenoRunCode({ deno, timeoutMs })(row.code),
+        createVmRunCode({ timeoutMs })(row.code),
+      ]);
+      expect(denoAnswer).toEqual(row.expected);
+      expect(denoAnswer).toEqual(vmAnswer);
+    },
+  );
 });

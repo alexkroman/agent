@@ -26,6 +26,7 @@ import { HTML_ACCEPT, MAX_HTML_BYTES, MAX_JSON_BYTES, MAX_PAGE_CHARS } from "../
 import { toolset } from "../sdk/toolset.ts";
 import type { ToolDef } from "../sdk/types.ts";
 import type { AnyWorkflowDef } from "../sdk/workflow.ts";
+import type { WorkflowKeyContext } from "../sdk/workflow-key.ts";
 import { builtinCover } from "./_builtin-cover.ts";
 import { calculate } from "./_calculate.ts";
 import { fetchCappedJson, fetchCappedText } from "./_fetch-capped.ts";
@@ -314,6 +315,12 @@ export type BuiltinToolOptions = {
    * line is the status sentence `describeRun` falls back to.
    */
   workflows?: Readonly<Record<string, AnyWorkflowDef>> | undefined;
+  /**
+   * The agent's `workflowKey`, for the same three: the key they read runs
+   * under, the one a tool's keyless `start` files them under. Absent, the
+   * session id.
+   */
+  workflowKey?: ((ctx: WorkflowKeyContext) => string | undefined) | undefined;
 };
 
 /** Resolved builtin tool definitions, keyed by tool name. */
@@ -412,7 +419,9 @@ function mintBuiltin(
   if (Object.hasOwn(SANDBOX_BUILTINS, name)) return SANDBOX_BUILTINS[name]?.(options?.runCode);
   if (Object.hasOwn(FETCH_BUILTINS, name)) return FETCH_BUILTINS[name]?.(options?.fetch);
   // Built per resolve, like the fetch ones: what they SAY is the agent's own.
-  if (Object.hasOwn(WORKFLOW_BUILTINS, name)) return WORKFLOW_BUILTINS[name]?.(options?.workflows);
+  if (Object.hasOwn(WORKFLOW_BUILTINS, name)) {
+    return WORKFLOW_BUILTINS[name]?.(options?.workflows, options?.workflowKey);
+  }
   if (Object.hasOwn(STATIC_BUILTINS, name)) return STATIC_BUILTINS[name];
   return undefined;
 }

@@ -328,7 +328,9 @@ and is skipped. `template-layout-gate.test.ts` enforces placement.
 
 `ctx.workflows.start(def, input)` keys the run by the session
 (`StartOptions.key` defaults to `"session"`), and `latest(def)` / `live(def)`
-read it back; a hand-written `request/status/progress/cancel` quartet is the
+read it back; `agent({ workflowKey })` changes what "the session" resolves to
+for both halves at once (`research-handoff-agent` keys by the caller's number);
+a hand-written `request/status/progress/cancel` quartet is the
 `workflow_status`/`workflow_progress`/`workflow_cancel` builtins plus
 `describeRun`/`cancelNote` on the def. A signal is `ctx.waitForSignal(label)` in
 the body and `ctx.workflows.signalRun(def, "session", label, payload)` in the

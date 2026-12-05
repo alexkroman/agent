@@ -106,8 +106,9 @@ export function claimSessionEnder(sessionId: string, ender: SessionEnder): () =>
  * });
  * ```
  *
- * The end is a normal stop: `onSessionEnd` fires and the session's events are
- * flushed. A phone session's carrier stream is closed, which with
+ * The end is a normal stop: `session.stopped` is emitted with `reason:
+ * "ended"` (so a dialog can move on `"@session.stopped"`), `onSessionEnd` fires
+ * and the session's events are flushed. A phone session's carrier stream is closed, which with
  * `<Connect><Stream>` hangs the call up; a browser or device socket is closed
  * with a normal (1000) close. A second call is a no-op.
  *

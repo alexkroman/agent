@@ -37,13 +37,15 @@
 import type http from "node:http";
 import type { Duplex, Readable } from "node:stream";
 import type { SessionCall } from "@alexkroman1/aai";
-import { BodyTooLargeError, readBody } from "@alexkroman1/aai/host-internal";
+import { BodyTooLargeError, normalizeE164, readBody } from "@alexkroman1/aai/host-internal";
 import {
+  CALL_REMOTE_NUMBER_PARAMETER,
   callParametersFromQuery,
   connectStreamTwiml,
   requestPath,
   requestQuery,
   TELEPHONY_CARRIERS,
+  withRemoteNumber,
 } from "@alexkroman1/aai/internal";
 import { omitUndefined } from "@alexkroman1/aai/utils";
 import pTimeout from "p-timeout";
@@ -110,12 +112,23 @@ const WS_CLOSE_POLICY_VIOLATION = 1008;
 /** What the wait for `start` resolves to when the deadline passes first. */
 const TIMED_OUT: unique symbol = Symbol("carrier start timed out");
 
-/** The `call` a session is started with, from the carrier's `start` frame. */
-function callOf(carrier: CarrierCodec, start: CarrierStart): SessionCall {
+/**
+ * The `call` a session is started with, from the carrier's `start` frame —
+ * the reserved remote-number parameter the webhook answer added
+ * (`withRemoteNumber`) lifted OUT of `parameters` into `remoteNumber`, held to
+ * E.164 again because the stream, unlike the webhook, is not signed.
+ *
+ * @internal
+ */
+export function callOf(carrier: CarrierCodec, start: CarrierStart): SessionCall {
+  const { [CALL_REMOTE_NUMBER_PARAMETER]: remote, ...parameters } = start.parameters ?? {};
   return {
     carrier: carrier.name,
-    parameters: start.parameters ?? {},
-    ...omitUndefined({ callId: start.callId ?? undefined }),
+    parameters,
+    ...omitUndefined({
+      callId: start.callId ?? undefined,
+      remoteNumber: remote === undefined ? undefined : normalizeE164(remote),
+    }),
   };
 }
 
@@ -301,7 +314,8 @@ function sendTwiml(
  */
 export function handleTelephonyWebhook(options: TelephonyWebhookOptions): void {
   const answer = resolveTelephonyWebhook(options);
-  if (answer !== undefined) sendTwiml(options.res, 200, answer);
+  // No body read here, so no remote number — but a claimed one is still dropped.
+  if (answer !== undefined) sendTwiml(options.res, 200, answer(""));
 }
 
 /** What {@link handleTelephonyWebhook} and {@link answerTelephonyWebhook} take. */
@@ -326,11 +340,14 @@ function refuseWebhook(
 }
 
 /**
- * The TwiML body a webhook is answered with, or `undefined` once it has been
+ * The TwiML body a webhook is answered with — given the webhook's raw body, for
+ * the remote number (`withRemoteNumber`) — or `undefined` once it has been
  * refused. Every check here reads only the request line and headers, so it runs
  * before any body is read or signature verified.
  */
-function resolveTelephonyWebhook(options: TelephonyWebhookOptions): string | undefined {
+function resolveTelephonyWebhook(
+  options: TelephonyWebhookOptions,
+): ((rawBody: string) => string) | undefined {
   const { req } = options;
   const refuseWith = (status: number, reason: string): undefined => {
     refuseWebhook(options, status, reason);
@@ -357,7 +374,7 @@ function resolveTelephonyWebhook(options: TelephonyWebhookOptions): string | und
   if (!host) return refuseWith(400, "no Host header to stream the call back to");
   const scheme = forwardedProto(req) === "https" ? "wss" : "ws";
   const streamUrl = `${scheme}://${host}${TELEPHONY_PATH}?${CARRIER_PARAM}=${carrier.name}`;
-  return connectStreamTwiml(streamUrl, parameters);
+  return (rawBody) => connectStreamTwiml(streamUrl, withRemoteNumber(parameters, rawBody));
 }
 
 /**
@@ -366,9 +383,10 @@ function resolveTelephonyWebhook(options: TelephonyWebhookOptions): string | und
  *
  * The request-line refusals (no carriers, an unknown or undeclared carrier, no
  * `Host`) come FIRST, so they name the real reason and cost no body read or
- * crypto. Then the body is read (capped at `MAX_PHONE_WEBHOOK_BODY_BYTES`, a
- * 413 past it) only when there is a check to run: Twilio signs the form
- * parameters, Telnyx the raw bytes. A failed check is a 403 — unless
+ * crypto. Then a POST's body is read (capped at `MAX_PHONE_WEBHOOK_BODY_BYTES`,
+ * a 413 past it): Twilio signs the form parameters, Telnyx the raw bytes, and
+ * the form's `From`/`To` is the number the session learns as
+ * `call.remoteNumber`. A failed check is a 403 — unless
  * `AAI_PHONE_SIGNATURE=log`, which logs it and answers as usual.
  *
  * @internal
@@ -382,17 +400,17 @@ export async function answerTelephonyWebhook(
   const { req, res, signatures } = options;
   const answer = resolveTelephonyWebhook(options);
   if (answer === undefined) return;
-  if (signatures) {
-    let rawBody = "";
-    if (req.method === "POST") {
-      try {
-        rawBody = (await readBody(req, MAX_PHONE_WEBHOOK_BODY_BYTES)).toString("utf-8");
-      } catch (err: unknown) {
-        if (!(err instanceof BodyTooLargeError)) throw err;
-        refuseWebhook(options, 413, "body too large");
-        return;
-      }
+  let rawBody = "";
+  if (req.method === "POST") {
+    try {
+      rawBody = (await readBody(req, MAX_PHONE_WEBHOOK_BODY_BYTES)).toString("utf-8");
+    } catch (err: unknown) {
+      if (!(err instanceof BodyTooLargeError)) throw err;
+      refuseWebhook(options, 413, "body too large");
+      return;
     }
+  }
+  if (signatures) {
     // The carrier resolved above, so this names the one the agent declared.
     const carrier = carrierByName(requestQuery(req.url).get(CARRIER_PARAM))?.name ?? "unknown";
     if (!signatures.admitWebhook(req, carrier, rawBody)) {
@@ -401,5 +419,5 @@ export async function answerTelephonyWebhook(
       return;
     }
   }
-  sendTwiml(res, 200, answer);
+  sendTwiml(res, 200, answer(rawBody));
 }

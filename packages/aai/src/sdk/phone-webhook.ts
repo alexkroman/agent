@@ -22,8 +22,20 @@
  * and `aai-server` read it back and render the TwiML — so the prefix, the
  * limits and the escaping cannot drift between them.
  *
+ * ## The number on the other end rides along, under a RESERVED name
+ *
+ * A carrier's media stream does not say who is calling (Twilio's `start`
+ * frame names the call, not its parties), but the call-answering webhook does:
+ * its form carries `From`, `To` and `Direction`. So whichever server answers
+ * it adds {@link CALL_REMOTE_NUMBER_PARAMETER} to the `<Parameter>`s
+ * ({@link withRemoteNumber}), and the runtime's bridge lifts it out of
+ * `call.parameters` into `call.remoteNumber`. An author's own parameter of
+ * that name is dropped rather than trusted, so a dialled URL cannot forge it.
+ *
  * @module
  */
+
+import { normalizeE164 } from "./_session-identity-store.ts";
 
 /** At most this many `<Parameter>`s — what the answering bridge keeps (`session-call.ts`). */
 export const MAX_CALL_PARAMETERS = 32;
@@ -136,4 +148,42 @@ export function connectStreamTwiml(
     .map(([name, value]) => `<Parameter name="${escapeXml(name)}" value="${escapeXml(value)}"/>`)
     .join("");
   return `<Connect><Stream url="${escapeXml(streamUrl)}">${params}</Stream></Connect>`;
+}
+
+/**
+ * The `<Parameter>` the answering server carries the far end's number in —
+ * reserved: {@link withRemoteNumber} drops an author's own parameter of this
+ * name, and the bridge lifts it into `SessionCall.remoteNumber`, so it never
+ * reaches `call.parameters`.
+ */
+export const CALL_REMOTE_NUMBER_PARAMETER = "aai_remote_number";
+
+/**
+ * The number on the other end of the call a webhook body describes, in E.164:
+ * `To` for a call the app placed (`Direction` `outbound-api`, `outbound-dial`,
+ * TeXML's `outbound`), `From` otherwise. `undefined` for a body that is not a
+ * form, names no such number, or names one that is not E.164 (a withheld
+ * caller id is `anonymous`).
+ */
+export function remoteNumberFromWebhook(rawBody: string): string | undefined {
+  if (rawBody === "") return;
+  const form = new URLSearchParams(rawBody);
+  const outbound = (form.get("Direction") ?? "").toLowerCase().startsWith("outbound");
+  const number = form.get(outbound ? "To" : "From");
+  return number === null ? undefined : normalizeE164(number);
+}
+
+/**
+ * `parameters` with {@link CALL_REMOTE_NUMBER_PARAMETER} set from the webhook
+ * body ({@link remoteNumberFromWebhook}) — FIRST, so the bridge's
+ * thirty-two-entry bound cannot drop it — and any author-supplied value of
+ * that name removed, whether or not the body named a number.
+ */
+export function withRemoteNumber(
+  parameters: Readonly<Record<string, string>>,
+  rawBody: string,
+): Record<string, string> {
+  const { [CALL_REMOTE_NUMBER_PARAMETER]: _claimed, ...rest } = parameters;
+  const remote = remoteNumberFromWebhook(rawBody);
+  return remote === undefined ? rest : { [CALL_REMOTE_NUMBER_PARAMETER]: remote, ...rest };
 }

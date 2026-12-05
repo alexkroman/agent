@@ -1,0 +1,106 @@
+name: Set up the workspace
+description: >-
+  pnpm, Node, the workspace cache, `pnpm install --frozen-lockfile` and
+  optionally `turbo run build` — the prologue every job in check.yml shares.
+  The checkout stays in each job: a local action can only be read once the
+  repository is on disk.
+
+# ONE copy of the prologue (#1935). Six jobs repeated it by hand, and copies
+# drift: #1893 existed because one copy had `cache: pnpm` and the other five did
+# not. `ci-gate-job.test.ts` reads this file for the cache-key rule.
+
+inputs:
+  node-version:
+    description: >-
+      An exact Node version (a matrix leg's engine floor). Empty reads
+      `.node-version`.
+    required: false
+    default: ""
+  mode:
+    description: >-
+      `restore` (default): restore the workspace `setup` saved, then install.
+      `save`: the `setup` job — install, build with the Turborepo cache, and
+      save the workspace for every other job.
+    required: false
+    default: restore
+  build:
+    description: >-
+      `true` runs `turbo run build` after the install (a cache hit after
+      `setup`). Ignored in `save` mode, which always builds.
+    required: false
+    default: "false"
+  build-filter:
+    description: >-
+      Space-separated `--filter` values for the build, e.g.
+      `./packages/aai-server...`. Empty builds the whole workspace.
+    required: false
+    default: ""
+
+outputs:
+  node-version:
+    description: The Node version setup-node resolved.
+    value: ${{ steps.node.outputs.node-version }}
+
+runs:
+  using: composite
+  steps:
+    - uses: pnpm/action-setup@0977fd99725f1db4007ccb2928dbb4e90d06cc86 # v6.0.10
+    # `node-version` wins over `node-version-file` when both are given, so an
+    # empty input falls through to the file.
+    - id: node
+      uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020 # v7.0.0
+      with:
+        node-version: ${{ inputs.node-version }}
+        node-version-file: .node-version
+        # The pnpm STORE, keyed on the OS and the lockfile: what keeps
+        # `pnpm install` from downloading ~1.2 GB cold whenever the workspace
+        # restore below misses (an evicted or not-yet-saved entry).
+        cache: pnpm
+    # Keyed on the Node that setup-node RESOLVED (`steps.node`), not on a hash
+    # of `.node-version`: the matrix legs run their own version and never read
+    # that file, so a key hashing it claimed a version check it did not make,
+    # and a bump of `.node-version` past the engine floor would have restored a
+    # `node_modules` installed under one major into a job running another
+    # (#1936). A leg on a different Node now misses and installs fresh, which
+    # the pnpm store cache keeps cheap. The save below uses the same key.
+    - id: workspace-cache
+      if: inputs.mode != 'save'
+      uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+      with:
+        path: |
+          node_modules
+          packages/*/node_modules
+          packages/*/dist
+          .turbo
+        key: workspace-${{ runner.os }}-node${{ steps.node.outputs.node-version }}-${{ github.sha }}
+    - shell: bash
+      run: pnpm install --frozen-lockfile
+    # NO .tsbuildinfo cache here. The build configs set `incremental: false` —
+    # only `typecheck` writes `.tsbuildinfo/`, so that cache lives beside its
+    # producer (lint-typecheck-and-checks).
+    - name: Cache Turborepo
+      if: inputs.mode == 'save'
+      uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+      with:
+        path: .turbo
+        key: turbo-${{ runner.os }}-${{ github.sha }}
+        restore-keys: turbo-${{ runner.os }}-
+    - name: turbo run build
+      if: inputs.mode == 'save' || inputs.build == 'true'
+      shell: bash
+      env:
+        BUILD_FILTER: ${{ inputs.build-filter }}
+      run: |
+        set -euo pipefail
+        filters=()
+        for f in $BUILD_FILTER; do filters+=(--filter "$f"); done
+        pnpm exec turbo run build "${filters[@]}"
+    - if: inputs.mode == 'save'
+      uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+      with:
+        path: |
+          node_modules
+          packages/*/node_modules
+          packages/*/dist
+          .turbo
+        key: workspace-${{ runner.os }}-node${{ steps.node.outputs.node-version }}-${{ github.sha }}

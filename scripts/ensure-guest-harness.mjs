@@ -1,13 +1,13 @@
 // Copyright 2026 the AAI authors. MIT license.
 /**
  * Build the aai-guest harness bundle when it is missing or stale, so test
- * runs that spawn sandboxes (aai-server unit tests mock the Modal dial but
- * still resolve `aai-guest/harness` eagerly in createSandbox) never die on
- * "Guest harness not built".
+ * runs that spawn a REAL harness (aai-server's scenario suites) never die on
+ * "Guest harness not built". aai-server's unit tier needs no build: it names
+ * the path with `GUEST_HARNESS_PATH` and never runs it.
  *
  * Callers:
- *   - vitest globalSetup (default export) — wired into the aai-server test
- *     project, runs once per vitest invocation.
+ *   - vitest globalSetup (default export) — wired into aai-server's slow tiers
+ *     (`PACKAGE_GLOBAL_SETUP` in `vitest.slow.config.ts`), once per invocation.
  *   - `predev` in aai-server and aai-studio-server — dev servers spawn
  *     subprocess-backend sandboxes from `dist/harness.mjs`, so a dev boot
  *     always starts with a fresh harness.

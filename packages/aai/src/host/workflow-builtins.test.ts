@@ -1,11 +1,13 @@
 // Copyright 2026 the AAI authors. MIT license.
 /**
- * The three run builtins over a stubbed `ctx.workflows`: keyed by the session,
- * narrowed by `workflow`, and saying the author's line.
+ * The three run builtins over a stubbed `ctx.workflows`: keyed by the session
+ * (or `agent({ workflowKey })`), narrowed by `workflow`, and saying the
+ * author's line.
  */
 
 import { describe, expect, test, vi } from "vitest";
 import { createToolContext } from "../sdk/_testing-context.ts";
+import { createRecordingWorkflows } from "../sdk/testing-recording-workflows.ts";
 import {
   createRunSnapshot,
   createStubWorkflows,
@@ -221,5 +223,72 @@ describe("workflow_cancel", () => {
       cancelled: false,
       note: "That one had already finished.",
     });
+  });
+});
+
+describe("agent({ workflowKey })", () => {
+  /** The three, over one recording client, keyed by what `workflowKey` answers. */
+  function keyedHarness(workflowKey: (ctx: { sessionId: string }) => string | undefined) {
+    const workflows = createRecordingWorkflows({ workflows: declared });
+    const tools = resolveAllBuiltins(["workflow_status", "workflow_progress", "workflow_cancel"], {
+      workflows: declared,
+      workflowKey,
+    }).defs;
+    const callIn =
+      (sessionId: string) =>
+      (name: string, args: Record<string, unknown> = {}) =>
+        tools[name]?.execute(args, createToolContext({ sessionId, workflows }));
+    return { workflows, callIn };
+  }
+  const CALLER: Record<string, string> = { "call-1": "+15035550123", "call-2": "+15035550123" };
+
+  test("a SECOND session resolving the same key reads, narrates and cancels the run", async () => {
+    const { workflows, callIn } = keyedHarness((ctx) => CALLER[ctx.sessionId]);
+    // The first call starts it under the caller's number, as the runtime's
+    // session-scoped client files a keyless start.
+    await workflows.start("digest", {}, { key: "+15035550123" });
+
+    const secondCall = callIn("call-2");
+    expect(await secondCall("workflow_status")).toEqual({
+      runs: [
+        { runId: "wrun_rec_1", workflow: "digest", status: "running", line: "Digest is running." },
+      ],
+    });
+    expect(await secondCall("workflow_progress", { workflow: "digest" })).toMatchObject({
+      runId: "wrun_rec_1",
+    });
+    expect(await secondCall("workflow_cancel")).toMatchObject({
+      cancelled: true,
+      runId: "wrun_rec_1",
+    });
+    expect(workflows.cancelled).toEqual(["wrun_rec_1"]);
+  });
+
+  test("a session the resolver answers nothing for falls back to its own id", async () => {
+    const { workflows, callIn } = keyedHarness((ctx) => CALLER[ctx.sessionId]);
+    await workflows.start("digest", {}, { key: "+15035550123" });
+    await workflows.start("digest", {}, { key: "browser-tab" });
+
+    // No number for this session: its runs are its own, and the caller's are
+    // out of its reach.
+    const result = (await callIn("browser-tab")("workflow_status")) as {
+      runs: { runId: string }[];
+    };
+    expect(result.runs.map((run) => run.runId)).toEqual(["wrun_rec_2"]);
+  });
+
+  test("an empty key is no key: the session id stands", async () => {
+    const { workflows, callIn } = keyedHarness(() => "");
+    await workflows.start("digest", {}, { key: "sess-9" });
+    expect(await callIn("sess-9")("workflow_cancel", { workflow: "digest" })).toMatchObject({
+      cancelled: true,
+    });
+  });
+
+  test("a throwing resolver fails the call rather than reading the session's runs", async () => {
+    const { callIn } = keyedHarness(() => {
+      throw new Error("no caller id service");
+    });
+    await expect(callIn("sess-1")("workflow_status")).rejects.toThrow("no caller id service");
   });
 });

@@ -185,6 +185,9 @@ describe("answerTelephonyWebhook", () => {
     });
     expect(out.status).toBe(200);
     expect(out.body).toContain("<Stream");
+    // The caller's number rides the stream as the reserved parameter, from
+    // the SIGNED body, so the session can read it as `call.remoteNumber`.
+    expect(out.body).toContain('<Parameter name="aai_remote_number" value="+15551234567"/>');
   });
 
   test("403s an unsigned POST, and answers it when no gate is configured", async () => {
