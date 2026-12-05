@@ -24,9 +24,7 @@
  * same slot; the two run in the same process and the same realm, which is what
  * makes a global work at all here.
  *
- * This used to be argued from the Workflow DevKit's separate step artifact. That
- * artifact is gone — a step is ordinary code in the agent bundle now — and the
- * property it rested on is not: there are still two graphs and still one realm.
+ * A step is ordinary code in the agent bundle: two graphs, one realm.
  *
  * ## Publishing REPLACES; an unpublished slot falls back to `process.env`
  *

@@ -22,9 +22,7 @@ export type StartOptions = {
    * A caller's own handle on this run, for looking it up again later with
    * `WorkflowClient.find`.
    *
-   * **This is the one piece of durable-workflow machinery the Workflow DevKit
-   * has no equivalent for, and it is kept because a VOICE agent is broken
-   * without it.** `start` resolves with a `runId`; the natural place a tool puts
+   * **A VOICE agent is broken without it.** `start` resolves with a `runId`; the natural place a tool puts
    * it is a `sessionSlot`, and a session's slot values are swept
    * `SESSION_RESUME_GRACE_MS`
    * after the caller hangs up. So the run outlives the session and the only

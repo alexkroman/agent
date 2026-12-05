@@ -40,13 +40,9 @@ export async function buildAgentBundle(
   opts: BuildWorkerOptions = {},
 ): Promise<DirectoryBundleOutput> {
   // CONCURRENT, and that is what `withPreservedNodeEnv`'s refcount exists for —
-  // read its doc before serializing these. There used to be a THIRD build,
-  // sequenced BEFORE the other two: the DevKit compiled a project's `workflows/`
-  // per tenant and its output rode the worker as two string exports, because the
-  // guest's `bundle/load` takes one ESM string. The replay engine reads the
-  // agent's own `workflows` declaration, so there is nothing to compile, nothing
-  // to embed, and — the part easy to lose with it — no ordering left between the
-  // two that remain. They write to disjoint paths (`.aai/client` and a temp HTML
+  // read its doc before serializing these. The replay engine reads the agent's
+  // own `workflows` declaration, so `workflows/` needs no build of its own and
+  // nothing orders these two. They write to disjoint paths (`.aai/client` and a temp HTML
   // against `.aai/worker-entry.ts`), so the client build is free again.
   const [clientFiles, { worker, config }] = await Promise.all([
     buildClient(cwd),

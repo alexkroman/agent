@@ -140,8 +140,8 @@ describe("binary, which is the whole point", () => {
    */
   test("a Buffer inside an ARRAY is carried as binary, not as Buffer's own toJSON", () => {
     // What `streamer.writeToStreamMulti(name, runId, chunks)` really passes when
-    // the author is on Node, and what any DevKit method answering a list of
-    // `bytea` columns hands back.
+    // the author is on Node, and what any read answering a list of `bytea`
+    // columns hands back.
     const back = roundTrip({ chunks: [Buffer.from([1, 2, 3]), Buffer.from([4])] }) as {
       chunks: Uint8Array[];
     };
@@ -165,13 +165,8 @@ describe("binary, which is the whole point", () => {
   });
 });
 
-describe("the format is the DevKit's own", () => {
-  /**
-   * Matching their envelope is deliberate: their `createQueueHandler` — which the
-   * composition keeps — reads queue bodies with exactly this reviver, so a second
-   * format would mean two encodings of the same values in one process.
-   */
-  test("encodes to their tagged envelope, base64 and all", () => {
+describe("the binary envelope", () => {
+  test("encodes to the tagged envelope, base64 and all", () => {
     const encoded = JSON.parse(encodeTypedJson({ x: new Uint8Array([1, 2]) })) as {
       x: { __type: string; data: string };
     };
@@ -180,7 +175,7 @@ describe("the format is the DevKit's own", () => {
   });
 
   test("revives an envelope written by anything else in that format", () => {
-    // A payload the DevKit's own transport produced, decoded by ours.
+    // A payload another encoder produced in the same format, decoded by ours.
     const theirs = '{"input":{"__type":"Uint8Array","data":"AQI="}}';
     const back = decodeTypedJson(theirs) as { input: unknown };
     expect(back.input).toEqual(new Uint8Array([1, 2]));
@@ -501,14 +496,10 @@ describe("collections, which JSON.stringify loses without a word", () => {
   });
 });
 
-describe("the queue codec is the DevKit's, and stays theirs", () => {
+describe("the queue codec carries binary envelopes only", () => {
   /**
-   * The boundary that cost a second stalled run. `workflow/platform-queue.ts`
-   * encodes a queue message with this pair and the DevKit's own
-   * `createQueueHandler` decodes it — so an envelope of OURS on this path is one
-   * they cannot read. With the date envelope here, their parse answered
-   * `requestedAt: expected date, received Invalid Date` (`new Date(anObject)`)
-   * and the sweep abandoned the message exactly as the bug it was fixing did.
+   * `workflow/platform-queue.ts` encodes a queue message with this pair, and a
+   * queue payload is engine-internal, so it emits no date envelope.
    */
   test("sends a Date as the ISO string toJSON produces, never an envelope", () => {
     const encoded = JSON.parse(encodeTypedJson({ requestedAt: new Date(0) })) as {
@@ -517,7 +508,7 @@ describe("the queue codec is the DevKit's, and stays theirs", () => {
     expect(encoded.requestedAt).toBe("1970-01-01T00:00:00.000Z");
   });
 
-  test("still encodes bytes, which is the half that IS theirs", () => {
+  test("still encodes bytes", () => {
     const encoded = JSON.parse(encodeTypedJson({ x: new Uint8Array([1, 2]) })) as {
       x: { __type: string };
     };
@@ -655,7 +646,7 @@ describe("a forged or corrupt envelope on the wire", () => {
    * decoder-first: escaping only ever adds a key spelling no previous encoder
    * produced, so everything already on the wire decodes exactly as it did.
    */
-  test("a BARE envelope from the DevKit's own transport still decodes to bytes", () => {
+  test("a BARE envelope from another encoder still decodes to bytes", () => {
     const back = decodeTypedJson('{"input":{"__type":"Uint8Array","data":"AQI="}}') as {
       input: unknown;
     };

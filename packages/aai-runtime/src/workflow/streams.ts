@@ -14,9 +14,8 @@
  * A progress channel is written by one step after another and is never CLOSED —
  * there is no point at which a step knows it is the last. A reader waiting for
  * the end therefore waits forever, even on a completed run. So a read is bounded
- * by {@link StreamStore.tail}: the index of the last chunk written so far. That
- * is the shape the DevKit's streams had and for the same reason — the tail is
- * not optional.
+ * by {@link StreamStore.tail}: the index of the last chunk written so far. The
+ * tail is not optional.
  *
  * ## `startIndex` is SIGNED, and both readings have a caller
  *

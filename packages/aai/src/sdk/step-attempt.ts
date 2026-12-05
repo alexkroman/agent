@@ -30,17 +30,16 @@
  * }
  * ```
  *
- * ## It is the DevKit's `getStepMetadata()`, with two differences
+ * ## Outside a step it answers `undefined`, and it carries `maxAttempts`
  *
- * That function threw outside a step, which is why the DevKit-era
- * `workflow/report.ts` wrapped every call in a try/catch. This answers
- * `undefined` instead, for the reason {@link stepEnv} and `stepReport()` do: an
+ * It never throws outside a step, so no caller wraps it in a try/catch. It
+ * answers `undefined` instead, for the reason {@link stepEnv} and `stepReport()` do: an
  * exported step is also an ordinary async function, and every workflow
  * template's tests call one directly with no run anywhere. A body that must
  * branch on it therefore tests for `undefined` and takes its non-retrying path,
  * which is the right default for a spec.
  *
- * And it carries `maxAttempts`, which the DevKit's did not. Without it
+ * And it carries `maxAttempts`. Without it
  * `isLastAttempt` is something a body computes by re-stating a number the
  * `ctx.step` call site already passed — two literals to keep in step, in two
  * files, and the failure is silent: a body that thinks attempt 3 is its last

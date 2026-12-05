@@ -13,10 +13,9 @@
  * through a `ctx.step` and each carrying its own paragraph re-deriving the rule.
  *
  * **What it does NOT do is make the body deterministic by construction.**
- * Vercel's Workflow SDK runs a body inside a `node:vm` context with `Math.random`
- * seeded from `runId:workflowName:deploymentId`, `Date` pinned, and
- * `crypto.randomUUID` seeded — a stronger guarantee, and not one available here:
- * there is no VM in this engine, the guest bundle is ordinary compiled
+ * Running a body in a sandboxed context with `Math.random` seeded per run,
+ * `Date` pinned and `crypto.randomUUID` seeded would be a stronger guarantee,
+ * and it is not one available here: there is no VM in this engine, the guest bundle is ordinary compiled
  * TypeScript, and pinning `Date` would make `Date.now()` answer the run's START
  * time forever, which is a worse answer than the truth for a run that has slept a
  * day. So `guard-invariants` rule 30 stays the backstop for the un-sugared

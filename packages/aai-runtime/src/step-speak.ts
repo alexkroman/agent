@@ -46,7 +46,7 @@
  * would be an idle socket per agent holding a provider connection open for
  * work that may never come.
  *
- * ## Every failure is a THROW, and the DevKit decides what to do
+ * ## Every failure is a THROW, and the engine decides what to do
  *
  * A refused key, a socket that closes mid-synthesis, an `Error` frame, a
  * deadline — all of them reject, and the step's own retry policy is what

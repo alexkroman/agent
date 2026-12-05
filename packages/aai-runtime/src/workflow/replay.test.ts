@@ -3,7 +3,7 @@
  * The engine's own specs, and the reference for what "durable" means here.
  *
  * The replay properties are the ones worth stating out loud, because they are
- * what the Workflow DevKit used to guarantee and what this now has to: a step
+ * what this has to guarantee: a step
  * runs once, a redelivery costs no re-execution, and two walks of the same body
  * see the same values. Each has a test below whose name is the property.
  *

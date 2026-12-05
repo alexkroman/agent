@@ -1,94 +1,55 @@
 // Copyright 2026 the AAI authors. MIT license.
 /**
- * The DevKit's JSON-with-binary wire format, spelled once for both sides.
+ * The JSON-with-binary wire format, spelled once for both sides.
  *
  * ## Why it is needed at all
  *
- * At `specVersion >= 2` a run's `input` and `output`, a step's `input` and
- * `output`, and a hook's `metadata` are `Uint8Array` — the binary devalue format
- * (their own schema doc says so). `JSON.stringify` turns one of those into
- * `{"0":7,"1":0}`, an index map, and `JSON.parse` gives that object back. Nothing
- * errors: a run simply starts with garbage where its input should be, and the
- * failure surfaces inside devalue's deserializer several layers from the cause.
+ * A run's input and output, a step's output and a hook's payload are values
+ * that cross HTTP between the guest and the platform, and some of them are
+ * `Uint8Array` or `Date`. `JSON.stringify` turns a `Uint8Array` into
+ * `{"0":7,"1":0}`, an index map, and a `Date` into an ISO STRING, and
+ * `JSON.parse` gives back neither. Nothing errors: a run simply resumes with
+ * garbage, or with `NaN` where a timestamp should be, several layers from the
+ * cause.
  *
- * A `Date` is the SECOND type with that shape of failure, and it is the one that
- * stopped every durable run on the platform dead. Their schema declares
- * `timestamp('started_at')`, which drizzle reads in `mode: 'date'`, so
- * `runs.get` answers real `Date`s — `createdAt`, `startedAt`, `completedAt`,
- * `expiresAt`, and the same fields on a step, a hook and a wait. `JSON.stringify`
- * hands back an ISO STRING and, with no reviver for it, the guest's runtime then
- * computes `workflowStartedAt = +workflowRun.startedAt` — `NaN`, which
- * `JSON.stringify` writes into the enqueued step payload as `null`. The guest's
- * own step handler rejects it:
- *
- *     guest answered HTTP 500: [{ "expected": "number", "code": "invalid_type",
- *       "path": ["workflowStartedAt"], "message": "expected number, received null" }]
- *
- * The platform's sweep then burns its five attempts and abandons the message, so
- * a run reaches `step_created` and stops there FOREVER, with the run row still
- * `running` and nothing in the journal naming a date. Reproduced end to end
- * against a local stack with the `link-digest-workflow` template.
- *
- * So anything carrying Storage values over HTTP has to encode them, and BOTH
- * directions matter. The platform's route receives args (a `run_created` carries a
- * run's input) and returns entities (`runs.get` returns input and output), so a
+ * So anything carrying journal values over HTTP has to encode them, and BOTH
+ * directions matter. The platform's route receives args (a created run carries
+ * its input) and returns records (a run read returns input and output), so a
  * codec on one side only corrupts the other.
  *
- * ## The binary format is THEIRS, and the Date envelope is OURS
+ * ## Two pairs, and why
  *
- * `{ __type: "Uint8Array", data: "<base64>" }` is what `@workflow/world-local`'s
- * `TypedJsonTransport` writes and reads, and what `@workflow/world-postgres`'s
- * queue transport reproduces. Matching it is deliberate rather than incidental:
- * their `createQueueHandler` — which the composition keeps — deserializes queue
- * bodies with that reviver, so a second format here would mean two encodings of
- * the same values in one process.
- *
- * It is reproduced rather than imported because `@workflow/world-local` is a
- * transitive dependency this package does not declare, and the shape is one
- * envelope.
- *
- * `{ __type: "Date", iso }` has no such counterpart — they have no date envelope
- * at all — so this one is invented, and **that is why there are TWO pairs here
- * rather than one.** A codec is safe to extend only where BOTH ends are ours:
+ * `{ __type: "Uint8Array", data: "<base64>" }` is the binary envelope and
+ * `{ __type: "Date", iso }` the date envelope. **There are TWO codec pairs
+ * rather than one:**
  *
  * - **The storage codec** ({@link encodeStorageJson} / {@link decodeStorageJson})
- *   is ours on both sides — it is what every journal backend crosses on
- *   (`workflow/journal/platform.ts`, `workflow/journal/postgres.ts`, and
+ *   is what every journal backend crosses on (`workflow/journal/platform.ts`,
+ *   `workflow/journal/postgres.ts`, and
  *   `aai-server/platform-workflow-journal.ts` at the far end) — so it carries
- *   the Date envelope.
- * - **The queue payload** ({@link encodeTypedJson}) is ours on the way OUT and
- *   THEIRS on the way in: `workflow/platform-queue.ts` encodes the message and
- *   the DevKit's own `createQueueHandler` reads it back. So it stays strictly
- *   their format, and a `Date` on it goes as the ISO string `toJSON` produces —
- *   which their schemas coerce, and which is the only thing they can read.
- *
- * Collapsing the two costs a second stalled run, one layer past the first: with
- * the Date envelope on the queue path their parse answers
- * `requestedAt: expected date, received Invalid Date` — `new Date(anObject)` —
- * and the sweep abandons the message exactly as before. Measured, in the course
- * of fixing the `workflowStartedAt` half.
+ *   the date envelope.
+ * - **The queue payload** ({@link encodeTypedJson}) is what
+ *   `workflow/platform-queue.ts` encodes a message with. It carries the binary
+ *   envelope only, and a `Date` on it goes as the ISO string `toJSON` produces:
+ *   a queue payload is engine-internal, so no author value reaches it.
  *
  * ## An envelope is only the codec's if the codec WROTE it
  *
- * Both revivers recognise an envelope STRUCTURALLY, so for a long time an
- * author's own `{ __type: "Uint8Array", data }` decoded as bytes — type confusion
- * across a trust boundary, a run's input arriving at `POST /workflows/runs`.
- * `workflow/typed-json-escape.ts` closes it by renaming an author's reserved keys
- * on the way out and back on the way in; its doc carries the scheme and the
- * argument that the rename is total. A bare `__type` still decodes as an
- * envelope, so their transport's output and every row already on the wire are
+ * Both revivers recognise an envelope STRUCTURALLY, so without an escape an
+ * author's own `{ __type: "Uint8Array", data }` would decode as bytes — type
+ * confusion across a trust boundary, a run's input arriving at
+ * `POST /workflows/runs`. `workflow/typed-json-escape.ts` closes it by renaming
+ * an author's reserved keys on the way out and back on the way in; its doc
+ * carries the scheme and the argument that the rename is total. A bare
+ * `__type` still decodes as an envelope, so every row already on the wire is
  * unaffected — which is why the deployment order is decoder-first.
  *
  * ## The two codecs agree on a date SHAPE, and differ only on what they EMIT
  *
- * `{ __type: "Date", iso }` used to survive `decodeTypedJson` as a plain object
- * and be revived by `decodeStorageJson`, so one author value meant two different
- * things depending on which wire it took. With escaping, neither revives an
- * author's date-shaped object: both hand back the record that went in, which is
- * the round trip. The asymmetry that REMAINS is the split above and is
- * deliberate — the storage RPC emits the date envelope because both ends are
- * ours, the queue path never emits one because the DevKit's reviver is the far
- * end and has no date envelope to read. Shapes agree; emission differs.
+ * Neither revives an author's date-shaped object: both hand back the record
+ * that went in, which is the round trip. The asymmetry that REMAINS is the split
+ * above and is deliberate — the storage RPC emits the date envelope, the queue
+ * path never emits one. Shapes agree; emission differs.
  *
  * ## `Map` and `Set` are ours too, and they ride the STORAGE codec only
  *
@@ -112,8 +73,7 @@
  *   {@link binaryReplacer}'s holder read is what makes a `Buffer` in one
  *   survive — the pair array is a holder like any other.
  * - **They join the storage codec and NOT the queue one**, exactly as the date
- *   envelope does and for the same reason: the queue's far end is not ours. It
- *   costs nothing here because a queue payload is engine-internal — a run id
+ *   envelope does. It costs nothing here because a queue payload is engine-internal — a run id
  *   and a step key — so no author value reaches it. A `Map` on that path would
  *   still encode as `{}`, which is this codec's general unsupported-type hole
  *   and is deliberately still open: closing it wants a structural check at the
@@ -129,8 +89,8 @@
  * ## It is a REPLACER and a REVIVER, not a deep clone
  *
  * `JSON.stringify`'s replacer is called for every value, so nesting, arrays and
- * records all work without this module knowing anything about the DevKit's
- * entities — which is the point. A hand-written walk would need to know where the
+ * records all work without this module knowing anything about the records it
+ * carries — which is the point. A hand-written walk would need to know where the
  * binary fields are, and their schemas move.
  */
 
@@ -158,8 +118,7 @@ function isBinaryEnvelope(value: unknown): value is BinaryEnvelope {
  *
  * `iso` is nullable so an INVALID date round-trips as itself. `toISOString()`
  * throws on one, and a codec that throws while encoding a reply turns a bad
- * timestamp in one row into a 500 for the whole call — where the DevKit's own
- * behaviour for a date it cannot read is to carry the `NaN` onward.
+ * timestamp in one row into a 500 for the whole call.
  */
 type DateEnvelope = { __type: "Date"; iso: string | null };
 
@@ -204,8 +163,8 @@ function isSetEnvelope(value: unknown): value is SetEnvelope {
  * to look past. Measured: `{b: buf}` encoded correctly while
  * `{chunks: [buf]}` came out as `{"type":"Buffer","data":[1,2,3]}`, i.e. the bug
  * this module's doc describes, reachable through
- * `streamer.writeToStreamMulti(name, runId, chunks)` and through any DevKit
- * method answering an array of `bytea` values. A plain `Uint8Array` in an array
+ * `streamer.writeToStreamMulti(name, runId, chunks)` and through any read
+ * answering an array of `bytea` values. A plain `Uint8Array` in an array
  * survived, which is what kept it out of sight: only `Buffer` has the `toJSON`.
  *
  * The comment that spelling carried — "at the top level `JSON.stringify` passes
@@ -225,9 +184,8 @@ function holderValue(holder: unknown, key: string, value: unknown): unknown {
 /**
  * `JSON.stringify` replacer: every `Uint8Array` becomes a tagged envelope.
  *
- * This is the DevKit-COMPATIBLE half — the one whose output their own reviver
- * reads — so it encodes nothing they do not encode. {@link storageReplacer} is
- * the one that also carries dates. See the module doc for which path is which.
+ * This is the QUEUE half, binary only. {@link storageReplacer} is the one that
+ * also carries dates. See the module doc for which path is which.
  *
  * **It reads `this[key]`, not `value`, and that is not a style choice.**
  * `JSON.stringify` calls a value's own `toJSON()` BEFORE handing it to the
@@ -239,8 +197,6 @@ function holderValue(holder: unknown, key: string, value: unknown): unknown {
  * That matters because the Postgres world hands `Buffer`s back for every column it
  * reads as `bytea` — so testing `value` would carry a run's output across the wire
  * as `{type:"Buffer",data:[...]}` and hand the guest that object instead of bytes.
- * The DevKit's own transport tests `value`; it simply never carries a `Buffer`,
- * because a queue payload comes from devalue as a plain `Uint8Array`.
  *
  * **An ARRAY is a holder too**, which is the whole reason {@link holderValue}
  * exists rather than a bare `isRecord`. See its doc.
@@ -453,7 +409,7 @@ function dateFromEnvelope(iso: string | null): Date {
 }
 
 /**
- * Encode a value for the QUEUE, in the DevKit's own format.
+ * Encode a value for the QUEUE: binary envelopes only.
  *
  * The pre-pass is {@link withPlainViews} — see its doc for what `Buffer`'s own
  * `toJSON` costs, and why the walk is cheaper than the thing it prevents.
@@ -488,7 +444,7 @@ export function decodeStorageJson(text: string): unknown {
 }
 
 /**
- * Decode a value off the wire, in the DevKit's own format.
+ * Decode a value off the queue wire.
  *
  * Throws on malformed JSON, which is correct for both callers: the guest fails the
  * step that was reading, and the platform answers 400. Neither should guess.

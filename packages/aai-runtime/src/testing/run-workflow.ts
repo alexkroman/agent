@@ -15,15 +15,9 @@
  * templates exist to demonstrate: that a run survives a suspension, a signal and
  * a dead worker.
  *
- * **The constraint those two modules cite is no longer true.** Both were written
- * against the Workflow DevKit, where a body was only durable after a
- * compile-time transform: *"the transform is what turns each `use step`
- * declaration into a dispatcher, and the queue behind that dispatcher is what
- * journals a result, replays a resume and retries a failure. An eval imports the
- * body through a test runner with no bundler in the path."* Since the DevKit was
- * replaced, the engine runs a run off the agent's own `workflows` declaration
- * against a `JournalStore`, in process, with no bundler anywhere — which is
- * exactly what a vitest file can construct. `createInProcessWorkflowEngine` is
+ * The engine runs a run off the agent's own `workflows` declaration against a
+ * `JournalStore`, in process, with no bundler anywhere — which is exactly what a
+ * vitest file can construct. `createInProcessWorkflowEngine` is
  * the same composition root `aai dev` and a self-hosted server use.
  *
  * So this is not a fake of the engine. It is the engine, over the memory journal

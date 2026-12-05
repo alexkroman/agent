@@ -56,8 +56,8 @@
  *   for a body deciding whether a failure is worth another round, and
  *   {@link stepInfo}, which says which ATTEMPT this is and whether it is the
  *   last. That is what lets a step degrade rather than fail — a smaller model on
- *   the final try beats a failed run — and it is the DevKit's `getStepMetadata()`
- *   with the two differences its own module doc gives.
+ *   the final try beats a failed run. Its own module doc says what it answers
+ *   outside a step.
  *
  * The zod-free budget still applies here and is now a property of BOTH
  * subpaths rather than the reason one of them exists: a `workflows/*.ts` module

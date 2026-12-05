@@ -86,9 +86,8 @@ export interface HostAgentOptions {
    *
    * Absent, a workflow-declaring agent gets the client the runtime assembles
    * itself, which is what every deployment wants. An eval supplies the
-   * in-process client `openEvalWorkflows` builds, because a `"use workflow"`
-   * body imported through a test runner was never through the compiler's
-   * transform and the real engine cannot start it.
+   * in-process client `openEvalWorkflows` builds, which runs a body over a
+   * pass-through context so a case can read what the run did.
    */
   workflows?: WorkflowClient | undefined;
   /** Structured logger. Each entry point documents its own default. */

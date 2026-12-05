@@ -26,9 +26,8 @@ import type { RunStatus } from "./types.ts";
  * One run, as stored.
  *
  * `workflow` is the DECLARED KEY — the name the agent registered it under in
- * `agent({ workflows })`. Under the DevKit this field held a compiler-minted
- * `workflowId` and every read had to translate; there is only one identity now,
- * which is most of what the removal bought.
+ * `agent({ workflows })`, the only identity a workflow has, so no read
+ * translates it.
  */
 export type RunRecord = {
   runId: string;

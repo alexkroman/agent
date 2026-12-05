@@ -164,12 +164,12 @@ describe("scaffold pnpm-workspace.yaml", () => {
   // BOTH key names. Asserted per package rather than as one exact block, so
   // adding a fourth does not have to reproduce the file's formatting.
   //
-  // `@swc/core` and `cbor-extract` are the transitive ones, pulled in by
-  // `workflow`. They were missing when the DevKit templates landed, and on
+  // `@swc/core` and `cbor-extract` are the transitive ones, pulled in by the
+  // `workflow` package a project from an older CLI may still depend on. On
   // pnpm 11 an undeclared build script is a hard `ERR_PNPM_IGNORED_BUILDS`, so
-  // `aai init` died at its own install step — a break that only reproduces
-  // OUTSIDE this repo, which is why it reached main. The e2e suite is the one
-  // tier that installs a scaffolded project for real, and it is what caught it.
+  // that project's install dies — a break that only reproduces OUTSIDE this
+  // repo. The e2e suite is the one tier that installs a scaffolded project for
+  // real.
   test.each(["@swc/core", "cbor-extract", "esbuild"])(
     "keeps %s's build script approved under both pnpm 10 and 11",
     (pkg) => {

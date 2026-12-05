@@ -251,16 +251,11 @@ describe("self-hosted server: npm start", () => {
 describe("self-hosted server: durable workflows", () => {
   /**
    * "Can a user `aai init` a workflow template and run something DURABLE under
-   * `npm start`" — and until this test existed, no.
+   * `npm start`."
    *
-   * The gap it closes was structural rather than a bug in one line. Under the
-   * DevKit, running a durable workflow took two things the self-hosted door
-   * never did: a WORLD (`configureWorkflowWorld` + `startWorkflowWorldIfDeclared`,
-   * which nothing but `aai dev` and the guest harness called) and the `flow`/
-   * `step` callback routes the world dispatched every hop to. The replay engine
-   * needs neither — `createRuntime` builds it off the agent's own `workflows`
-   * declaration and walks a run in this process — so what this leg now proves is
-   * that the door a self-hoster goes through gets one at all.
+   * `createRuntime` builds the replay engine off the agent's own `workflows`
+   * declaration and walks a run in this process, so what this leg proves is that
+   * the door a self-hoster goes through gets one at all.
    *
    * Nothing else can ask this. The `aai dev` leg below drives the same lab
    * through a different front door, and the "boots and serves it" leg above uses
@@ -284,10 +279,8 @@ describe("self-hosted server: durable workflows", () => {
 
     const server = await startSelfHostedServer(projectDir);
     try {
-      // The PLATFORM's delivery door, which replaced the DevKit's `flow` and
-      // `step` callbacks. Unmounted it 404s and the request falls through — which
-      // is exactly how this door behaved before it was wired — so anything BUT
-      // 404 means the route is mounted.
+      // The PLATFORM's delivery door. Unmounted it 404s and the request falls
+      // through, so anything BUT 404 means the route is mounted.
       //
       // 401 is the RIGHT answer here and not a disappointment: a self-hosted
       // server supplies no `allowRemote`, having no queue outside its own
@@ -383,8 +376,8 @@ describe("aai dev: a scaffolded workflow template", () => {
   }
 
   test("boots and mounts the platform's delivery door", async ({ skip }) => {
-    // Booting at all is most of it. The door replaced the DevKit's `flow` and
-    // `step` callbacks; unmounted it 404s and the request falls through.
+    // Booting at all is most of it. Unmounted, the door 404s and the request
+    // falls through.
     //
     // 401 rather than 200 because `aai dev` supplies no `allowRemote` — its
     // engine dispatches on a `setTimeout` in this process, so there is no queue
@@ -447,13 +440,10 @@ describe("aai dev: a scaffolded workflow template", () => {
     expect(await cancelRun(url, "wrun_e2e_never_started")).toBe(false);
   });
 
-  // **There is no webhook test any more.** It parked a run on `createWebhook()`
-  // and delivered the callback the way a payment provider would — the only tier
-  // that ever could. The engine's waitpoint is `ctx.waitFor`, ended by
-  // `ctx.workflows.signal`, and `/.well-known/workflow/v1/webhook/:token` still
-  // routes to the DevKit's hook table, which knows nothing about the journal. So
-  // this covers webhooks with nothing, deliberately: see the note in
-  // `dev-workflow.scenario.test.ts` for what closes it.
+  // **There is no webhook test.** A run parked on `ctx.waitFor` and resumed by a
+  // delivery to `/.well-known/workflow/v1/webhook/:token`, the way a payment
+  // provider would call it, is the case missing here: see the note in
+  // `dev-workflow.scenario.test.ts`.
 
   test("`aai test` covers the project, and `--only` is honest about not doing", async ({
     skip,

@@ -37,7 +37,28 @@
  */
 
 import { CLASSIFIABLE_STEP_CALLS, NOT_IDENT_BEFORE } from "./guard-invariants-ere.mjs";
-import { WORKFLOW_BODY_PATHSPECS } from "./guard-invariants-scopes.mjs";
+import { TEACHING_TEXT_PATHSPECS, WORKFLOW_BODY_PATHSPECS } from "./guard-invariants-scopes.mjs";
+
+/**
+ * Rule 43's three spellings of the retired workflow model, one alternation:
+ * the product's name in any case as a whole word, a directive string, and the
+ * VM a body was once compiled into.
+ *
+ * `anyCase` spells `/devkit/i` in POSIX ERE, which has no flag for it, and the
+ * word boundary is a class on each side because ERE has no `\b`. BUILT rather
+ * than written out for `CLASSIFIABLE_STEP_CALLS`'s reason: as one literal,
+ * biome's `noSecrets` entropy heuristic scores it as a credential.
+ *
+ * `node:vm` alone is NOT banned: `createVmRunCode` really evaluates in a
+ * `node:vm` context, and a template's eval says so truthfully.
+ */
+const anyCase = (word) => [...word].map((c) => `[${c.toUpperCase()}${c}]`).join("");
+const NOT_WORD = "[^A-Za-z0-9_]";
+const RETIRED_WORKFLOW_VOCABULARY = [
+  `(^|${NOT_WORD})${anyCase("devkit")}(${NOT_WORD}|$)`,
+  `"use (${["step", "workflow"].join("|")})"`,
+  "node:vm` Script",
+].join("|");
 
 /**
  * Rule 30's banned reads, one alternation.
@@ -131,14 +152,14 @@ export const WORKFLOW_BODY_RULES = [
       ],
     },
     remedy:
-      'Inside a `"use step"` body, wrap the call in `orFail` from\n' +
+      "Inside a `ctx.step(...)` callback, wrap the call in `orFail` from\n" +
       "`@alexkroman1/aai/step-errors` — pass it the step call, then call what\n" +
       "it answers — for each of the callers this rule names.\n" +
       "\n" +
-      "The DevKit decides its retry policy from WHICH error a step throws, and a\n" +
+      "The engine decides its retry policy from WHICH error a step throws, and a\n" +
       "raw call throws the same thing for every failure. So a bad API key is\n" +
       "retried until the attempts run out, and a rate limit backs off for the\n" +
-      "DevKit's default one second while the delay the gateway itself named sits\n" +
+      "engine's default one second while the delay the gateway itself named sits\n" +
       "unread on the error. That last one is worst exactly where this SDK\n" +
       "encourages a fan-out: N steps hit the limit together, and a second later\n" +
       "all N ask again. `orFail(call)` is the call plus `throwStepError`, nothing\n" +
@@ -241,9 +262,6 @@ export const WORKFLOW_BODY_RULES = [
       "this rule is the cheap half, and the only layer that sees the mistake\n" +
       "before it ships.\n" +
       "\n" +
-      "It restores a guard that was LOST rather than inventing one: the DevKit's\n" +
-      "build scan read the BUILT flow bundle, warned about an in-step read, and\n" +
-      "was blind to the boundary it policed (`sdk/workflow-ctx.ts`).\n\n" +
       "`new Date(` counts, and counted late: the alternation shipped without it\n" +
       "and missed two live occurrences spelling the clock read that way because\n" +
       "what they want is an ISO string. A clock is a clock, so the spelling is\n" +
@@ -316,5 +334,47 @@ export const WORKFLOW_BODY_RULES = [
       "`aai-cli/_workflow-determinism.ts` is this rule pointed at a USER's\n" +
       "project, warning at `aai build` and `aai deploy`; its module doc carries\n" +
       "why rule 30's reads half does not port there.",
+  },
+  {
+    id: 43,
+    key: "rule43_retiredWorkflowVocabulary",
+    label: "retired workflow vocabulary in shipped teaching text",
+    // Three spellings of one retired model. `\b` is not POSIX ERE (see
+    // `guard-invariants-rules.mjs`), so the word boundary is spelled as a
+    // class, and the case-insensitivity of `/devkit/i` as one class per letter.
+    re: RETIRED_WORKFLOW_VOCABULARY,
+    paths: TEACHING_TEXT_PATHSPECS,
+    // A comment is exactly where this vocabulary lives: a template's doc
+    // comments are what an author and the studio's coding agent read.
+    skipComments: false,
+    samples: {
+      matches: [
+        " * the DevKit re-runs this function from the top on every resume.",
+        "    // which burns the Workflow DevKit's attempts.",
+        "# dependency the devkit templates need.",
+        '  "use step";',
+        ' * in a `"use workflow"` body, a step is a directive.',
+        " * compiled as a `node:vm` Script, so a require dies at replay.",
+      ],
+      ignores: [
+        '  const notes = await ctx.step("fetch", () => fetchNotes(url));',
+        " * The replay engine re-runs the body from the top on every resume.",
+        " * a `node:vm` context — an isolation boundary for accidents.",
+        '  const useStep = "use steps";',
+        "  const kit = createDevKitchen();",
+      ],
+    },
+    remedy:
+      "Describe the replay engine as it is: a body is replayed from the top\n" +
+      "on every resume, and durability is a method call — `ctx.step(...)`,\n" +
+      "`ctx.sleep(...)`, `ctx.waitFor(...)` on the `WorkflowContext` a body is\n" +
+      "handed. There are no directives, no builder or transform scanning\n" +
+      '`workflows/`, and no VM a body is compiled into. Say "the engine" where\n' +
+      "the text means what retries a step or matches a journal entry, and\n" +
+      "state the current rule with no history.\n" +
+      "\n" +
+      "Templates, the scaffold and the SDK's published doc comments are what an\n" +
+      "author and the studio's coding agent learn from, so a stale model there\n" +
+      "spreads into user code. Absolute: there is no baseline.",
   },
 ];

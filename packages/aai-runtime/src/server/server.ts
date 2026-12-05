@@ -215,7 +215,7 @@ export function createServerForRuntimeWithSeams(
   const defaultHtml = `<!DOCTYPE html><html><body><h1>${escapeHtml(name)}</h1><p>Agent server running.</p></body></html>`;
 
   /**
-   * The upload store and the three step slots a `"use step"` function reads.
+   * The upload store and the three step slots a `ctx.step(...)` callback reads.
    *
    * The HANDLE is held, not just its store: what this call opens (an upload
    * pool, a keep-alive pool) is this server's to close, and `aai dev` builds a
@@ -257,10 +257,8 @@ export function createServerForRuntimeWithSeams(
    * Mounted HERE, beside the workflow API and on the same lazy getter, because
    * every front door goes through `createServerForRuntime` — `aai dev`, a self-hosted
    * `server.mjs`, a deployed guest — and this route must answer identically on
-   * all three. It used to be mounted by `createWorkflowSurface` instead, which
-   * is gated on the DevKit's `workflowCode`/`stepCode` pair; those strings no
-   * longer exist, so the route was reachable nowhere and every callback a
-   * deployed run handed out 404'd.
+   * all three; mounted anywhere narrower, a callback a deployed run handed out
+   * would 404 on the doors that lack it.
    */
   const workflowWebhook = createWebhookHandler(() => runtime.workflows, logger);
 
@@ -377,7 +375,7 @@ export function createServerForRuntimeWithSeams(
       return;
     }
     if (options.request?.(req, res, url, method)) return;
-    // After the embedder's hook (which owns the DevKit's own queue callbacks and
+    // After the embedder's hook (which owns the platform's delivery door and
     // the guest's manage surface) and before static serving, so a client asset
     // named `workflows` can never shadow the API.
     if (workflowApi(req, res, url, method)) return;

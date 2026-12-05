@@ -301,19 +301,10 @@ export async function mainAgent(port: number, host: string, token: string): Prom
   console.error(`agent-mode harness listening on ${host}:${port} (aai ${guestSdkVersion()})`);
   warnOnSecondRuntime();
 
-  // The world start that used to follow this line is gone with the DevKit, and
-  // the ordering it needed is worth recording because it was subtle: `start()`
-  // re-enqueued every active run, so a world started before `listen` claimed
-  // jobs this server could not yet answer — and each such claim BURNED AN
-  // ATTEMPT, measured on a real guest as `Failed task 47 (workflow_steps,
-  // 92.36ms, attempt 2 of 3) with error 'Unable to resolve base URL for workflow
-  // queue.'` logged 8ms before `harness listening`. At `max_attempts` 3, three
-  // boots failed a step permanently.
-  //
-  // The replay engine has no such step. It re-walks a run only when a delivery
-  // arrives on `POST /workflow-queue`, which this server is listening for by the
-  // time the platform can reach it, and `claimAttempt` is taken inside the walk
-  // rather than by a queue racing the bind.
+  // Nothing needs starting after `listen`: the replay engine re-walks a run
+  // only when a delivery arrives on `POST /workflow-queue`, which this server is
+  // listening for by the time the platform can reach it, and `claimAttempt` is
+  // taken inside the walk rather than by a queue racing the bind.
 }
 
 /**

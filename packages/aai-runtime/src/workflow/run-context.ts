@@ -3,9 +3,7 @@
  * Which run, and which step, is speaking — without threading either through
  * every signature.
  *
- * This is what replaced the Workflow DevKit's `getWritable()` and
- * `getStepMetadata()`, and the reason it has to exist rather than being replaced
- * by a parameter: `stepReport()` is called from deep inside a step's own helpers, and
+ * The reason it has to exist rather than being a parameter: `stepReport()` is called from deep inside a step's own helpers, and
  * `stepGenerate` reports progress from a module that has never heard of
  * workflows. Passing the run down to those call sites would mean every
  * intermediate function taking a context it does not use, which is the
@@ -24,9 +22,8 @@
  *
  * A step is also an ordinary exported async function — every workflow template's
  * tests call one directly, with no run anywhere. So {@link currentRun} answers
- * `undefined` rather than throwing, and `stepReport()` degrades to a log line. The
- * DevKit's `getStepMetadata()` threw here, which is why `workflow/report.ts`
- * used to carry a try/catch around it; it does not now.
+ * `undefined` rather than throwing, and `stepReport()` degrades to a log line —
+ * so `workflow/report.ts` carries no try/catch around it.
  */
 
 import { AsyncLocalStorage } from "node:async_hooks";

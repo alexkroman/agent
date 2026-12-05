@@ -214,11 +214,11 @@ placeholders or guess missing parameters.
   of `mountClient()`. It has no session and no LLM loop, so systemPrompt, tools,
   maxSteps, state and every provider field are TYPE ERRORS on one — do not
   reach for `agent({ mode: "workflow-app" })` and add them back.
-- Workflow BODIES go in `workflows/*.ts` — the build transforms that
-  directory and nothing else, so a `"use workflow"` body written in agent.ts
-  runs inline with no durability and nothing reporting it. The body replays
-  from the top on every resume (no fetch, no clock, no randomness — those go
-  in a `"use step"` function), and a step gets no ctx at all — no ctx.env.
+- Workflow BODIES go in `workflows/*.ts` — a file there default-exporting a
+  `workflow()` def is registered under its file name. The body replays from
+  the top on every resume (no fetch, no clock, no randomness — those go inside
+  a `ctx.step(...)` callback), and a step gets no tool ctx — no ctx.env; it
+  reads keys with `stepEnv()` from "@alexkroman1/aai/step".
 - A workflow app needs NO setup to run durably, and that now covers UPLOADS
   too: a deployed app's runs and its uploaded files both live on the platform
   and survive the sandbox recycling and every redeploy. Do not tell an author to

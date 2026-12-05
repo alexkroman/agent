@@ -15,9 +15,6 @@
  * must not ask a question nobody is there to answer) and the summary (two
  * sentences a listener can hold), and keeps the plan, the researcher, the gap
  * pass and the markdown report as the SDK wrote them.
- *
- * A prompt is DATA, so this module carries no directive and the builder leaves
- * it alone.
  */
 
 /** Turn a phone request into something a researcher can be held to. */

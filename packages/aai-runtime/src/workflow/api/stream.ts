@@ -6,8 +6,8 @@
  * The sibling of `workflow/api/events.ts`, and the split between them is the
  * whole reason both exist. That one streams the run's STATE: the status
  * transitions the world records, which every run has whether or not it ever
- * wrote anything. This streams the run's own OUTPUT — the chunks a `"use step"`
- * function pushed into `getWritable()` — which is the only way a long run can say
+ * wrote anything. This streams the run's own OUTPUT — the chunks a step pushed
+ * with `stepReport()` / `stepEmit()` — which is the only way a long run can say
  * anything before it finishes, because a snapshot carries a status and, once
  * terminal, an output, and nothing in between. A dashboard usually wants both:
  * one to know the run is alive, one to know what it is doing.

@@ -62,12 +62,9 @@
  * retry budget to burn, so none of them should meet a vocabulary whose whole
  * subject is one.
  *
- * The split used to be a DEPENDENCY boundary — this was the one authoring module
- * allowed to import the Workflow DevKit's `workflow` package, which owned
- * `FatalError` and `RetryableError`. That package is gone and the two classes are
- * ours (`step-error-classes.ts` says why), so nothing here costs a caller
- * anything at install time. What survives is the audience boundary above, which
- * is the half that was ever load-bearing for a reader.
+ * The split is that audience boundary and nothing else: `FatalError` and
+ * `RetryableError` are declared in this package (`step-error-classes.ts`), so
+ * nothing here costs a caller anything at install time.
  *
  * It is in `sdk/` rather than `host/`, and that is the rule rather than an
  * exception to it: the split is about
@@ -125,9 +122,8 @@ import { isRecord } from "./is-record.ts";
 // second import path; two are imported above as well, because the ffmpeg arm
 // CALLS them and a re-export brings nothing into this module's scope.
 export { throwFatalStepError, throwStepError, toStepError } from "./_step-verdict.ts";
-// The two classes the verdict RESOLVES TO. They were the DevKit's and are now
-// ours (`step-error-classes.ts` says why), and this subpath is where an author
-// meets them — a step that has already decided its failure is terminal throws a
+// The two classes the verdict RESOLVES TO (`step-error-classes.ts`). This
+// subpath is where an author meets them — a step that has already decided its failure is terminal throws a
 // `FatalError` directly rather than routing through a classifier that would have
 // to guess. Re-exported rather than given a subpath of their own: every importer
 // of one is an importer of this module's vocabulary.
@@ -277,13 +273,10 @@ function rethrow(err: unknown): never {
  * that is forced.** `FfmpegError` types its `signal` as `NodeJS.Signals`, and
  * this module compiles under `sdk/tsconfig.json`, which sets `types: []` — so no
  * module reachable from here may name a Node type, let alone import
- * `node:child_process`. That budget is the whole reason this subpath can be named
- * from a `workflows/` module: that bundle keeps everything a module holds at
- * MODULE scope, so one surviving reference to `@alexkroman1/aai/ffmpeg` puts a
- * child-process spawn inside a `node:vm` with no `require`, and every run dies at
- * replay with `ReferenceError: require is not defined`. Two templates each carried
- * a whole one-function FILE to keep that reference on the far side of a boundary
- * only a step body crosses; owning the decision here retires both.
+ * `node:child_process`. That budget is what lets any module, a `workflows/` body
+ * included, name this function without pulling a child-process spawn into its
+ * graph: the decision lives here, so no template needs a one-function file of
+ * its own to keep an `@alexkroman1/aai/ffmpeg` reference out of that graph.
  *
  * @param cause - What the ffmpeg call threw. Anything at all — see above.
  * @param message - The sentence to report. Defaults to the cause's own, which

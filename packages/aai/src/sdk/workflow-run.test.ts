@@ -2,17 +2,8 @@
 /**
  * The status union, and the one predicate over it.
  *
- * This file was `workflow-status-align.test.ts`, and every case in it read the
- * Workflow DevKit's own `WorkflowRunStatusSchema`: `WorkflowRunStatus` was a
- * hand-written copy of that union, restated rather than re-exported so
- * `@workflow/world` stayed off the published type surface, and a copy with
- * nothing checking it is how a DevKit release adding a sixth status becomes a
- * snapshot whose `status` no member of the discriminated union accepts.
- *
- * With the DevKit gone the union is OURS, so there is nothing to align against
- * and the alignment cases went. What survives is the half that was never about
- * the DevKit: `isTerminal` and `TERMINAL_WORKFLOW_STATUSES` are two spellings of
- * the same fact, and they can still disagree.
+ * `isTerminal` and `TERMINAL_WORKFLOW_STATUSES` are two spellings of the same
+ * fact, and they can disagree.
  */
 
 import { describe, expect, test } from "vitest";

@@ -169,10 +169,8 @@ export const SERVER_ROUTES = {
  * @internal
  */
 export const WORKFLOW_CALLBACK_ROUTES = {
-  // `flow` and `step` were here — the DevKit's own per-run and per-step queue
-  // callbacks, POST and loopback-only. They went with it: the replay engine runs
-  // a step INLINE during the walk rather than as its own message, so there is
-  // nothing for a per-step callback to serve.
+  // No per-run or per-step callback: the replay engine runs a step INLINE
+  // during the walk rather than as its own message.
   //
   // The platform's delivery door: POST, and refused unless the composition
   // supplies an `allowRemote` predicate that vouches for the caller.

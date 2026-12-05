@@ -276,7 +276,7 @@ async function openWithFakes(
     },
     env: { ...agentEnv, ...fake.env },
     providerEnv: { ...providerEnv, ...fake.env },
-    // Absent, the runtime builds its own over the DevKit — which is right
+    // Absent, the runtime builds its own durable client — which is right
     // everywhere but here. See `EvalSessionOptions.workflows`.
     //
     // One `omitUndefined` over the four optional seams rather than four

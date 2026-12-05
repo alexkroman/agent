@@ -6,7 +6,7 @@
  * past its length cap, and the seam is a real one: the door decides WHETHER a
  * delivery may walk (the queue-name grammar, the gate, the in-flight set), and
  * this decides what to answer a delivery that may not. They are edited for
- * unrelated reasons — one moves when the DevKit's topic grammar or the platform's
+ * unrelated reasons — one moves when the queue-name grammar or the platform's
  * bearer moves, the other when a measurement about step DURATIONS comes in, which
  * is what both of this module's revisions were.
  *

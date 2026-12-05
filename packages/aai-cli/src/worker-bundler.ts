@@ -306,8 +306,7 @@ export async function buildWorker(cwd: string, options: BuildWorkerOptions = {})
     "utf-8",
   );
 
-  // Whatever the caller supplied and nothing else — this used to merge in the
-  // DevKit's client transform, which is gone. The key stays ABSENT when the
+  // Whatever the caller supplied and nothing else. The key stays ABSENT when the
   // caller supplied none, so a project's own `vite.config.ts` plugins are
   // untouched rather than overwritten with an empty list.
   const plugins = [

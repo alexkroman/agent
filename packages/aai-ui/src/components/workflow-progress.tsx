@@ -14,7 +14,7 @@ import type { WorkflowApi } from "../workflow-client.ts";
  * The complement of a status line, and the reason both exist: a run is
  * `running` for its whole life, so a one-round job and a ten-round one look
  * identical while they happen. These lines come from the run itself (`stepReport()`
- * in a `"use step"` body), which is the only channel a workflow has before it
+ * inside a `ctx.step(...)` callback), which is the only channel a workflow has before it
  * produces an output.
  *
  * Four rules are baked in, and they are why this is a component rather than

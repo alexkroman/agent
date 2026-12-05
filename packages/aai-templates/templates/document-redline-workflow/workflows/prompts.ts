@@ -25,9 +25,6 @@
  * critic's stance: it is grading a submission, not co-writing it. A critic
  * prompted to "improve this" rewrites the piece in its own voice and the loop
  * stops converging on the brief.
- *
- * A prompt is DATA, so this module carries no directive and the builder leaves
- * it alone.
  */
 
 /** Their `generation_node`, retargeted from five-paragraph essays to a brief. */

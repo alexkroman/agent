@@ -225,12 +225,8 @@ describe("the runtime's own callers default to it", () => {
     expect(agentOptions[0]).toMatchObject({ allowH2: false });
   });
 
-  // A fifth caller used to be asserted here: the DevKit world's run-event STREAM
-  // read, the worst case of the set — a long-lived stream sharing one multiplexed
-  // connection with a burst of byte probes, which is what the incident report
-  // showed failing beside the claim's 500s. It went with that world, and the
-  // engine's progress streams are the guest's own rather than an HTTP read, so
-  // there is no replacement caller to assert.
+  // The engine's progress streams are the guest's own rather than an HTTP read,
+  // so there is no stream caller to assert here.
 
   test("an explicit fetch still wins, so a spec can fake one", async () => {
     await fresh();

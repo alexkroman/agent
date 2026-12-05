@@ -3,11 +3,7 @@
  * Whether this process is a DEPLOYED guest, and the pair it dials the platform
  * with.
  *
- * There is no "world" left to compose — the file is named for one it used to
- * build. It wrapped the DevKit's Postgres world to override `queue` and `start`
- * so graphile-worker never subscribed; the replay engine replaced all of it, and
- * what survived is the ENVIRONMENT read that decided whether to build one at all.
- * That read now answers a broader question, and four clients ask it: the journal
+ * It is an ENVIRONMENT read, and four clients ask it: the journal
  * (`workflow/journal/platform.ts`), the queue (`workflow/platform-queue.ts`),
  * session state, and upload records.
  *

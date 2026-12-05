@@ -23,8 +23,8 @@ import { isRecord } from "@alexkroman1/aai/utils";
  * A pre-pass over a CYCLIC value would recurse forever where `JSON.stringify`
  * throws "Converting circular structure to JSON". Past the cap the value is handed
  * back untouched, so that error is still the one a caller sees — the pre-pass is an
- * optimization and must never be the thing that fails. The DevKit's entities nest a
- * handful of levels; this is far beyond them.
+ * optimization and must never be the thing that fails. A run record nests a
+ * handful of levels; this is far beyond it.
  */
 const VIEW_WALK_MAX_DEPTH = 32;
 

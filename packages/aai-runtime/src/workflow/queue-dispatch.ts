@@ -1,26 +1,13 @@
 // Copyright 2026 the AAI authors. MIT license.
 /**
- * One door for a queue message the PLATFORM delivered, and the reason it is not
- * the two routes the DevKit's own queue uses.
+ * One door for a queue message the PLATFORM delivered.
  *
- * `/.well-known/workflow/v1/{flow,step}` are the queue callbacks, and they are
- * refused from any peer that is not loopback (`handleWorkflowRequest`) — the
- * gate that closed an unauthenticated hole on every deployed agent's public
- * tunnel. A platform-owned queue lives OUTSIDE the container, so it needs a way
- * in, and there were two shapes available:
- *
- * - Widen the flow/step gate to also accept the platform's bearer. The platform
- *   then has to decide which of the two a message is, which means the DevKit's
- *   queue-name grammar has to be reimplemented in `aai-server` — a third-party
- *   grammar duplicated across a package boundary, on the side that does not
- *   depend on the DevKit and so cannot notice when it changes.
- * - One door the platform POSTs every message to, which dispatches by that
- *   grammar HERE, where the DevKit is a declared dependency and moves with it.
- *
- * This is the second. The platform's delivery is then a dumb forward — body,
- * three headers, a bearer — and the two loopback-only routes keep the gate they
- * have. The classification is the only thing that has to be right, and it fails
- * LOUDLY (400, naming the queue name) rather than guessing a route.
+ * A platform-owned queue lives OUTSIDE the container, so it needs a way in: one
+ * door the platform POSTs every message to, which classifies the message by the
+ * queue-name grammar HERE rather than in `aai-server`, so the grammar has one
+ * reader. The platform's delivery is then a dumb forward — body, three headers,
+ * a bearer. The classification is the only thing that has to be right, and it
+ * fails LOUDLY (400, naming the queue name) rather than guessing a route.
  *
  * ## It is `host-only`, and refused by default
  *
@@ -45,8 +32,7 @@ import { reportPark } from "./queue-park.ts";
  * The platform's delivery door.
  *
  * Deliberately NOT under `/.well-known/workflow/v1/` — that prefix is the
- * DevKit's own namespace and a future version of it may add routes there; this
- * one is ours. It is also not under `/workflows`, which is the run API a caller
+ * public webhook's, which a third party dials with no bearer. It is also not under `/workflows`, which is the run API a caller
  * uses (`WORKFLOW_API_PREFIX`), and whose gate answers a different question.
  *
  * @internal
@@ -54,12 +40,11 @@ import { reportPark } from "./queue-park.ts";
 export const WORKFLOW_QUEUE_PATH = "/workflow-queue";
 
 /**
- * The header the DevKit's queue puts the queue name in, and the only thing that
- * says whether a message is a run replay or one step.
+ * The header the queue puts the queue name in, and the only thing that says
+ * whether a message is a run replay or one step.
  *
- * The three `x-vqs-*` headers are the queue↔executor contract
- * (`executeMessageOverHttp` in `@workflow/world-postgres`); a platform-owned
- * queue reproduces them, and this is the one that decides routing.
+ * The three `x-vqs-*` headers are the queue↔executor contract the platform's
+ * delivery sends, and this is the one that decides routing.
  *
  * @internal
  */
@@ -81,7 +66,7 @@ export const QUEUE_NAME_HEADER = "x-vqs-queue-name";
 const walking = new Map<string, number>();
 
 /**
- * The DevKit's queue-name prefix, up to the kind — `__[<namespace>_]wkf_`.
+ * The queue-name prefix, up to the kind — `__[<namespace>_]wkf_`.
  *
  * MODULE-LOCAL, and it used to leave the package: the two patterns below were
  * `@internal` exports on `aai-runtime/internal` because the platform's delivery
@@ -115,7 +100,7 @@ const WORKFLOW_QUEUE_NAME_PATTERN = `${QUEUE_NAME_GRAMMAR}workflow_.+$`;
  *
  * It briefly had one — an unmatched name was treated as orchestration, on the
  * argument that serializing an unknown kind is the safe error. It is not a safe
- * error, it is a SILENT one: the reason a name would stop matching is a DevKit
+ * error, it is a SILENT one: the reason a name would stop matching is a sender
  * that renamed a topic, and the whole fleet's step concurrency quietly returning
  * to one is exactly the regression this split exists to undo (#1284 + #1297),
  * found with a stopwatch because nothing failed. Refusing at the boundary is the
@@ -133,12 +118,9 @@ const STEP_QUEUE_NAME_RE = new RegExp(STEP_QUEUE_NAME_PATTERN);
 /**
  * Which handler a queue name belongs to, or undefined when it is not one.
  *
- * The grammar is the DevKit's — `__[<namespace>_]wkf_(workflow|step)_<id>`, from
- * `parseQueueName` in `@workflow/world`. It is matched here rather than imported
- * because `@workflow/world` is a transitive dependency this package does not
- * declare and `workflow` does not re-export it; the shape is one line, and the
- * cost of it drifting is bounded by every caller REFUSING rather than picking a
- * route or a serialization domain.
+ * The grammar is `__[<namespace>_]wkf_(workflow|step)_<id>`. The cost of a
+ * sender drifting from it is bounded by every caller REFUSING rather than
+ * picking a route or a serialization domain.
  *
  * Written as two tests over the two patterns rather than one regex with an
  * alternation, because the alternation version had a real bug: the namespace
@@ -176,8 +158,8 @@ export function queueNameKind(queueName: string | null): "workflow" | "step" | u
  *
  * A message whose name is a STEP topic therefore answers 400, which is right
  * rather than unfortunate: this engine executes a step inline during the walk and
- * never as its own message, so such a name can only be a DevKit-era message
- * still in flight across a deploy. 400 retires it instead of spending the whole
+ * never as its own message, so such a name is one this engine did not compose.
+ * 400 retires it instead of spending the whole
  * abandonment budget on it first.
  *
  * ## An unroutable message is a 400, and a failed replay a 500

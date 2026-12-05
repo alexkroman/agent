@@ -41,12 +41,10 @@ mechanism — what belongs here is which duplication it replaced:
 **The retry decision is `@alexkroman1/aai/step-errors`, and it is the subpath
 that owns the retry VOCABULARY.** `StepGenerateError.retryable` and
 `isTransientStatus`/`retryAfter` are the SDK deciding; `FatalError` and
-`RetryableError` are what the engine READS. Both classes used to be the Workflow
-DevKit's, imported from `workflow` — which `/utils` may not, being the CLI's
-zero-dependency startup path — so the mapping between them lived as a snippet in
-two module docs that both templates copied out verbatim. `toStepError` /
-`throwStepError` / `throwFatalStepError` are that snippet, and the classes are
-ours now (`sdk/step-error-classes.ts`).
+`RetryableError` are what the engine READS, declared in
+`sdk/step-error-classes.ts`. `toStepError` / `throwStepError` /
+`throwFatalStepError` map the first onto the second, so no template writes that
+mapping by hand.
 
 Three things the templates now demonstrate rather than restate:
 

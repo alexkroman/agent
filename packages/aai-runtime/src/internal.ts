@@ -42,11 +42,9 @@
  * name reachable from no subpath cannot be autocompleted, reported, or come to
  * be depended on. They were removed, and the rule stands for the next one — a
  * clause added here in anticipation of a consumer is a surface with no reader.
- * There used to be three structural exceptions — names nothing imported but a
- * signature on this page could not be spelled without: `WakeHintOptions`,
- * `WakeHintPublisher` and `WorldKind`. All three went with the code that named
- * them (the wake hint, then the DevKit's world), so there are none, and a name
- * arriving here now owes an importer.
+ * There are no structural exceptions — names nothing imports but a signature
+ * on this page could not be spelled without — so a name arriving here owes an
+ * importer.
  *
  * **A name here that wants to be public does not get re-exported from
  * `runtime-barrel.ts`.** Its `@internal` tag comes OFF at the declaration site
@@ -381,8 +379,7 @@ export type {
 // store — the runtime selects its own from `RuntimeOptions.db`.
 export { createPostgresKeyStore, type WorkflowKeyStore } from "./workflow/keys.ts";
 export { createPlatformQueueSend, type PlatformQueueOptions } from "./workflow/platform-queue.ts";
-// The CLASSIFIER over the queue-name grammar. It began as the DevKit's
-// (`parseQueueName` in `@workflow/world`) and is ours now. It is a declared
+// The CLASSIFIER over the queue-name grammar. It is a declared
 // dependency of THIS package and not of `aai-server`, so a second spelling on
 // that side is exactly the copy this subpath exists to prevent.
 //

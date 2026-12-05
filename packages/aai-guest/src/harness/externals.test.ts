@@ -13,19 +13,10 @@
  *    (`toolchain/package.json`), or `modal/harness-image.ts`'s separate
  *    `@alexkroman1/*` install.
  *
- * **The case that made this file necessary is gone, and it is worth keeping the
- * reason.** `@workflow/world-postgres` was on neither side of the rule: bundled,
- * while its Drizzle migrator reads `drizzle/migrations/meta/_journal.json` off
- * disk relative to its own module location — which a bundle does not carry. A
- * guest holding a `DATABASE_URL` died on `Can't find meta/_journal.json` before
- * running a single migration. It went unnoticed for as long as it did because
- * the prerequisite — an agent with storage enabled — had never been met
- * anywhere, so the whole feature was dark.
- *
- * That package left with the Workflow DevKit, so its three cases went too. The
- * RULE outlives it and is what the remaining cases hold: the next entry added to
- * `neverBundle` for a package that reads its own files off disk has the identical
- * failure waiting for it.
+ * The failure this rule catches: a package that reads its own files off disk
+ * relative to its module location (a migrator's `meta/_journal.json`, say) is
+ * broken by bundling, because a bundle does not carry those files — so it must
+ * be on `neverBundle`, and then it must be installed beside the harness.
  *
  * These run in the UNIT tier deliberately: they are filesystem READS (legal
  * here) over the real built artifact and the committed manifests, so they cost

@@ -9,18 +9,9 @@
  * imports only the other. Everything here is re-exported from `workflow.ts`, so
  * no import path changes.
  *
- * **The status set is the Workflow DevKit's, not ours.** It is
- * `WorkflowRunStatus` from `@workflow/world` restated as a plain union — five
- * members, no `sleeping`. That omission is the one to know about, because the
- * predecessor engine had one: a suspended run there held a journaled wake time
- * and a snapshot could say "asleep until 09:00". WDK models a sleep as a
- * suspension of a run that is still `running`, and exposes no wake time on the
- * run record, so a page cannot render a countdown any more. Restating the union
- * rather than re-exporting theirs keeps it off the published type surface (the
- * root barrel would otherwise drag `@workflow/world` into every agent bundle's
- * types) — `workflow-status-align.test.ts` pins the two lists equal, so a WDK
- * release that adds a member fails here rather than at the first run that
- * reports it.
+ * **The status set has five members and no `sleeping`.** The engine models a
+ * sleep as a suspension of a run that is still `running`, and exposes no wake
+ * time on the run record, so a page cannot render a countdown.
  */
 
 /**

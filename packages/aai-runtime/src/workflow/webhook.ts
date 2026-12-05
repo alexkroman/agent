@@ -2,24 +2,17 @@
 /**
  * The webhook route — `/.well-known/workflow/v1/webhook/:token`.
  *
- * This is the one workflow URL that LEAVES the system. `createHook({ token })`
- * mints it through `ctx.workflows.publicWebhookUrl(token)`, an author mails it
+ * This is the one workflow URL that LEAVES the system. An author mints it
+ * for a `ctx.waitFor(token)` through `ctx.workflows.publicWebhookUrl(token)`, an author mails it
  * to a payment provider or an approver, and it has to still work weeks later —
  * after the sandbox that minted it has self-exited, and on whichever container
  * the delivery happens to reach.
  *
  * ## It answers from the JOURNAL, not from a hook table in memory
  *
- * It used to wrap the DevKit's `resumeWebhook`, which resolved a token against
- * the World's own hook table. That is gone with the DevKit: a token now names a
- * row, `WorkflowClient.signal` writes the payload against it and re-delivers the
- * run, and the answer is a BOOLEAN rather than a thrown `HookNotFoundError`.
- *
- * That collapses the module. What used to be here was an error CLASSIFICATION —
- * catching one exception class and translating it to a 404 — and the reason it
- * needed defending in prose was that the DevKit signalled an ordinary outcome by
- * throwing. `signal` returning `false` says the same thing without the
- * translation, so what is left is the HTTP shape.
+ * A token names a journal row, `WorkflowClient.signal` writes the payload
+ * against it and re-delivers the run, and the answer is a BOOLEAN — `false` for
+ * a token nothing is waiting on — so what is left here is the HTTP shape.
  *
  * ## Why a miss is 404 and not 500
  *
