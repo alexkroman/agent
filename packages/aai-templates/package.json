@@ -20,7 +20,6 @@
     "@types/react": "catalog:",
     "@vitejs/plugin-react": "catalog:",
     "jsdom": "catalog:",
-    "oxc-parser": "^0.160.0",
     "vite": "catalog:",
     "vitest": "catalog:",
     "xstate": "catalog:",

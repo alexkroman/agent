@@ -198,8 +198,11 @@ exports[`protocol schema shapes > SessionEventSchema option shapes 1`] = `
   ],
   "tool.completed": [
     "meta",
+    "outcome",
     "result",
     "toolCallId",
+    "toolName",
+    "truncated",
     "type",
   ],
   "usage.updated": [

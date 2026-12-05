@@ -103,7 +103,8 @@ function stageFaultsIn(turn: readonly SessionEvent[]): readonly string[] {
 
 /**
  * The tools `turn` asked for and the runtime never ran — a `tool.called` with
- * no `tool.completed`.
+ * no `tool.completed`, or one completed `invalid` for a name the agent does not
+ * declare (the runtime's answer to a call it has no definition for).
  *
  * `toolCallsInEvents` already reports such a call with `result: undefined`, on the
  * stated ground that "it called the tool and the tool never returned" is a
@@ -111,14 +112,27 @@ function stageFaultsIn(turn: readonly SessionEvent[]): readonly string[] {
  * being permanently `undefined` surfaces as a chai type error four lines into an
  * assertion, or as nothing at all.
  */
-function unexecutedToolsIn(turn: readonly SessionEvent[]): readonly string[] {
-  const completed = new Set(
-    turn.flatMap((event) => (event.type === "tool.completed" ? [event.toolCallId] : [])),
+function unexecutedToolsIn(
+  turn: readonly SessionEvent[],
+  toolNames: readonly string[],
+): readonly string[] {
+  const declared = new Set(toolNames);
+  const ran = new Set(
+    turn.flatMap((event) =>
+      event.type === "tool.completed" &&
+      !(
+        event.outcome === "invalid" &&
+        event.toolName !== undefined &&
+        !declared.has(event.toolName)
+      )
+        ? [event.toolCallId]
+        : [],
+    ),
   );
   return [
     ...new Set(
       turn.flatMap((event) =>
-        event.type === "tool.called" && !completed.has(event.toolCallId) ? [event.toolName] : [],
+        event.type === "tool.called" && !ran.has(event.toolCallId) ? [event.toolName] : [],
       ),
     ),
   ];
@@ -171,7 +185,7 @@ export function assertTurnMeasurable(
   // abandons a tool call mid-flight, and that is a finding about barge-in rather
   // than about a tool the runtime could not find.
   if (!turn.some((event) => event.type === "reply.completed")) return;
-  const missing = unexecutedToolsIn(turn);
+  const missing = unexecutedToolsIn(turn, toolNames);
   if (missing.length === 0) return;
   throw new Error(
     `eval ${LABEL[mode]}: ${what} asked for ${missing.map((name) => JSON.stringify(name)).join(", ")} ` +
