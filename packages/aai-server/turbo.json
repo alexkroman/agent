@@ -5,11 +5,11 @@
     // Only `dependsOn`: turbo merges per FIELD across `extends`, so inputs,
     // env and outputs come from the root task. `^build` is what this suite
     // needs and the root no longer gives (a package-level `dependsOn` REPLACES
-    // the inherited one): it reads two built artifacts off disk via
-    // `require.resolve` — aai-ui's `dist/default-client` and `aai-guest/harness`
-    // (which `createSandbox` resolves eagerly). Declared, so `aai-guest#build`
-    // can never run concurrently with the tests; the `ensure-guest-harness.mjs`
-    // globalSetup only builds a MISSING harness outside turbo.
+    // the inherited one): it reads aai-ui's built `dist/default-client` off
+    // disk via `require.resolve`. The guest harness it no longer needs — the
+    // unit tier names its path with `GUEST_HARNESS_PATH` and runs none; the
+    // scenario tier builds it (`ensure-guest-harness.mjs`, its globalSetup,
+    // which only builds a MISSING harness outside turbo).
     "test": { "dependsOn": ["^build"] },
     "test:coverage": { "dependsOn": ["^build"] }
   }

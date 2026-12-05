@@ -1,14 +1,20 @@
 // Copyright 2026 the AAI authors. MIT license.
 /**
- * Integration: the AGENT-SERVER contract end to end — a REAL harness process
+ * Scenario: the AGENT-SERVER contract end to end — a REAL harness process
  * booted in agent mode through `spawnSubprocessAgentServer`: bundle + env
  * delivered as files, hash verified in the guest, readiness via `/health`,
  * the token-gated `/manage/*` surface, drain semantics, and self-teardown.
  *
  * This is the whole surviving platform↔deployed-agent surface, exercised
  * with no mocks: what breaks here breaks deployed agents.
+ *
+ * SCENARIO tier (a real subprocess and port), where the harness build is the
+ * tier's `globalSetup`. It is also the only coverage of `subprocess-sandbox.ts`'s
+ * live paths, `warm-harness.ts` and `sandbox/vm.ts`'s subprocess arm, which the
+ * unit floor no longer counts (see `packages/aai-server/vitest.config.ts`).
  */
 
+import { existsSync } from "node:fs";
 import pTimeout from "p-timeout";
 import { afterAll, describe, expect, test, vi } from "vitest";
 import { captureLogs } from "./_logger-test-utils.ts";
@@ -65,6 +71,14 @@ async function spawnAgent(overrides: { workerSha256?: string } = {}): Promise<Ag
 
 afterAll(async () => {
   await Promise.all(handles.map((h) => h.shutdown().catch(() => undefined)));
+});
+
+describe("resolveHarnessPath without GUEST_HARNESS_PATH", () => {
+  test("resolves the aai-guest build this tier's globalSetup ensures", () => {
+    const resolved = resolveHarnessPath({});
+    expect(resolved).toMatch(/harness\.mjs$/);
+    expect(existsSync(resolved)).toBe(true);
+  });
 });
 
 describe("agent-server contract (real harness, no mocks)", () => {

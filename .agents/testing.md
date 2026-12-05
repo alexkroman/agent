@@ -77,13 +77,12 @@ read_when: >-
   `defineUnitProject` excludes all four from every unit config;
   `test:integration` / `test:scenario` / `test:eval` / `test:e2e` select one
   each. Only the INFIX decides, so these are deliberately unit tests despite the
-  name: `aai-cli`'s `integration.test.ts` / `integration-edge-cases.test.ts`,
-  and `aai-server`'s `agent-server-integration.test.ts` — which boots a real
-  harness and is the only coverage of `subprocess-sandbox.ts` /
-  `warm-harness.ts` / `sandbox/vm.ts`; promote it only after restoring that
-  coverage elsewhere, never by lowering aai-server's floor. A package with no
-  files in a tier declares no script for it (vitest fails a run matching
-  nothing).
+  name: `aai-cli`'s `integration.test.ts` / `integration-edge-cases.test.ts`. A
+  real bundler pass is SCENARIO even when it is fast alone: aai-cli's `build`,
+  `deploy`, `_bundler` and `worker-bundler` builds are `*.scenario.test.ts`,
+  their pure halves stay unit beside them, and `aai-server`'s real-harness
+  `agent-server.scenario.test.ts` likewise. A package with no files in a tier
+  declares no script for it (vitest fails a run matching nothing).
 - **Yielding**: `flush()` for microtasks, `tick()` for a macrotask (from
   `aai-runtime/src/_timing-test-utils.ts`, or `aai/src/host/_test-utils.ts` in
   the SDK), never `await new Promise(r => setTimeout(r, 0))` or a local `flush`.
@@ -227,7 +226,7 @@ default (threads, node, vitest's 5s `testTimeout`, the four tier excludes).
 | aai-guest-core    | threads   | 5s      | —                                                                                                         | `src/test-utils.ts` (a subpath export) out of coverage                                                                                                                                   |
 | aai-guest-studio  | threads   | 5s      | —                                                                                                         | needs `^build` (reads the SDK, aai-ui and aai-cli `dist`)                                                                                                                                |
 | aai-guest         | threads   | 5s      | —                                                                                                         | needs its own `build` (`dist/harness.mjs`)                                                                                                                                               |
-| aai-server        | **forks** | **20s** | `globalSetup`: `scripts/ensure-guest-harness.mjs`                                                         | process isolation; `agent-server-integration.test.ts` stays unit (sole subprocess coverage)                                                                                              |
+| aai-server        | **forks** | 5s      | `env.GUEST_HARNESS_PATH` (the harness is named, never built or run)                                       | process-global state; scenario builds the harness (`PACKAGE_GLOBAL_SETUP`); `isolate: false` measured ~6× faster but leaks module state (`public-origin`, `live-streams`)                |
 | aai-studio-client | threads   | **20s** | `_test-setup.ts` (10s Testing Library ceiling, unmounts)                                                  | node by default, jsdom by per-file pragma                                                                                                                                                |
 | aai-studio-server | **forks** | **20s** | —                                                                                                         | headroom under a contended `pnpm check`                                                                                                                                                  |
 | aai-templates     | threads   | 5s      | `aaiAgentPlugin()` (`virtual:aai/agent`)                                                                  | `include`: `src/*.test.ts` + `templates/*/*.test.{ts,tsx}`; its config loads the SDK's `dist`; test options are `defineAgentTestConfig()`'s (`globals: true`), as a scaffolded project's |

@@ -22,8 +22,8 @@
     // --filter aai-server --dry=json`'s hash, touch a migration, capture
     // again; before this entry `aai-server#test` was byte-identical.
     "supabase/migrations/**",
-    // `aai-server`'s vitest `globalSetup` (`vitest.config.ts` names it by
-    // repo-relative path), plus `aai-studio-server`'s `predev` and
+    // `aai-server`'s slow-tier vitest `globalSetup` (`vitest.slow.config.ts`'s
+    // `PACKAGE_GLOBAL_SETUP` names it by repo-relative path), plus `aai-studio-server`'s `predev` and
     // `aai-server`'s `predeploy:modal`. Fourth instance of the rule above and
     // the same fix: `inputs` globs resolve relative to the PACKAGE, so a
     // repo-root file a task depends on belongs here. Verified the documented
