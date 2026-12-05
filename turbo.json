@@ -456,20 +456,6 @@
     "//#check:syncpack": {
       "inputs": ["package.json", "packages/*/package.json", ".syncpackrc.json"]
     },
-    // The other half of the same tool, on the same inputs: `check:syncpack`
-    // reads dependency VERSIONS, this reads manifest SHAPE (key order, and the
-    // order of the conditions inside `exports`). It was installed and invoked
-    // by nothing, and all eleven manifests failed it.
-    //
-    // `sortExports` in `.syncpackrc.json` is load-bearing rather than
-    // cosmetic. Under the default list `@dev/source` is unknown and sorts
-    // LAST, which puts `import` ahead of it — and condition resolution takes
-    // the first match, so every dev-source path would silently resolve to
-    // `dist/` and the custom condition the whole workspace is built on would
-    // stop working. The config names it first.
-    "//#check:format": {
-      "inputs": ["package.json", "packages/*/package.json", ".syncpackrc.json"]
-    },
     // Duplicate versions of one package resolved side by side in the lockfile.
     // pnpm answers this directly and nothing asked it: the tree carried
     // rolldown 1.2.0 beside 1.2.4, two @types/node, two @oxc-project/types and
@@ -502,20 +488,6 @@
     },
     "//#check:markdown": {
       "inputs": ["**/*.md", "**/*.mdx", ".markdownlint-cli2.jsonc"]
-    },
-    // The formatter for Markdown, MDX, YAML, shell scripts and Dockerfiles,
-    // which Biome does not read.
-    "//#check:prettier": {
-      "inputs": [
-        "**/*.md",
-        "**/*.mdx",
-        "**/*.yml",
-        "**/*.yaml",
-        "**/*.sh",
-        "**/*.Dockerfile",
-        ".prettierrc.json",
-        ".prettierignore"
-      ]
     },
     // yamllint, ruff, sqlfluff, hadolint and taplo, plus the check that every
     // tracked extension has a linter and a formatter — see

@@ -22,6 +22,10 @@
  * gates on, so plain `test` would hide a coverage-floor failure until CI.
  * `TYPECHECK` is the four typecheck PROGRAMS, named once so the modes cannot
  * drift.
+ *
+ * `check:format` and `check:prettier` are not here: they are pure file reads,
+ * so they are rows of `check.mjs`'s `ratchets` phase and fail before any turbo
+ * call starts.
  */
 export const TYPECHECK = ["typecheck", "typecheck:tools", "typecheck:scripts", "typecheck:browser"];
 export const TURBO_TASKS = {
@@ -31,7 +35,6 @@ export const TURBO_TASKS = {
     "lint",
     "check:publint",
     "check:syncpack",
-    "check:format",
     "check:sherif",
     // No build, ~2s, and the only thing that catches a dependency orphaned by a
     // deletion — a failure invisible while you work.
@@ -41,8 +44,7 @@ export const TURBO_TASKS = {
     // Skips with a notice when actionlint/zizmor are absent; CI installs them
     // and sets AAI_REQUIRE_WORKFLOW_LINT.
     "check:workflows",
-    // ~5s together; the PATH tools `check:polyglot` runs skip when absent.
-    "check:prettier",
+    // The PATH tools `check:polyglot` runs skip when absent.
     "check:polyglot",
     // ~1.5s. Prettier FORMATS markdown but does not lint it, so a bare URL or a
     // skipped heading level passed every local hook and failed only CI's
@@ -57,14 +59,12 @@ export const TURBO_TASKS = {
     "check:publint",
     "check:attw",
     "check:syncpack",
-    "check:format",
     "check:dedupe",
     "check:sherif",
     "check:knip",
     "check:markdown",
     "check:shell",
     "check:workflows",
-    "check:prettier",
     "check:polyglot",
     "lint:root",
     "lint:promises",
@@ -74,6 +74,17 @@ export const TURBO_TASKS = {
     "docs",
   ],
 };
+
+/**
+ * The STATIC tasks local mode runs as a first, fail-fast turbo call before
+ * {@link TURBO_TASKS}' `test:coverage`, so a type or lint error costs the
+ * seconds it takes to find rather than waiting behind the coverage matrix
+ * (#1955, in #1941). Each is also in `TURBO_TASKS.local`, where the second call
+ * replays it from cache; `check.mjs` refuses to run if one is not.
+ * `typecheck` depends on `build`, so this call builds too. `check:konsistent`
+ * is the other cheap static check, and it is a `ratchets` row already.
+ */
+export const STATIC_FIRST = { local: [...TYPECHECK, "lint", "lint:root", "lint:promises"] };
 
 /**
  * The template evals against a SCRIPTED model (`AAI_EVAL_STUB=1`): the real
