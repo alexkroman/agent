@@ -40,4 +40,21 @@
  *
  * @internal
  */
-export type Literal<S extends string> = string extends S ? never : S;
+export type Literal<S extends string> = StepName<S>;
+
+/**
+ * A step name as `ctx.step` and its siblings accept it: `S` when it is a string
+ * LITERAL, `never` when it has widened to `string`.
+ *
+ * Write a helper that forwards a name to `ctx.step` with it, so the caller's
+ * literal is checked at the caller:
+ *
+ * ```ts
+ * function announce<const N extends string>(ctx: WorkflowContext, name: N & StepName<N>) {
+ *   return ctx.step(name, () => …);
+ * }
+ * ```
+ *
+ * @public
+ */
+export type StepName<S extends string> = string extends S ? never : S;

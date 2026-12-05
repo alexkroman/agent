@@ -512,3 +512,6 @@ export {
 // (`{ holdMs: DEFAULT_SIGNAL_HOLD_MS * 2 }`), which is the root's test. Also on
 // `/workflow-api`, where a caller outside the agent sizes its own hold.
 export { DEFAULT_SIGNAL_HOLD_MS } from "./sdk/workflow-options.ts";
+// The constraint `ctx.step` puts on a name, so a helper that forwards a name to
+// `ctx.step` checks its caller's literal the same way.
+export type { StepName } from "./sdk/_workflow-ctx-literal.ts";

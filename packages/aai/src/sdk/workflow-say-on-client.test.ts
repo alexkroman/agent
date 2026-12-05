@@ -23,7 +23,7 @@ afterEach(() => {
 });
 
 describe("ctx.sayOnClient", () => {
-  test("is one step under its name, with the delivery budget and the run id", async () => {
+  test("is one step under its name, with the delivery budget and a per-call id", async () => {
     const ctx = createWorkflowContext({ runId: "wrun_1" });
     const said = await ctx.sayOnClient("announce", "speaker", {
       event: "reminder",
@@ -37,10 +37,27 @@ describe("ctx.sayOnClient", () => {
     const [clientId, notice] = notify.mock.calls[0] ?? [];
     expect(clientId).toBe("speaker");
     expect(notice).toMatchObject({
-      id: "wrun_1",
+      id: "wrun_1:announce#0",
       event: "reminder",
       data: { text: "feed Biscuit", said: "Reminder: feed Biscuit" },
     });
+  });
+
+  test("a loop's repeats get distinct default ids, and a fresh context replays the same ones", async () => {
+    const pass = async (ctx: ReturnType<typeof createWorkflowContext>) => {
+      for (const text of ["one", "two"]) {
+        await ctx.sayOnClient("deliver", "speaker", { event: "reminder", text });
+      }
+      await ctx.sayOnClient("done", "speaker", { event: "reminder", text: "done" });
+    };
+    await pass(createWorkflowContext({ runId: "wrun_3" }));
+    const ids = notify.mock.calls.map((call) => call[1].id);
+    expect(ids).toEqual(["wrun_3:deliver#0", "wrun_3:deliver#1", "wrun_3:done#0"]);
+
+    // A replay builds a new context, so a redelivery sends the ids it sent before.
+    notify.mockClear();
+    await pass(createWorkflowContext({ runId: "wrun_3" }));
+    expect(notify.mock.calls.map((call) => call[1].id)).toEqual(ids);
   });
 
   test("an explicit id and maxAttempts override the defaults", async () => {

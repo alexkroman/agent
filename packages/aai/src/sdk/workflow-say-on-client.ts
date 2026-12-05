@@ -6,8 +6,9 @@
  * Every app that said a run's result on a speaker wrote the same call at every
  * announcement: `ctx.step(name, () => stepSayOnClient(clientId, { id: runId, …
  * }), { maxAttempts: DEFAULT_CLIENT_DELIVERY_ATTEMPTS })`. One app carried eight.
- * The parts a copy gets wrong are the two defaults: the delivery `id` (the run
- * id, so a redelivery after a lost ack is a repeat the device drops) and the
+ * The parts a copy gets wrong are the two defaults: the delivery `id` (one per
+ * call — `${runId}:${name}#${n}` — so a redelivery after a lost ack is a repeat
+ * the device drops, while a loop's next pass is not) and the
  * step's attempt budget (the budget IS the redelivery — a device unplugged for
  * an hour is 120 attempts; the generic step default gives up in seconds).
  *
@@ -28,8 +29,8 @@ import type { StepOptions } from "./workflow-ctx-options.ts";
 
 /**
  * What `ctx.sayOnClient` says: `stepSayOnClient`'s options (from
- * `@alexkroman1/aai/step`) with the delivery `id` optional — it defaults to the
- * run id — plus the step's `maxAttempts`.
+ * `@alexkroman1/aai/step`) with the delivery `id` optional — it defaults to
+ * one per call — plus the step's `maxAttempts`.
  *
  * Spelled out rather than derived with `Omit`, so the root surface that
  * `WorkflowContext` lives on does not reach into `/step`'s types;
@@ -40,9 +41,11 @@ import type { StepOptions } from "./workflow-ctx-options.ts";
  */
 export type SayOnClientNotice = {
   /**
-   * Identifies the DELIVERY, so the device drops a repeat. Defaults to the run
-   * id — right for a run's one announcement. A run that announces twice gives
-   * the second its own (`${ctx.runId}:progress`), or the device drops it.
+   * Identifies the DELIVERY, so the device drops a repeat. Defaults to
+   * `${ctx.runId}:${name}#${n}`, where `n` counts this run's `sayOnClient`
+   * calls under that step name from 0 — so each pass of a loop is a new
+   * announcement, and a redelivery of the same one (a lost ack, a replay) is a
+   * repeat the device drops. Pass one only to dedupe across runs.
    */
   id?: string | undefined;
   /** What the device should do with it, e.g. `"reminder"`. */
@@ -93,6 +96,31 @@ export function sayOnClientWorkflow(
   clientId: string,
   notice: SayOnClientNotice,
 ): Promise<string> {
-  const { id = host.runId, maxAttempts = DEFAULT_CLIENT_DELIVERY_ATTEMPTS, ...say } = notice;
-  return host.step(name, () => stepSayOnClient(clientId, { ...say, id }), { maxAttempts });
+  const { id, maxAttempts = DEFAULT_CLIENT_DELIVERY_ATTEMPTS, ...say } = notice;
+  const delivery = id ?? `${host.runId}:${name}#${nextOccurrence(host, name)}`;
+  return host.step(name, () => stepSayOnClient(clientId, { ...say, id: delivery }), {
+    maxAttempts,
+  });
+}
+
+/** Per context, how many default-id announcements each step name has made. */
+const occurrences = new WeakMap<SayOnClientHost, Map<string, number>>();
+
+/**
+ * The occurrence index of this `name` on this context, counted from 0.
+ *
+ * A body replays from the top on every delivery against a fresh context, so the
+ * count restarts with it and lands on the same number for the same call — a
+ * redelivery after a lost ack sends the same id (the device drops it), while a
+ * second pass of a loop sends a new one (the device says it).
+ */
+function nextOccurrence(host: SayOnClientHost, name: string): number {
+  let counts = occurrences.get(host);
+  if (!counts) {
+    counts = new Map();
+    occurrences.set(host, counts);
+  }
+  const n = counts.get(name) ?? 0;
+  counts.set(name, n + 1);
+  return n;
 }
