@@ -1149,11 +1149,14 @@ it is not repeated in `requiredEnv`.
 **An opt-in server is decided from the AGENT env, never `process.env`.** On the
 platform the agent env is the deploy's boot file and is never merged into
 `process.env`, so a module-scope `process.env` read in `agent.ts` works under
-`aai dev` and is silently off once deployed. Write the `url` as a resolver over
-`env` instead: answering `undefined` means "not configured for this deployment",
-and the server is skipped with one info line — no connect, no warning. Its
-`tokenEnv` is then read only when the resolver answers a URL, and a deploy does
-not require it (list it in `requiredEnv` if every deploy needs it):
+`aai dev` and is silently off once deployed. `aai build` and `aai dev` warn,
+with `file:line`, on any `process.env` read outside a function body in your own
+modules (`NODE_ENV` excepted); read it from `ctx.env`, a resolver's `env` or
+`stepEnv` instead. Write the `url` as a resolver over `env` instead: answering
+`undefined` means "not configured for this deployment", and the server is
+skipped with one info line — no connect, no warning. Its `tokenEnv` is then read
+only when the resolver answers a URL, and a deploy does not require it (list it
+in `requiredEnv` if every deploy needs it):
 
 ```ts
 import { agent } from "@alexkroman1/aai";

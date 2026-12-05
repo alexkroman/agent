@@ -37,7 +37,7 @@ import {
 import { defaultClientDir } from "@alexkroman1/aai-ui/client-dir";
 import { watch } from "chokidar";
 import getPort, { portNumbers } from "get-port";
-import type { InlineConfig, ViteDevServer } from "vite";
+import type { InlineConfig, PluginOption, ViteDevServer } from "vite";
 import { createWorkerEvaluator } from "./_bundler.ts";
 import { defaultClientPlugins } from "./_client-plugins.ts";
 import { ensureApiKey } from "./_config.ts";
@@ -48,6 +48,7 @@ import { devSessionTicketing } from "./_dev-session-ticket.ts";
 import { createDevTypecheck } from "./_dev-typecheck.ts";
 import { viteDevConfig } from "./_dev-vite-config.ts";
 import { type DevWatcher, type DevWatchFn, watchDirectory } from "./_dev-watch.ts";
+import { moduleScopeEnvCollector } from "./_module-scope-env.ts";
 import { resolveDenoRunCode } from "./_run-code-deno.ts";
 import { defaultUi, type Ui } from "./_ui.ts";
 import { errorMessage } from "./_utils.ts";
@@ -72,11 +73,15 @@ import { buildWorker } from "./worker-bundler.ts";
 export async function loadWorker(
   cwd: string,
   evaluate: (code: string) => Promise<AgentDef>,
+  plugins: PluginOption[] = [],
 ): Promise<AgentDef> {
   // `runtime: false`: the dev server builds its runtime in-process from the
   // same installed SDK the wrapper would bundle, and inlining the runtime +
   // provider SDKs on every file-watch rebuild would make reloads multi-second.
-  return evaluate(await buildWorker(cwd, { runtime: false }));
+  // `plugins` stays absent when empty, as `buildWorker` asks.
+  return evaluate(
+    await buildWorker(cwd, { runtime: false, ...(plugins.length > 0 && { plugins }) }),
+  );
 }
 
 // ─── Dev server ─────────────────────────────────────────────────────────────
@@ -199,6 +204,7 @@ export async function startDevServer(
   // One eval memo for the server's lifetime — a no-op save re-uses the
   // previously evaluated AgentDef instead of leaking another ESM module.
   const evaluateWorker = createWorkerEvaluator();
+  const envReads = moduleScopeEnvCollector(cwd);
 
   const devLogger: Logger = createDevLogger(ui.silenced);
 
@@ -234,7 +240,11 @@ export async function startDevServer(
 
   /** Full build sequence, shared by initial startup and every restart. */
   async function buildServer(): Promise<DevBackend> {
-    const agentDef = await loadWorker(cwd, evaluateWorker);
+    const agentDef = await loadWorker(cwd, evaluateWorker, [envReads.plugin]);
+    // Before a deploy, so the author sees it: a module-scope `process.env` read
+    // is `undefined` on the platform (`_module-scope-env.ts`). Once per finding
+    // per process, not on every save.
+    for (const warning of envReads.drain()) ui.notify("warn", warning);
     const env = await resolveAgentEnv(cwd, agentDef, ui, io);
 
     // A project with a `DATABASE_URL` puts session state in Postgres, and the

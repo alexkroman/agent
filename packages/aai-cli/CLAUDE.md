@@ -415,6 +415,24 @@ type.
   other); a test reads `IDENTITY_CALLS` from the gate's source and probes this
   module with each name.
 
+## `aai build` and `aai dev` warn about a module-scope `process.env` read
+
+A deployed guest's agent env never reaches `process.env`, so a read outside a
+function body works locally and is `undefined` deployed. `_module-scope-env.ts`
+is a Vite plugin (`enforce: "pre"` `transform`) handed to the worker build
+through `plugins`: it parses each of the PROJECT's own modules the bundle
+reaches (not `node_modules`, not `.aai/`) with Vite's re-exported Oxc
+`parseSync` — no new dependency — and reports `file:line` plus a remedy naming
+`ctx.env`, a resolver's `env` and `stepEnv`.
+
+- **It WARNS, never fails**; `process.env.NODE_ENV` is exempt (replaced at build
+  time). Function bodies and instance field initializers are deferred; `static`
+  members are module scope.
+- **Each finding is said once per collector** (`drain()`): `aai build` bundles
+  twice, and `aai dev` would otherwise repeat it on every save.
+- Specs: `_module-scope-env.test.ts` (the detector, over strings) and
+  `_module-scope-env.scenario.test.ts` (the wiring through `executeBuild`).
+
 ## CLI credential destinations (`aai-cli/_agent.ts`)
 
 `.aai/project.json` is in the working tree, so a cloned repo controls its
