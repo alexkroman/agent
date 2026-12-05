@@ -173,6 +173,43 @@ describe("createBrowserSession", () => {
       expect(call?.result).toBeUndefined();
     });
 
+    it("keeps tool-call seq monotonic: known calls keep theirs, new ones continue the counter", () => {
+      // The tool-call hooks dedup on a seq watermark, so a restore that
+      // renumbered from 1 would leave every later call at or below it (#1840).
+      const socket = connected();
+      const call = (id: string) =>
+        socket?.simulateMessage(
+          JSON.stringify({ type: "tool.called", toolCallId: id, toolName: "t", args: {} }),
+        );
+      for (const id of ["a1", "a2", "a3"]) call(id);
+      socket?.simulateMessage(JSON.stringify({ type: "session.reset" }));
+      call("b1");
+      call("b2");
+      expect(core.getSnapshot().toolCalls.map((tc) => tc.seq)).toEqual([4, 5]);
+
+      const restored = (ids: string[]) => ({
+        type: "history.restored",
+        messages: [],
+        toolCalls: ids.map((callId) => ({
+          callId,
+          name: "t",
+          args: {},
+          status: "done",
+          afterMessageIndex: -1,
+        })),
+      });
+      // A known call keeps its seq, so a hook that fired for it stays quiet.
+      socket?.simulateMessage(JSON.stringify(restored(["b2"])));
+      expect(core.getSnapshot().toolCalls.map((tc) => tc.seq)).toEqual([5]);
+      // `x0` is unknown here and precedes `b2`: it takes the next number, and
+      // `b2` is renumbered after it so the order stays ascending.
+      socket?.simulateMessage(JSON.stringify(restored(["x0", "b2"])));
+      expect(core.getSnapshot().toolCalls.map((tc) => tc.seq)).toEqual([6, 7]);
+
+      call("c1");
+      expect(core.getSnapshot().toolCalls.map((tc) => tc.seq)).toEqual([6, 7, 8]);
+    });
+
     it("bumps contentVersion, so a subscriber re-renders", () => {
       // `contentVersion` is what `useSession` selectors key off — a restore that
       // did not bump it would populate the snapshot and leave the UI blank, which
