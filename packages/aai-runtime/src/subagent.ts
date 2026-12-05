@@ -343,11 +343,7 @@ function logGaveUp(
   revisions: number,
   complaint: string,
 ): void {
-  const rejectedBy = !text.trim()
-    ? "blank answer"
-    : sub.schema && !("object" in settled)
-      ? "schema"
-      : "guardrail";
+  const rejectedBy = rejectionKind(text, sub.schema !== undefined && !("object" in settled));
   logger.info?.(
     `subagent "${sub.name}": ${rejectedBy} still rejecting after ${revisions} ${revisions === 1 ? "revision" : "revisions"} — returning the last answer unaccepted (${complaint})`,
   );
@@ -427,4 +423,10 @@ function collectToolCalls(
   return steps.flatMap((step) =>
     step.toolCalls.map((call) => ({ name: call.toolName, input: call.input })),
   );
+}
+
+/** What a still-rejected answer was rejected by, for the give-up log line. */
+function rejectionKind(text: string, schemaFailed: boolean): string {
+  if (!text.trim()) return "blank answer";
+  return schemaFailed ? "schema" : "guardrail";
 }

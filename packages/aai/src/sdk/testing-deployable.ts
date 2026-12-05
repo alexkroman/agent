@@ -302,7 +302,7 @@ function canonicalJson(value: unknown): string {
     isRecord(v) && !Array.isArray(v)
       ? Object.fromEntries(
           Object.keys(v)
-            .sort()
+            .sort((a, b) => a.localeCompare(b))
             .map((k) => [k, v[k]]),
         )
       : v,
