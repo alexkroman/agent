@@ -7,6 +7,20 @@
 import { z } from 'zod';
 
 // @public
+type AgentGuardrail = (text: string, ctx: AgentSessionContext) => GuardrailVerdict | Promise<GuardrailVerdict>;
+
+// @public
+export type AgentGuardrailDirection = "input" | "output";
+
+// @public @sealed
+export type AgentGuardrailJudgement = {
+    verdict: true | string;
+    blocked: boolean;
+    by?: number;
+    errors: unknown[];
+};
+
+// @public
 type AgentMode = "pipeline" | "s2s" | "text" | "workflow-app";
 
 // @public @sealed
@@ -224,6 +238,7 @@ interface Dialog<E = {
     receive(ctx: SlotHolder, event: SessionEvent): DialogPosition;
     reset(ctx: SlotHolder): DialogPosition;
     send(ctx: SlotHolder, event: E): DialogPosition;
+    readonly states: readonly DialogStateInfo[];
     timeout(ctx: SlotHolder): DialogTimeout<E> | undefined;
     tool<P extends ToolInputSchema | undefined = ToolInputSchema, R = unknown, K extends string = string>(def: DialogToolDef<P, R, E, K> & NoInfer<DialogSendFromGuard<K, R, E>>, options?: DialogSendOptions<R, E, K> & NoInfer<DialogSendFromGuard<K, R, E>>): DialogSendFromChecked<K, R, E, ToolDef<P, Promise<DialogToolResult<R> | ToolFailure>>>;
     voiceConfig(ctx: SlotHolder): DialogVoiceConfig | undefined;
@@ -283,6 +298,30 @@ interface DialogSendOptions<R, E, K extends string = string> {
     sendFrom: DialogSendFrom<R, E, K>;
 }
 
+// @public @sealed
+interface DialogStateInfo {
+    readonly final: boolean;
+    readonly instruction: string | undefined;
+    readonly leaf: boolean;
+    readonly path: string;
+    readonly spec?: DialogStateSpec;
+}
+
+// @public @input
+interface DialogStateSpec {
+    final?: true;
+    initial?: string;
+    instruction?: string;
+    interruption?: PipelineTuning["interruption"];
+    on?: Record<string, string>;
+    onEnter?: (ctx: SlotHolder) => void;
+    persona?: string;
+    states?: Record<string, DialogStateSpec>;
+    temperature?: number;
+    timeout?: DialogTimeoutSpec;
+    toolChoice?: ToolChoice;
+}
+
 // @public @input
 interface DialogTimeout<E = {
     type: string;
@@ -291,6 +330,12 @@ interface DialogTimeout<E = {
     readonly event: E & {
         readonly type: string;
     };
+}
+
+// @public @input
+interface DialogTimeoutSpec {
+    afterMs: number;
+    send: string;
 }
 
 // @public @input
@@ -334,6 +379,9 @@ export function expectDeployable<const D extends {
     readonly llm?: unknown;
     readonly tts?: unknown;
 }>(def: D): DeployedConfig;
+
+// @public
+export function expectDialogInstructed(dialog: AnyDialog): void;
 
 // @public
 export function expectDialogOk<R>(result: R): [Exclude<R, ToolFailure>] extends [DialogToolResult<infer V>] ? DialogToolResult<V> : DialogToolResult<unknown>;
@@ -484,6 +532,18 @@ export function isEvent<E extends {
 }, K extends E["type"]>(event: E, type: K): event is Extract<E, {
     type: K;
 }>;
+
+// @public
+export function judgeAgentGuardrails(def: {
+    readonly name?: string | undefined;
+    readonly inputGuardrails?: readonly AgentGuardrail[] | undefined;
+    readonly outputGuardrails?: readonly AgentGuardrail[] | undefined;
+}, direction: AgentGuardrailDirection, text: string, options?: JudgeAgentGuardrailsOptions): Promise<AgentGuardrailJudgement>;
+
+// @public @input
+export type JudgeAgentGuardrailsOptions = {
+    ctx?: AgentSessionContext | undefined;
+};
 
 // @internal
 type Literal<S extends string> = StepName<S>;
@@ -1418,6 +1478,7 @@ export type StubGenerateScript = {
 // @public @sealed
 export type StubPlaceCall = {
     calls: StubPlacedCall[];
+    hangUps: StubPlacedCall[];
     restore(): void;
 };
 
@@ -1449,6 +1510,7 @@ export type StubPlacedCall = {
     timeLimitS: number;
     ringTimeoutS: number;
     polls: number;
+    hungUp: "canceled" | "completed" | undefined;
 };
 
 // @public @sealed

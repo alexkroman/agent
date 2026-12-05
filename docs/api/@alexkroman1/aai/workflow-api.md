@@ -759,9 +759,7 @@ key?: string;
 A caller's own handle on this run, for looking it up again later with
 `WorkflowClient.find`.
 
-**This is the one piece of durable-workflow machinery the Workflow DevKit
-has no equivalent for, and it is kept because a VOICE agent is broken
-without it.** `start` resolves with a `runId`; the natural place a tool puts
+**A VOICE agent is broken without it.** `start` resolves with a `runId`; the natural place a tool puts
 it is a `sessionSlot`, and a session's slot values are swept
 `SESSION_RESUME_GRACE_MS`
 after the caller hangs up. So the run outlives the session and the only
@@ -1944,14 +1942,10 @@ type WorkflowBody<I = unknown, R = unknown> = (input: I, ctx: WorkflowContext) =
 A workflow body: an ordinary async function of its input and a
 [WorkflowContext](index.md#workflowcontext).
 
-**There is no `workflowId` any more, and its absence is the point.** Under the
-Workflow DevKit this type carried one, attached by a compile-time transform, and
-`start()` read it — so a body that the bundler plugin had not reached looked
-perfectly valid at the declaration site and failed at the first `start()` with
-`MISSING_WORKFLOW_ID`. An agent that builds, deploys, boots and answers the
-phone but cannot start a run is a bad failure to design in. A workflow is now
-identified by the key it is declared under in `agent({ workflows })`, which
-cannot go missing because the declaration IS the registration.
+**It carries no id.** A workflow is identified by the key it is declared
+under in `agent({ workflows })`, which cannot go missing because the
+declaration IS the registration — no transform has to attach anything for
+`start()` to find it.
 
 The body is REPLAYED — see [WorkflowContext](index.md#workflowcontext) for what that forbids.
 

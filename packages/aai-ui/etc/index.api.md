@@ -761,6 +761,9 @@ export function SubmitButton(input: {
 export type SubmitInputOf<D> = [WorkflowInputOf<D>] extends [never] ? undefined : WorkflowInputOf<D>;
 
 // @public
+export type TapToTalkLook = "off" | "connecting" | "listening" | "thinking" | "speaking" | "error" | (string & {});
+
+// @public
 export function TextAreaField(input: FieldShell & {
     split?: TextSplitMode | undefined;
 } & Omit<TextareaHTMLAttributes<HTMLTextAreaElement>, "name" | "className">): JSX.Element;
@@ -1110,12 +1113,15 @@ export type UseTapToTalkOptions = {
     idleHangupMs?: number | undefined;
     thinkingHangupMs?: number | undefined;
     connectTimeoutMs?: number | undefined;
+    beforeConnect?: (() => Promise<void>) | undefined;
+    pinAudioSession?: boolean | undefined;
 };
 
 // @public @sealed
 export type UseTapToTalkResult = {
     phase: "idle" | "connecting" | "active" | (string & {});
     live: boolean;
+    look: TapToTalkLook;
     failed: boolean;
     toggle: () => void;
     send: (text: string) => void;

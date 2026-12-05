@@ -46,7 +46,8 @@ it:
 - **Phone calls, outbound** — [stepPlaceCall](#stepplacecall) dials through Twilio and
   streams the answered call to an agent's `WS /phone`, with `<Parameter>`s
   the answering session reads as `call.parameters`; [stepCallStatus](#stepcallstatus)
-  follows it to one of the statuses that are over ([isCallOver](#iscallover)).
+  follows it to one of the statuses that are over ([isCallOver](#iscallover)), and
+  [stepEndCall](#stependcall) hangs it up when the body stops following it first.
 - **The device and the owner** — [stepSayOnClient](#stepsayonclient) says a sentence on a
   device ([sayFailureOnClient](#sayfailureonclient) is a run's failure, as
   `workflow({ onFailure })`), and [stepTextOwner](#steptextowner) texts the owner by the
@@ -55,8 +56,8 @@ it:
   for a body deciding whether a failure is worth another round, and
   [stepInfo](#stepinfo-1), which says which ATTEMPT this is and whether it is the
   last. That is what lets a step degrade rather than fail — a smaller model on
-  the final try beats a failed run — and it is the DevKit's `getStepMetadata()`
-  with the two differences its own module doc gives.
+  the final try beats a failed run. Its own module doc says what it answers
+  outside a step.
 
 The zod-free budget still applies here and is now a property of BOTH
 subpaths rather than the reason one of them exists: a `workflows/*.ts` module
@@ -1023,6 +1024,54 @@ The value, which must survive the run's own serialization.
 #### Returns
 
 `Promise`\<`void`\>
+
+***
+
+### stepEndCall()
+
+```ts
+function stepEndCall(options: CallStatusOptions): Promise<PlacedCallStatus>;
+```
+
+Hang up a placed call and resolve where it ended up. A call still `queued`
+or `ringing` is CANCELED (it never rings through); one `in-progress` is
+COMPLETED (the line drops). A call that is already over is left alone and
+its status resolved — a no-op, not an error — so a step that hangs up is
+safe to retry and to replay.
+
+The call is read first, then Twilio's call update is posted with the
+`Status` that ends it from there. A call answered in between is still live
+after a `canceled` (Twilio leaves an answered call alone), so the step then
+posts `completed`; a call that ended in between (Twilio's error 21220) is
+read again and its status resolved.
+
+#### Parameters
+
+##### options
+
+[`CallStatusOptions`](#callstatusoptions)
+
+#### Returns
+
+`Promise`\<[`PlacedCallStatus`](#placedcallstatus)\>
+
+#### Example
+
+**Give up on a phone nobody picks up, and stop it ringing**
+
+```ts
+import type { WorkflowContext } from "@alexkroman1/aai";
+import { stepEndCall } from "@alexkroman1/aai/step";
+
+export async function giveUp(callId: string, ctx: WorkflowContext) {
+  return await ctx.step("hang-up", () => stepEndCall({ carrier: "twilio", callId }));
+}
+```
+
+#### Throws
+
+On every failure, retryable for a `429`, a `5xx`, or
+  no answer — as [stepCallStatus](#stepcallstatus).
 
 ***
 
@@ -3299,7 +3348,7 @@ type CallStatusOptions = {
 
 **`Input`**
 
-What [stepCallStatus](#stepcallstatus) takes.
+What [stepCallStatus](#stepcallstatus) and [stepEndCall](#stependcall) take.
 
 #### Properties
 

@@ -623,7 +623,7 @@ retries are for.
 
 `toStepError` (`@alexkroman1/aai/step-errors`) reads both fields, exactly as
 it already does for `StepGenerateError` and `TranscribeError` — so a step
-body hands this straight to it and the DevKit gives up or waits out the
+body hands this straight to it and the engine gives up or waits out the
 platform's own `Retry-After` without the body deciding anything.
 
 #### Extends

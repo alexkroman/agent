@@ -642,6 +642,9 @@ export function stepDelegate(subagent: SpeakerDef, options: DelegateOptions): Pr
 export function stepEmit<T>(namespace: string, chunk: T): Promise<void>;
 
 // @public
+export function stepEndCall(options: CallStatusOptions): Promise<PlacedCallStatus>;
+
+// @public
 export function stepEnv(name: string): string | undefined;
 
 // @public

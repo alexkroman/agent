@@ -222,13 +222,10 @@ shell.
 that is forced.** `FfmpegError` types its `signal` as `NodeJS.Signals`, and
 this module compiles under `sdk/tsconfig.json`, which sets `types: []` — so no
 module reachable from here may name a Node type, let alone import
-`node:child_process`. That budget is the whole reason this subpath can be named
-from a `workflows/` module: that bundle keeps everything a module holds at
-MODULE scope, so one surviving reference to `@alexkroman1/aai/ffmpeg` puts a
-child-process spawn inside a `node:vm` with no `require`, and every run dies at
-replay with `ReferenceError: require is not defined`. Two templates each carried
-a whole one-function FILE to keep that reference on the far side of a boundary
-only a step body crosses; owning the decision here retires both.
+`node:child_process`. That budget is what lets any module, a `workflows/` body
+included, name this function without pulling a child-process spawn into its
+graph: the decision lives here, so no template needs a one-function file of
+its own to keep an `@alexkroman1/aai/ffmpeg` reference out of that graph.
 
 #### Parameters
 
@@ -623,10 +620,9 @@ retryAfter?: number | Date;
 When the next attempt may run: a delay in MILLISECONDS, or the absolute
 `Date` the far side named.
 
-Defaults to [DEFAULT\_RETRY\_DELAY\_MS](#default_retry_delay_ms) from now. The DevKit accepted a
-duration STRING here too (`"5s"`) and this does not — a string delay is one
-more parser to own and no call site in the repo passed one, every one of
-them having a `Retry-After` header or nothing.
+Defaults to [DEFAULT\_RETRY\_DELAY\_MS](#default_retry_delay_ms) from now. A duration STRING
+(`"5s"`) is not accepted — a string delay is one more parser to own, and a
+caller has a `Retry-After` header or nothing.
 
 ## Variables
 
@@ -638,9 +634,7 @@ const DEFAULT_RETRY_DELAY_MS: number;
 
 How long a [RetryableError](#retryableerror) that names no delay waits.
 
-One second, which is what the DevKit's class defaulted to — kept so the
-migration changes no timing it does not have to. It is not a considered
-number, and a caller who has the far side's own `Retry-After` should pass it:
+One second. It is not a considered number, and a caller who has the far side's own `Retry-After` should pass it:
 this SDK encourages fan-out, so N segments meet a rate limit together and a
 second later all N ask again.
 

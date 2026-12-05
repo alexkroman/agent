@@ -1218,6 +1218,12 @@ Re-exports [EvalSleep](../eval.md#evalsleep)
 
 ***
 
+### EvalStepAttempts
+
+Re-exports [EvalStepAttempts](../eval.md#evalstepattempts)
+
+***
+
 ### EvalSteps
 
 Re-exports [EvalSteps](../eval/vitest.md#evalsteps)

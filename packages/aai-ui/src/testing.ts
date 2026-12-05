@@ -175,7 +175,7 @@ export type TestSessionOptions = {
    */
   identity?: Partial<SessionIdentity> | undefined;
   /**
-   * Whether `useInbox()` holds {@link TestSession.inbox} rather than a real
+   * Whether `useInbox()` holds `TestSession.inbox` rather than a real
    * socket. Default `true`. `false` leaves it on `createInbox()`, for a spec
    * that stubs the page's `WebSocket` itself.
    */

@@ -24,7 +24,7 @@ import type { WorkflowApi, WorkflowRun } from "./workflow-client.ts";
  *
  * `useInbox()` over it dials `createInbox()` for real (`inbox: false`), since
  * `use-inbox.test.tsx` pins the socket under a stubbed `WebSocket`;
- * `testing.test.tsx` covers the published {@link TestSession.inbox}.
+ * `testing.test.tsx` covers the published `TestSession.inbox`.
  */
 export function createMockSessionCore(
   overrides?: Partial<SessionSnapshot>,

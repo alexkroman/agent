@@ -7996,6 +7996,25 @@ The machine itself, for a caller that wants to inspect or visualize it —
 an XState machine, typed `unknown` so XState's types stay off the contract:
 `dialog.machine as AnyStateMachine`.
 
+##### states
+
+```ts
+readonly states: readonly DialogStateInfo[];
+```
+
+Every state the dialog declares, parents before children — read off the
+compiled machine, so the spec form and the machine form list alike. See
+[DialogStateInfo](#dialogstateinfo).
+
+What a spec audits its states with, rather than walking its own
+[DialogSpec](#dialogspec):
+
+```ts
+for (const state of call.states) {
+  if (state.leaf) expect(state.spec?.interruption).toBeDefined();
+}
+```
+
 ***
 
 ### DialogGate
@@ -8345,6 +8364,59 @@ states: Record<string, DialogStateSpec>;
 ```
 
 The states, keyed by the name `when` and [DialogPosition.state](#state) use.
+
+***
+
+### DialogStateInfo
+
+**`Sealed`**
+
+One state of a dialog, as [Dialog.states](#states) lists it.
+
+#### Properties
+
+##### final
+
+```ts
+readonly final: boolean;
+```
+
+Whether the state is `final: true`: arriving there ends the dialog.
+
+##### instruction
+
+```ts
+readonly instruction: string | undefined;
+```
+
+The instruction in force while the dialog is in this state: its own, or the
+deepest containing state's — what [DialogPosition.instruction](#instruction) reads
+there. `undefined` when neither the state nor any ancestor declares one.
+
+##### leaf
+
+```ts
+readonly leaf: boolean;
+```
+
+Whether the state has no child states — a place the dialog can rest.
+
+##### path
+
+```ts
+readonly path: string;
+```
+
+The dotted path `when`, `matches` and [DialogPosition.state](#state) use.
+
+##### spec?
+
+```ts
+readonly spec?: DialogStateSpec;
+```
+
+The state's own declaration, for a dialog declared from a
+[DialogSpec](#dialogspec). Absent for the machine form.
 
 ***
 
@@ -22155,14 +22227,13 @@ publicWebhookUrl(token: string): string;
 ```
 
 The PUBLIC URL a third party delivers a webhook to, for a hook holding
-`token` — this agent's configured public base URL plus the DevKit's webhook
-route.
+`token` — this agent's configured public base URL plus the webhook route
+(`/.well-known/workflow/v1/webhook/:token`).
 
-**Not `hook.url`, and that is the whole reason it exists**: the DevKit
-composes its own from `getWorkflowMetadata().url`, which is
-`http://localhost:<port>` off the running process — the inside of a container
-that has self-exited by the time the callback comes. Treat `hook.url` as
-guest-local and use this for anything leaving the system.
+**Not the running process's own origin, and that is the whole reason it
+exists**: that origin is `http://localhost:<port>` — the inside of a
+container that has self-exited by the time the callback comes. Use this for
+anything leaving the system.
 
 Synchronous, and it THROWS when no public URL is configured, naming the
 option. The token is the CALLER's, exactly as [signal](#signal-6) takes it. See
@@ -22655,8 +22726,7 @@ export async function researchFlow(
 Deliberately NOT the same object as a tool's `ToolContext`. A tool's `execute`
 runs once inside a live session, so it holds live things — `send`, `signal`,
 `generate`. A workflow body is REPLAYED from the top on every resume. Sharing
-one type would put those in reach of a body that re-runs them on each resume,
-the bug the DevKit migration removed and which this must not reintroduce.
+one type would put those in reach of a body that re-runs them on each resume.
 
 #### Methods
 
@@ -23137,13 +23207,9 @@ else somebody else decides.
 mints a URL that `createServerForRuntime` serves, and a delivery to it resolves the
 wait: the route calls `WorkflowClient.signal`, which writes the payload
 against this hook's own journal row and re-walks the body. So a
-payment-callback flow is a supported shape.
-
-It was NOT, until recently, and the note here said so — the URL was served
-by the DevKit's own hook table, which knew nothing about this wait and
-answered `HookNotFound`. Both hops are covered now: the route→`signal` hop
-by `aai-runtime/src/server/workflow-app.test.ts`, and `signal`→resume by
-`workflow/in-process.test.ts`.
+payment-callback flow is a supported shape. The route→`signal` hop is
+covered by `aai-runtime/src/server/workflow-app.test.ts`, and
+`signal`→resume by `workflow/in-process.test.ts`.
 
 ```ts
 // file: approval.ts
@@ -23166,8 +23232,7 @@ export async function publishFlow(input: { id: string }, ctx: WorkflowContext) {
 usually a tool, and a tool cannot see the body's local variables — so a
 random token leaves the run waiting on something nobody can name. Export one
 function that computes the token from the run's own input and import it in
-both places. This replaced the DevKit's `createHook()`, whose token was
-generated body-side for exactly this reason a problem.
+both places.
 
 **A payload is UNTRUSTED.** It arrives over public HTTP, so validate it with
 `options.schema` — the type parameter is a claim, not a check, and until
@@ -24277,10 +24342,8 @@ const DEFAULT_STEP_MAX_ATTEMPTS: number;
 
 Attempts a step gets when [StepOptions.maxAttempts](#maxattempts-2) says nothing.
 
-Three, which is what the DevKit's queue hardcoded — kept deliberately so the
-migration changes no retry behaviour it does not have to. Note attempts ARE
-burned by failed boots, so a step can reach its ceiling without ever having
-run its body; that was true before this change and is unchanged by it.
+Three. Note attempts ARE burned by failed boots, so a step can reach its
+ceiling without ever having run its body.
 
 ***
 

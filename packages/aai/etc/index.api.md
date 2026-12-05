@@ -405,6 +405,7 @@ export interface Dialog<E = {
     receive(ctx: SlotHolder, event: SessionEvent): DialogPosition;
     reset(ctx: SlotHolder): DialogPosition;
     send(ctx: SlotHolder, event: E): DialogPosition;
+    readonly states: readonly DialogStateInfo[];
     timeout(ctx: SlotHolder): DialogTimeout<E> | undefined;
     tool<P extends ToolInputSchema | undefined = ToolInputSchema, R = unknown, K extends string = string>(def: DialogToolDef<P, R, E, K> & NoInfer<DialogSendFromGuard<K, R, E>>, options?: DialogSendOptions<R, E, K> & NoInfer<DialogSendFromGuard<K, R, E>>): DialogSendFromChecked<K, R, E, ToolDef<P, Promise<DialogToolResult<R> | ToolFailure>>>;
     voiceConfig(ctx: SlotHolder): DialogVoiceConfig | undefined;
@@ -497,6 +498,15 @@ export type DialogSessionEventName = `@${SessionEventType}`;
 export interface DialogSpec {
     initial: string;
     states: Record<string, DialogStateSpec>;
+}
+
+// @public @sealed
+export interface DialogStateInfo {
+    readonly final: boolean;
+    readonly instruction: string | undefined;
+    readonly leaf: boolean;
+    readonly path: string;
+    readonly spec?: DialogStateSpec;
 }
 
 // @public @input
