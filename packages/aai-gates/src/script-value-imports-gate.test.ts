@@ -46,7 +46,7 @@ const scripts: Record<string, string> = import.meta.glob<string>("../../../scrip
 /** A script's source by its file name, or `undefined`. */
 const scriptSource = (name: string): string | undefined => scripts[`../../../scripts/${name}`];
 
-type Node = Record<string, unknown> & { type?: string };
+type Node = Record<string, unknown>;
 
 /** Depth-first visit of an oxc AST, not descending where `skip` says. */
 function walk(node: unknown, visit: (node: Node) => void, skip?: (node: Node) => boolean): void {
@@ -60,8 +60,11 @@ function walk(node: unknown, visit: (node: Node) => void, skip?: (node: Node) =>
   for (const value of Object.values(node)) walk(value, visit, skip);
 }
 
-const programOf = (file: string, source: string): Node =>
-  parseSync(file, source).program as unknown as Node;
+function programOf(file: string, source: string): Node {
+  const program: unknown = parseSync(file, source).program;
+  if (!isRecord(program)) throw new Error(`oxc returned no program for ${file}`);
+  return program;
+}
 
 const SCRIPT_GLOB = /^\.\.\/\.\.\/\.\.\/scripts\/([^/]+\.mjs)$/;
 
@@ -114,7 +117,7 @@ export function importTimeEffects(file: string, source: string): string[] {
       (node) => {
         if (node.type === "AwaitExpression") awaits = true;
       },
-      (node) => FUNCTION_TYPES.has(node.type ?? ""),
+      (node) => typeof node.type === "string" && FUNCTION_TYPES.has(node.type),
     );
     if (awaits) effects.push(text);
   }
