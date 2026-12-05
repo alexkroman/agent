@@ -214,6 +214,20 @@ export const STUDIO_CLIENT_SOURCE_PATHSPECS = ["packages/aai-studio-client/src"]
 export const TEST_FILE_PATHSPECS = ["packages/**/*.test.ts", "packages/**/*.test.tsx"];
 
 /**
+ * Rule 41's scope: the UNIT-tier test files — {@link TEST_FILE_PATHSPECS} minus
+ * every slower tier, which is named by infix (`.integration`, `.scenario`,
+ * `.eval`) or, for aai-cli's e2e files, by prefix (`vitest.slow.config.ts`).
+ * A new tier suffix defaults IN, which over-reports rather than hides.
+ */
+export const UNIT_TEST_FILE_PATHSPECS = [
+  ...TEST_FILE_PATHSPECS,
+  ":!packages/**/*.integration.test.ts",
+  ":!packages/**/*.scenario.test.ts",
+  ":!packages/**/*.eval.test.ts",
+  ":!packages/**/e2e*.test.ts",
+];
+
+/**
  * Rule 26's scope: the shipped WORKFLOW BODIES — every `workflows/*.ts` in a
  * template.
  *
