@@ -68,14 +68,38 @@ export function announceEvalMode(line: string): void {
  */
 export function announceRefusedByDefault(
   caseName: string,
-  refused: readonly { readonly method: string; readonly host: string }[],
+  refused: readonly {
+    readonly method: string;
+    readonly host: string;
+    readonly tool?: string | undefined;
+  }[],
 ): void {
   if (refused.length === 0) return;
-  const hosts = [...new Set(refused.map((r) => r.host))];
   announceEvalMode(
-    `eval: "${caseName}" — refused ${hosts.join(", ")}: a scripted run reaches no real host. ` +
+    `eval: "${caseName}" — ${refusedHosts(refused)}: a scripted run reaches no real host. ` +
       'Add a route in `network`, mark the case `live: true`, or pass `network: "real"`.',
   );
+}
+
+/**
+ * "get_weather tried wttr.in; refused status.example": each tool with the
+ * hosts it reached for, in first-seen order, then the hosts no tool's body
+ * asked for (a hook, a step).
+ */
+function refusedHosts(
+  refused: readonly { readonly host: string; readonly tool?: string | undefined }[],
+): string {
+  const byTool = new Map<string, Set<string>>();
+  for (const { host, tool } of refused) {
+    const key = tool ?? "";
+    const hosts = byTool.get(key) ?? new Set<string>();
+    hosts.add(host);
+    byTool.set(key, hosts);
+  }
+  const parts = [...byTool].map(([tool, hosts]) =>
+    tool === "" ? `refused ${[...hosts].join(", ")}` : `${tool} tried ${[...hosts].join(", ")}`,
+  );
+  return parts.join("; ");
 }
 
 /**

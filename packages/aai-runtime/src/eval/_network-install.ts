@@ -104,7 +104,15 @@ export type SuiteNetwork = {
    * network, and the fetch the session's builtins take.
    */
   begin(source: EvalNetworkSource): { network: EvalNetwork; fetch: typeof globalThis.fetch };
-  /** The case is over; late requests are refused into its log. */
+  /**
+   * Aim the dispatcher at a case marked `network: "real"`: every request it
+   * makes goes to the fetch the dispatcher replaced, unlogged.
+   */
+  beginReal(): void;
+  /**
+   * The case is over; late requests are refused into its log (or, after a
+   * `"real"` case, into the last network's). Safe to call with no case begun.
+   */
   end(): void;
 };
 
@@ -122,11 +130,12 @@ export function suiteNetwork(
   let current: EvalNetwork | undefined;
   let last: EvalNetwork | undefined;
   let replaced: typeof globalThis.fetch | undefined;
+  let real = false;
 
   const dispatch = async (input: string | URL | Request, init?: RequestInit): Promise<Response> => {
     const url = new URL(input instanceof Request ? input.url : String(input));
     const method = init?.method ?? (input instanceof Request ? input.method : "GET");
-    if (passed.some((host) => routeKeyMatches(host, method, url))) {
+    if (real || passed.some((host) => routeKeyMatches(host, method, url))) {
       return evalPassthroughFetch()(input, init);
     }
     const network = current ?? last;
@@ -158,11 +167,19 @@ export function suiteNetwork(
       if (typeof source !== "function") network.reset();
       current = network;
       last = network;
+      real = false;
       publishStepFetch(stepFetchOver(fetchFn));
       return { network, fetch: fetchFn };
     },
+    beginReal() {
+      // No step fetch published: a step then dials the global, which is this
+      // dispatcher passing through — and a suite with `steps` keeps its own.
+      current = undefined;
+      real = true;
+    },
     end() {
       current = undefined;
+      real = false;
     },
   };
 }
@@ -193,10 +210,14 @@ export function stepFetchOver(fetchFn: typeof globalThis.fetch): StepFetch {
   };
 }
 
-/** Is a network in play anywhere in this suite — its own options, or any case's? */
+/**
+ * Is a network in play anywhere in this suite — its own options, or any
+ * case's? A case's `"real"` is not one: with no network elsewhere there is
+ * nothing to step around, and the global stays untouched.
+ */
 export function wantsNetwork(
   suite: EvalNetworkSource | undefined,
   cases: readonly (EvalCaseOptions | undefined)[],
 ): boolean {
-  return suite !== undefined || cases.some((c) => c?.network !== undefined);
+  return suite !== undefined || cases.some((c) => c?.network !== undefined && c.network !== "real");
 }

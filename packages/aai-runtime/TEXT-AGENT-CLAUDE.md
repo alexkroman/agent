@@ -420,8 +420,13 @@ was invisible. The rules, each argued in `eval/_network-install.ts`:
   `evalNetwork()` (`suiteNetworkSource`): its model makes no request, so the
   only traffic is the agent's tools, and a keyless CI run reaching a third party
   was slow or flaky with nothing naming why. Each refusal is announced against
-  its case (`announceRefusedByDefault`). `network: "real"` is the written-down
-  escape hatch; LIVE mode, and a suite passing `fetch`, `steps` or
+  its case (`announceRefusedByDefault`), naming the tool that tried each host
+  ("get_weather tried wttr.in"): `executeToolCall` runs every body under
+  `_tool-scope.ts`'s `AsyncLocalStorage`, and the network records it as
+  `EvalRequest.tool`. `network: "real"` is the written-down escape hatch, on the
+  suite or on ONE case (`SuiteNetwork.beginReal` passes that case through,
+  unlogged; refused in a suite that DECLARED a network, whose `ctx.network` is
+  typed non-`undefined`); LIVE mode, and a suite passing `fetch`, `steps` or
   `workflowOptions.stepFetch`, are left alone. Under the default the builtins
   are not handed the network as the session `fetch`, so they reach it through
   the published builtin fetch BEHIND the SSRF name check.

@@ -9,7 +9,8 @@
  */
 
 import { afterEach, describe, expect, test, vi } from "vitest";
-import { evalNetwork, setEvalPassthroughFetch } from "./network.ts";
+import { runInToolScope } from "../_tool-scope.ts";
+import { describeRequests, evalNetwork, setEvalPassthroughFetch } from "./network.ts";
 
 afterEach(() => setEvalPassthroughFetch(undefined));
 
@@ -139,6 +140,17 @@ describe("evalNetwork — failing closed", () => {
 });
 
 describe("evalNetwork — the log", () => {
+  test("a request made inside a tool's body names the tool, and the failure line says it", async () => {
+    const net = evalNetwork({ refuse: "403" });
+    await runInToolScope("get_weather", () => net.fetch("https://wttr.in/Denver"));
+    await net.fetch("https://hooks.example/");
+    expect(net.refused().map((r) => r.tool)).toEqual(["get_weather", undefined]);
+    expect(describeRequests(net.refused())).toEqual([
+      "GET https://wttr.in/Denver (refused 403, from get_weather)",
+      "GET https://hooks.example/ (refused 403)",
+    ]);
+  });
+
   test("requests() filters by key, by URL pattern, or by predicate", async () => {
     const net = evalNetwork({ routes: { "*.example": () => ({}) } });
     await net.fetch("https://a.example/one");
