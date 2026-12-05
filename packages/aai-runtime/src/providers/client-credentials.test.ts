@@ -8,6 +8,7 @@
 
 import { describe, expect, test } from "vitest";
 import {
+  PROVIDER_KEYS_CACHE_MAX,
   providerKeysOf,
   refusalOf,
   runProviderKeys,
@@ -44,6 +45,24 @@ describe("withProviderKeys over providerKeysOf", () => {
     const answer = { keys: { ASSEMBLYAI_API_KEY: "alice" } };
     expect(providerKeysOf(answer)).toBe(providerKeysOf(answer));
     expect(Object.isFrozen(providerKeysOf(answer))).toBe(true);
+  });
+
+  test("a FRESH answer holding the same keys is the same patch, so a per-call lookup still reuses models", () => {
+    const first = providerKeysOf({ keys: { ASSEMBLYAI_API_KEY: "alice" } });
+    expect(providerKeysOf({ keys: { ASSEMBLYAI_API_KEY: "alice" } })).toBe(first);
+    expect(providerKeysOf({ keys: { ASSEMBLYAI_API_KEY: "bob" } })).not.toBe(first);
+    // A refusal and an empty key set both mean "no provider key": one patch.
+    expect(providerKeysOf({ refuse: "no key" })).toBe(providerKeysOf({ keys: {} }));
+  });
+
+  test("the cache is bounded: a key set pushed out builds a new, equal patch", () => {
+    const first = providerKeysOf({ keys: { ASSEMBLYAI_API_KEY: "evicted" } });
+    for (let i = 0; i < PROVIDER_KEYS_CACHE_MAX; i++) {
+      providerKeysOf({ keys: { ASSEMBLYAI_API_KEY: `filler-${i}` } });
+    }
+    const again = providerKeysOf({ keys: { ASSEMBLYAI_API_KEY: "evicted" } });
+    expect(again).not.toBe(first);
+    expect(again).toEqual(first);
   });
 });
 

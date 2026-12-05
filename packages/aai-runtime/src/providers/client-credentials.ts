@@ -41,6 +41,10 @@ export type ClientCredentials =
  * client the server's `gate` identified (a session's, or a run's
  * `StartOptions.client`). A throw refuses the session or fails the walk.
  *
+ * A lookup may build a fresh `{ keys }` on every call: provider clients are
+ * memoized on the keys' CONTENT, so an unchanged key reuses its models without
+ * the lookup holding its answers stable.
+ *
  * @public
  */
 export type ServerCredentials = (client: string) => ClientCredentials | Promise<ClientCredentials>;
@@ -105,27 +109,51 @@ export function refusalOf(answer: ClientCredentials): string | undefined {
 }
 
 /**
- * Per answer OBJECT, so a lookup that answers the same object for an unchanged
- * key gets the same patch — and so the same memoized models — walk after walk.
+ * How many distinct key sets {@link providerKeysOf} remembers. Past it the
+ * least recently used patch is forgotten, and the next answer carrying those
+ * keys builds a new one (and so new models) — a cost, never a wrong key.
  */
-const patches = new WeakMap<object, ProviderKeys>();
+export const PROVIDER_KEYS_CACHE_MAX = 256;
+
+/**
+ * Per key CONTENT, least recently used first: a lookup that builds a fresh
+ * `{ keys }` on every call gets the same patch — and so the same memoized
+ * models downstream, which key on the patch — walk after walk and session after
+ * session. Keyed on content rather than on the answer object, so stable
+ * identity is not a requirement a lookup has to know about.
+ */
+const patches = new Map<string, ProviderKeys>();
 
 /**
  * The {@link ProviderKeys} patch `answer` stands for, or `undefined` for the
  * server's own keys. Every provider credential name is present: the client's
  * key, or `undefined` for one it has none of.
  *
+ * Two answers holding the same provider keys get the SAME frozen patch, so a
+ * cache keyed on the patch (the session's models, `stepDelegate`'s runner) is
+ * hit whether or not the lookup reuses its answer objects.
+ *
  * @internal
  */
 export function providerKeysOf(answer: ClientCredentials): ProviderKeys | undefined {
   if (answer === undefined) return undefined;
-  const known = patches.get(answer);
-  if (known) return known;
   const keys: Readonly<Record<string, string>> = "keys" in answer ? answer.keys : {};
+  const values = ALL_PROVIDER_ENV_VARS.map((name) => keys[name] ?? null);
+  const digest = JSON.stringify(values);
+  const known = patches.get(digest);
+  if (known) {
+    patches.delete(digest);
+    patches.set(digest, known);
+    return known;
+  }
   const patch: Record<string, string | undefined> = {};
   for (const name of ALL_PROVIDER_ENV_VARS) patch[name] = keys[name];
   const frozen = Object.freeze(patch);
-  patches.set(answer, frozen);
+  patches.set(digest, frozen);
+  if (patches.size > PROVIDER_KEYS_CACHE_MAX) {
+    const oldest = patches.keys().next().value;
+    if (oldest !== undefined) patches.delete(oldest);
+  }
   return frozen;
 }
 
