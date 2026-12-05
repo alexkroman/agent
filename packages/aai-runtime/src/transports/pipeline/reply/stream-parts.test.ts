@@ -10,9 +10,11 @@ import {
   DEAD_AIR_TOOL_COVER_MS,
   DEFAULT_DEAD_AIR_COVER_MS,
 } from "@alexkroman1/aai/host-internal";
+import { MAX_TOOL_RESULT_CHARS } from "@alexkroman1/aai/internal";
 import { APICallError, RetryError } from "ai";
 import { describe, expect, test, vi } from "vitest";
 import { makeLogger } from "../../../_logger-test-utils.ts";
+import { INTERRUPTED_TOOL_CALL_RESULT } from "../history/index.ts";
 import { createStreamPartHandler, llmErrorDetails, llmErrorSentence } from "./stream-parts.ts";
 
 function httpError(statusCode: number, message = "Internal Server Error"): APICallError {
@@ -70,12 +72,120 @@ describe("createStreamPartHandler", () => {
     expect(onTtsBoundary).toHaveBeenCalledTimes(1);
   });
 
-  test("a tool result reaches onToolCallDone as a string; one with no call id does not", () => {
+  test("a tool result completes its call once, named and classified; one with no call id does not", () => {
     const onToolCallDone = vi.fn();
     const { h } = handler({ onToolCallDone });
+    h.handle({ type: "tool-call", toolCallId: "c1", toolName: "lookup", input: {} });
+    h.handle({ type: "tool-result", toolCallId: "c1", output: { ok: true } });
     h.handle({ type: "tool-result", toolCallId: "c1", output: { ok: true } });
     h.handle({ type: "tool-result", output: "orphan" });
-    expect(onToolCallDone.mock.calls).toEqual([["c1", '{"ok":true}']]);
+    h.dispose();
+    expect(onToolCallDone.mock.calls).toEqual([
+      [
+        {
+          type: "tool.completed",
+          toolCallId: "c1",
+          toolName: "lookup",
+          result: '{"ok":true}',
+          outcome: "ok",
+        },
+      ],
+    ]);
+  });
+
+  test("a gate's refusal and a returned failure are classified off the result", () => {
+    const onToolCallDone = vi.fn();
+    const { h } = handler({ onToolCallDone });
+    h.handle({ type: "tool-call", toolCallId: "r", toolName: "pay", input: {} });
+    h.handle({ type: "tool-call", toolCallId: "f", toolName: "find", input: {} });
+    h.handle({
+      type: "tool-result",
+      toolCallId: "r",
+      output: JSON.stringify({ error: "Not here.", reason: "dialog" }),
+    });
+    h.handle({ type: "tool-result", toolCallId: "f", output: JSON.stringify({ error: "none" }) });
+    expect(onToolCallDone.mock.calls.map(([done]) => [done.toolName, done.outcome])).toEqual([
+      ["pay", "refused"],
+      ["find", "failed"],
+    ]);
+  });
+
+  test("an INVALID call's tool-error is its completion, with outcome invalid", () => {
+    const onToolCallDone = vi.fn();
+    const { h } = handler({ onToolCallDone });
+    h.handle({
+      type: "tool-call",
+      toolCallId: "c1",
+      toolName: "hidden_tool",
+      input: "{not json",
+      invalid: true,
+    });
+    h.handle({
+      type: "tool-error",
+      toolCallId: "c1",
+      toolName: "hidden_tool",
+      error: new Error("Model tried to call unavailable tool 'hidden_tool'."),
+    });
+    h.dispose();
+    expect(onToolCallDone.mock.calls).toEqual([
+      [
+        {
+          type: "tool.completed",
+          toolCallId: "c1",
+          toolName: "hidden_tool",
+          result: "Model tried to call unavailable tool 'hidden_tool'.",
+          outcome: "invalid",
+        },
+      ],
+    ]);
+  });
+
+  test("a valid call's tool-error (an execute that rejected) completes as failed", () => {
+    const onToolCallDone = vi.fn();
+    const { h } = handler({ onToolCallDone });
+    h.handle({ type: "tool-call", toolCallId: "c1", toolName: "pay", input: {} });
+    h.handle({ type: "tool-error", toolCallId: "c1", toolName: "pay", error: new Error("fatal") });
+    expect(onToolCallDone.mock.calls.map(([done]) => done.outcome)).toEqual(["failed"]);
+  });
+
+  test("a cut turn answers its unanswered calls at the ABORT, as cancelled, once", () => {
+    const onToolCallDone = vi.fn();
+    const turn = new AbortController();
+    const { h } = handler({ onToolCallDone, signal: turn.signal });
+    h.handle({ type: "tool-call", toolCallId: "done", toolName: "a", input: {} });
+    h.handle({ type: "tool-result", toolCallId: "done", output: "ok" });
+    h.handle({ type: "tool-call", toolCallId: "running", toolName: "b", input: {} });
+    turn.abort();
+    // Synchronously at the abort — ahead of the `reply.cancelled` it is reported with.
+    expect(onToolCallDone.mock.calls.map(([done]) => [done.toolCallId, done.outcome])).toEqual([
+      ["done", "ok"],
+      ["running", "cancelled"],
+    ]);
+    expect(onToolCallDone.mock.calls[1]?.[0].result).toBe(INTERRUPTED_TOOL_CALL_RESULT);
+    // A late result for the cut call, and the dispose, add nothing.
+    h.handle({ type: "tool-result", toolCallId: "running", output: "late" });
+    h.dispose();
+    expect(onToolCallDone).toHaveBeenCalledTimes(2);
+  });
+
+  test("a turn that ends with a call unanswered and no cut completes it as failed", () => {
+    const onToolCallDone = vi.fn();
+    const { h } = handler({ onToolCallDone, signal: new AbortController().signal });
+    h.handle({ type: "tool-call", toolCallId: "c1", toolName: "a", input: {} });
+    h.dispose();
+    expect(onToolCallDone.mock.calls.map(([done]) => done.outcome)).toEqual(["failed"]);
+  });
+
+  test("a result past the wire cap is classified whole and marked truncated", () => {
+    const onToolCallDone = vi.fn();
+    const { h } = handler({ onToolCallDone });
+    h.handle({ type: "tool-call", toolCallId: "c1", toolName: "a", input: {} });
+    const big = JSON.stringify({ error: "x".repeat(MAX_TOOL_RESULT_CHARS) });
+    h.handle({ type: "tool-result", toolCallId: "c1", output: big });
+    const done = onToolCallDone.mock.calls[0]?.[0];
+    expect(done?.outcome).toBe("failed");
+    expect(done?.truncated).toBe(true);
+    expect(done?.result.length).toBeLessThanOrEqual(MAX_TOOL_RESULT_CHARS);
   });
 
   test("an error part sets errored()", () => {

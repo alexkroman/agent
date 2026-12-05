@@ -134,21 +134,25 @@
  * this path: nothing here crosses a socket, and truncating what the agent said
  * would make `saidIn` lie about a long reply. A consumer that forwards these
  * onto a wire caps them itself. Tool results ARE capped, through the same
- * `capToolResult` the session path uses, since that cap is what the model was
- * handed in the first place.
+ * `toolCompletedBody` the session path uses, since that cap is what the model
+ * was handed in the first place.
  *
  * @module
  */
 
 import type { SessionEvent, SessionEventBody } from "@alexkroman1/aai";
-import {
-  capToolResult,
-  clientEventDropMessage,
-  decideClientEvent,
-  toArgsRecord,
-} from "@alexkroman1/aai/internal";
+import { toolCompletedBody } from "@alexkroman1/aai/host-internal";
+import { clientEventDropMessage, decideClientEvent, toArgsRecord } from "@alexkroman1/aai/internal";
 import { errorMessage } from "@alexkroman1/aai/utils";
-import type { ModelMessage, StreamTextOnChunkCallback, TextStreamPart, ToolSet } from "ai";
+import {
+  InvalidToolInputError,
+  type ModelMessage,
+  NoSuchToolError,
+  type StreamTextOnChunkCallback,
+  type TextStreamPart,
+  ToolCallRepairError,
+  type ToolSet,
+} from "ai";
 import type { Logger } from "../logger.ts";
 import { stampSessionEvent } from "../session/index.ts";
 import type { UsageSnapshot } from "../usage-meter.ts";
@@ -299,6 +303,19 @@ function openTurn(
   return { onChunk, onEnd: () => end("reply.completed") };
 }
 
+/**
+ * Whether a `tool-error` is the AI SDK rejecting the CALL — an unknown or
+ * hidden tool, or input it could not parse or repair — rather than a tool that
+ * ran and threw.
+ */
+function isInvalidCallError(error: unknown): boolean {
+  return (
+    NoSuchToolError.isInstance(error) ||
+    InvalidToolInputError.isInstance(error) ||
+    ToolCallRepairError.isInstance(error)
+  );
+}
+
 /** What {@link handleChunk} needs of the turn it belongs to. */
 type TurnState = {
   readonly say: (text: string) => void;
@@ -337,11 +354,13 @@ function handleChunk(
       });
       return;
     case "tool-result":
-      emit({
-        type: "tool.completed",
-        toolCallId: chunk.toolCallId,
-        result: capToolResult(resultText(chunk.output)),
-      });
+      emit(
+        toolCompletedBody({
+          toolCallId: chunk.toolCallId,
+          toolName: chunk.toolName,
+          result: resultText(chunk.output),
+        }),
+      );
       return;
     case "tool-error":
       // A completion, not an `error.reported`: `executeToolCall` shapes a
@@ -349,11 +368,14 @@ function handleChunk(
       // reaching it (an unrepairable input, an unknown name) is the same fact
       // from one step earlier. Reporting it as a call that never returned
       // instead would be a finding the readers state — and a false one.
-      emit({
-        type: "tool.completed",
-        toolCallId: chunk.toolCallId,
-        result: capToolResult(errorMessage(chunk.error)),
-      });
+      emit(
+        toolCompletedBody({
+          toolCallId: chunk.toolCallId,
+          toolName: chunk.toolName,
+          result: errorMessage(chunk.error),
+          outcome: isInvalidCallError(chunk.error) ? "invalid" : "failed",
+        }),
+      );
       return;
     case "error":
       // Terminal by construction: retries happen under the provider call and

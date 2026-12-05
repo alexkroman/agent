@@ -226,12 +226,14 @@ export function historyFromEvents(
         }
         // Recorded even when no `tool.called` survives to name the tool: the
         // log's front is trimmed, so a long conversation can hold a completion
-        // whose call is gone, and the RESULT is the half a tool reads. Absent
-        // rather than guessed — `Message.toolName` says to read the arm by role.
+        // whose call is gone, and the RESULT is the half a tool reads. The name
+        // then comes off the completion itself; one an older runtime recorded
+        // has none, and it stays absent rather than guessed — `Message.toolName`
+        // says to read the arm by role.
         messages.push(
           toolResultMessage({
             result: event.result,
-            toolName: call?.name,
+            toolName: call?.name ?? event.toolName,
             toolCallId: event.toolCallId,
           }),
         );

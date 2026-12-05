@@ -124,6 +124,7 @@
     "ToolMessageCondition",
     "ToolMessages",
     "ToolMessagesInput",
+    "ToolOutcome",
     "ToolRefusal",
     "ToolRefusalReason",
     "ToolStartMessage",

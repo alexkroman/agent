@@ -304,11 +304,20 @@ export const SESSION_EVENT_UNION = z.discriminatedUnion("type", [
     toolName: z.string(),
     args: z.record(z.string(), z.unknown()),
   }),
+  /**
+   * `toolName`, `outcome` and `truncated` are OPTIONAL on the wire: a resumed
+   * log or an older runtime carries completions without them, and a required
+   * field would drop each such frame whole. `outcome` is a string rather than
+   * an enum because the set is open (`ToolOutcome`).
+   */
   z.object({
     type: z.literal("tool.completed"),
     meta: SessionEventMetaSchema,
     toolCallId: z.string(),
+    toolName: z.string().optional(),
     result: z.string().max(MAX_TOOL_RESULT_CHARS),
+    outcome: z.string().optional(),
+    truncated: z.literal(true).optional(),
   }),
   /** The reply finished on its own terms. */
   ev("reply.completed"),
