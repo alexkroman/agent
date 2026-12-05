@@ -56,7 +56,8 @@ import {
   routeKeyMatches,
   routeTable,
 } from "@alexkroman1/aai/host-internal";
-import { errorMessage } from "@alexkroman1/aai/utils";
+import { errorMessage, omitUndefined } from "@alexkroman1/aai/utils";
+import { currentToolName } from "../_tool-scope.ts";
 
 /**
  * One request the network saw, whatever became of it.
@@ -87,6 +88,12 @@ export type EvalRequest = {
   readonly route?: string;
   /** The response's status, for a request that got one. */
   readonly status?: number;
+  /**
+   * The tool whose `execute` made the request, when one did — absent for a
+   * request from a hook, a workflow step, or a case body. It is what lets a
+   * refusal read "get_weather tried wttr.in" rather than a bare host.
+   */
+  readonly tool?: string;
 };
 
 /**
@@ -261,7 +268,8 @@ function selects(filter: EvalRequestFilter, request: EvalRequest): boolean {
 /** One line per request, for a failure message. */
 function describeRequest(request: EvalRequest): string {
   const status = request.status === undefined ? "" : ` ${request.status}`;
-  return `${request.method} ${request.url.href} (${request.outcome}${status})`;
+  const tool = request.tool === undefined ? "" : `, from ${request.tool}`;
+  return `${request.method} ${request.url.href} (${request.outcome}${status}${tool})`;
 }
 
 /**
@@ -311,6 +319,7 @@ export function evalNetwork<State = undefined>(
   let state = initial();
 
   const fetchFn = async (input: string | URL | Request, init?: RequestInit): Promise<Response> => {
+    const tool = currentToolName();
     const request = new Request(input, init);
     const recorded = await recordFetchRequest(request);
     const url = new URL(recorded.url);
@@ -322,6 +331,7 @@ export function evalNetwork<State = undefined>(
       headers: recorded.headers,
       text,
       body: parsed(text),
+      ...omitUndefined({ tool }),
     };
     const matched = routes.best(base.method, url);
     if (matched !== undefined) {

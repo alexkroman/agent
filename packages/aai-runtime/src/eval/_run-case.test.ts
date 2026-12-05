@@ -15,7 +15,7 @@ import { suiteNetwork } from "./_network-install.ts";
 import { runCase } from "./_run-case.ts";
 import { runRepeats, SuiteSpread } from "./_spread.ts";
 import type { DescribeEvalOptions } from "./describe.ts";
-import { evalNetwork } from "./network.ts";
+import { evalNetwork, setEvalPassthroughFetch } from "./network.ts";
 import { STUB_LLM_API_KEY_ENV } from "./stub-llm.ts";
 
 describe("runCase", () => {
@@ -85,6 +85,50 @@ describe("runCase", () => {
     // The scripted model is a process-global registration; refused ahead of
     // its install, it is not left registered for the next case to read.
     expect(ALL_PROVIDER_ENV_VARS).not.toContain(STUB_LLM_API_KEY_ENV);
+  });
+
+  test('a case\'s `network: "real"` passes its requests through, unlogged', async () => {
+    const passed: string[] = [];
+    const net = suiteNetwork("stub", []);
+    net.install();
+    // The fetch the dispatcher passes through to, swapped for a recorder so
+    // nothing here reaches a real host.
+    setEvalPassthroughFetch(async (input) => {
+      passed.push(String(input));
+      return new Response("ok");
+    });
+    onTestFinished(() => net.restore());
+    const suite = evalNetwork();
+    await runCase({
+      agent: agent({ name: "Desk" }),
+      mode: "stub",
+      options: { network: suite },
+      caseOptions: { stubReply: "Done.", network: "real" },
+      net,
+      defaultNetworkCase: "reaches out",
+      body: async ({ network }) => {
+        expect(network).toBeUndefined();
+        expect(await (await fetch("https://status.example/")).text()).toBe("ok");
+      },
+    });
+    expect(passed).toEqual(["https://status.example/"]);
+    expect(suite.requests()).toEqual([]);
+    // Over: the next request is refused again, not let out.
+    await expect(fetch("https://status.example/")).rejects.toThrow(/refused/);
+  });
+
+  test('a case\'s `network: "real"` in a suite that DECLARED a network is refused', async () => {
+    const net = suiteNetwork("stub", []);
+    await expect(
+      runCase({
+        agent: agent({ name: "Desk" }),
+        mode: "stub",
+        options: { network: evalNetwork() },
+        caseOptions: { network: "real" },
+        net,
+        body: async () => undefined,
+      }),
+    ).rejects.toThrow(/suite of its own/);
   });
 
   test("`network` beside `fetch` is refused before anything is installed", async () => {

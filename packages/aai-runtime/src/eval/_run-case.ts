@@ -96,7 +96,7 @@ export async function runCase(run: CaseRun): Promise<void> {
     try {
       await caseOptions.beforeSession({ network: net?.network });
     } catch (err) {
-      if (net !== undefined) run.net.end();
+      run.net.end();
       throw err;
     }
   }
@@ -208,7 +208,7 @@ export async function runCase(run: CaseRun): Promise<void> {
     }
     // Last: a hook the close set off may still be reaching for the network,
     // and is refused into this case's log rather than let out.
-    if (net !== undefined) run.net.end();
+    run.net.end();
   }
 }
 
@@ -299,7 +299,7 @@ function assertStepsAlone(run: CaseRun): void {
   if (run.options?.steps === undefined) return;
   if (
     run.options.network !== undefined ||
-    run.caseOptions?.network !== undefined ||
+    (run.caseOptions?.network !== undefined && run.caseOptions.network !== "real") ||
     run.options.workflowOptions?.stepFetch !== undefined
   ) {
     refuseStepsBeside("describeEval", ["`network`", "`workflowOptions.stepFetch`"]);
@@ -358,14 +358,29 @@ function caseOrSuite<T>(own: T | null | undefined, suite: T | undefined): T | un
 
 /**
  * The case's network, aimed at by the suite's dispatcher — or `undefined`
- * when neither the case nor the suite passed one.
+ * when neither the case nor the suite passed one, or the case wrote
+ * `network: "real"` (the dispatcher then passes its requests through).
  *
  * @throws When a `fetch` or a `workflowOptions.stepFetch` was passed beside a
  *   network: each would answer the requests the network is there to answer,
  *   and which one won would be an accident of spread order.
+ * @throws When a case wrote `network: "real"` in a suite that DECLARED a
+ *   network: its `ctx.network` is typed as that network, never `undefined`.
  */
 function caseNetwork(run: CaseRun) {
-  const source = run.caseOptions?.network ?? run.options?.network;
+  const own = run.caseOptions?.network;
+  if (own === "real") {
+    if (run.options?.network !== undefined && run.defaultNetworkCase === undefined) {
+      throw new Error(
+        "describeEval: a case's `network: \"real\"` steps around the harness's DEFAULT " +
+          "network only. This suite declared its own, and its cases' `ctx.network` is typed " +
+          'as that network — put the case in a suite of its own, with `network: "real"` there.',
+      );
+    }
+    run.net.beginReal();
+    return;
+  }
+  const source = own ?? run.options?.network;
   if (source === undefined) return;
   if (run.options?.fetch !== undefined || run.options?.workflowOptions?.stepFetch !== undefined) {
     throw new Error(

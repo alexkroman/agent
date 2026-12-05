@@ -2,7 +2,34 @@
 /** What an eval suite says about itself: its mode, its coverage, and an empty run. */
 
 import { describe, expect, test, vi } from "vitest";
-import { announceEvalCoverage, announceEvalMode, emptySuiteReason } from "./_announce.ts";
+import {
+  announceEvalCoverage,
+  announceEvalMode,
+  announceRefusedByDefault,
+  emptySuiteReason,
+} from "./_announce.ts";
+
+describe("announceRefusedByDefault", () => {
+  test("names each tool with the hosts it tried, then the hosts no tool asked for", () => {
+    const stderr = vi.spyOn(process.stderr, "write").mockReturnValue(true);
+    announceRefusedByDefault("checks the weather", [
+      { method: "GET", host: "wttr.in", tool: "get_weather" },
+      { method: "GET", host: "wttr.in", tool: "get_weather" },
+      { method: "POST", host: "hooks.example" },
+    ]);
+    expect(stderr).toHaveBeenCalledWith(
+      'eval: "checks the weather" — get_weather tried wttr.in; refused hooks.example: a ' +
+        "scripted run reaches no real host. Add a route in `network`, mark the case " +
+        '`live: true`, or pass `network: "real"`.\n',
+    );
+  });
+
+  test("says nothing when nothing was refused", () => {
+    const stderr = vi.spyOn(process.stderr, "write").mockReturnValue(true);
+    announceRefusedByDefault("quiet", []);
+    expect(stderr).not.toHaveBeenCalled();
+  });
+});
 
 describe("announceEvalMode", () => {
   /**
