@@ -246,7 +246,7 @@ export type FrozenDispatchState = SlotValueOf<typeof dispatchSlot>;
  * `as const` is what keeps the `on` keys literal, so `DialogEvent` synthesizes
  * the event union from them and a misspelled `send` is a compile error.
  */
-export const callSpec = {
+const callSpec = {
   initial: "standby",
   states: {
     standby: {

@@ -43,6 +43,7 @@ export {
   deployedAgent,
   endSessionCalls,
   expectDeployable,
+  expectDialogInstructed,
   expectDialogOk,
   expectDialogRefused,
   expectPromptBuiltinsDeclared,

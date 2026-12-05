@@ -68,6 +68,9 @@ export {
   type DialogSendOptions,
   type DialogSessionEventName,
   type DialogSpec,
+  // What `Dialog.states` lists: each state's path, shape and effective
+  // instruction, for a spec auditing its dialog.
+  type DialogStateInfo,
   type DialogStateSpec,
   type DialogTimeout,
   type DialogTimeoutSpec,

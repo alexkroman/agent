@@ -184,6 +184,7 @@ describe("API-EXPORTS.json", () => {
       "endSessionCalls",
       "eventsOf",
       "expectDeployable",
+      "expectDialogInstructed",
       "expectDialogOk",
       "expectDialogRefused",
       "expectPromptBuiltinsDeclared",

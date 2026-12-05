@@ -1,13 +1,9 @@
 import dispatchAgent from "virtual:aai/agent";
-import type {
-  DialogPosition,
-  DialogStateSpec,
-  InferToolInput,
-  ToolContext,
-} from "@alexkroman1/aai";
+import type { DialogPosition, InferToolInput, ToolContext } from "@alexkroman1/aai";
 import { createSeededRandom, isToolFailure } from "@alexkroman1/aai";
 import {
   createToolContext,
+  expectDialogInstructed,
   expectDialogOk,
   expectDialogRefused,
   expectPromptBuiltinsDeclared,
@@ -21,7 +17,7 @@ import {
 import { describeAgent } from "@alexkroman1/aai-runtime/testing/vitest";
 import { describe, expect, test } from "vitest";
 import { claimsUnitsMoving } from "./guardrails.ts";
-import { callFlow, callSpec, dispatchSlot } from "./shared.ts";
+import { callFlow, dispatchSlot } from "./shared.ts";
 import incidentAddNote from "./tools/incident_add_note.ts";
 import incidentCreate from "./tools/incident_create.ts";
 import incidentEscalate from "./tools/incident_escalate.ts";
@@ -359,37 +355,19 @@ describeAgent(dispatchAgent, (run) => {
     test("every state a dispatcher can be IN carries an instruction", () => {
       // A state's `instruction` is what a refusal quotes and what rides every
       // turn, so a state without one refuses with no recovery text and says
-      // nothing on the turns in between — the failure the typed field replaced an
-      // untyped `meta` bag to prevent, and one that is invisible until a live
-      // call reaches that state. Parents are exempt BY the same rule: nobody is
-      // ever at `working`, only at one of its children.
-      //
-      // The walk is typed with `DialogStateSpec` rather than read off the `as
-      // const` literal: the annotation is what makes the recursion legal, and it
-      // is what says `instruction` is a field the SDK really accepts — a spec
-      // reading a key the type dropped would fail here instead of auditing
-      // nothing.
-      const walk = (
-        map: Readonly<Record<string, DialogStateSpec>>,
-        prefix = "",
-      ): [string, DialogStateSpec][] =>
-        Object.entries(map).flatMap(([name, spec]) => {
-          const path = prefix === "" ? name : `${prefix}.${name}`;
-          return [[path, spec] as [string, DialogStateSpec], ...walk(spec.states ?? {}, path)];
-        });
-
-      const leaves = walk(callSpec.states).filter(([, spec]) => spec.states === undefined);
-      // Named rather than counted, so a walk that found nothing cannot pass the
-      // claim below by having audited nothing.
-      expect(leaves.map(([path]) => path)).toEqual([
+      // nothing on the turns in between — invisible until a live call reaches
+      // that state. `dialog()` refuses that hole at declaration; this pins the
+      // stricter form (no dialog with NO instruction passes either).
+      expectDialogInstructed(callFlow);
+      // Named rather than counted, so a listing that found nothing cannot pass
+      // the claim above by having audited nothing. Parents are not here: nobody
+      // is ever at `working`, only at one of its children.
+      expect(callFlow.states.filter((state) => state.leaf).map((state) => state.path)).toEqual([
         "standby",
         "working.triaging",
         "working.dispatching",
         "working.monitoring",
       ]);
-      expect(
-        leaves.filter(([, spec]) => spec.instruction === undefined).map(([path]) => path),
-      ).toEqual([]);
     });
   });
 

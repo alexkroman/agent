@@ -139,7 +139,7 @@ describe("a dialog state may PIN a speaking entry", () => {
   const script = dialog("script", {
     initial: "intake",
     states: {
-      intake: { persona: "triage", on: { VERIFIED: "account" } },
+      intake: { persona: "triage", instruction: "Verify the caller.", on: { VERIFIED: "account" } },
       account: { persona: "billing", instruction: "Discuss the invoice.", on: { DONE: "closed" } },
       closed: { final: true },
     },

@@ -88,9 +88,9 @@ const UNINTERRUPTIBLE: PipelineTuning["interruption"] = "off";
  * `as const` is load-bearing: the event union is synthesized from the `on` keys,
  * so widening them to `string` gives every `send` below nothing to check
  * against — which is why this is `satisfies DialogSpec` and not annotated. A
- * spec that wants the shape walks the exported literal AS `DialogStateSpec`;
- * `agent.test.ts` does exactly that, which is how the knob audit reaches
- * `abandoned` and any state added after it.
+ * spec that wants the shape reads `roadsideCall.states`, where each state
+ * carries its own declaration; `agent.test.ts` does exactly that, which is how
+ * the knob audit reaches `abandoned` and any state added after it.
  *
  * **The hang-up is declared ONCE, on the parent.** Being in a state is being in
  * all of them, so `@session.timedOut` on `onCall` reaches all five phases —
@@ -100,7 +100,7 @@ const UNINTERRUPTIBLE: PipelineTuning["interruption"] = "off";
  * cares that the caller said something, and hoisting it would silently turn the
  * verification deadline into one a talkative caller can extend forever.
  */
-export const CALL_SPEC = {
+const CALL_SPEC = {
   initial: "onCall",
   states: {
     onCall: {

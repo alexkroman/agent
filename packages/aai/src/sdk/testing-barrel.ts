@@ -39,6 +39,7 @@ export {
   endSessionCalls,
   eventsOf,
   expectDeployable,
+  expectDialogInstructed,
   expectDialogOk,
   expectDialogRefused,
   expectPromptBuiltinsDeclared,

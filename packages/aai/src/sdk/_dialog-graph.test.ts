@@ -190,3 +190,89 @@ describe("what the guard must NOT refuse", () => {
     ).toThrow(/starts in "typo"/);
   });
 });
+
+describe("resting states with no instruction", () => {
+  test("a non-final leaf with no instruction is refused once the dialog gives any", () => {
+    expect(() =>
+      dialog("call", {
+        initial: "greeting",
+        states: {
+          greeting: { instruction: "Say hello.", on: { NEXT: "asking" } },
+          asking: { on: { DONE: "done" } },
+          done: { final: true },
+        },
+      }),
+    ).toThrow(
+      /Dialog "call" gives no instruction in asking — neither the state nor any state containing it declares one/,
+    );
+  });
+
+  test("a leaf inherits the deepest containing state's instruction", () => {
+    const call = dialog("call", {
+      initial: "working",
+      states: {
+        working: {
+          instruction: "Work the call.",
+          initial: "triaging",
+          on: { CLOSE: "closed" },
+          states: {
+            triaging: { on: { TRIAGED: "monitoring" } },
+            monitoring: { instruction: "Watch the units.", on: { TRIAGED: "triaging" } },
+          },
+        },
+        closed: { final: true },
+      },
+    });
+    expect(
+      call.states.map(({ path, leaf, final, instruction }) => [path, leaf, final, instruction]),
+    ).toEqual([
+      ["working", false, false, "Work the call."],
+      ["working.triaging", true, false, "Work the call."],
+      ["working.monitoring", true, false, "Watch the units."],
+      ["closed", true, true, undefined],
+    ]);
+    // The spec form carries each state's own declaration, not the inherited one.
+    expect(call.states[1]?.spec).toEqual({ on: { TRIAGED: "monitoring" } });
+  });
+
+  test("a final leaf and a compound parent need none of their own", () => {
+    expect(() =>
+      dialog("call", {
+        initial: "parent",
+        states: {
+          parent: {
+            initial: "child",
+            on: { END: "done" },
+            states: { child: { instruction: "Do the step.", on: { NEXT: "child" } } },
+          },
+          done: { final: true },
+        },
+      }),
+    ).not.toThrow();
+  });
+
+  test("a spec that declares no instruction anywhere is a position tracker, and passes", () => {
+    expect(() =>
+      dialog("call", {
+        initial: "a",
+        states: { a: { on: { GO: "b" } }, b: { on: { GO: "a" } } },
+      }),
+    ).not.toThrow();
+  });
+
+  test("the machine form is not held to it at declaration, and lists without `spec`", () => {
+    const machine = createMachine({
+      initial: "a",
+      states: {
+        a: { meta: { instruction: "Start." }, on: { GO: "b" } },
+        b: { on: { GO: "a" } },
+      },
+    });
+    const call = dialog("call", machine);
+    expect(call.states).toEqual([
+      { path: "a", leaf: true, final: false, instruction: "Start." },
+      { path: "b", leaf: true, final: false, instruction: undefined },
+    ]);
+    expect(call.states.every((state) => !("spec" in state))).toBe(true);
+  });
+});

@@ -73,6 +73,7 @@ export {
   dialogRefusalPattern,
   dialogResultSchema,
   endSessionCalls,
+  expectDialogInstructed,
   expectDialogOk,
   expectDialogRefused,
   // `toolNameOf(def)` beside `toolOf`; `expectSlotContract` asserts the three
