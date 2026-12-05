@@ -145,6 +145,7 @@ export {
   type StubClientInboxOptions,
   type StubClientTranscript,
   type StubClientTranscriptAnswer,
+  type StubClientTranscriptReply,
   type StubClientTranscriptCall,
   type StubDelegate,
   type StubDelegateCall,

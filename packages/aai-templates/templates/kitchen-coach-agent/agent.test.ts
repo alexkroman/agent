@@ -186,6 +186,7 @@ describeAgent(agentDef, (run) => {
               session("s2", 200, ["Hi, what are we making?"]),
               session("s3", 300, ["Hi", "Pancakes", "Sure", "Thanks"]),
             ],
+            supported: true,
           };
         },
       });
@@ -194,6 +195,7 @@ describeAgent(agentDef, (run) => {
           { sessionId: "s3", startedAt: 300, firstLine: "Pancakes", lines: 4 },
           { sessionId: "s1", startedAt: 100, firstLine: "Risotto for four", lines: 2 },
         ],
+        kept: true,
       });
       expect(asked).toEqual(["browser-1"]);
     });
@@ -204,10 +206,20 @@ describeAgent(agentDef, (run) => {
           sessions: Array.from({ length: MAX_LISTED + 3 }, (_, i) =>
             session(`s${i}`, i, ["Hi", "Soup"]),
           ),
+          supported: true,
         }),
       });
       const answer = (await history(request("b"), ctx)) as { conversations: unknown[] };
       expect(answer.conversations).toHaveLength(MAX_LISTED);
+    });
+
+    test("on a backend that keeps no client log, says so rather than answering an empty list", async () => {
+      // The deployed platform: no client log at all, so "no conversations" must
+      // not read as "this browser hasn't cooked yet".
+      const ctx = createRouteContext({
+        clientTranscript: async () => ({ sessions: [], supported: false }),
+      });
+      expect(await history(request("b"), ctx)).toEqual({ conversations: [], kept: false });
     });
 
     test("a request with no ?client= is refused, not answered with someone's history", async () => {

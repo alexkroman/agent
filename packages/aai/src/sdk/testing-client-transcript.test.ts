@@ -22,7 +22,10 @@ const session = (sessionId: string) => ({
 describe("stubClientTranscript", () => {
   test("every client has said nothing by default, and each read is recorded", async () => {
     stub = stubClientTranscript();
-    await expect(stepClientTranscript("porch", { since: 5 })).resolves.toEqual({ sessions: [] });
+    await expect(stepClientTranscript("porch", { since: 5 })).resolves.toEqual({
+      sessions: [],
+      supported: true,
+    });
     expect(stub.calls).toEqual([{ clientId: "porch", options: { since: 5 } }]);
   });
 
@@ -30,6 +33,14 @@ describe("stubClientTranscript", () => {
     stub = stubClientTranscript(({ clientId }) => ({ sessions: [session(`${clientId}-1`)] }));
     const { sessions } = await stepClientTranscript("porch");
     expect(sessions.map((s) => s.sessionId)).toEqual(["porch-1"]);
+  });
+
+  test("supported defaults to true, and false pins a backend that keeps no client log", async () => {
+    stub = stubClientTranscript({ sessions: [], supported: false });
+    await expect(stepClientTranscript("porch")).resolves.toEqual({
+      sessions: [],
+      supported: false,
+    });
   });
 
   test("restore unpublishes, so a step outside the stub has no reader", async () => {

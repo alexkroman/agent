@@ -32,7 +32,8 @@ export type RouteContextOverrides = {
  *
  * Defaults are inert: an empty `env`, a `workflows` client whose every method
  * rejects naming itself (`createStubWorkflows`), a `clientTranscript` that
- * answers no sessions, a `sessionTranscript` that answers no lines, a `speech`
+ * answers no sessions (from a log that IS kept — override it with
+ * `{ sessions: [], supported: false }` to pin the platform, which keeps none), a `sessionTranscript` that answers no lines, a `speech`
  * that finds no live session, and a `signal` that never aborts. Override any of
  * them — most specs pass `env` and a `workflows` fake of their own.
  *
@@ -79,7 +80,7 @@ export function createRouteContext(overrides: RouteContextOverrides = {}): Route
   return {
     env: {},
     workflows: createStubWorkflows(),
-    clientTranscript: () => Promise.resolve({ sessions: [] }),
+    clientTranscript: () => Promise.resolve({ sessions: [], supported: true }),
     sessionTranscript: () => Promise.resolve([]),
     speech: () => undefined,
     signal: new AbortController().signal,

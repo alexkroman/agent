@@ -425,7 +425,7 @@ export async function readClientTranscript(
   clientId: string,
   options: StepClientTranscriptOptions = {},
 ): Promise<ClientTranscript> {
-  if (!deps.backend.clientSessions) return { sessions: [] };
+  if (!deps.backend.clientSessions) return { sessions: [], supported: false };
   const { since, afterEventIndex: cursor } = options;
   const records = [
     ...(await deps.backend.clientSessions(clientId, {
@@ -449,7 +449,7 @@ export async function readClientTranscript(
     },
   );
   const sessions = read.filter((s): s is ClientTranscriptSession => s !== undefined);
-  return { sessions };
+  return { sessions, supported: true };
 }
 
 /**

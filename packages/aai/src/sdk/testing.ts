@@ -110,6 +110,7 @@ export {
   createTranscriptSession,
   type StubClientTranscript,
   type StubClientTranscriptAnswer,
+  type StubClientTranscriptReply,
   type StubClientTranscriptCall,
   stubClientTranscript,
   type TranscriptSessionInput,
