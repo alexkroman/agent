@@ -147,10 +147,11 @@ describe("the no-check ratchet's wiring", () => {
   test("the gate that carries it is enforced by both runners", () => {
     // A gate in package.json but in neither runner is a docExamplesSource nobody runs; one
     // in check.mjs alone is enforced by the pre-push hook, which `--no-verify`
-    // skips. The ratchet deliberately rides the EXISTING `check:doc-examples`
-    // row rather than adding a name to keep in step across files — which is also
-    // why CI needs no edit: it RUNS the table (`gate-wiring.test.ts` owns that
-    // half, and `_gate-support.ts` says why the workflow is not asserted here).
+    // skips. The ratchet rides the `check:doc-examples` row, and its
+    // no-build half has a `check:doc-examples-baseline` row of its own (the
+    // test below); CI needs no edit for either: it RUNS the table
+    // (`gate-wiring.test.ts` owns that half, and `_gate-support.ts` says why the
+    // workflow is not asserted here).
     const wiring = Object.entries(GATE_WIRING);
     expect(wiring.length, "GATE_WIRING resolved to nothing").toBeGreaterThanOrEqual(2);
     for (const [file, source] of wiring) {
@@ -159,6 +160,30 @@ describe("the no-check ratchet's wiring", () => {
         .soft(source, `${file} no longer names check:doc-examples`)
         .toContain("check:doc-examples");
     }
+  });
+
+  test("the budget runs ALONE, with no build, ahead of the slow phases", () => {
+    // `--baseline-only` stops right after the ratchet, so the row sits in the
+    // `ratchets` phase and the pre-commit hook can run it: a new `no-check`
+    // fence otherwise failed only in after-build, minutes into check:local (#1997).
+    const source = docExamplesSource ?? "";
+    const ratchetAt = source.indexOf("enforceNoCheckBudget({");
+    const exitAt = source.indexOf('if (FLAGS["baseline-only"] === true) process.exit(0);');
+    const compileAt = source.indexOf("runScaffoldTsc({");
+    expect(ratchetAt, "the gate no longer calls the ratchet").not.toBe(-1);
+    expect(exitAt, "--baseline-only no longer stops after the ratchet").toBeGreaterThan(ratchetAt);
+    expect(exitAt, "--baseline-only must stop BEFORE the compiler").toBeLessThan(compileAt);
+    expect(GATE_WIRING["scripts/check.mjs"]).toContain('script: "check:doc-examples-baseline"');
+    const hooks = sole(
+      import.meta.glob<string>("../../../lefthook.yml", {
+        query: "?raw",
+        import: "default",
+        eager: true,
+      }),
+    );
+    expect(hooks, "the pre-commit hook no longer runs the budget").toContain(
+      "run: node scripts/check-doc-examples.mjs --baseline-only",
+    );
   });
 
   test("it runs on the SHARED ratchet engine, not a second copy", () => {

@@ -34,7 +34,13 @@
  * the seam `_ratchet.mjs` already sits on.
  *
  *   pnpm check:doc-examples                          # compile + ratchet
- *   node scripts/check-doc-examples.mjs --update     # record removals
+ *   pnpm check:doc-examples-baseline                 # the ratchet alone (--baseline-only)
+ *   pnpm doc-examples:update                         # record removals
+ *
+ * `--baseline-only` stops after the ratchet. It needs no build, so it runs in
+ * `check.mjs`'s `ratchets` phase and a new `no-check` fence fails up front,
+ * while the compile half waits for `dist/` in `after-build`; its `--update` is
+ * the row's fix, so `pnpm fix` fails on a budget it may not raise.
  */
 
 import { execFileSync } from "node:child_process";
@@ -50,7 +56,7 @@ import { REPO_ROOT as repo, runScaffoldTsc, VITE_CLIENT_TYPES } from "./_scaffol
 
 const { values: FLAGS } = parseScriptArgs({
   script: import.meta.url,
-  options: { update: { type: "boolean" } },
+  options: { update: { type: "boolean" }, "baseline-only": { type: "boolean" } },
 });
 
 // Inside aai-templates so bare imports (`@alexkroman1/aai`, `zod`, react)
@@ -400,6 +406,7 @@ if (examples.length < MIN_EXAMPLES) {
 // FIRST, before the scratch tree and the compiler: a debt regression then fails
 // in a fraction of a second, though the gate itself is scheduled after the build.
 enforceNoCheckBudget({ fences, documentsScanned, update: FLAGS.update === true });
+if (FLAGS["baseline-only"] === true) process.exit(0);
 
 rmSync(scratch, { recursive: true, force: true });
 mkdirSync(scratch, { recursive: true });

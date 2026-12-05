@@ -7,8 +7,8 @@
     // are served from cache exactly when the thing they check changes.
     // `templates.test.ts` reads `../../biome.json` (the `tools/` filename
     // override every template's tools rely on) and the scaffold guide;
-    // `template-api-coverage.test.ts` reads
-    // `scripts/_api-contracts-tree.mjs`.
+    // `template-api-coverage.test.ts` runs `scripts/_template-api-coverage.mjs`,
+    // which reads `scripts/_api-contracts-tree.mjs`.
     //
     // The long list this file used to carry — `AGENTS.md`, every package
     // guide, `API.md`, `API-EXPORTS.json`, every `etc/*.api.md`, every

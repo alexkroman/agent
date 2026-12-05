@@ -488,3 +488,78 @@ describe("the lint job's turbo tasks", () => {
     }
   });
 });
+
+describe("check:local reports cheap failures first (#1941)", () => {
+  const localTasks = (): string[] => {
+    const typecheck = quotedIn("export const TYPECHECK = [", "];");
+    const local = quotedIn("  local: [", "],");
+    return turboTasksSource.includes("...TYPECHECK") ? [...local, ...typecheck] : local;
+  };
+
+  test("the static first call is typecheck and lint, all of which the main call runs", () => {
+    const opener = "export const STATIC_FIRST = { local: [";
+    const at = turboTasksSource.indexOf(opener);
+    expect(at, "_check-turbo-tasks.mjs no longer declares STATIC_FIRST").not.toBe(-1);
+    const body = turboTasksSource.slice(at + opener.length, turboTasksSource.indexOf("]", at));
+    const statics = [...body.matchAll(/"([^"]+)"/g)].map((hit) => hit[1] ?? "");
+    expect(body, "STATIC_FIRST no longer spreads the four typecheck programs").toContain(
+      "...TYPECHECK",
+    );
+    expect(statics, "STATIC_FIRST no longer runs lint").toContain("lint");
+    expect(statics, "STATIC_FIRST must not wait on the coverage run").not.toContain(
+      "test:coverage",
+    );
+    const local = localTasks();
+    expect(local.length, "no tasks parsed out of TURBO_TASKS.local").toBeGreaterThan(10);
+    for (const task of statics) {
+      expect
+        .soft(local, `STATIC_FIRST runs ${task}, which TURBO_TASKS.local does not`)
+        .toContain(task);
+    }
+    // And the script refuses to run with the two disagreeing.
+    expect(checkScript).toContain(
+      "STATIC_FIRST.local.filter((t) => !TURBO_TASKS.local.includes(t))",
+    );
+  });
+
+  test("local mode runs the static call before the main turbo call, and stops on it", () => {
+    const staticCall = checkScript.indexOf('"run", ...STATIC_FIRST.local, "--continue"');
+    const mainCall = checkScript.indexOf('turbo([...TURBO_TASKS[MODE], "--continue"])');
+    expect(staticCall, "check.mjs no longer runs STATIC_FIRST").not.toBe(-1);
+    expect(mainCall, "check.mjs no longer runs the main turbo call").not.toBe(-1);
+    expect(staticCall, "the static call must come BEFORE test:coverage's").toBeLessThan(mainCall);
+    const block = checkScript.slice(staticCall, mainCall);
+    expect(block, "a failed static call no longer honours --keep-going").toContain(
+      'FLAGS["keep-going"] === true',
+    );
+    expect(block, "a failed static call no longer ends the run with the Failed: list").toContain(
+      "reportDeferred(",
+    );
+  });
+
+  test("formatting, the no-check budget and template-API coverage are ratchet rows", () => {
+    const ratchets = tableGates()
+      .filter((gate) => gate.phase === "ratchets")
+      .map((gate) => gate.script);
+    for (const script of [
+      "check:format",
+      "check:prettier",
+      "check:doc-examples-baseline",
+      "check:template-api",
+    ]) {
+      expect.soft(ratchets, `${script} is no longer in the ratchets phase`).toContain(script);
+    }
+    // A ratchet row that is ALSO a turbo task runs twice and reports twice.
+    for (const task of ["check:format", "check:prettier"]) {
+      expect
+        .soft(fullTurboTasks(), `${task} is a ratchet row AND a full-mode turbo task`)
+        .not.toContain(task);
+      expect
+        .soft(localTasks(), `${task} is a ratchet row AND a local-mode turbo task`)
+        .not.toContain(task);
+    }
+    expect(rootCommand("check:doc-examples-baseline")).toContain("--baseline-only");
+    expect(rootCommand("doc-examples:update")).toContain("--baseline-only --update");
+    expect(rootCommand("check:template-api")).toContain("scripts/check-template-api.mjs");
+  });
+});

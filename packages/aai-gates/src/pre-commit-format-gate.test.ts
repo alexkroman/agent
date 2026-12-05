@@ -32,13 +32,13 @@ const lefthook =
 const rootManifest = GATE_WIRING["package.json"] ?? "";
 
 /**
- * The `glob:` list of the `lint-staged` command, as written: its block runs to
+ * The `glob:` list of a pre-commit command (`lint-staged` unless named), as written: its block runs to
  * the next line indented no deeper than its own key, and every quoted `- "…"`
  * item in it is a glob, whatever the indentation.
  */
-function lintStagedGlobs(): string[] {
+function lintStagedGlobs(job = "lint-staged"): string[] {
   const lines = withoutYamlComments(lefthook).split("\n");
-  const start = lines.findIndex((line) => line.trim() === "lint-staged:");
+  const start = lines.findIndex((line) => line.trim() === `${job}:`);
   if (start === -1) return [];
   const indent = (lines[start] ?? "").search(/\S/);
   const end = lines.findIndex(
@@ -145,5 +145,57 @@ describe("pre-commit formatter glob", () => {
     ]) {
       expect.soft(selects(path), path).toBe(false);
     }
+  });
+});
+
+describe("the other formatters run at commit time too (#1947)", () => {
+  const PRETTIER = lintStagedGlobs("prettier-staged").map(globToRegExp);
+  const SYNCPACK = lintStagedGlobs("syncpack-format").map(globToRegExp);
+  const commands = withoutYamlComments(lefthook);
+
+  test("each runs through the partial-staging-safe script", () => {
+    expect(PRETTIER.length, "no glob list under prettier-staged").toBeGreaterThan(0);
+    expect(SYNCPACK.length, "no glob list under syncpack-format").toBeGreaterThan(0);
+    expect(commands).toContain(
+      "run: node scripts/pre-commit-format.mjs --with prettier {staged_files}",
+    );
+    expect(commands).toContain(
+      "run: node scripts/pre-commit-format.mjs --with syncpack {staged_files}",
+    );
+  });
+
+  test("Prettier's job selects every pattern check:prettier judges", () => {
+    const scripts = (JSON.parse(rootManifest) as { scripts?: Record<string, string> }).scripts;
+    const patterns = [...(scripts?.["check:prettier"] ?? "").matchAll(/'([^']+)'/g)].map(
+      (hit) => hit[1] ?? "",
+    );
+    expect(patterns.length, "no quoted patterns parsed out of check:prettier").toBeGreaterThan(2);
+    // The job's globs ARE the gate's patterns, so a pattern added to one and
+    // not the other is a file formatted at push time only.
+    expect(lintStagedGlobs("prettier-staged")).toEqual(patterns);
+    for (const path of [".changeset/brave-ants-run.md", "lefthook.yml", "packages/aai/CLAUDE.md"]) {
+      expect
+        .soft(
+          PRETTIER.some((re) => re.test(path)),
+          path,
+        )
+        .toBe(true);
+    }
+    expect(PRETTIER.some((re) => re.test("packages/aai/src/index.ts"))).toBe(false);
+  });
+
+  test("syncpack's job selects exactly the manifests .syncpackrc.json covers", () => {
+    for (const path of ["package.json", "packages/aai/package.json"]) {
+      expect
+        .soft(
+          SYNCPACK.some((re) => re.test(path)),
+          path,
+        )
+        .toBe(true);
+    }
+    // The scaffold's manifest ships to users and is outside syncpack's source.
+    expect(SYNCPACK.some((re) => re.test("packages/aai-templates/scaffold/package.json"))).toBe(
+      false,
+    );
   });
 });
