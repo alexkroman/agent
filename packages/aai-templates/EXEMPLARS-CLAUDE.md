@@ -187,7 +187,9 @@ nested confirmation gate), `tabletop-rpg-agent` (nested, plus `final`),
   `onCall` parent.
 - **`retail-orders-agent`**: the seven changing tools are STAGERS writing a
   `PendingAction`; `confirm_change` is the only store writer, gated on
-  `serving.awaitingConfirmation`; `cancel_change` drops unconditionally.
+  `serving.awaitingConfirmation`, which staging reaches only through
+  `serving.readingBack` and the caller's next committed turn, so a change cannot
+  be staged and applied in one reply; `cancel_change` drops unconditionally.
   `IDENTIFIED` is not handled on `serving`, since that self-transition would
   re-enter and strand the pending change. Plans hold ids and amounts, not store
   references, so a persisted session can carry them. `registry.test.ts` pins
