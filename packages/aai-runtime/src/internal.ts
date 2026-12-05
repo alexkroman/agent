@@ -219,10 +219,12 @@ export {
 // constructor is `createSessionCore`, which is unexported, and the one method
 // that returned one (`Runtime.createSession`) was a testing seam. The two
 // `TransportEvent*` types are what its `report` takes, so they travel with it.
+// `SessionStopCause` is what its `noteStopReason` takes.
 export type {
   AttachSessionOptions,
   ServerSession,
   SessionEmitter,
+  SessionStopCause,
   SpeechDirectory,
 } from "./session/index.ts";
 // The live-session directory `wireSessionSocket` claims into — a host wiring

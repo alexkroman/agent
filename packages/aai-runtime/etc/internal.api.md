@@ -934,7 +934,7 @@ export type SessionStateStore = {
 };
 
 // @internal
-type SessionStopCause = SessionStopReason | "superseded";
+export type SessionStopCause = SessionStopReason | "superseded";
 
 // @public
 type SessionVerifier = (token: string, req: http.IncomingMessage) => SessionIdentity | null | undefined | Promise<SessionIdentity | null | undefined>;

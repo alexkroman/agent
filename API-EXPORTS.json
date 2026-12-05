@@ -2021,6 +2021,7 @@
     "SessionStateBackend",
     "SessionStateConformanceSuite",
     "SessionStateStore",
+    "SessionStopCause",
     "SessionWiring",
     "SleepEntry",
     "SleepRecord",
