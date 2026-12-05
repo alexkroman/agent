@@ -369,7 +369,7 @@ export type ToolRefusal = ToolFailure & { reason: ToolRefusalReason };
  *
  * @example
  * ```ts
- * import { isToolRefusal } from "@alexkroman1/aai/utils";
+ * import { isToolRefusal } from "@alexkroman1/aai";
  *
  * const answer: unknown = { error: "That tool belongs to the billing persona.", reason: "persona" };
  * if (isToolRefusal(answer) && answer.reason === "persona") {

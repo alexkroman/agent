@@ -46,13 +46,14 @@ export type Literal<S extends string> = StepName<S>;
  * A step name as `ctx.step` and its siblings accept it: `S` when it is a string
  * LITERAL, `never` when it has widened to `string`.
  *
- * Write a helper that forwards a name to `ctx.step` with it, so the caller's
- * literal is checked at the caller:
+ * It is what makes a name built at run time a compile error rather than a
+ * journal mismatch on replay:
  *
  * ```ts
- * function announce<const N extends string>(ctx: WorkflowContext, name: N & StepName<N>) {
- *   return ctx.step(name, () => …);
- * }
+ * import type { StepName } from "@alexkroman1/aai";
+ *
+ * export type Kept = StepName<"charge">; // "charge"
+ * export type Refused = StepName<string>; // never: no value is assignable
  * ```
  *
  * @public
