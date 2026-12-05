@@ -570,6 +570,7 @@ export type BuiltinToolOptions = {
     fetch?: typeof globalThis.fetch;
     runCode?: RunCodeExecutor;
     workflows?: Readonly<Record<string, AnyWorkflowDef>> | undefined;
+    workflowKey?: ((ctx: WorkflowKeyContext) => string | undefined) | undefined;
 };
 
 // @public
@@ -1613,6 +1614,9 @@ export function resolveSonioxSttSettings(options: SonioxSttOptions): {
     languageHints?: readonly string[];
 };
 
+// @internal
+export function resolveWorkflowKey(resolver: ((ctx: WorkflowKeyContext) => string | undefined) | undefined, ctx: WorkflowKeyContext): string;
+
 // @public @sealed
 interface RestoredToolCall {
     afterMessageIndex: number;
@@ -1838,6 +1842,7 @@ type SessionCall = {
     readonly carrier: string;
     readonly callId?: string;
     readonly parameters: Readonly<Record<string, string>>;
+    readonly remoteNumber?: string;
 };
 
 // @public
@@ -2736,6 +2741,9 @@ type WorkflowFailureHandler<I = unknown> = WorkflowFailureHook<I> | {
 
 // @public
 type WorkflowFailureHook<I = unknown> = (error: Error, context: WorkflowFailureContext<I>) => Promise<void> | void;
+
+// @internal
+export type WorkflowKeyContext = Pick<ToolContext, "sessionId" | "env">;
 
 // @public @sealed
 type WorkflowRunBase = {

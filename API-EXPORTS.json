@@ -352,6 +352,7 @@
     "UploadWriteMeta",
     "UploadWriter",
     "WS_NORMAL_CLOSURE",
+    "WorkflowKeyContext",
     "agentInstructionsSection",
     "appendPromptContext",
     "asDispatcher",
@@ -446,6 +447,7 @@
     "resolveLocalSttSettings",
     "resolveRimeTtsSettings",
     "resolveSonioxSttSettings",
+    "resolveWorkflowKey",
     "routeKeyMatches",
     "routeKeySpecificity",
     "routeTable",
@@ -805,6 +807,7 @@
     "BackoffLoop",
     "BackoffLoopOptions",
     "CALL_PARAMETER_PREFIX",
+    "CALL_REMOTE_NUMBER_PARAMETER",
     "CAPTURE_STOP_ACK_TIMEOUT_MS",
     "CHANNEL_POST_TIMEOUT_MS",
     "CLIENT_AUDIO_LEAD_MS",
@@ -926,7 +929,8 @@
     "settleDelegateReply",
     "sleep",
     "toArgsRecord",
-    "toolUiMap"
+    "toolUiMap",
+    "withRemoteNumber"
   ],
   "@alexkroman1/aai/llm": [
     "ASSEMBLYAI_LLM_DEFAULT_MODEL",

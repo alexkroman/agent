@@ -2839,6 +2839,7 @@ export type BuiltinToolOptions = {
     fetch?: typeof globalThis.fetch;
     runCode?: RunCodeExecutor;
     workflows?: Readonly<Record<string, AnyWorkflowDef>> | undefined;
+    workflowKey?: ((ctx: WorkflowKeyContext) => string | undefined) | undefined;
 };
 
 // @public
@@ -3882,6 +3883,9 @@ export function resolveSonioxSttSettings(options: SonioxSttOptions): {
     languageHints?: readonly string[];
 };
 
+// @internal
+export function resolveWorkflowKey(resolver: ((ctx: WorkflowKeyContext) => string | undefined) | undefined, ctx: WorkflowKeyContext): string;
+
 // @public @sealed
 interface RestoredToolCall {
     afterMessageIndex: number;
@@ -4107,6 +4111,7 @@ type SessionCall = {
     readonly carrier: string;
     readonly callId?: string;
     readonly parameters: Readonly<Record<string, string>>;
+    readonly remoteNumber?: string;
 };
 
 // @public
@@ -5006,6 +5011,9 @@ type WorkflowFailureHandler<I = unknown> = WorkflowFailureHook<I> | {
 // @public
 type WorkflowFailureHook<I = unknown> = (error: Error, context: WorkflowFailureContext<I>) => Promise<void> | void;
 
+// @internal
+export type WorkflowKeyContext = Pick<ToolContext, "sessionId" | "env">;
+
 // @public @sealed
 type WorkflowRunBase = {
     runId: string;
@@ -5160,6 +5168,7 @@ export interface AgentDeclaration extends PipelineTuning, PipelinePhrases, Agent
     telephony?: TelephonyAccess;
     toolChoice?: ToolChoice;
     tts?: TtsProvider;
+    workflowKey?: (ctx: Pick<ToolContext, "sessionId" | "env">) => string | undefined;
     workflows?: Readonly<Record<string, WorkflowDef>>;
 }
 
@@ -6268,6 +6277,7 @@ export type SessionCall = {
     readonly carrier: string;
     readonly callId?: string;
     readonly parameters: Readonly<Record<string, string>>;
+    readonly remoteNumber?: string;
 };
 
 // @public
@@ -7121,7 +7131,7 @@ export type WorkflowAppAgentParams = Omit<SharedAgentParams, "sttPrompt" | "tele
 };
 
 // @public
-type WorkflowAppOnlyField = "promptContext" | "voicePresets" | "maxSteps" | "toolChoice" | "builtinTools" | "roster" | "events" | "sessionContext" | "onSessionEnd" | "idleTimeoutMs";
+type WorkflowAppOnlyField = "promptContext" | "voicePresets" | "maxSteps" | "toolChoice" | "builtinTools" | "roster" | "events" | "sessionContext" | "onSessionEnd" | "idleTimeoutMs" | "workflowKey";
 
 // @public
 type WorkflowBody<I = unknown, R = unknown> = (input: I, ctx: WorkflowContext) => Promise<R> | R;
@@ -7389,6 +7399,9 @@ type BuiltinTool = "web_search" | "visit_webpage" | "get_page_design" | "fetch_j
 
 // @public
 export const CALL_PARAMETER_PREFIX = "param.";
+
+// @public
+export const CALL_REMOTE_NUMBER_PARAMETER = "aai_remote_number";
 
 // @public
 export function callParametersFromQuery(query: URLSearchParams): Record<string, string>;
@@ -8346,6 +8359,9 @@ type WakeUpOptions = {
 };
 
 // @public
+export function withRemoteNumber(parameters: Readonly<Record<string, string>>, rawBody: string): Record<string, string>;
+
+// @public
 export const WORKFLOW_API_PREFIX = "/workflows";
 
 // @public
@@ -8703,6 +8719,7 @@ interface AgentDeclaration extends PipelineTuning, PipelinePhrases, AgentModelTu
     telephony?: TelephonyAccess;
     toolChoice?: ToolChoice;
     tts?: TtsProvider;
+    workflowKey?: (ctx: Pick<ToolContext, "sessionId" | "env">) => string | undefined;
     workflows?: Readonly<Record<string, WorkflowDef>>;
 }
 
@@ -9086,7 +9103,7 @@ interface HandoffResult {
 }
 
 // @public
-export const HOST_ONLY_AGENT_FIELDS: readonly ["tools", "syncState", "workflows", "roster", "toolsets", "dialogs", "events", "inputGuardrails", "outputGuardrails", "sessionContext", "onSessionEnd", "routes"];
+export const HOST_ONLY_AGENT_FIELDS: readonly ["tools", "syncState", "workflows", "roster", "toolsets", "dialogs", "events", "inputGuardrails", "outputGuardrails", "sessionContext", "onSessionEnd", "workflowKey", "routes"];
 
 // @public
 export type HostOnlyAgentField = (typeof HOST_ONLY_AGENT_FIELDS)[number];
@@ -9316,6 +9333,7 @@ type SessionCall = {
     readonly carrier: string;
     readonly callId?: string;
     readonly parameters: Readonly<Record<string, string>>;
+    readonly remoteNumber?: string;
 };
 
 // @public @sealed
@@ -13317,6 +13335,7 @@ type SessionCall = {
     readonly carrier: string;
     readonly callId?: string;
     readonly parameters: Readonly<Record<string, string>>;
+    readonly remoteNumber?: string;
 };
 
 // @public @sealed

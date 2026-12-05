@@ -824,6 +824,7 @@ type SessionCall = {
     readonly carrier: string;
     readonly callId?: string;
     readonly parameters: Readonly<Record<string, string>>;
+    readonly remoteNumber?: string;
 };
 
 // @public @sealed

@@ -60,6 +60,7 @@ export interface AgentDeclaration extends PipelineTuning, PipelinePhrases, Agent
     telephony?: TelephonyAccess;
     toolChoice?: ToolChoice;
     tts?: TtsProvider;
+    workflowKey?: (ctx: Pick<ToolContext, "sessionId" | "env">) => string | undefined;
     workflows?: Readonly<Record<string, WorkflowDef>>;
 }
 
@@ -1168,6 +1169,7 @@ export type SessionCall = {
     readonly carrier: string;
     readonly callId?: string;
     readonly parameters: Readonly<Record<string, string>>;
+    readonly remoteNumber?: string;
 };
 
 // @public
@@ -2021,7 +2023,7 @@ export type WorkflowAppAgentParams = Omit<SharedAgentParams, "sttPrompt" | "tele
 };
 
 // @public
-type WorkflowAppOnlyField = "promptContext" | "voicePresets" | "maxSteps" | "toolChoice" | "builtinTools" | "roster" | "events" | "sessionContext" | "onSessionEnd" | "idleTimeoutMs";
+type WorkflowAppOnlyField = "promptContext" | "voicePresets" | "maxSteps" | "toolChoice" | "builtinTools" | "roster" | "events" | "sessionContext" | "onSessionEnd" | "idleTimeoutMs" | "workflowKey";
 
 // @public
 type WorkflowBody<I = unknown, R = unknown> = (input: I, ctx: WorkflowContext) => Promise<R> | R;

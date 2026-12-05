@@ -225,7 +225,8 @@ export type WorkflowAppOnlyField =
   | "events"
   | "sessionContext"
   | "onSessionEnd"
-  | "idleTimeoutMs";
+  | "idleTimeoutMs"
+  | "workflowKey";
 
 /**
  * The WORKFLOW-APP member — `mode: "workflow-app"`, the workflows that ARE the

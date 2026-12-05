@@ -56,8 +56,13 @@ export function mergeBuiltinSurface(
     );
   }
   // The declared workflows ride along for the three run builtins, whose lines
-  // are the defs' own (`BuiltinToolOptions.workflows`).
-  const builtins = resolveAllBuiltins(names, { ...builtinOpts, workflows: agent.workflows });
+  // are the defs' own (`BuiltinToolOptions.workflows`), and its run key, which
+  // they read runs under (`BuiltinToolOptions.workflowKey`).
+  const builtins = resolveAllBuiltins(names, {
+    ...builtinOpts,
+    workflows: agent.workflows,
+    workflowKey: agent.workflowKey,
+  });
   return {
     toolset: toolset("builtin", builtins.defs),
     schemas: [...provided.schemas, ...builtins.schemas],

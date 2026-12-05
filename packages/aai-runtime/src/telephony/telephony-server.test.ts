@@ -14,7 +14,43 @@ import type http from "node:http";
 import type { TelephonyAccess } from "@alexkroman1/aai";
 import { describe, expect, test } from "vitest";
 import { silentLogger } from "../logger.ts";
-import { enabledCarriers, handleTelephonyWebhook } from "./telephony-server.ts";
+import { twilioCodec } from "./carriers.ts";
+import { callOf, enabledCarriers, handleTelephonyWebhook } from "./telephony-server.ts";
+
+const FRAME = {
+  kind: "start",
+  streamId: "MZ1",
+  encoding: "audio/x-mulaw",
+  sampleRate: 8000,
+} as const;
+
+describe("callOf", () => {
+  test("lifts the reserved remote number out of the parameters, normalized", () => {
+    expect(
+      callOf(twilioCodec, {
+        ...FRAME,
+        callId: "CA1",
+        parameters: { call: "c_1", aai_remote_number: "+1 503 555 0123" },
+      }),
+    ).toEqual({
+      carrier: "twilio",
+      callId: "CA1",
+      parameters: { call: "c_1" },
+      remoteNumber: "+15035550123",
+    });
+  });
+
+  test("a call with no number, or an unusable one, has no `remoteNumber`", () => {
+    expect(callOf(twilioCodec, { ...FRAME, callId: "CA1", parameters: {} })).toEqual({
+      carrier: "twilio",
+      callId: "CA1",
+      parameters: {},
+    });
+    expect(
+      callOf(twilioCodec, { ...FRAME, callId: null, parameters: { aai_remote_number: "nope" } }),
+    ).toEqual({ carrier: "twilio", parameters: {} });
+  });
+});
 
 describe("enabledCarriers", () => {
   test("an absent declaration serves nothing", () => {

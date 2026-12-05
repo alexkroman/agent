@@ -107,6 +107,12 @@ pipeline only).
   `workflow_progress` / `workflow_cancel` builtins say
   (`host/workflow-builtins.ts`); `describeRun(def, run)` is the same line for a
   route handler.
+- **`agent({ workflowKey })` is ONE key for both halves**: the session-scoped
+  client's keyless start and `"session"` reads (`aai-runtime`'s
+  `workflow/client-session.ts`) and the three run builtins all resolve it
+  through `resolveWorkflowKey` (`sdk/workflow-key.ts`), falling back to the
+  session id. Never resolve a session's run key anywhere else, or a run one side
+  files is invisible to the other.
 - **`StepOptions.maxWaits`** (opt-in) lets a far side's dated `Retry-After` be
   waited out without spending an attempt — `aai-runtime`'s `replay/step.ts`.
 - **`stepTextOwner(text, { phone?, links? })`** (`step-text-owner.ts`, `/step`)

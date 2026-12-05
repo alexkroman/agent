@@ -1020,6 +1020,11 @@ export default agent({
   workflows?: Record<string, WorkflowDef>;   // durable runs a tool may start; usually ABSENT —
                                              // a `workflows/<name>.ts` default export is
                                              // registered as <name> (WORKFLOWS.md)
+  workflowKey?: (ctx) => string | undefined; // whose runs a session's are: the key a keyless
+                                             // start files under and the workflow_* builtins
+                                             // read; default the session id. Key on the
+                                             // caller's number so the NEXT call finds a run
+                                             // (TOOLS.md, "Starting a run from a tool")
   mcpServers?: McpServers;                   // remote MCP servers' tools, prefixed mcp_<key>_…;
                                              // a host connects them with `withMcpTools`
   requiredEnv?: string[];                    // env vars this agent reads. Publishing CHECKS them,
@@ -1921,18 +1926,41 @@ the tool simply never reached the model.
 
 `ctx.workflows.start(def, input)` starts a durable run and resolves its id as
 soon as the run EXISTS; the turn answers while it works (`WORKFLOWS.md` has the
-body side). Its `key` defaults to `"session"` — the session id — so a later
-turn, or a later CALL from the same session, reads it back with
-`ctx.workflows.latest(def)` (the newest run) or `live(def)` (the newest one
+body side). Its `key` defaults to `"session"` — the session's key, which is the
+session id — so a later turn, or a resume of the same session, reads it back
+with `ctx.workflows.latest(def)` (the newest run) or `live(def)` (the newest one
 still in flight) with no key spelled on either side. **Declare the status tools
 rather than writing them**:
 `builtinTools: ["think", "workflow_status", "workflow_progress", "workflow_cancel"]`
 gives the model those three over every declared workflow, keyed the same way;
 `describeRun(run)` and `cancelNote` on the workflow def supply the sentences
-they speak. A run parked on `ctx.waitForSignal("approval")` is answered from a
-tool with `ctx.workflows.signalRun(def, "session", "approval", payload)` — the
-token is derived on both sides, and a signal that lands before the body reaches
-its wait is held for it.
+they speak.
+
+A caller who hangs up and rings back is a NEW session, so by default they find
+nothing. To make the next call find the run, key the session on something that
+outlives it — `agent({ workflowKey })` changes the key for the keyless start,
+the `"session"` reads and all three builtins at once:
+
+```ts
+import { agent, sessionCall } from "@alexkroman1/aai";
+
+export default agent({
+  name: "Research desk",
+  telephony: ["twilio"],
+  builtinTools: ["workflow_status", "workflow_progress", "workflow_cancel"],
+  // The number on the other end of the phone call; `undefined` (a browser
+  // tab) falls back to the session id.
+  workflowKey: (ctx) => sessionCall(ctx)?.remoteNumber,
+});
+```
+
+Whatever it returns is an access key: any session resolving the same string
+reads and cancels those runs. Key on an identity the session has PROVED (a
+carrier's caller id, a signed-in client), never on something a page typed in. A
+run parked on `ctx.waitForSignal("approval")` is answered from a tool with
+`ctx.workflows.signalRun(def, "session", "approval", payload)` — the token is
+derived on both sides, and a signal that lands before the body reaches its wait
+is held for it.
 
 A tool that LISTS or CANCELS runs ("which reminders do I have?") reads what it
 needs off the snapshot, not the input (which is not on one): start the run with
@@ -2426,8 +2454,9 @@ Five things worth knowing:
   `<workflow>:<key>:<label>`, minted from the run's declared name and its
   `StartOptions.key` (`ctx.key`); `ctx.signalToken(label)` hands the same token
   to a step, and `ctx.workflows.signalRun(def, key, label, payload)` answers it
-  from a tool — `"session"` there is the session id, the key a tool's `start`
-  uses by default. A run started with NO key has no token, and both body methods
+  from a tool — `"session"` there is the session's key
+  (`agent({ workflowKey })`, else the session id), the key a tool's `start` uses
+  by default. A run started with NO key has no token, and both body methods
   throw rather than mint one from `undefined`. `signalRun` HOLDS a payload that
   lands before the body reaches its wait (`holdMs`), which is the tool that
   starts a run and answers its first question in the same turn.
@@ -3144,12 +3173,15 @@ logs failures instead of refusing while you migrate. `aai dev` checks nothing.
 
 **A call your app places** (below): the session starts on the carrier's `start`
 frame, so `sessionContext`/`onSessionEnd` get `call` —
-`{ carrier, callId?, parameters }` — and a tool reads `sessionCall(ctx)`.
-`/phone` is unauthenticated: check a parameter you issued and answer
-`{ refuse: "why" }` otherwise (hung up before the greeting or any model call; a
-WebSocket gets 1008). A tool hangs up with `endSession(ctx)` once the reply has
-been spoken (`{ afterReply: false }` cuts it); a spec reads
-`endSessionCalls(ctx)` (`/testing`). Tunnel to the port `aai dev` prints.
+`{ carrier, callId?, parameters, remoteNumber? }` — and a tool reads
+`sessionCall(ctx)`. `remoteNumber` is the E.164 number on the other end (the
+caller, or the number dialled), from the call-answering webhook — key runs on it
+with `agent({ workflowKey })` so a caller who rings back finds them. `/phone` is
+unauthenticated: check a parameter you issued and answer `{ refuse: "why" }`
+otherwise (hung up before the greeting or any model call; a WebSocket gets
+1008). A tool hangs up with `endSession(ctx)` once the reply has been spoken
+(`{ afterReply: false }` cuts it); a spec reads `endSessionCalls(ctx)`
+(`/testing`). Tunnel to the port `aai dev` prints.
 
 **Turn-taking tuning (`PipelineTuning`, pipeline only)** is three groups:
 

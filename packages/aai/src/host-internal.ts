@@ -534,6 +534,9 @@ export {
   type ResolvedFailureHandler,
   resolveFailureHandler,
 } from "./sdk/workflow-failure.ts";
+// `agent({ workflowKey })` resolved — the key the session-scoped client files a
+// keyless start under, and the one the run builtins read back.
+export { resolveWorkflowKey, type WorkflowKeyContext } from "./sdk/workflow-key.ts";
 // The declared-name record behind `workflowNameOf`: the lowering funnels write
 // it, and the runtime's client and the eval's recorder read a def against the
 // agent's own map through `declaredWorkflowName`.

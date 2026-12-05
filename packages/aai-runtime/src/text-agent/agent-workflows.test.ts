@@ -2,8 +2,9 @@
 /**
  * A text agent's tools get a SESSION-SCOPED `ctx.workflows`, as a voice
  * session's do: a start with no key is keyed by the conversation, `"session"`
- * resolves to it, and the `workflow_*` builtins — keyed by `ctx.sessionId` —
- * see what the conversation started.
+ * resolves to it, and the `workflow_*` builtins — keyed by the same session key
+ * — see what the conversation started. With `agent({ workflowKey })` that key
+ * is the resolver's, so a second conversation finds the first one's run.
  */
 
 import { type AgentDef, agent, tool, type WorkflowContext, workflow } from "@alexkroman1/aai";
@@ -78,6 +79,49 @@ describe("ctx.workflows in a text agent", () => {
       // `"session"` resolves to the conversation here too, so the tool that
       // answers the run it started needs no key of its own.
       expect(await turn(built, "approve")).toEqual({ answered: true });
+    } finally {
+      built.stop();
+    }
+  });
+});
+
+describe("agent({ workflowKey }) in a text agent", () => {
+  /** The same desk, keyed by a caller identity both conversations resolve to. */
+  const keyed: AgentDef = { ...desk, workflowKey: () => "+15035550123" };
+
+  async function turnIn(
+    workflows: NonNullable<ReturnType<typeof buildWorkflowClient>>,
+    sessionId: string,
+    name: string,
+  ) {
+    const run = await runTextAgent(keyed, "go", {
+      workflows: workflows.client,
+      sessionId,
+      script: [{ toolCalls: [{ name }] }, { text: "ok" }],
+    });
+    const [call] = run.toolCalls;
+    return JSON.parse(String(call?.result)) as Record<string, unknown>;
+  }
+
+  test("a keyless start is filed under the key, so a SECOND conversation's builtin and signal find it", async () => {
+    const built = buildWorkflowClient(
+      keyed,
+      undefined,
+      undefined,
+      silentLogger,
+      createMemoryJournal(),
+    );
+    if (!built) throw new Error("the agent declares a workflow");
+    try {
+      const kicked = await turnIn(built, "call-1", "kick");
+      expect(await built.client.find(slow, "+15035550123")).toMatchObject([
+        { runId: kicked.runId },
+      ]);
+      expect(await built.client.find(slow, "call-1")).toEqual([]);
+
+      const status = await turnIn(built, "call-2", "workflow_status");
+      expect(status).toMatchObject({ runs: [{ runId: kicked.runId, workflow: "slow" }] });
+      expect(await turnIn(built, "call-2", "approve")).toEqual({ answered: true });
     } finally {
       built.stop();
     }

@@ -92,6 +92,7 @@ const WORKFLOW_APP_EXCLUDED = {
   sessionContext: "a hook that runs when a session opens",
   onSessionEnd: "a hook that runs when a session closes",
   idleTimeoutMs: "the session idle timer",
+  workflowKey: "the key a session's runs are filed under",
 } as const satisfies Record<Exclude<WorkflowAppOnlyField, DefaultedAgentField>, string>;
 
 /** The S2S descriptor, which only the S2S member has. */

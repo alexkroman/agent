@@ -22,6 +22,7 @@ import type { McpServers } from "./mcp-config.ts";
 import type { LlmProvider, S2sProvider, SttProvider, TtsProvider } from "./providers.ts";
 import type { Roster } from "./roster.ts";
 import type { TelephonyAccess } from "./telephony-config.ts";
+import type { ToolContext } from "./tool-context.ts";
 // Imported as well as re-exported below: a re-export does not bring the name
 // into this module's scope, and `AgentDef.tools` needs `ToolMap`.
 import type { ToolChoice, ToolMap } from "./tool-def.ts";
@@ -300,6 +301,40 @@ export interface AgentDeclaration
    * `name`/`greeting` are proxied rather than read from the stored config.
    */
   workflows?: Readonly<Record<string, WorkflowDef>>;
+  /**
+   * WHOSE runs a session's are: the key a tool's keyless
+   * `ctx.workflows.start` files a run under, and the one the
+   * `workflow_status`, `workflow_progress` and `workflow_cancel` builtins (and
+   * the literal key `"session"` on any `ctx.workflows` read) look runs up by.
+   * @defaultValue the session id — `undefined` or `""` falls back to it too
+   *
+   * Without it a run is the SESSION's: findable for the rest of the call and
+   * after a resume of the same session, but a caller who hangs up and rings
+   * back is a new session and finds nothing. Key it on something that
+   * outlives the session — the number on the other end of a phone call, a
+   * device's `?client=` id — and the next call finds the run:
+   *
+   * ```ts
+   * import { agent, sessionCall } from "@alexkroman1/aai";
+   *
+   * export default agent({
+   *   name: "Research desk",
+   *   telephony: ["twilio"],
+   *   builtinTools: ["workflow_status", "workflow_cancel"],
+   *   workflowKey: (ctx) => sessionCall(ctx)?.remoteNumber,
+   * });
+   * ```
+   *
+   * Called per keyed call, synchronously, with the session id and env (so
+   * `sessionCall(ctx)`, `sessionClientId(ctx)` and `sessionClientPhone(ctx)`
+   * read from it). A throw fails the call that asked, rather than quietly
+   * filing the run under the session id. **Whatever it returns is an access
+   * key**: any session that resolves the same string can read and cancel the
+   * runs under it, so key on an identity the session has PROVED, not one a
+   * client merely typed — `sessionClientPhone` is a claim. Host-only, like
+   * `workflows`.
+   */
+  workflowKey?: (ctx: Pick<ToolContext, "sessionId" | "env">) => string | undefined;
   /**
    * The dialogs this agent runs — see {@link dialog}. **Declaring one here is
    * what wires it to the SESSION**: its `@`-prefixed transitions fire (see

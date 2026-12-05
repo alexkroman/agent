@@ -69,6 +69,11 @@ export default agent({
   workflows?: Record<string, WorkflowDef>;   // durable runs a tool may start; usually ABSENT —
                                              // a `workflows/<name>.ts` default export is
                                              // registered as <name> (WORKFLOWS.md)
+  workflowKey?: (ctx) => string | undefined; // whose runs a session's are: the key a keyless
+                                             // start files under and the workflow_* builtins
+                                             // read; default the session id. Key on the
+                                             // caller's number so the NEXT call finds a run
+                                             // (TOOLS.md, "Starting a run from a tool")
   mcpServers?: McpServers;                   // remote MCP servers' tools, prefixed mcp_<key>_…;
                                              // a host connects them with `withMcpTools`
   requiredEnv?: string[];                    // env vars this agent reads. Publishing CHECKS them,

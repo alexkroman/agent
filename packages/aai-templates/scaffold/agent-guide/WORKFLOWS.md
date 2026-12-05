@@ -309,8 +309,9 @@ Five things worth knowing:
   `<workflow>:<key>:<label>`, minted from the run's declared name and its
   `StartOptions.key` (`ctx.key`); `ctx.signalToken(label)` hands the same token
   to a step, and `ctx.workflows.signalRun(def, key, label, payload)` answers it
-  from a tool — `"session"` there is the session id, the key a tool's `start`
-  uses by default. A run started with NO key has no token, and both body methods
+  from a tool — `"session"` there is the session's key
+  (`agent({ workflowKey })`, else the session id), the key a tool's `start` uses
+  by default. A run started with NO key has no token, and both body methods
   throw rather than mint one from `undefined`. `signalRun` HOLDS a payload that
   lands before the body reaches its wait (`holdMs`), which is the tool that
   starts a run and answers its first question in the same turn.
