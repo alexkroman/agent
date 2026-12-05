@@ -107,9 +107,16 @@ export interface Dialog<E = { type: string }> {
    * {@link DialogSpec}:
    *
    * ```ts
-   * for (const state of call.states) {
-   *   if (state.leaf) expect(state.spec?.interruption).toBeDefined();
-   * }
+   * import { dialog } from "@alexkroman1/aai";
+   *
+   * const call = dialog("call", {
+   *   initial: "asking",
+   *   states: {
+   *     asking: { instruction: "Ask for the address.", on: { DONE: "done" } },
+   *     done: { final: true },
+   *   },
+   * });
+   * const silent = call.states.filter((s) => s.leaf && !s.final && s.instruction === undefined);
    * ```
    */
   readonly states: readonly DialogStateInfo[];
