@@ -1,5 +1,10 @@
 import agentDef from "virtual:aai/agent";
-import { instructionOf, type TelephonyAccess, type TelephonyCarrier } from "@alexkroman1/aai";
+import {
+  instructionOf,
+  type TelephonyAccess,
+  type TelephonyCarrier,
+  type ToolContext,
+} from "@alexkroman1/aai";
 import { isToolFailure } from "@alexkroman1/aai/utils";
 import {
   createToolContext,
@@ -315,6 +320,53 @@ describeAgent(agentDef, (run) => {
       // A failed `prepare` opens no window: nothing was asked, nothing recorded.
       expect(supportSlot.get(ctx).asked).toEqual([]);
     });
+
+    test("a barge-in before the lookup finishes says it was cut short, not that it timed out", async () => {
+      // An already-aborted `ctx.signal` is a caller who interrupted: the
+      // procedure refuses to start, and the tool must tell the model to offer
+      // to look again — not that the knowledge base was slow.
+      const controller = new AbortController();
+      controller.abort();
+      const ctx = createToolContext({
+        generate: scriptedModel().generate,
+        signal: controller.signal,
+      });
+      const result = await run(answerQuestion, { question: "is there an outage" }, ctx);
+      if (!isToolFailure(result))
+        throw new Error(`expected a refusal, got ${JSON.stringify(result)}`);
+      expect(result.error).toContain("cut short");
+      expect(result.error).toContain("log_ticket");
+      expect(result.error).not.toContain("ran out of time");
+      expect(result.error).not.toContain("knowledge base lookup failed");
+      expect(supportSlot.get(ctx).asked).toEqual([]);
+    });
+
+    // Pins three things: the budget's exit gets the "ran out of time" sentence
+    // (not the barge-in one, since `ctx.signal` never aborted); the budget is
+    // read off `ctx.now()` — pinned an hour ahead of the wall clock, so a
+    // `Date.now()` read would leave an hour of budget and the case would time
+    // out; and the tool's 2s wrap-up margin is subtracted — `deadlineAt` is
+    // exactly that margin ahead, so the budget is 0, and without the margin it
+    // would be 2s, past this case's 1s timeout. A model that never answers
+    // makes the budget the ONLY way out, so the outcome does not depend on
+    // timer ordering (and no fake timers: `AbortSignal.timeout` ignores them).
+    test("a lookup that outlives its budget says it ran out of time, and does not answer", async () => {
+      const pinnedNow = Date.now() + 60 * 60 * 1000;
+      const neverAnswers: ToolContext["generate"] = () => new Promise<never>(() => {});
+      const ctx = createToolContext({
+        generate: neverAnswers,
+        now: () => pinnedNow,
+        deadlineAt: pinnedNow + 2000,
+      });
+      const result = await run(answerQuestion, { question: "is there an outage" }, ctx);
+      if (!isToolFailure(result))
+        throw new Error(`expected a refusal, got ${JSON.stringify(result)}`);
+      expect(result.error).toContain("ran out of time");
+      expect(result.error).toContain("log_ticket");
+      expect(result.error).toContain("Do not answer from your own knowledge");
+      expect(result.error).not.toContain("cut short");
+      expect(supportSlot.get(ctx).asked).toEqual([]);
+    }, 1000);
   });
 
   describe("the support slot", () => {
