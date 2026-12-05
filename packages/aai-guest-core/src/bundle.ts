@@ -42,15 +42,12 @@ let bundleSeq = 0;
  * Where a bundle file is written — and it is a RESOLUTION ANCHOR, not scratch
  * space.
  *
- * It used to be `tmpdir()`, under a comment asserting that "the bundle is fully
- * inlined (`ssr.noExternal: true`), so the directory carries no resolution
- * meaning here". That was true of the bundler's own output and false of what the
- * bundle DOES at runtime: the Workflow DevKit selects its world adapter by
- * `require`ing a package NAME, which no bundler can inline, and the bundled SDK's
- * CJS interop anchors that require on `createRequire(import.meta.url)` — i.e. on
- * this file's directory. From `tmpdir()` there is no `node_modules` above it, so
- * a durable workflow agent died on `Cannot find module
- * '@workflow/world-postgres'` with a require stack naming a path in `/T/`.
+ * The bundler's output is fully inlined (`ssr.noExternal: true`), but what the
+ * bundle DOES at runtime need not be: a package `require`d by NAME cannot be
+ * inlined by any bundler, and the bundled SDK's CJS interop anchors that require
+ * on `createRequire(import.meta.url)` — i.e. on this file's directory. From
+ * `tmpdir()` there is no `node_modules` above it, so the require dies on
+ * `Cannot find module` with a require stack naming a path in `/T/`.
  *
  * The harness's OWN directory is the anchor that works, in both deployments and
  * for the same reason each: `/opt/aai/harness.mjs` sits beside
@@ -61,8 +58,8 @@ let bundleSeq = 0;
  * A directory that cannot be written falls back to `tmpdir()` and SAYS SO,
  * naming what will not work. Silence there would be the works-here/fails-there
  * asymmetry this package's own parity table exists to enumerate — and the
- * fallback is still strictly better than failing the load, because an agent with
- * no workflows never needs the anchor at all.
+ * fallback is still strictly better than failing the load, because a bundle
+ * that requires nothing by name never needs the anchor at all.
  *
  * So: this module's own directory, which after bundling is the one holding
  * `harness.mjs`. Exported so a spec can assert the anchor without recomputing
@@ -267,7 +264,7 @@ export async function loadBundle(
   state.env = Object.freeze({ ...params.env });
 
   // The same env the runtime resolves credentials from, reachable from a
-  // `"use step"` body — which is handed no tool context and, without this, has
+  // `ctx.step(...)` callback — which is handed no tool context and, without this, has
   // no way to authenticate an outbound call at all. Published BEFORE the
   // surface is built so a step dispatched by the first replay cannot race it,
   // and here rather than in agent mode so the studio's `test_agent` load gets

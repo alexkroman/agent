@@ -31,9 +31,8 @@
  * different jobs: a step's outbound call may legitimately move a multi-gigabyte
  * body, so it raises undici's timeouts to a bound that catches a STALL without
  * truncating a slow transfer (`STEP_FETCH_INACTIVITY_MS`), while the runtime's
- * egress leaves the defaults as the backstop its own bounds do not cover. Note
- * both pools have a bound: the step pool set both to `0` — off — until the
- * "DevKit's step budget" half of that argument was retired with the DevKit.
+ * egress leaves the defaults as the backstop its own bounds do not cover. Both
+ * pools have a bound, because the engine gives a step no deadline of its own.
  *
  * @internal
  */

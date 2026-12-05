@@ -40,8 +40,8 @@ const RESOURCE_CLASS = "53";
  * Is `err` the app database refusing work for want of capacity?
  *
  * Walks the `cause` chain, because the driver's error arrives wrapped: a
- * `too many connections for role` reaches the workflow API through
- * graphile-worker, drizzle and the DevKit's world, none of which re-throw the
+ * `too many connections for role` reaches the workflow API through the
+ * journal backend and the layers above it, none of which re-throw the
  * original. Same traversal as `isPlatformDbUnreachable` on the platform side,
  * against a different condition — that one is "the database is unreachable",
  * this one is "the database answered, and the answer was no room".
@@ -63,7 +63,7 @@ export function isInsufficientResources(err: unknown): boolean {
  * ## Why this needs naming rather than falling through to a 500
  *
  * Observed on a dev sandbox transcribing uploaded audio: every write raised
- * `ENOSPC`, the DevKit's local queue retried each message
+ * `ENOSPC`, the local queue retried each message
  * (`Queue message failed (attempt 2, HTTP 500)`), the platform's forward saw the
  * connection reset and answered `503 agent unavailable, retry shortly` — and the
  * log filled with fifty identical lines naming a symptom nobody could act on.
@@ -77,7 +77,7 @@ export function isInsufficientResources(err: unknown): boolean {
  * own, and this one does not.
  *
  * Same `cause` walk as {@link isInsufficientResources}, and for the same reason:
- * the error arrives wrapped by the DevKit's world, so the `code` is rarely on
+ * the error arrives wrapped by the journal backend, so the `code` is rarely on
  * the value that was thrown.
  */
 export function isDiskFull(err: unknown): boolean {

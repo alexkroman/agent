@@ -135,10 +135,10 @@ describe("stepGenerateJson", () => {
     expect(gateway.calls[0]?.body).toMatchObject({ temperature: 0.2 });
   });
 
-  test("throws PLAINLY on prose, so the DevKit retries it", async () => {
+  test("throws PLAINLY on prose, so the engine retries it", async () => {
     // The distinction that is the whole retry policy: a model that ignored the
     // format may obey next time, where a 401 will not. Plain means NOT a
-    // `FatalError`, which is the thing the DevKit stops on.
+    // `FatalError`, which is the thing the engine stops on.
     install("Here is a summary of the article.");
 
     const err = await stepGenerateJson("x", { schema: Reply }).catch((e: unknown) => e);

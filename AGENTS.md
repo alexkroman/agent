@@ -46,7 +46,7 @@ pnpm lint                # Run Biome linter (all packages)
 pnpm typecheck           # Type-check all packages
 pnpm lint:fix            # Auto-fix lint issues
 pnpm check:konsistent    # Structural conventions (konsistent.json)
-pnpm check:local         # Pre-push gate: parallel ratchets + one turbo call; names what it skips
+pnpm check:local         # Pre-push gate: ratchets, then typecheck/lint, then tests; fails fast; names what it skips
 pnpm fix                 # Every auto-fixer: format, sync:*, api-report, docs:md, baseline updates
 pnpm check:affected      # Only check packages affected by changes since main
 pnpm docs:list           # Every agent guide: what it covers, when to read it

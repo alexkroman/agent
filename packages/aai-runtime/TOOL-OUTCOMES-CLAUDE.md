@@ -90,8 +90,26 @@ Three details in that table are decisions rather than plumbing:
 - **The S2S arm records the EVENT's string, not the provider's.** The two differ
   on the failure path (the provider gets `serializeToolFailure(message)`), and
   the event is what a resume replays — recording the other one is precisely how
-  a live history and a rebuilt one drift. The `maxSteps` refusal records `"{}"`
-  for the same reason: that is what the `tool.completed` frame carried.
+  a live history and a rebuilt one drift. The `maxSteps` refusal is one string
+  for all three — the model, the frame (`outcome: "refused"`) and the history —
+  so the frame says what the model was told.
+
+## Every `tool.called` gets exactly one `tool.completed`
+
+Every emitter builds the frame with `toolCompletedBody`
+(`@alexkroman1/aai/host-internal`): it classifies the FULL result
+(`classifyToolResult` — a `ToolRefusal`'s `reason`, else a failure, else
+`"ok"`), caps it, sets `truncated` when the cap cut it, and carries `toolName`.
+A producer that knows more than the string says passes `outcome` itself: the S2S
+`maxSteps` refusal (`"refused"`), an executor rejection (`"failed"`), the AI
+SDK's `tool-error` for a call it flagged `invalid` (`"invalid"`). The pipeline's
+stream-part handler keeps the calls it announced and answers any left unanswered
+— on the turn's abort, synchronously, so ahead of
+`reply.cancelled`/`session.reset` (`"cancelled"`, with
+`INTERRUPTED_TOOL_CALL_RESULT`, the string its history records for such a call),
+else at `dispose` (`"failed"`). The one deliberate gap: an S2S call whose
+conversation a `reset` dropped publishes nothing (`tool-steps.ts`'s
+`conversation`).
 
 `session/event-history.ts` is deliberately NOT part of `historyMessageOf`. That
 rule is shared with `session/core.ts`'s live dispatch, which also sees the

@@ -1,7 +1,16 @@
 #!/usr/bin/env node
 
 /**
- * Format staged files with Biome WITHOUT dragging unstaged work into the commit.
+ * Format staged files WITHOUT dragging unstaged work into the commit.
+ *
+ *     node scripts/pre-commit-format.mjs {staged_files}                  # Biome
+ *     node scripts/pre-commit-format.mjs --with prettier {staged_files}  # Markdown, YAML, shell
+ *     node scripts/pre-commit-format.mjs --with syncpack {staged_files}  # package.json key order
+ *
+ * One script for every formatter `lefthook.yml` runs at commit time, so each
+ * gets the same partial-staging rule below. Prettier and `syncpack format`
+ * are what `check:prettier` and `check:format` judge, so a file they would
+ * fail is fixed here rather than at push time (#1947).
  *
  * The hook this replaces was one line in `lefthook.yml`:
  *
@@ -39,7 +48,19 @@
 import { spawnSync } from "node:child_process";
 import { existsSync } from "node:fs";
 
-const BIOME_ARGS = ["biome", "check", "--write", "--no-errors-on-unmatched"];
+/**
+ * Each formatter as the `npx` argv that rewrites the given files in place.
+ * `syncpack format` takes its files as `--source` patterns; a path outside
+ * `.syncpackrc.json`'s own `source` list never reaches it, because the
+ * lefthook glob selects only the manifests that list covers.
+ *
+ * @type {Record<string, (files: string[]) => string[]>}
+ */
+const FORMATTERS = {
+  biome: (files) => ["biome", "check", "--write", "--no-errors-on-unmatched", ...files],
+  prettier: (files) => ["prettier", "--write", "--log-level", "warn", ...files],
+  syncpack: (files) => ["syncpack", "format", ...files.flatMap((file) => ["--source", file])],
+};
 
 /** Run a command from the repo root, inheriting stdio for anything the user should see. */
 function run(command, args, { capture = false } = {}) {
@@ -68,7 +89,21 @@ function unstagedPaths() {
   return new Set(result.stdout.split("\0").filter(Boolean));
 }
 
-const candidates = process.argv.slice(2).filter((path) => existsSync(path));
+let args = process.argv.slice(2);
+let formatter = "biome";
+if (args[0] === "--with") {
+  formatter = args[1] ?? "";
+  args = args.slice(2);
+}
+const command = FORMATTERS[formatter];
+if (command === undefined) {
+  process.stderr.write(
+    `pre-commit-format: --with ${formatter} is not one of ${Object.keys(FORMATTERS).join(", ")}\n`,
+  );
+  process.exit(2);
+}
+
+const candidates = args.filter((path) => existsSync(path));
 if (candidates.length === 0) process.exit(0);
 
 const unstaged = unstagedPaths();
@@ -87,10 +122,10 @@ if (partial.length > 0) {
 
 if (safe.length === 0) process.exit(0);
 
-// Biome exits non-zero on a diagnostic it cannot fix. Propagate that: an
-// unfixable lint error should block the commit, which is what the `&&` in the
-// original one-liner did.
-const formatted = run("npx", [...BIOME_ARGS, ...safe]);
+// A formatter exits non-zero on a file it cannot fix (a Biome diagnostic, a
+// Markdown file Prettier cannot parse). Propagate that: it should block the
+// commit, which is what the `&&` in the original one-liner did.
+const formatted = run("npx", command(safe));
 if (formatted.status !== 0) process.exit(formatted.status ?? 1);
 
 const staged = run("git", ["add", "--", ...safe]);

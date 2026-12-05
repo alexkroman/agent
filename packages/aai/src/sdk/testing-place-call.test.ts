@@ -2,7 +2,7 @@
 
 import { afterEach, describe, expect, test } from "vitest";
 import { stepFetch } from "./step-fetch.ts";
-import { PlaceCallError, stepCallStatus, stepPlaceCall } from "./step-place-call.ts";
+import { PlaceCallError, stepCallStatus, stepEndCall, stepPlaceCall } from "./step-place-call.ts";
 import { type StubPlaceCall, stubPlaceCall } from "./testing-place-call.ts";
 
 const credentials = { accountSid: "AC00000000000000000000000000000001", authToken: "t" };
@@ -35,6 +35,7 @@ describe("stubPlaceCall", () => {
         timeLimitS: 120,
         ringTimeoutS: 30,
         polls: 0,
+        hungUp: undefined,
       },
     ]);
     expect(callId).toMatch(/^CA\d{32}$/);
@@ -48,6 +49,34 @@ describe("stubPlaceCall", () => {
       seen.push(await stepCallStatus({ carrier: "twilio", callId, credentials }));
     expect(seen).toEqual(["ringing", "ringing", "completed"]);
     expect(twilio.calls[0]?.polls).toBe(3);
+  });
+
+  test("a hang-up is recorded, and moves the call to canceled or completed", async () => {
+    twilio = stubPlaceCall({ status: (call) => (call.polls < 2 ? "ringing" : "in-progress") });
+    const ringing = (await stepPlaceCall(dial)).callId;
+    const answered = (await stepPlaceCall(dial)).callId;
+    await stepCallStatus({ carrier: "twilio", callId: answered, credentials });
+    expect(await stepEndCall({ carrier: "twilio", callId: ringing, credentials })).toBe("canceled");
+    expect(await stepEndCall({ carrier: "twilio", callId: answered, credentials })).toBe(
+      "completed",
+    );
+    expect(twilio.hangUps.map((call) => [call.callId, call.hungUp])).toEqual([
+      [ringing, "canceled"],
+      [answered, "completed"],
+    ]);
+    // Over now: a status read says so, and a second hang-up ends nothing.
+    expect(await stepCallStatus({ carrier: "twilio", callId: ringing, credentials })).toBe(
+      "canceled",
+    );
+    expect(await stepEndCall({ carrier: "twilio", callId: ringing, credentials })).toBe("canceled");
+    expect(twilio.hangUps).toHaveLength(2);
+  });
+
+  test("a call already over is not hung up", async () => {
+    twilio = stubPlaceCall({ status: "no-answer" });
+    const { callId } = await stepPlaceCall(dial);
+    expect(await stepEndCall({ carrier: "twilio", callId, credentials })).toBe("no-answer");
+    expect(twilio.hangUps).toEqual([]);
   });
 
   test("a staged refusal goes through the SDK's own classification", async () => {

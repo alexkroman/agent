@@ -302,7 +302,7 @@ export interface RuntimeOptions extends HostAgentOptions {
    * durable run hands a third party. It has to be told rather than derived,
    * because nothing inside the process knows it — a deployed agent's own origin
    * is a `localhost` port inside a sandbox whose tunnel changes on every
-   * respawn, which is precisely why the DevKit's `hook.url` is unusable off-box.
+   * respawn, so a URL built from it is unusable off-box.
    *
    * Each deployment supplies its own: the platform's broker bakes
    * `AAI_PUBLIC_BASE_URL` into the guest's exec env and the harness passes it

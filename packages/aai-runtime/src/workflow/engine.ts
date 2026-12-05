@@ -3,12 +3,10 @@
  * The engine as the run API already expects it: a {@link WdkAdapter} over a
  * journal, a stream store and a dispatcher.
  *
- * This is the module that made the Workflow DevKit removable. Everything above
- * the nine-method adapter interface — `workflow/client.ts`, the fifteen
- * `workflow-api-*.ts` route modules, the run notifier — was already written
- * against that interface rather than against the DevKit, so replacing the
- * implementation was a one-line change in `workflow/runtime.ts`. The seam is
- * still named `Wdk*` for the thing it replaced; see `workflow/wdk-types.ts`.
+ * Everything above the nine-method adapter interface — `workflow/client.ts`, the
+ * `workflow/api/*` route modules, the run notifier — is written against that
+ * interface, and `workflow/runtime.ts` is where this implementation is chosen.
+ * The interface's types are `workflow/wdk-types.ts`.
  *
  * ## Starting a run and RUNNING one are deliberately separate
  *
@@ -132,7 +130,7 @@ export type WorkflowEngine = WdkAdapter & {
 
 /** A journal record as the run API reads it; the mapping is `workflow/wdk-record.ts`'s. */
 function toWdkRecord(record: RunRecord): WdkRunRecord {
-  // The DECLARED key; the field keeps the DevKit's name because `WdkRunRecord` is the run API's shape.
+  // The DECLARED key, under the field name `WdkRunRecord` — the run API's shape — uses.
   return toWdkRunRecord({ ...record, workflowName: record.workflow });
 }
 
@@ -321,8 +319,7 @@ export function createWorkflowEngine(options: WorkflowEngineOptions): WorkflowEn
 
   return {
     async start(workflow: string, args: unknown[], options?: WdkStartOptions): Promise<string> {
-      // `args` is the adapter's shape — the DevKit's `start` was variadic. A
-      // body takes one input, so a second element would be silently dropped —
+      // `args` is the adapter's shape, an argument array. A body takes one input, so a second element would be silently dropped —
       // refused instead: the one caller is `workflow/client.ts`, and it changed.
       if (args.length !== 1) {
         throw new Error(`workflow ${workflow} takes one input, got ${args.length} argument(s)`);
@@ -483,11 +480,7 @@ export function createWorkflowEngine(options: WorkflowEngineOptions): WorkflowEn
     async cancel(runId: string): Promise<boolean> {
       // "True when THIS call is what ended it" — the contract
       // `WorkflowClient.cancel` promises. The compare-and-set answers it
-      // directly, which is the one place this engine is simpler than the adapter
-      // it replaces: `workflow-wdk.ts` needed a speculative read plus two
-      // error-class predicates plus a cause-chain walk to reach the same
-      // boolean, because the DevKit signalled all three outcomes by throwing and
-      // did so differently per world.
+      // directly, with no read first and no error to classify.
       const ended = await journal.setStatus(runId, "cancelled", { settledAt: Date.now() }, [
         "pending",
         "running",
@@ -559,14 +552,12 @@ export function createWorkflowEngine(options: WorkflowEngineOptions): WorkflowEn
     },
 
     readStream(runId: string, streamOptions: WdkStreamOptions): ReadableStream<unknown> {
-      // A snapshot of what is written, closed at the tail. That is a real
-      // difference from the DevKit's stream, which stayed open, and it is the
-      // better shape for the one thing the interface documents the tail for: a
+      // A snapshot of what is written, closed at the tail. That is the right
+      // shape for the one thing the interface documents the tail for: a
       // progress channel is never closed by its writer, so a reader that waits
       // for the end waits forever. Bounding the read HERE means the caller's
       // `finally`-cancel is a formality rather than the only thing preventing a
-      // leaked pump — the failure `workflow-wdk.ts`'s `streamTail` had to
-      // measure and defend against.
+      // leaked pump.
       return new ReadableStream<unknown>({
         async start(controller) {
           try {
@@ -585,10 +576,8 @@ export function createWorkflowEngine(options: WorkflowEngineOptions): WorkflowEn
       const record = await journal.getRun(runId);
       // Only meaningful on a completed run, which is the caller's precondition
       // (`toSnapshot` reads it having observed `completed`). Answering
-      // `undefined` for anything else rather than polling is the deliberate
-      // difference from the DevKit, whose `returnValue` waited on a pending run
-      // at 1s intervals with no ceiling — so a speculative read there turned a
-      // snapshot into a wait for the whole run.
+      // `undefined` for anything else rather than polling is deliberate: a
+      // polling read would turn a snapshot into a wait for the whole run.
       return record?.status === "completed" ? record.output : undefined;
     },
   };

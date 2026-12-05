@@ -89,6 +89,8 @@ describe("API-EXPORTS.json", () => {
     // `virtual:aai/agent` and never see one.
     expect(surface["@alexkroman1/aai/testing"]).not.toContain("ToolModules");
     expect(surface["@alexkroman1/aai/testing"]).toEqual([
+      "AgentGuardrailDirection",
+      "AgentGuardrailJudgement",
       "DeployedConfig",
       "DeployedStage",
       "FetchRouteHandler",
@@ -97,6 +99,7 @@ describe("API-EXPORTS.json", () => {
       "FetchRouteTable",
       "FetchRoutesOptions",
       "FiredEvent",
+      "JudgeAgentGuardrailsOptions",
       "ProjectFiles",
       "RecordedSignal",
       "RecordedSleep",
@@ -184,6 +187,7 @@ describe("API-EXPORTS.json", () => {
       "endSessionCalls",
       "eventsOf",
       "expectDeployable",
+      "expectDialogInstructed",
       "expectDialogOk",
       "expectDialogRefused",
       "expectPromptBuiltinsDeclared",
@@ -192,6 +196,7 @@ describe("API-EXPORTS.json", () => {
       "expectToolOk",
       "fireEvent",
       "isEvent",
+      "judgeAgentGuardrails",
       "parseSchemaInput",
       "parseToolInput",
       "routeHandlerOf",

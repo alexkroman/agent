@@ -3,12 +3,8 @@
  * The two errors a step throws to CLASSIFY its own failure, and the one thing
  * the engine reads off them.
  *
- * These were the Workflow DevKit's (`FatalError` / `RetryableError` from
- * `@workflow/errors`) and are now ours, for the reason every other piece of the
- * DevKit removal has: the engine that reads a verdict lives here, so the
- * vocabulary it reads has to as well. An engine in this repo consulting a third
- * party's error classes to decide whether to burn an attempt is a seam with
- * nothing on the far side of it.
+ * The engine that reads a verdict lives in this repo, so the vocabulary it
+ * reads is declared beside it rather than taken from a third party.
  *
  * ## Two outcomes, and the default is the safe one
  *
@@ -112,10 +108,9 @@ export type RetryableErrorOptions = {
    * When the next attempt may run: a delay in MILLISECONDS, or the absolute
    * `Date` the far side named.
    *
-   * Defaults to {@link DEFAULT_RETRY_DELAY_MS} from now. The DevKit accepted a
-   * duration STRING here too (`"5s"`) and this does not — a string delay is one
-   * more parser to own and no call site in the repo passed one, every one of
-   * them having a `Retry-After` header or nothing.
+   * Defaults to {@link DEFAULT_RETRY_DELAY_MS} from now. A duration STRING
+   * (`"5s"`) is not accepted — a string delay is one more parser to own, and a
+   * caller has a `Retry-After` header or nothing.
    */
   retryAfter?: number | Date;
   cause?: unknown;
@@ -124,9 +119,7 @@ export type RetryableErrorOptions = {
 /**
  * How long a {@link RetryableError} that names no delay waits.
  *
- * One second, which is what the DevKit's class defaulted to — kept so the
- * migration changes no timing it does not have to. It is not a considered
- * number, and a caller who has the far side's own `Retry-After` should pass it:
+ * One second. It is not a considered number, and a caller who has the far side's own `Retry-After` should pass it:
  * this SDK encourages fan-out, so N segments meet a rate limit together and a
  * second later all N ask again.
  *

@@ -258,7 +258,7 @@ export {
 // The two records a workflow run leaves behind. Public because they are what a
 // case asserts on, and because the SLEEP one is the harness admitting what it
 // cannot do: a durable suspension is recorded, never taken.
-export type { EvalEmitted, EvalSleep } from "./eval/workflow-engine.ts";
+export type { EvalEmitted, EvalSleep, EvalStepAttempts } from "./eval/workflow-engine.ts";
 // Driving a WORKFLOW. The engine underneath is NOT durable — no journal, no
 // replay, no retry — and `eval/workflow-engine.ts` is where that is spelled out;
 // a case declared here may not be reported as covering any of the three.

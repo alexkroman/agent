@@ -48,6 +48,7 @@ import { composeToolsets } from "@alexkroman1/aai/manifest";
 import { errorDetail, errorMessage } from "@alexkroman1/aai/utils";
 import type { WorkflowClient } from "@alexkroman1/aai/workflow-api";
 import pTimeout, { TimeoutError } from "p-timeout";
+import { runInToolScope } from "../_tool-scope.ts";
 import type { HostGenerateFn } from "../generate.ts";
 import type { Logger } from "../logger.ts";
 import type { UsageMeter } from "../usage-meter.ts";
@@ -440,7 +441,11 @@ export async function executeToolCall(
     if (refusal !== undefined) return stringifyResult(refusal);
     // The signal makes the await settle promptly on barge-in/reset/stop; the
     // underlying execute keeps running unless it observes ctx.signal itself.
-    const result = await pTimeout(Promise.resolve(toolset.execute(name, parsed.value, ctx)), {
+    // Under the tool's scope, so a request the body makes can be attributed to
+    // it (`_tool-scope.ts`: the eval network names the tool beside the host).
+    const bodyCtx = ctx;
+    const running = runInToolScope(name, () => toolset.execute(name, parsed.value, bodyCtx));
+    const result = await pTimeout(Promise.resolve(running), {
       milliseconds: timeoutMs,
       // Runs on the deadline and never otherwise, so the throw and the flag it
       // sets are both free on every call that answers in time.

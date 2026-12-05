@@ -3615,6 +3615,42 @@ export const orderTotal = tool({
 
 ***
 
+### toolOutcomeOf()
+
+```ts
+function toolOutcomeOf(event: Pick<SessionEvent<"tool.completed">, "result" | "outcome">): ToolCompletedView;
+```
+
+How a tool call ended, and what it answered — from its `tool.completed`.
+
+Reads the event's `outcome`; an event recorded before that field existed
+(a resumed log, an older server) gets the same classification the runtime
+stamps it with, from `result`.
+
+#### Parameters
+
+##### event
+
+`Pick`\<[`SessionEvent`](#sessionevent)\<`"tool.completed"`\>, `"result"` \| `"outcome"`\>
+
+#### Returns
+
+[`ToolCompletedView`](#toolcompletedview)
+
+#### Example
+
+```ts
+import { type SessionEvent, toolOutcomeOf } from "@alexkroman1/aai";
+
+function summarize(event: SessionEvent<"tool.completed">): string {
+  const { outcome, value, error } = toolOutcomeOf(event);
+  if (outcome !== "ok") return `${outcome}: ${error}`;
+  return typeof value === "object" ? "done" : String(value);
+}
+```
+
+***
+
 ### toolRefusal()
 
 ```ts
@@ -7996,6 +8032,32 @@ The machine itself, for a caller that wants to inspect or visualize it —
 an XState machine, typed `unknown` so XState's types stay off the contract:
 `dialog.machine as AnyStateMachine`.
 
+##### states
+
+```ts
+readonly states: readonly DialogStateInfo[];
+```
+
+Every state the dialog declares, parents before children — read off the
+compiled machine, so the spec form and the machine form list alike. See
+[DialogStateInfo](#dialogstateinfo).
+
+What a spec audits its states with, rather than walking its own
+[DialogSpec](#dialogspec):
+
+```ts
+import { dialog } from "@alexkroman1/aai";
+
+const call = dialog("call", {
+  initial: "asking",
+  states: {
+    asking: { instruction: "Ask for the address.", on: { DONE: "done" } },
+    done: { final: true },
+  },
+});
+const silent = call.states.filter((s) => s.leaf && !s.final && s.instruction === undefined);
+```
+
 ***
 
 ### DialogGate
@@ -8345,6 +8407,59 @@ states: Record<string, DialogStateSpec>;
 ```
 
 The states, keyed by the name `when` and [DialogPosition.state](#state) use.
+
+***
+
+### DialogStateInfo
+
+**`Sealed`**
+
+One state of a dialog, as [Dialog.states](#states) lists it.
+
+#### Properties
+
+##### final
+
+```ts
+readonly final: boolean;
+```
+
+Whether the state is `final: true`: arriving there ends the dialog.
+
+##### instruction
+
+```ts
+readonly instruction: string | undefined;
+```
+
+The instruction in force while the dialog is in this state: its own, or the
+deepest containing state's — what [DialogPosition.instruction](#instruction) reads
+there. `undefined` when neither the state nor any ancestor declares one.
+
+##### leaf
+
+```ts
+readonly leaf: boolean;
+```
+
+Whether the state has no child states — a place the dialog can rest.
+
+##### path
+
+```ts
+readonly path: string;
+```
+
+The dotted path `when`, `matches` and [DialogPosition.state](#state) use.
+
+##### spec?
+
+```ts
+readonly spec?: DialogStateSpec;
+```
+
+The state's own declaration, for a dialog declared from a
+[DialogSpec](#dialogspec). Absent for the machine form.
 
 ***
 
@@ -11815,11 +11930,18 @@ type: "tool.called";
 ```ts
 "tool.completed": {
   meta: SessionEventMeta;
+  outcome?: ToolOutcome;
   result: string;
   toolCallId: string;
+  toolName?: string;
+  truncated?: true;
   type: "tool.completed";
 };
 ```
+
+A tool call ENDED. Every `tool.called` gets exactly one, whatever became of
+the call — a refused, invalid or cut one included. Read it with
+`toolOutcomeOf`, which also answers for an event that predates `outcome`.
 
 ###### meta
 
@@ -11827,17 +11949,47 @@ type: "tool.called";
 meta: SessionEventMeta;
 ```
 
+###### outcome?
+
+```ts
+outcome?: ToolOutcome;
+```
+
+How the call ended. Absent only from an event an older runtime recorded;
+`toolOutcomeOf` derives it from `result` then.
+
 ###### result
 
 ```ts
 result: string;
 ```
 
+The result as the tool returned it, capped to the wire limit (see
+`truncated`). For a refused, invalid or cancelled call, what the model
+was handed instead.
+
 ###### toolCallId
 
 ```ts
 toolCallId: string;
 ```
+
+###### toolName?
+
+```ts
+toolName?: string;
+```
+
+The tool's name, as on its `tool.called`. Absent only from an event an
+older runtime recorded (a resumed log, an older server).
+
+###### truncated?
+
+```ts
+truncated?: true;
+```
+
+Present when `result` was cut to the wire limit, so it may not parse.
 
 ###### type
 
@@ -15458,6 +15610,44 @@ readonly key: string;
 ```
 
 The slot key whose value this projects.
+
+***
+
+### ToolCompletedView
+
+**`Sealed`**
+
+What [toolOutcomeOf](#tooloutcomeof) reads off a `tool.completed` event.
+
+#### Properties
+
+##### error
+
+```ts
+readonly error: string | undefined;
+```
+
+The sentence the model was handed when `outcome` is not `"ok"` — a
+failure's or refusal's `error`, else the raw result. `undefined` on `"ok"`.
+
+##### outcome
+
+```ts
+readonly outcome: ToolOutcome;
+```
+
+How the call ended — the event's own `outcome`, or derived for an older event.
+
+##### value
+
+```ts
+readonly value: unknown;
+```
+
+The tool's own answer when `outcome` is `"ok"`: the parsed result, taken
+out of a `dialog()` tool's `{ state, done, result }` envelope, or the
+string itself when it is not JSON (a truncated result is not). `undefined`
+for every other outcome.
 
 ***
 
@@ -21075,6 +21265,34 @@ start?:
 
 ***
 
+### ToolOutcome
+
+```ts
+type ToolOutcome = 
+  | "ok"
+  | "failed"
+  | "refused"
+  | "invalid"
+  | "cancelled"
+  | string & {
+};
+```
+
+How a tool call ENDED — `tool.completed`'s `outcome`. Open: a new outcome is
+not a break.
+
+- `"ok"` — the tool answered.
+- `"failed"` — the tool ran and failed: a returned `ToolFailure`, a throw.
+- `"refused"` — a gate answered instead of the body: a `dialog()` state, a
+  persona, a roster, `maxSteps`, or a guard on a repeated or misshapen call.
+  The result carries the refusal the model read.
+- `"invalid"` — the call itself was malformed: an unknown or hidden tool, or
+  arguments its schema rejects.
+- `"cancelled"` — the reply was cut (a barge-in, a reset) before the call
+  answered.
+
+***
+
 ### ToolRefusal
 
 ```ts
@@ -22155,14 +22373,13 @@ publicWebhookUrl(token: string): string;
 ```
 
 The PUBLIC URL a third party delivers a webhook to, for a hook holding
-`token` — this agent's configured public base URL plus the DevKit's webhook
-route.
+`token` — this agent's configured public base URL plus the webhook route
+(`/.well-known/workflow/v1/webhook/:token`).
 
-**Not `hook.url`, and that is the whole reason it exists**: the DevKit
-composes its own from `getWorkflowMetadata().url`, which is
-`http://localhost:<port>` off the running process — the inside of a container
-that has self-exited by the time the callback comes. Treat `hook.url` as
-guest-local and use this for anything leaving the system.
+**Not the running process's own origin, and that is the whole reason it
+exists**: that origin is `http://localhost:<port>` — the inside of a
+container that has self-exited by the time the callback comes. Use this for
+anything leaving the system.
 
 Synchronous, and it THROWS when no public URL is configured, naming the
 option. The token is the CALLER's, exactly as [signal](#signal-6) takes it. See
@@ -22655,8 +22872,7 @@ export async function researchFlow(
 Deliberately NOT the same object as a tool's `ToolContext`. A tool's `execute`
 runs once inside a live session, so it holds live things — `send`, `signal`,
 `generate`. A workflow body is REPLAYED from the top on every resume. Sharing
-one type would put those in reach of a body that re-runs them on each resume,
-the bug the DevKit migration removed and which this must not reintroduce.
+one type would put those in reach of a body that re-runs them on each resume.
 
 #### Methods
 
@@ -23137,13 +23353,9 @@ else somebody else decides.
 mints a URL that `createServerForRuntime` serves, and a delivery to it resolves the
 wait: the route calls `WorkflowClient.signal`, which writes the payload
 against this hook's own journal row and re-walks the body. So a
-payment-callback flow is a supported shape.
-
-It was NOT, until recently, and the note here said so — the URL was served
-by the DevKit's own hook table, which knew nothing about this wait and
-answered `HookNotFound`. Both hops are covered now: the route→`signal` hop
-by `aai-runtime/src/server/workflow-app.test.ts`, and `signal`→resume by
-`workflow/in-process.test.ts`.
+payment-callback flow is a supported shape. The route→`signal` hop is
+covered by `aai-runtime/src/server/workflow-app.test.ts`, and
+`signal`→resume by `workflow/in-process.test.ts`.
 
 ```ts
 // file: approval.ts
@@ -23166,8 +23378,7 @@ export async function publishFlow(input: { id: string }, ctx: WorkflowContext) {
 usually a tool, and a tool cannot see the body's local variables — so a
 random token leaves the run waiting on something nobody can name. Export one
 function that computes the token from the run's own input and import it in
-both places. This replaced the DevKit's `createHook()`, whose token was
-generated body-side for exactly this reason a problem.
+both places.
 
 **A payload is UNTRUSTED.** It arrives over public HTTP, so validate it with
 `options.schema` — the type parameter is a claim, not a check, and until
@@ -24277,10 +24488,8 @@ const DEFAULT_STEP_MAX_ATTEMPTS: number;
 
 Attempts a step gets when [StepOptions.maxAttempts](#maxattempts-2) says nothing.
 
-Three, which is what the DevKit's queue hardcoded — kept deliberately so the
-migration changes no retry behaviour it does not have to. Note attempts ARE
-burned by failed boots, so a step can reach its ceiling without ever having
-run its body; that was true before this change and is unchanged by it.
+Three. Note attempts ARE burned by failed boots, so a step can reach its
+ceiling without ever having run its body.
 
 ***
 

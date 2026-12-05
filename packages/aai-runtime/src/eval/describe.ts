@@ -164,8 +164,14 @@ export type EvalCaseOptions<State = unknown> = {
    * service that answers differently in this one scenario) passes them here.
    * Of the SUITE's network state, so `ctx.network` stays true to its type (a
    * different `state` shape belongs in a suite of its own).
+   *
+   * `"real"` is the written-down escape hatch for ONE case of a suite on the
+   * harness's default (fail-closed) network: its requests reach the real
+   * network, unlogged, and its `ctx.network` is `undefined`. A suite that
+   * DECLARED a network refuses it — its cases' `ctx.network` is typed as that
+   * network — so such a case belongs in a suite of its own.
    */
-  readonly network?: EvalNetwork<State> | (() => EvalNetwork<State>);
+  readonly network?: EvalNetwork<State> | (() => EvalNetwork<State>) | "real";
   /**
    * Run before this case's session opens — once per `AAI_EVAL_REPEAT` repeat.
    *
@@ -306,9 +312,9 @@ export type { EvalSteps, EvalStepsOptions } from "./_case-steps.ts";
  * when the agent declares `workflows`. That second one is not symmetry for its
  * own sake: a workflow-starting tool's STEPS make provider calls, and the only
  * honest way to evaluate which tool the desk reached for — without paying for
- * five gateway calls and a real web search per case, and without a 429 failing
- * the run outright because a step's `maxRetries` is inert here — is to script
- * the step's HTTP while leaving the SESSION's model live. Both templates that
+ * five gateway calls and a real web search per case, and without a 429 that
+ * outlasts the step's retry budget failing the run — is to script the step's
+ * HTTP while leaving the SESSION's model live. Both templates that
  * hand off to a run had to install that inside the case body, which worked only
  * because the engine publishes nothing when nobody passed one.
  *
@@ -347,11 +353,12 @@ export type DescribeEvalOptions = Omit<EvalSessionOptions, "agent"> & {
    *
    * **A SCRIPTED run that passes none still gets one**: an empty
    * `evalNetwork()`, so every request a tool makes is REFUSED, logged on
-   * `ctx.network` and announced naming its host, rather than reaching a real
-   * third party from a keyless CI run. Route the hosts a case needs here, mark
-   * the case `live: true`, or — for the rare suite that wants real egress in a
-   * scripted run — write `network: "real"`, which leaves the global `fetch`
-   * alone in both modes. A LIVE run that passes none is unchanged, and so is a
+   * `ctx.network` and announced naming the tool and the host it tried
+   * ("get_weather tried wttr.in"), rather than reaching a real third party
+   * from a keyless CI run. Route the hosts a case needs here, mark the case
+   * `live: true`, or — for the rare suite that wants real egress in a scripted
+   * run — write `network: "real"`, which leaves the global `fetch` alone in
+   * both modes (one case of such a suite writes it in its own options). A LIVE run that passes none is unchanged, and so is a
    * suite that passes `fetch`, `steps` or `workflowOptions.stepFetch`.
    */
   readonly network?: EvalNetwork | (() => EvalNetwork) | "real";

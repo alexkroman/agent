@@ -12,7 +12,10 @@
  * - **`live`** — whether the caller has the mic open for a realtime
  *   conversation. Only a tap enters it; a tap, a hang-up or the session going
  *   down leaves it. The mic is muted on the way out and unmuted on the way in
- *   (entry actions, so no path can forget).
+ *   (entry actions, so no path can forget). With a `beforeConnect`, a tap
+ *   first waits in `preparing` until it settles: further taps are ignored
+ *   there, a hang-up abandons it, and a rejection is reported and still goes
+ *   live (what it prepares — a location fix, say — is optional to the call).
  * - **`session`** — the call as the session reports it: `idle`, `connecting`,
  *   or `active` split by what the agent is doing, because each of those has
  *   its own hang-up clock (`quiet`: the follow-up window; `thinking`: a longer
@@ -24,7 +27,7 @@
  * the caller says so, as the device's does.
  */
 
-import { assign, createActor, raise, setup, stateIn } from "xstate";
+import { assign, createActor, fromPromise, raise, setup, stateIn } from "xstate";
 import { type ActorStore, actorStore } from "./_actor-store.ts";
 import type { AgentState } from "./types.ts";
 
@@ -53,6 +56,12 @@ export type TapToTalkEffects = {
   setMuted(muted: boolean): void;
 };
 
+/**
+ * What a tap awaits before it goes live, read per tap; `undefined` goes live
+ * at once, inside the gesture.
+ */
+export type TapToTalkBeforeConnect = () => (() => Promise<void>) | undefined;
+
 /** Everything that moves the machine. */
 export type TapToTalkEvent =
   /** The talk button or key. */
@@ -69,7 +78,11 @@ export type TapToTalkEvent =
   /** The session reported an error. */
   | { type: "ERROR" };
 
-type Input = { effects: TapToTalkEffects; timing: () => TapToTalkTiming };
+type Input = {
+  effects: TapToTalkEffects;
+  timing: () => TapToTalkTiming;
+  beforeConnect: TapToTalkBeforeConnect;
+};
 type Context = Input & { failed: boolean };
 /** Raised internally when the session goes down on its own. */
 type Internal = { type: "DROPPED" };
@@ -90,6 +103,13 @@ const machine = setup({
     input: Input;
     events: TapToTalkEvent | Internal;
   },
+  actors: {
+    // Called at once, inside the tap's gesture (a permission prompt may need
+    // it); a synchronous throw rejects like an async one.
+    prepare: fromPromise<void, (() => Promise<void>) | undefined>(async ({ input }) => {
+      await input?.();
+    }),
+  },
   actions: {
     connect: ({ context }) => context.effects.connect(),
     hangUp: ({ context }) => context.effects.hangUp(),
@@ -98,8 +118,13 @@ const machine = setup({
     unmute: ({ context }) => context.effects.setMuted(false),
     markFailed: assign({ failed: true }),
     clearFailed: assign({ failed: false }),
+    reportPrepareError: ({ event }) => {
+      const error = "error" in event ? event.error : undefined;
+      console.warn("[aai-ui] useTapToTalk: beforeConnect failed; connecting anyway", error);
+    },
   },
   guards: {
+    hasBeforeConnect: ({ context }) => context.beforeConnect() !== undefined,
     notLive: stateIn({ live: "off" }),
     down: ({ event }) => event.type === "SESSION" && event.phase === "idle",
     connecting: ({ event }) => event.type === "SESSION" && event.phase === "connecting",
@@ -129,8 +154,24 @@ const machine = setup({
         off: {
           entry: "mute",
           on: {
-            TAP: { target: "on", actions: "clearFailed" },
+            TAP: [
+              { guard: "hasBeforeConnect", target: "preparing", actions: "clearFailed" },
+              { target: "on", actions: "clearFailed" },
+            ],
             HANG_UP: { actions: "hangUp" },
+          },
+        },
+        // Awaiting `beforeConnect`, mic still muted. A tap here is a double
+        // tap and is ignored; a hang-up abandons the attempt.
+        preparing: {
+          invoke: {
+            src: "prepare",
+            input: ({ context }) => context.beforeConnect(),
+            onDone: "on",
+            onError: { target: "on", actions: "reportPrepareError" },
+          },
+          on: {
+            HANG_UP: { target: "off", actions: "hangUp" },
           },
         },
         on: {
@@ -188,8 +229,11 @@ const machine = setup({
   },
 });
 
-/** What the hook renders from. A new object only when a field changes. */
-export type TapToTalkView = { live: boolean; failed: boolean };
+/**
+ * What the hook renders from. A new object only when a field changes.
+ * `preparing`: a tap is awaiting its `beforeConnect`.
+ */
+export type TapToTalkView = { live: boolean; failed: boolean; preparing: boolean };
 
 /** One running machine: send events, read and subscribe to its view, stop it. */
 export type TapToTalkStore = ActorStore<TapToTalkEvent, TapToTalkView>;
@@ -198,14 +242,18 @@ export type TapToTalkStore = ActorStore<TapToTalkEvent, TapToTalkView>;
 export function createTapToTalk(
   effects: TapToTalkEffects,
   timing: () => TapToTalkTiming,
+  beforeConnect: TapToTalkBeforeConnect = () => undefined,
 ): TapToTalkStore {
-  const actor = createActor(machine, { input: { effects, timing } });
-  let view: TapToTalkView = { live: false, failed: false };
+  const actor = createActor(machine, { input: { effects, timing, beforeConnect } });
+  let view: TapToTalkView = { live: false, failed: false, preparing: false };
   const read = (): TapToTalkView => {
     const at = actor.getSnapshot();
     const live = at.matches({ live: "on" });
+    const preparing = at.matches({ live: "preparing" });
     const { failed } = at.context;
-    if (live !== view.live || failed !== view.failed) view = { live, failed };
+    if (live !== view.live || failed !== view.failed || preparing !== view.preparing) {
+      view = { live, failed, preparing };
+    }
     return view;
   };
   return actorStore(actor, read);

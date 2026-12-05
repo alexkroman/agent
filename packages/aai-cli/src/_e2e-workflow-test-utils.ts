@@ -4,12 +4,11 @@
  *
  * ## Why a lab rather than the shipped template's own workflows
  *
- * The e2e workflow test could only ever assert that the DevKit's queue routes
- * were MOUNTED (`status !== 404`), because `research-handoff-agent`'s one workflow
- * calls a model and a search engine on the first step — so an e2e run with no
- * credentials cannot drive it past `running`, and one WITH credentials would
- * make a required check paid and flaky. The whole durable lifecycle therefore
- * sat uncovered at this tier: a run reaching a terminal status, `sleep()` being
+ * `research-handoff-agent`'s one workflow calls a model and a search engine on
+ * the first step — so an e2e run with no credentials cannot drive it past
+ * `running`, and one WITH credentials would make a required check paid and
+ * flaky. Driving the template alone would leave the whole durable lifecycle
+ * uncovered at this tier: a run reaching a terminal status, `sleep()` being
  * really taken, `wakeUp` shortening it, `cancel`'s four answers, a webhook
  * resuming a parked run.
  *
@@ -18,9 +17,6 @@
  * `aai init`, so they take the same path as the template's own — the CLI's
  * worker bundle, the SDK installed from the published manifest, and the engine
  * that bundle's own runtime builds. That path is the reason this tier exists.
- * (It used to run through the DevKit's swc transform and its separate flow and
- * step bundles as well; those are gone, and what is left is the path a user's
- * project actually takes.)
  *
  * ## What is deliberately NOT here
  *

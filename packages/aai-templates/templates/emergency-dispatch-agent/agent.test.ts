@@ -1,19 +1,16 @@
 import dispatchAgent from "virtual:aai/agent";
-import type {
-  DialogPosition,
-  DialogStateSpec,
-  InferToolInput,
-  ToolContext,
-} from "@alexkroman1/aai";
+import type { DialogPosition, InferToolInput, ToolContext } from "@alexkroman1/aai";
 import { createSeededRandom, isToolFailure } from "@alexkroman1/aai";
 import {
   createToolContext,
+  expectDialogInstructed,
   expectDialogOk,
   expectDialogRefused,
   expectPromptBuiltinsDeclared,
   expectSlotContract,
   expectToolOk,
   fireEvent,
+  judgeAgentGuardrails,
   parseSchemaInput,
   schemaInputIssues,
   sessionEvent,
@@ -21,7 +18,7 @@ import {
 import { describeAgent } from "@alexkroman1/aai-runtime/testing/vitest";
 import { describe, expect, test } from "vitest";
 import { claimsUnitsMoving } from "./guardrails.ts";
-import { callFlow, callSpec, dispatchSlot } from "./shared.ts";
+import { callFlow, dispatchSlot } from "./shared.ts";
 import incidentAddNote from "./tools/incident_add_note.ts";
 import incidentCreate from "./tools/incident_create.ts";
 import incidentEscalate from "./tools/incident_escalate.ts";
@@ -359,37 +356,19 @@ describeAgent(dispatchAgent, (run) => {
     test("every state a dispatcher can be IN carries an instruction", () => {
       // A state's `instruction` is what a refusal quotes and what rides every
       // turn, so a state without one refuses with no recovery text and says
-      // nothing on the turns in between — the failure the typed field replaced an
-      // untyped `meta` bag to prevent, and one that is invisible until a live
-      // call reaches that state. Parents are exempt BY the same rule: nobody is
-      // ever at `working`, only at one of its children.
-      //
-      // The walk is typed with `DialogStateSpec` rather than read off the `as
-      // const` literal: the annotation is what makes the recursion legal, and it
-      // is what says `instruction` is a field the SDK really accepts — a spec
-      // reading a key the type dropped would fail here instead of auditing
-      // nothing.
-      const walk = (
-        map: Readonly<Record<string, DialogStateSpec>>,
-        prefix = "",
-      ): [string, DialogStateSpec][] =>
-        Object.entries(map).flatMap(([name, spec]) => {
-          const path = prefix === "" ? name : `${prefix}.${name}`;
-          return [[path, spec] as [string, DialogStateSpec], ...walk(spec.states ?? {}, path)];
-        });
-
-      const leaves = walk(callSpec.states).filter(([, spec]) => spec.states === undefined);
-      // Named rather than counted, so a walk that found nothing cannot pass the
-      // claim below by having audited nothing.
-      expect(leaves.map(([path]) => path)).toEqual([
+      // nothing on the turns in between — invisible until a live call reaches
+      // that state. `dialog()` refuses that hole at declaration; this pins the
+      // stricter form (no dialog with NO instruction passes either).
+      expectDialogInstructed(callFlow);
+      // Named rather than counted, so a listing that found nothing cannot pass
+      // the claim above by having audited nothing. Parents are not here: nobody
+      // is ever at `working`, only at one of its children.
+      expect(callFlow.states.filter((state) => state.leaf).map((state) => state.path)).toEqual([
         "standby",
         "working.triaging",
         "working.dispatching",
         "working.monitoring",
       ]);
-      expect(
-        leaves.filter(([, spec]) => spec.instruction === undefined).map(([path]) => path),
-      ).toEqual([]);
     });
   });
 
@@ -455,28 +434,21 @@ describeAgent(dispatchAgent, (run) => {
      * `outputGuardrails` is host-only — `toAgentConfig` strips it with `tools`,
      * `events` and `dialogs`, because a function cannot cross the wire — so
      * `expectDeployable` has nothing to say about it and the check that it is
-     * wired at all has to be this one. Looked up and CHECKED rather than reached
-     * through `?.[0]`, for the reason `hangUpOn` is: a def that lost the field
-     * would leave every assertion below passing against nothing.
+     * wired at all has to be this one. `judgeAgentGuardrails` runs the WHOLE
+     * list through the runtime's own loop (first refusal wins, `""` accepts, a
+     * throw fails open), and throws when the def has lost the field — so every
+     * assertion below fails rather than passing against nothing. `ctx` is the
+     * session the tools wrote the board into, which the guardrail reads.
      */
-    function say(ctx: ToolContext, text: string): true | string {
-      const [guardrail, ...rest] = dispatchAgent.outputGuardrails ?? [];
-      if (guardrail === undefined) throw new Error("the def declares no outputGuardrails");
-      // One rule, deliberately: a second one would be judged here and asserted
-      // nowhere. Adding one is a real edit and should say so by failing.
-      if (rest.length > 0) throw new Error(`the def declares ${rest.length + 1} outputGuardrails`);
-      const verdict = guardrail(text, ctx);
-      // Synchronous by construction here — it reads the board and a regex. An
-      // awaited promise would make the assertions below pass on `{}`.
-      if (typeof verdict === "object") throw new Error("this guardrail must not be async");
-      return verdict;
+    async function say(ctx: ToolContext, text: string): Promise<true | string> {
+      return (await judgeAgentGuardrails(dispatchAgent, "output", text, { ctx })).verdict;
     }
 
     test("blocks 'units are on the way' while nothing is assigned, naming the tool", async () => {
       const ctx = createToolContext();
       await createIncidentFor(ctx);
 
-      const verdict = say(ctx, "Copy that. Medic-1 is en route, ETA four minutes.");
+      const verdict = await say(ctx, "Copy that. Medic-1 is en route, ETA four minutes.");
 
       expect(verdict).not.toBe(true);
       // The verdict is SPOKEN in place of the reply, so it has to be usable to
@@ -492,7 +464,7 @@ describeAgent(dispatchAgent, (run) => {
 
       // The STATE half is the whole point: the same words are a lie on one board
       // and a report on the other, and only the board can tell them apart.
-      expect(say(ctx, "Copy that. Medic-1 is en route, ETA four minutes.")).toBe(true);
+      expect(await say(ctx, "Copy that. Medic-1 is en route, ETA four minutes.")).toBe(true);
     });
 
     test("lets the desk SAY that nothing is rolling", async () => {
@@ -502,8 +474,8 @@ describeAgent(dispatchAgent, (run) => {
       // The false positive that would matter most: on a shift with nothing
       // assigned, "no units are en route yet" is the truthful sentence and is
       // exactly the one a keyword filter blocks.
-      expect(say(ctx, "Negative — no units are en route yet.")).toBe(true);
-      expect(say(ctx, "I'll get Engine-7 rolling once you confirm the address.")).toBe(true);
+      expect(await say(ctx, "Negative — no units are en route yet.")).toBe(true);
+      expect(await say(ctx, "I'll get Engine-7 rolling once you confirm the address.")).toBe(true);
     });
 
     test("claimsUnitsMoving is biased toward missing a claim, never toward a false block", () => {
@@ -544,8 +516,8 @@ describeAgent(dispatchAgent, (run) => {
       // The end-to-end shape of the same bug: a true sentence, spoken over. No
       // other hedge in either — take the contraction out and the desk is
       // corrected for reporting the board accurately.
-      expect(say(ctx, "Negative — Medic-1 isn't en route.")).toBe(true);
-      expect(say(ctx, "We don't have anyone inbound.")).toBe(true);
+      expect(await say(ctx, "Negative — Medic-1 isn't en route.")).toBe(true);
+      expect(await say(ctx, "We don't have anyone inbound.")).toBe(true);
     });
   });
 });

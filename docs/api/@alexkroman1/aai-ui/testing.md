@@ -15,6 +15,11 @@ this is published rather than left for each project to write: an object
 literal standing in for it does not type-check, and a cast one silently
 misses each member the session gains.
 
+The inbox is part of it: `useInbox()` over a test session holds a
+[TestInbox](#testinbox) instead of a socket, so `session.inbox.deliver(notice)`
+reaches the REAL hook — its default busy, its playback and its `onNotice` —
+through the same receiving rules as a real socket.
+
 [stubGeolocation](#stubgeolocation) is the rest of a page's browser that a spec has to
 fake: a `navigator.geolocation` that answers only when the spec says so,
 and a `navigator.permissions.query` that reports the permission the spec
@@ -298,11 +303,142 @@ The geolocation permission a [GeolocationStub](#geolocationstub) reports: a brow
 
 ***
 
+### TestInbox
+
+```ts
+type TestInbox = {
+  connected: boolean;
+  options: UseInboxOptions | undefined;
+  deliver(notice: TestInboxNotice): "ack" | "busy";
+};
+```
+
+**`Sealed`**
+
+The inbox of a [TestSession](#testsession): what `useInbox()` holds over it in place
+of a socket. Nothing dials, but a notice passes through the same receiving
+rules (`busy`, repeats) a socket's would.
+
+#### Methods
+
+##### deliver()
+
+```ts
+deliver(notice: TestInboxNotice): "ack" | "busy";
+```
+
+Deliver `notice` as the agent's `stepNotifyClient` would, to every
+mounted `useInbox()`, and return what they answer: `"busy"` when one of
+them refused it for now (by default, while the session is `running`),
+else `"ack"`. An acked notice has been played (unless `play: false`) and
+handed to `onNotice`; a repeat of an acked `id` is acked without either.
+Wrap it in `act()` when `onNotice` sets state.
+
+###### Parameters
+
+###### notice
+
+[`TestInboxNotice`](#testinboxnotice)
+
+###### Returns
+
+`"ack"` \| `"busy"`
+
+###### Throws
+
+Error when no `useInbox()` is mounted, the inbox is not
+connected, or the session was created with `inbox: false` — a real
+page would never receive it.
+
+###### Throws
+
+RangeError when `pcm` is not PCM16 or is longer than
+`MAX_NOTICE_BYTES`, which a real page would refuse unanswered.
+
+#### Properties
+
+##### connected
+
+```ts
+connected: boolean;
+```
+
+Whether the inbox reads as open, for each `useInbox()` whose session names
+a valid `clientId` (with none, no socket would open, so it stays closed).
+Default `true`. Assign to drop or restore it: mounted hooks re-render with
+the new `connected` at once — there is no reconnect backoff to wait out.
+
+##### options
+
+```ts
+readonly options: UseInboxOptions | undefined;
+```
+
+The options of the last `useInbox()` render to commit, or `undefined`
+before one has.
+
+***
+
+### TestInboxNotice
+
+```ts
+type TestInboxNotice = {
+  data?: Readonly<Record<string, unknown>>;
+  event: string;
+  id?: string;
+  pcm?: Uint8Array;
+};
+```
+
+**`Input`**
+
+A notice for [TestInbox.deliver](#deliver): an `InboxNotice` whose `id` and
+`pcm` may be left out.
+
+#### Properties
+
+##### data?
+
+```ts
+data?: Readonly<Record<string, unknown>>;
+```
+
+The step's `data`.
+
+##### event
+
+```ts
+event: string;
+```
+
+What the notice is, as a step would name it — `"reminder"`, say.
+
+##### id?
+
+```ts
+id?: string;
+```
+
+The delivery id; a repeat of one already acked is acked again and not
+delivered twice. Default: a fresh `notice-<n>` per call.
+
+##### pcm?
+
+```ts
+pcm?: Uint8Array;
+```
+
+The audio, PCM16LE mono: an even number of bytes, at most
+`MAX_NOTICE_BYTES`. Default: none.
+
+***
+
 ### TestSession
 
 ```ts
 type TestSession = BrowserSession & {
   calls: readonly TestSessionCall[];
+  inbox: TestInbox;
   wrapper: (props: {
      children?: ReactNode;
   }) => ReactElement;
@@ -324,6 +460,15 @@ readonly calls: readonly TestSessionCall[];
 ```
 
 Every method call, oldest first.
+
+##### inbox
+
+```ts
+readonly inbox: TestInbox;
+```
+
+The inbox every `useInbox()` mounted over this session holds in place of
+its `WS /inbox` socket — see [TestInbox](#testinbox).
 
 ##### wrapper
 
@@ -399,6 +544,7 @@ The member called: a `SessionActions` name (`"start"`, `"sendText"`, …),
 ```ts
 type TestSessionOptions = {
   identity?: Partial<SessionIdentity>;
+  inbox?: boolean;
   snapshot?: Partial<SessionSnapshot>;
 };
 ```
@@ -417,7 +563,17 @@ identity?: Partial<SessionIdentity>;
 
 Who the session is, over one that names no client, no server session and
 no ticket. A getter (`sessionId: () => id`) is read each time a hook
-reads it. With no `clientId`, `useInbox()` never dials.
+reads it. With no `clientId`, `useInbox()` never connects.
+
+##### inbox?
+
+```ts
+inbox?: boolean;
+```
+
+Whether `useInbox()` holds `TestSession.inbox` rather than a real
+socket. Default `true`. `false` leaves it on `createInbox()`, for a spec
+that stubs the page's `WebSocket` itself.
 
 ##### snapshot?
 

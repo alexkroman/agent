@@ -18,11 +18,11 @@ of it — and want the import.
 
 ## Contents
 
-- [Agent authoring](#agent-authoring) — 672 names
-- [Browser client](#browser-client) — 217 names
-- [Testing and evals](#testing-and-evals) — 299 names
+- [Agent authoring](#agent-authoring) — 677 names
+- [Browser client](#browser-client) — 218 names
+- [Testing and evals](#testing-and-evals) — 307 names
 - [Hosting and tooling](#hosting-and-tooling) — 264 names
-- [Framework internals](#framework-internals) — 563 names
+- [Framework internals](#framework-internals) — 566 names
 
 ## Agent authoring
 
@@ -75,7 +75,7 @@ What an `agent.ts`, its tools, its steps and its workflows import.
 | `COMPOSIO_WEBHOOK_SECRET_ENV` | const | `@alexkroman1/aai/experimental` |  | The env var `composioWebhookRoute` reads the signing secret from by default. |
 | `CallBrief` | type | `@alexkroman1/aai` |  | What a placed call tells the session that answers it, once verified. |
 | `CallOptions` | type | `@alexkroman1/aai/tools` | `aai:builtins` |  |
-| `CallStatusOptions` | type | `@alexkroman1/aai/step` | `aai:step` | What `stepCallStatus` takes. |
+| `CallStatusOptions` | type | `@alexkroman1/aai/step` | `aai:step` | What `stepCallStatus` and `stepEndCall` take. |
 | `Channel` | type | `@alexkroman1/aai/channels` | `aai:channels` | Any channel descriptor — what `sendToChannel` takes. |
 | `ChannelDeliveryError` | class | `@alexkroman1/aai/channels` | `aai:channels` | A post the channel refused, carrying the verdict the caller needs. |
 | `ChannelDescriptor` | interface | `@alexkroman1/aai/channels` | `aai:channels` | Base shape for a channel descriptor: a `kind` tag plus an opaque `options` payload, so the dispatch table picks the renderer and passes the author's options … |
@@ -155,6 +155,7 @@ What an `agent.ts`, its tools, its steps and its workflows import.
 | `DialogSendOptions` | interface | `@alexkroman1/aai` |  | The second argument of `Dialog.tool` (and of a gated slot tool): the transition, declared AFTER the def rather than inside it. |
 | `DialogSessionEventName` | type | `@alexkroman1/aai` |  | A session event as a dialog names it: the wire type under a leading `@`. |
 | `DialogSpec` | interface | `@alexkroman1/aai` |  | A dialog's shape as a plain state map — the argument to the `dialog` overload that takes no XState machine. |
+| `DialogStateInfo` | interface | `@alexkroman1/aai` |  | One state of a dialog, as `Dialog.states` lists it. |
 | `DialogStateSpec` | interface | `@alexkroman1/aai` |  | One state of a `DialogSpec` — the plain-object form of a dialog's shape. |
 | `DialogTimeout` | interface | `@alexkroman1/aai` |  | A deadline as `Dialog.timeout` reports it: how long, and the event to send. |
 | `DialogTimeoutSpec` | interface | `@alexkroman1/aai` |  | A per-state deadline: how long the dialog may stay here, and what to send when it has been that long. |
@@ -348,6 +349,7 @@ What an `agent.ts`, its tools, its steps and its workflows import.
 | `TextbeltChannel`, `TextbeltChannelOptions` | type | `@alexkroman1/aai/channels` | `aai:channels` | A Textbelt channel descriptor, as returned by `textbeltChannel`. |
 | `ToolChoice` | type | `@alexkroman1/aai` |  | How the LLM should select tools. |
 | `ToolClient` | type | `@alexkroman1/aai` |  | The third argument a `requiresClient` tool's `execute` receives — see `ToolDef.requiresClient`. |
+| `ToolCompletedView` | interface | `@alexkroman1/aai` | `aai:events` | What `toolOutcomeOf` reads off a `tool.completed` event. |
 | `ToolConditionOperator` | type | `@alexkroman1/aai` |  | Comparison a `ToolMessageCondition` applies. |
 | `ToolContext` | type | `@alexkroman1/aai` |  | Context passed to tool `execute` functions. |
 | `ToolDef` | type | `@alexkroman1/aai` |  | Definition of a custom tool that the agent can invoke. |
@@ -356,6 +358,7 @@ What an `agent.ts`, its tools, its steps and its workflows import.
 | `ToolFailure` | type | `@alexkroman1/aai/utils` (also `@alexkroman1/aai`) |  | A tool result that reports a recoverable failure to the LLM. |
 | `ToolInputSchema` | type | `@alexkroman1/aai` |  | A schema accepted for tool inputs and `ctx.generate` structured output: any Standard Schema that can also convert to JSON Schema (Zod natively, or a vendor … |
 | `ToolMap` | type | `@alexkroman1/aai` |  | A map of tools by the name the model calls them by — the shape every field that DECLARES a set of tools takes: `AgentDef.tools` (what `tools/` lowers to) and … |
+| `ToolOutcome` | type | `@alexkroman1/aai` | `aai:events` | How a tool call ENDED — `tool.completed`'s `outcome`. |
 | `ToolRefusal` | type | `@alexkroman1/aai/utils` (also `@alexkroman1/aai`) |  | A `ToolFailure` the RUNTIME or a gate answered before the body ran, its `reason` saying which. |
 | `ToolRefusalReason` | type | `@alexkroman1/aai/utils` (also `@alexkroman1/aai`) |  | Why a call was REFUSED rather than run — the one discriminant every gate and dispatcher answers with, so a spec or a client switches on one field instead of … |
 | `ToolUi` | type | `@alexkroman1/aai` |  | How a tool call is DISPLAYED by a page — the icon and the label a client shows while the call runs and once it lands. |
@@ -590,6 +593,7 @@ What an `agent.ts`, its tools, its steps and its workflows import.
 | `stepClientTranscript`, `StepClientTranscriptOptions` | function | `@alexkroman1/aai/step` |  | Read what `clientId`'s sessions said — the durable log behind `?client=`. |
 | `stepDelegate` | function | `@alexkroman1/aai/step` | `aai:step` | Hand a bounded task to a SUBAGENT from inside a step. |
 | `stepEmit` | function | `@alexkroman1/aai/step` | `aai:step` | Write one structured chunk into a NAMED stream of this run. |
+| `stepEndCall` | function | `@alexkroman1/aai/step` | `aai:step` | Hang up a placed call and resolve where it ended up. |
 | `stepEnv` | function | `@alexkroman1/aai/step` | `aai:step` | Read one key of the agent's env from inside a step. |
 | `stepEnvContext` | function | `@alexkroman1/aai/step` | `aai:step` | The whole agent env, plus the running step's cancel signal, as an `EnvContext` — what a helper shared with tools is handed inside a step. |
 | `stepEraseFromClientTranscript` | function | `@alexkroman1/aai/experimental` |  | Blank `contains`' phrases everywhere in `clientId`'s durable log — the half of "forget that" an app's own memory cannot reach. |
@@ -628,6 +632,7 @@ What an `agent.ts`, its tools, its steps and its workflows import.
 | `toStepError` | function | `@alexkroman1/aai/step-errors` |  | The step error one failure deserves. |
 | `tool` | function | `@alexkroman1/aai` |  | Define a tool with a typed input schema and execute function. |
 | `toolFailure` | function | `@alexkroman1/aai/utils` (also `@alexkroman1/aai`) |  | Build a `ToolFailure` — the failure a tool `execute` RETURNS when the model should see it and recover. |
+| `toolOutcomeOf` | function | `@alexkroman1/aai` | `aai:events` | How a tool call ended, and what it answered — from its `tool.completed`. |
 | `toolRefusal` | function | `@alexkroman1/aai/utils` (also `@alexkroman1/aai`) |  | Build a `ToolRefusal`. |
 | `transcodeToWav`, `TranscodeToWavOptions` | function | `@alexkroman1/aai/ffmpeg` | `aai:ffmpeg` | Re-encode anything ffmpeg can read into linear-PCM WAV bytes. |
 | `transcodeUpload`, `TranscodeUploadOptions` | function | `@alexkroman1/aai/step-files` | `aai:step-files` | Read an upload to a temp file, run ffmpeg over it, and store what it wrote. |
@@ -731,6 +736,7 @@ The React client an agent's page is built from (`@alexkroman1/aai-ui`).
 | `StoredValue`, `StoredValueOptions` | type | `@alexkroman1/aai-ui` | `aai-ui:client-storage` | One remembered string — see `createStoredValue`. |
 | `SubmitButton` | component | `@alexkroman1/aai-ui` | `aai-ui:forms` | The form's submit button, disabled and relabelled while a submit is in flight. |
 | `SubmitInputOf` | type | `@alexkroman1/aai-ui` | `aai-ui:workflow` | What `submit()` takes for `D` — `undefined` when `D` declares no schema. |
+| `TapToTalkLook` | type | `@alexkroman1/aai-ui` | `aai-ui:tap-to-talk` | What a tap-to-talk page shows, derived from the call, the agent and the live flag — one value for a light ring or a status line: |
 | `TextAreaField` | component | `@alexkroman1/aai-ui` | `aai-ui:forms` | A multi-line text input. |
 | `TextField` | component | `@alexkroman1/aai-ui` | `aai-ui:forms` | A single-line text input. |
 | `TextSplitMode` | type | `@alexkroman1/aai-ui` | `aai-ui:forms` | How a `TextAreaField` contributes its text. |
@@ -845,6 +851,8 @@ What an agent's specs and evals import: stubs, harnesses, the eval runner.
 | --- | --- | --- | --- | --- |
 | `AAI_AGENT_MODULE` | const | `@alexkroman1/aai/testing/vite` |  | The module specifier a spec imports. |
 | `AaiVitePlugin` | type | `@alexkroman1/aai/testing/vite` |  | The minimal Vite plugin shape, declared structurally. |
+| `AgentGuardrailDirection` | type | `@alexkroman1/aai/testing` (also `@alexkroman1/aai-runtime/testing`) | `aai:testing-events` | Which of an agent's two guardrail lists to run: `"input"` is `inputGuardrails` (what the caller said), `"output"` is `outputGuardrails` (what the agent is … |
+| `AgentGuardrailJudgement` | type | `@alexkroman1/aai/testing` (also `@alexkroman1/aai-runtime/testing`) | `aai:testing-events` | The runtime's answer for one text, as `judgeAgentGuardrails` reports it. |
 | `AgentTestConfig` | type | `@alexkroman1/aai/testing/vite` |  | What `defineAgentTestConfig` returns — a Vitest `UserConfig`, declared structurally. |
 | `AgentTestConfigOverrides` | type | `@alexkroman1/aai/testing/vite` |  | Overrides for `defineAgentTestConfig`. |
 | `CallVerdict` | type | `@alexkroman1/aai-runtime/eval` (also `@alexkroman1/aai-runtime/eval/vitest`, `@alexkroman1/aai-runtime/testing/vitest`) | `aai-runtime:eval-simulate` | The judge's verdict over a whole conversation. |
@@ -867,6 +875,7 @@ What an agent's specs and evals import: stubs, harnesses, the eval runner.
 | `EvalSession`, `EvalSessionOptions` | type | `@alexkroman1/aai-runtime/eval` (also `@alexkroman1/aai-runtime/eval/vitest`, `@alexkroman1/aai-runtime/testing/vitest`) | `aai-runtime:eval` | One live eval session. |
 | `EvalSimulationContext` | type | `@alexkroman1/aai-runtime/eval` (also `@alexkroman1/aai-runtime/eval/vitest`, `@alexkroman1/aai-runtime/testing/vitest`) | `aai-runtime:eval-simulate` | What a case gets for running a simulated caller and grading the result. |
 | `EvalSleep` | type | `@alexkroman1/aai-runtime/eval` (also `@alexkroman1/aai-runtime/eval/vitest`, `@alexkroman1/aai-runtime/testing/vitest`) | `aai-runtime:eval` | One durable `sleep()` a body asked for — and did NOT take. |
+| `EvalStepAttempts` | type | `@alexkroman1/aai-runtime/eval` (also `@alexkroman1/aai-runtime/eval/vitest`, `@alexkroman1/aai-runtime/testing/vitest`) | `aai-runtime:eval` | One `ctx.step` a run reached, and what its attempts came to. |
 | `EvalSteps`, `EvalStepsOptions` | type | `@alexkroman1/aai-runtime/eval/vitest` (also `@alexkroman1/aai-runtime/testing/vitest`) | `aai-runtime:eval-network` | What a case is handed as `ctx.steps`. |
 | `EvalSuiteSimulationOptions` | type | `@alexkroman1/aai-runtime/eval` (also `@alexkroman1/aai-runtime/eval/vitest`, `@alexkroman1/aai-runtime/testing/vitest`) | `aai-runtime:eval-simulate` | A suite's simulation defaults — `describeEval`'s (and `describeTextEval`'s) `simulation` option. |
 | `EvalTest` | type | `@alexkroman1/aai-runtime/eval/vitest` (also `@alexkroman1/aai-runtime/testing/vitest`) | `aai-runtime:eval` | Declare one eval case. |
@@ -979,6 +988,8 @@ What an agent's specs and evals import: stubs, harnesses, the eval runner.
 | `StubWorld`, `StubWorldOptions` | type | `@alexkroman1/aai/testing/vitest` (also `@alexkroman1/aai-runtime/testing/vitest`) | `aai:testing-steps` | What `installStubWorld` returns: every fake's call log, live. |
 | `SubagentTestRun` | type | `@alexkroman1/aai-runtime/testing` | `aai-runtime:testing` | What one scripted delegation produced. |
 | `TURN_ENDS` | const | `@alexkroman1/aai-runtime/eval` (also `@alexkroman1/aai-runtime/eval/vitest`, `@alexkroman1/aai-runtime/testing/vitest`) | `aai-runtime:eval-assert` | The events that END a reply. |
+| `TestInbox` | type | `@alexkroman1/aai-ui/testing` | `aai-ui:testing` | The inbox of a `TestSession`: what `useInbox()` holds over it in place of a socket. |
+| `TestInboxNotice` | type | `@alexkroman1/aai-ui/testing` | `aai-ui:testing` | A notice for `TestInbox.deliver`: an `InboxNotice` whose `id` and `pcm` may be left out. |
 | `TestSession`, `TestSessionOptions` | type | `@alexkroman1/aai-ui/testing` | `aai-ui:testing` | What `createTestSession` returns: a `BrowserSession` with a snapshot the spec moves, and a log of what was called on it. |
 | `TestSessionCall` | type | `@alexkroman1/aai-ui/testing` | `aai-ui:testing` | One method call a `TestSession` recorded. |
 | `TestToolContext` | type | `@alexkroman1/aai/testing` (also `@alexkroman1/aai-runtime/testing`) | `aai:testing` | A `ToolContext` that records what its tools sent and said. |
@@ -1036,6 +1047,7 @@ What an agent's specs and evals import: stubs, harnesses, the eval runner.
 | `eventsOf` | function | `@alexkroman1/aai/testing` (also `@alexkroman1/aai-runtime/eval/vitest`, `@alexkroman1/aai-runtime/testing`, `@alexkroman1/aai-runtime/testing/vitest`) | `aai:testing-events` | Every event in `events` named `type`, in order, typed as that member. |
 | `expectCalled` | function | `@alexkroman1/aai-runtime/eval` (also `@alexkroman1/aai-runtime/eval/vitest`, `@alexkroman1/aai-runtime/testing/vitest`) | `aai-runtime:eval-assert` | Every tool in `tools` was called in this turn, and a throw naming what the agent did INSTEAD when one was not. |
 | `expectDeployable` | function | `@alexkroman1/aai/testing` (also `@alexkroman1/aai-runtime/testing`) | `aai:testing-deploy` | Run the invariants a deployable agent owes, and hand back the RESOLVED config so a spec can go on to assert its own specifics — a chosen model, a declared … |
+| `expectDialogInstructed` | function | `@alexkroman1/aai/testing` (also `@alexkroman1/aai-runtime/testing`) | `aai:testing-events` | Assert that every non-final leaf state of `dialog` has an effective instruction — its own, or a containing state's. |
 | `expectDialogOk` | function | `@alexkroman1/aai/testing` (also `@alexkroman1/aai-runtime/testing`) | `aai:testing` | The dialog envelope a gated tool answered, keeping WHERE the dialog landed. |
 | `expectDialogRefused` | function | `@alexkroman1/aai/testing` (also `@alexkroman1/aai-runtime/testing`) | `aai:testing` | The refusal a gated tool answered with, or a throw saying the gate did NOT hold. |
 | `expectPromptBuiltinsDeclared` | function | `@alexkroman1/aai/testing` (also `@alexkroman1/aai-runtime/testing`) | `aai:testing-deploy` | Every builtin the prompt commands is one `builtinTools` declares — or a throw naming the ones that are not. |
@@ -1060,6 +1072,7 @@ What an agent's specs and evals import: stubs, harnesses, the eval runner.
 | `installStubWorkflows` | function | `@alexkroman1/aai/testing/vitest` (also `@alexkroman1/aai-runtime/testing/vitest`) | `aai:testing-workflow` | A `ctx.workflows` whose reads answer from one fixture and whose every method is a `vi.fn`. |
 | `installStubWorld` | function | `@alexkroman1/aai/testing/vitest` (also `@alexkroman1/aai-runtime/testing/vitest`) | `aai:testing-steps` | Install every seam a workflow step reaches through, composed in the one order that works, and seed the credential — restored when this test finishes. |
 | `isEvent` | function | `@alexkroman1/aai/testing` (also `@alexkroman1/aai-runtime/eval/vitest`, `@alexkroman1/aai-runtime/testing`, `@alexkroman1/aai-runtime/testing/vitest`) | `aai:testing-events` | Whether `event` is the one named `type` — a type guard, so the branch it guards reads that member's fields without a cast. |
+| `judgeAgentGuardrails`, `JudgeAgentGuardrailsOptions` | function | `@alexkroman1/aai/testing` (also `@alexkroman1/aai-runtime/testing`) | `aai:testing-events` | Run an agent's `inputGuardrails` or `outputGuardrails` over one text with the runtime's semantics, and report the verdict. |
 | `judgeCall`, `JudgeCallOptions` | function | `@alexkroman1/aai-runtime/eval` (also `@alexkroman1/aai-runtime/eval/vitest`, `@alexkroman1/aai-runtime/testing/vitest`) | `aai-runtime:eval-simulate` | Have a model rule on `criteria` over `input`, and hand back the verdict. |
 | `lastStateIn` | function | `@alexkroman1/aai-runtime/eval` (also `@alexkroman1/aai-runtime/eval/vitest`, `@alexkroman1/aai-runtime/testing/vitest`) | `aai-runtime:eval-assert` | The LATEST state frame the agent pushed (`AgentDef.syncState`) — what the page is showing — or one SLOT's value in it. |
 | `lastToolResultIn` | function | `@alexkroman1/aai-runtime/eval` (also `@alexkroman1/aai-runtime/eval/vitest`, `@alexkroman1/aai-runtime/testing/vitest`) | `aai-runtime:eval-assert` | The result of the LAST call to `tool` in `calls`, parsed and typed by the def. |
@@ -1707,6 +1720,7 @@ trace or a type error can be traced back to something.
 | `TTS_RECONNECT_TIMEOUT_MS` | const · `@internal` | `@alexkroman1/aai/host-internal` |  |  |
 | `ThemeProvider` | component · `@internal` | `@alexkroman1/aai-ui/internal` |  |  |
 | `ToolCallDialogs` | type · `@internal` | `@alexkroman1/aai-runtime/internal` |  |  |
+| `ToolCompletedBody` | type | `@alexkroman1/aai/host-internal` |  | A `tool.completed` body as the runtime emits it: every field it owns present. |
 | `ToolConfigContext` | const · `@internal` | `@alexkroman1/aai-ui/internal` |  |  |
 | `ToolDefRecord` | type | `@alexkroman1/aai/host-internal` |  | Resolved builtin tool definitions, keyed by tool name. |
 | `ToolDisplayConfig` | type | `@alexkroman1/aai-ui/internal` |  | Display configuration for a tool call in the UI, keyed by tool name: the icon and label each tool declared with `tool({ ui })`, as the agent serves them in its … |
@@ -1768,6 +1782,7 @@ trace or a type error can be traced back to something.
 | `claimDtmfSender` | function · `@internal` | `@alexkroman1/aai/host-internal` |  |  |
 | `claimSessionEnder` | function · `@internal` | `@alexkroman1/aai/host-internal` |  |  |
 | `clampWorkflowWait` | function | `@alexkroman1/aai/internal` |  | Clamp a requested wait to what the API will actually hold a socket open for. |
+| `classifyToolResult` | function · `@internal` | `@alexkroman1/aai/host-internal` |  |  |
 | `clientEventDropMessage` | function · `@internal` | `@alexkroman1/aai/internal` |  |  |
 | `clientTimeSection` | function · `@internal` | `@alexkroman1/aai/host-internal` |  |  |
 | `clientToolBrand` | function · `@internal` | `@alexkroman1/aai/internal` |  |  |
@@ -1936,6 +1951,7 @@ trace or a type error can be traced back to something.
 | `systemPromptResolver` | function · `@internal` | `@alexkroman1/aai/host-internal` |  |  |
 | `toArgsRecord` | function · `@internal` | `@alexkroman1/aai/internal` |  |  |
 | `toToolJsonSchema` | function | `@alexkroman1/aai/host-internal` |  | Convert a Standard Schema to the JSON Schema shape providers expect. |
+| `toolCompletedBody` | function · `@internal` | `@alexkroman1/aai/host-internal` |  |  |
 | `traceIdOf` | function · `@internal` | `@alexkroman1/aai-runtime/internal` |  |  |
 | `verifyPhoneWebhook` | function · `@internal` | `@alexkroman1/aai-runtime/internal` |  |  |
 | `waitForSignalWorkflow` | function · `@internal` | `@alexkroman1/aai/host-internal` |  |  |

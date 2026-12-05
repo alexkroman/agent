@@ -166,7 +166,7 @@ export type EvalCaseOptions<State = unknown> = {
     readonly location?: string | null;
     readonly timeZone?: string | null;
     readonly call?: SessionCall | null;
-    readonly network?: EvalNetwork<State> | (() => EvalNetwork<State>);
+    readonly network?: EvalNetwork<State> | (() => EvalNetwork<State>) | "real";
     readonly beforeSession?: (ctx: {
         readonly network: EvalNetwork<State> | undefined;
     }) => void | Promise<void>;
@@ -226,6 +226,7 @@ export type EvalRequest = {
     readonly outcome: "routed" | "passthrough" | "refused" | (string & {});
     readonly route?: string;
     readonly status?: number;
+    readonly tool?: string;
 };
 
 // @public
@@ -297,6 +298,16 @@ export type EvalSimulationOptions = EvalSuiteSimulationOptions & {
 export type EvalSleep = {
     readonly label: string;
     readonly duration: string | number | Date;
+};
+
+// @public @sealed
+export type EvalStepAttempts = {
+    readonly name: string;
+    readonly key: string;
+    readonly status: "running" | "ok" | "failed";
+    readonly attempts: number;
+    readonly waits: number;
+    readonly retried: readonly string[];
 };
 
 // @public @sealed
@@ -411,6 +422,7 @@ export type EvalWorkflowRun<R = unknown> = {
     readonly reported: readonly string[];
     readonly emitted: readonly EvalEmitted[];
     readonly slept: readonly EvalSleep[];
+    readonly steps: readonly EvalStepAttempts[];
     readonly elapsedMs: number | undefined;
     readonly snapshot: WorkflowRunSnapshot<R>;
 };
@@ -451,6 +463,8 @@ export type EvalWorkflowsOptions = {
         sampleRate: number;
         signal: AbortSignal;
     }) => Promise<Uint8Array>) | undefined;
+    readonly retries?: boolean | undefined;
+    readonly retryDelays?: "record" | "wait" | undefined;
     readonly timeoutMs?: number | undefined;
     readonly logger?: Logger | undefined;
 };

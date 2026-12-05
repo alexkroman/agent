@@ -1,7 +1,7 @@
 // Copyright 2026 the AAI authors. MIT license.
 /**
- * Twilio's Calls API as data: the requests `stepPlaceCall` / `stepCallStatus`
- * send, the status vocabulary, and the refusal codes a person can act on. The
+ * Twilio's Calls API as data: the requests `stepPlaceCall` / `stepCallStatus` /
+ * `stepEndCall` send, the status vocabulary, and the refusal codes a person can act on. The
  * webhook a dial points the call at is `phone-webhook.ts`'s.
  *
  * Pure, and its own module for two readers: `step-place-call.ts` sends these,
@@ -97,6 +97,36 @@ export function callStatusRequest(credentials: TwilioCredentials, callId: string
     url: `${accountUrl(credentials)}/Calls/${encodeURIComponent(callId)}.json`,
     method: "GET",
     headers: { Authorization: authorization(credentials) },
+  };
+}
+
+/**
+ * How a hang-up asks Twilio to end a call: `canceled` ends one still `queued`
+ * or `ringing` (and leaves an answered call alone), `completed` ends one
+ * `in-progress`.
+ */
+export type HangUpStatus = "canceled" | "completed";
+
+/**
+ * Twilio's error code for an update to a call that is no longer live — the
+ * call ended between the status read and the hang-up.
+ */
+export const TWILIO_CALL_NOT_LIVE = 21_220;
+
+/** The `POST …/Calls/<sid>.json` with `Status=<status>` that ends one call. */
+export function endCallRequest(
+  credentials: TwilioCredentials,
+  callId: string,
+  status: HangUpStatus,
+): TwilioRequest {
+  return {
+    url: `${accountUrl(credentials)}/Calls/${encodeURIComponent(callId)}.json`,
+    method: "POST",
+    headers: {
+      Authorization: authorization(credentials),
+      "Content-Type": "application/x-www-form-urlencoded",
+    },
+    body: new URLSearchParams({ Status: status }).toString(),
   };
 }
 

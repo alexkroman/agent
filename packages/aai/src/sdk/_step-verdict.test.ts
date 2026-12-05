@@ -46,9 +46,9 @@ function responseWith(status: number, retryAfter?: string): Response {
 /**
  * A response as it arrives from ANOTHER REALM — the case every step body is in.
  *
- * A real cross-realm `Response` cannot be built inside one process: it takes a
- * second realm with its own undici, which is what a step bundle running
- * in a `node:vm` context has and a test does not. What CAN be reproduced is the
+ * A real cross-realm `Response` cannot be built inside one process: it takes the
+ * `undici` package's own `Response` class, which is what the host's `stepFetch`
+ * slot answers with and a test does not build. What CAN be reproduced is the
  * only property that matters — the object answers `status`, `ok` and
  * `headers.get` and is not an `instanceof Response` — so that is what this
  * builds, with a real `Headers` inside it because the reading of the header is
@@ -99,7 +99,7 @@ describe("toStepError, given a Response", () => {
     // The regression, and the reason this is the first assertion after the
     // ordinary 404: `cause instanceof Response` is FALSE for the response a
     // step body is handed, so every one of them fell through to the plain-Error
-    // arm and the DevKit retried a 401 three times with its own 1s default.
+    // arm and the engine retried a 401 three times with its own 1s default.
     const foreign = responseFromAnotherRealm(401);
     expect(stepVerdict(toStepError(foreign, "GET /x failed: HTTP 401"))).toEqual({
       fatal: true,
@@ -110,7 +110,7 @@ describe("toStepError, given a Response", () => {
   test("reads a foreign response's Retry-After, so the far side's delay survives", () => {
     // The other half of the same bug: transient was reachable by luck (an
     // unclassified error retries too) but the DELAY was not, so a rate limit
-    // asking for 5s got the DevKit's 1s and N siblings all asked again at once.
+    // asking for 5s got the engine's 1s and N siblings all asked again at once.
     const now = freezeDate();
     const err = toStepError(responseFromAnotherRealm(503, "5"), "nope");
     const verdict = stepVerdict(err);

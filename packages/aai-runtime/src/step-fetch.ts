@@ -94,10 +94,9 @@ export function createStepFetch(deps: StepFetchDeps = {}): StepFetchHandle {
     keepAliveTimeout: STEP_FETCH_KEEP_ALIVE_MS,
     pipelining: STEP_FETCH_PIPELINING,
     // A REQUEST THAT STOPS PROGRESSING is bounded here, and a request's total
-    // duration is bounded by the caller's own `AbortSignal`. Both were `0` — off
-    // — on the argument that a step owns its own deadline, "an `AbortSignal` it
-    // passes, or the DevKit's step budget"; the second clause went with the
-    // DevKit and was the only half that covered a step passing no signal. See
+    // duration is bounded by the caller's own `AbortSignal`. Neither is `0` —
+    // off — because the engine gives a step that passes no signal no deadline
+    // at all. See
     // `STEP_FETCH_INACTIVITY_MS` for why an inactivity bound needs no
     // per-file tuning where a total-duration one would, and for the number.
     //

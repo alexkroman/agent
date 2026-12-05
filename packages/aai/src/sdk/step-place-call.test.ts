@@ -15,6 +15,7 @@ import {
   type PlacedCallStatus,
   publishStepPublicUrl,
   stepCallStatus,
+  stepEndCall,
   stepPlaceCall,
 } from "./step-place-call.ts";
 import { installStubStepFetch } from "./testing-vitest.ts";
@@ -290,6 +291,83 @@ describe("stepCallStatus", () => {
     await expect(stepCallStatus({ carrier: "twilio", callId: "CA1", credentials })).rejects.toThrow(
       /teleported/,
     );
+  });
+});
+
+describe("stepEndCall", () => {
+  const callUrl = `https://api.twilio.com/2010-04-01/Accounts/${SID}/Calls/CA1.json`;
+  const end = () => stepEndCall({ carrier: "twilio", callId: "CA1", credentials });
+
+  /** A Twilio whose status reads answer `reads` in turn, and whose updates answer `update`. */
+  function twilioWith(
+    reads: string[],
+    update: (status: string | null) => { status?: number; body: object },
+  ) {
+    let read = 0;
+    return installStubStepFetch((request) => {
+      if (request.method === "GET") return { body: { sid: "CA1", status: reads[read++] } };
+      return update(new URLSearchParams(String(request.body)).get("Status"));
+    });
+  }
+
+  const updates = (calls: readonly { method: string; body?: unknown }[]) =>
+    calls
+      .filter((call) => call.method === "POST")
+      .map((call) => new URLSearchParams(String(call.body)).get("Status"));
+
+  test("cancels a call still ringing, posting Status=canceled to the call", async () => {
+    const twilio = twilioWith(["ringing"], (status) => ({ body: { status } }));
+    expect(await end()).toBe("canceled");
+    const post = twilio.calls.find((call) => call.method === "POST");
+    expect(post).toMatchObject({ url: callUrl, method: "POST" });
+    expect(post?.headers.Authorization).toBe(`Basic ${btoa(`${SID}:${TOKEN}`)}`);
+    expect(updates(twilio.calls)).toEqual(["canceled"]);
+  });
+
+  test("completes a call in progress", async () => {
+    const twilio = twilioWith(["in-progress"], (status) => ({ body: { status } }));
+    expect(await end()).toBe("completed");
+    expect(updates(twilio.calls)).toEqual(["completed"]);
+  });
+
+  test("a call already over is a no-op that resolves its status", async () => {
+    const twilio = twilioWith(["no-answer"], () => {
+      throw new Error("no update owed");
+    });
+    expect(await end()).toBe("no-answer");
+    expect(updates(twilio.calls)).toEqual([]);
+  });
+
+  test("a call answered between the read and the cancel is completed instead", async () => {
+    // Twilio leaves an answered call alone on `canceled` and answers it as it is.
+    const twilio = twilioWith(["ringing"], (status) => ({
+      body: { status: status === "canceled" ? "in-progress" : "completed" },
+    }));
+    expect(await end()).toBe("completed");
+    expect(updates(twilio.calls)).toEqual(["canceled", "completed"]);
+  });
+
+  test("a call that ended before the update landed resolves where it ended", async () => {
+    twilioWith(["ringing", "busy"], () => ({
+      status: 400,
+      body: { code: 21_220, message: "Call is not in-progress. Cannot redirect." },
+    }));
+    expect(await end()).toBe("busy");
+  });
+
+  test("refusals are PlaceCallErrors, retryable for 429 and 5xx only", async () => {
+    twilioWith(["ringing"], () => ({ status: 503, body: { message: "down" } }));
+    expect(await end().catch((e: unknown) => e)).toMatchObject({
+      name: "PlaceCallError",
+      retryable: true,
+      status: 503,
+    });
+    twilioWith(["ringing"], () => ({ status: 401, body: { code: 20_003, message: "auth" } }));
+    expect(await end().catch((e: unknown) => e)).toMatchObject({
+      name: "PlaceCallError",
+      retryable: false,
+      code: 20_003,
+    });
   });
 });
 

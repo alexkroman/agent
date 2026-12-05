@@ -30,7 +30,7 @@ const CONNECTION_LOST_SQLSTATES = new Set([
 
 /**
  * How far down `cause` to look. A pool wraps the backend's error when a checkout
- * fails, and the DevKit can wrap that again; past a couple of links the value is
+ * fails, and a caller can wrap that again; past a couple of links the value is
  * no longer describing this failure.
  */
 const MAX_CAUSE_DEPTH = 4;

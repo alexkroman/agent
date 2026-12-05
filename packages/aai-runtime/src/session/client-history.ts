@@ -404,7 +404,7 @@ function transcriptOf(
     } else if (event.type === "tool.completed") {
       const call = calls.get(event.toolCallId);
       session.tools.push({
-        name: call?.name,
+        name: call?.name ?? event.toolName,
         args: call?.args,
         result: event.result,
         at: event.meta.at,

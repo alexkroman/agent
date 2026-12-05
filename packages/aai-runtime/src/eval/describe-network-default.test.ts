@@ -58,6 +58,8 @@ describeEval(desk, (test) => {
       // The harness's default: a network, empty, so nothing is routed.
       expect(network).toBeDefined();
       expect(network?.refused().map((r) => r.host)).toEqual(["wttr.example", "status.example"]);
+      // Each refusal names the tool whose body reached for the host.
+      expect(network?.refused().map((r) => r.tool)).toEqual(["forecast", "ping"]);
       // Each tool saw the failure a refused host is, not a real answer.
       expect(toolResultIn(turn.toolCalls, forecast)).toMatchObject({ error: expect.any(String) });
       expect(toolResultIn(turn.toolCalls, ping)).toMatchObject({

@@ -49,8 +49,7 @@ export function createStepReporter(logger: Logger): StepReporter {
   return async (chunk: unknown, options): Promise<void> => {
     // Which step is speaking, when one is. A body, a tool and a spec are all
     // legitimate places to `stepReport()` from and none of them is a step, so the
-    // answer there is `undefined` rather than a failure — which is what let the
-    // DevKit-era try/catch around `getStepMetadata()` go.
+    // answer there is `undefined` rather than a failure, so no try/catch.
     const step = currentRun()?.step;
     const namespace = options?.namespace;
     // **The attempt is part of the LINE, not just the log context.** A fan-out

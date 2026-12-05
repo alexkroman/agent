@@ -3935,13 +3935,15 @@ page: it owns the session's mute and hang-up clock.
 
 [`UseTapToTalkOptions`](#usetaptotalkoptions)
 
-The talk key and the three clocks; see [UseTapToTalkOptions](#usetaptotalkoptions).
+The talk key, the three clocks, what to await before
+  dialing and the audio-session pin; see [UseTapToTalkOptions](#usetaptotalkoptions).
 
 #### Returns
 
 [`UseTapToTalkResult`](#usetaptotalkresult)
 
-The phase, the live flag and the controls; see [UseTapToTalkResult](#usetaptotalkresult).
+The phase, the live flag, the look and the controls; see
+  [UseTapToTalkResult](#usetaptotalkresult).
 
 #### Example
 
@@ -5057,7 +5059,7 @@ What a run has said so far, rendered.
 The complement of a status line, and the reason both exist: a run is
 `running` for its whole life, so a one-round job and a ten-round one look
 identical while they happen. These lines come from the run itself (`stepReport()`
-in a `"use step"` body), which is the only channel a workflow has before it
+inside a `ctx.step(...)` callback), which is the only channel a workflow has before it
 produces an output.
 
 Four rules are baked in, and they are why this is a component rather than
@@ -9751,6 +9753,33 @@ distributes over a naked type parameter and answers `never` for a union.
 
 ***
 
+### TapToTalkLook
+
+```ts
+type TapToTalkLook = 
+  | "off"
+  | "connecting"
+  | "listening"
+  | "thinking"
+  | "speaking"
+  | "error"
+  | string & {
+};
+```
+
+What a tap-to-talk page shows, derived from the call, the agent and the
+live flag — one value for a light ring or a status line:
+
+- `"off"` — no call, or a call opened by typing that is quiet.
+- `"connecting"` — awaiting `beforeConnect`, or dialing.
+- `"listening"` — live, the agent waiting for the caller.
+- `"thinking"` / `"speaking"` — what the agent is doing, live or not.
+- `"error"` — the last attempt failed, or the session reports an error.
+
+Open (`| (string & {})`) so a look added later is not a break.
+
+***
+
 ### TextSplitMode
 
 ```ts
@@ -11483,9 +11512,11 @@ Pause a running call, or resume a paused one.
 
 ```ts
 type UseTapToTalkOptions = {
+  beforeConnect?: () => Promise<void>;
   connectTimeoutMs?: number;
   idleHangupMs?: number;
   key?: string | false;
+  pinAudioSession?: boolean;
   thinkingHangupMs?: number;
 };
 ```
@@ -11495,6 +11526,24 @@ type UseTapToTalkOptions = {
 Options for [useTapToTalk](#usetaptotalk).
 
 #### Properties
+
+##### beforeConnect?
+
+```ts
+beforeConnect?: () => Promise<void>;
+```
+
+Awaited by a tap before it goes live — e.g. `browserLocation().request`,
+so the call carries the fix it asks for. Meanwhile `look` is
+`"connecting"`, the mic stays muted, another tap is ignored and
+[UseTapToTalkResult.hangUp](#hangup) abandons the attempt. A rejection is
+logged and the call still connects: what it prepares is optional to the
+call, as a declined location is. Without it, a tap connects at once,
+inside the gesture. Read per tap, so it may change between renders.
+
+###### Returns
+
+`Promise`\<`void`\>
 
 ##### connectTimeoutMs?
 
@@ -11522,6 +11571,17 @@ key?: string | false;
 The keyboard key that taps, as a `KeyboardEvent.code` — `"Space"` by
 default. `false` turns the page-wide key off; the button itself still
 answers a click, Space and Enter.
+
+##### pinAudioSession?
+
+```ts
+pinAudioSession?: boolean;
+```
+
+Pin the page's audio session to `"play-and-record"` at mount, rather than
+when the mic first opens: on iOS Safari, a sound played before then (a
+start chime) is cut and clicks when the mic's opening reconfigures the
+output. Elsewhere it does nothing. Default `false`.
 
 ##### thinkingHangupMs?
 
@@ -11553,6 +11613,7 @@ type UseTapToTalkResult = {
   failed: boolean;
   hangUp: () => void;
   live: boolean;
+  look: TapToTalkLook;
   phase:   | "idle"
      | "connecting"
      | "active"
@@ -11647,6 +11708,14 @@ live: boolean;
 ```
 
 Whether the caller is live — mic open, in a realtime conversation. The button is ON.
+
+##### look
+
+```ts
+look: TapToTalkLook;
+```
+
+What to show; see [TapToTalkLook](#taptotalklook).
 
 ##### phase
 

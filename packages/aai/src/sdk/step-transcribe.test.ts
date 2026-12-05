@@ -233,7 +233,7 @@ describe("stepTranscribePoll", () => {
     expect(api.fetch).toHaveBeenCalledOnce();
   });
 
-  test("a failed job is a refusal the DevKit must not retry", async () => {
+  test("a failed job is a refusal the engine must not retry", async () => {
     vi.stubEnv("ASSEMBLYAI_API_KEY", "sk-test");
     stubApi([{ body: { status: "error", error: "corrupt audio" } }]);
 

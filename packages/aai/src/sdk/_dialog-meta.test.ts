@@ -27,7 +27,7 @@ describe("timeout", () => {
         timeout: { afterMs: 20_000, send: "NUDGE" },
         on: { NUDGE: "prompting", HEARD: "done" },
       },
-      prompting: { on: { HEARD: "done" } },
+      prompting: { instruction: "Ask them to read it again.", on: { HEARD: "done" } },
       done: { final: true },
     },
   } as const;
@@ -113,6 +113,7 @@ describe("voiceConfig", () => {
         on: { READ: "collecting" },
       },
       collecting: {
+        instruction: "Collect the details.",
         interruption: { minWords: 1, minDurationMs: 100 },
         toolChoice: "required",
         temperature: 0.2,

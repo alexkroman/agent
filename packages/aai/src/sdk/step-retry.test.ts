@@ -4,7 +4,7 @@
  *
  * The parsing is the part worth pinning: both header spellings are legal, one
  * of them (`30`) is also parsable as a date by some engines, and every
- * unusable value has to answer `undefined` — which means "the DevKit's own
+ * unusable value has to answer `undefined` — which means "the engine's own
  * backoff" rather than a deadline that retries instantly or never.
  */
 
@@ -50,7 +50,7 @@ describe("retryAfter", () => {
   });
 
   test("answers undefined for a date already past", () => {
-    // "Retry now" is the DevKit's own backoff, not a deadline in the past.
+    // "Retry now" is the engine's own backoff, not a deadline in the past.
     const past = new Date(Date.now() - 60_000).toUTCString();
     expect(retryAfter(new Headers({ "Retry-After": past }))).toBeUndefined();
   });

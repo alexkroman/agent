@@ -43,6 +43,7 @@ export {
   type EvalSession,
   type EvalSessionOptions,
   type EvalSleep,
+  type EvalStepAttempts,
   type EvalTextAgent,
   type EvalTextAgentOptions,
   type EvalWorkflowRun,

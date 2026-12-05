@@ -112,6 +112,7 @@ export {
   type EvalSimulationContext,
   type EvalSimulationOptions,
   type EvalSleep,
+  type EvalStepAttempts,
   type EvalSteps,
   type EvalStepsOptions,
   type EvalSuiteSimulationOptions,

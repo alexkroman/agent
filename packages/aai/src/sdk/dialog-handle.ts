@@ -21,6 +21,8 @@ import type {
   DialogSendFromChecked,
   DialogSendFromGuard,
   DialogSendOptions,
+  DialogSpec,
+  DialogStateSpec,
   DialogTimeout,
   DialogToolDef,
   DialogToolResult,
@@ -52,6 +54,32 @@ export interface DialogMachine<E extends { type: string } = { type: string }> {
 }
 
 /**
+ * One state of a dialog, as {@link Dialog.states} lists it.
+ *
+ * @sealed
+ * @public
+ */
+export interface DialogStateInfo {
+  /** The dotted path `when`, `matches` and {@link DialogPosition.state} use. */
+  readonly path: string;
+  /** Whether the state has no child states — a place the dialog can rest. */
+  readonly leaf: boolean;
+  /** Whether the state is `final: true`: arriving there ends the dialog. */
+  readonly final: boolean;
+  /**
+   * The instruction in force while the dialog is in this state: its own, or the
+   * deepest containing state's — what {@link DialogPosition.instruction} reads
+   * there. `undefined` when neither the state nor any ancestor declares one.
+   */
+  readonly instruction: string | undefined;
+  /**
+   * The state's own declaration, for a dialog declared from a
+   * {@link DialogSpec}. Absent for the machine form.
+   */
+  readonly spec?: DialogStateSpec;
+}
+
+/**
  * A dialog statechart bound to a session, created by {@link dialog}.
  *
  * @typeParam E - The event union {@link Dialog.send} and a gated tool's
@@ -70,6 +98,28 @@ export interface Dialog<E = { type: string }> {
    * `dialog.machine as AnyStateMachine`.
    */
   readonly machine: unknown;
+  /**
+   * Every state the dialog declares, parents before children — read off the
+   * compiled machine, so the spec form and the machine form list alike. See
+   * {@link DialogStateInfo}.
+   *
+   * What a spec audits its states with, rather than walking its own
+   * {@link DialogSpec}:
+   *
+   * ```ts
+   * import { dialog } from "@alexkroman1/aai";
+   *
+   * const call = dialog("call", {
+   *   initial: "asking",
+   *   states: {
+   *     asking: { instruction: "Ask for the address.", on: { DONE: "done" } },
+   *     done: { final: true },
+   *   },
+   * });
+   * const silent = call.states.filter((s) => s.leaf && !s.final && s.instruction === undefined);
+   * ```
+   */
+  readonly states: readonly DialogStateInfo[];
   /** Where this session's conversation currently is. */
   position(ctx: SlotHolder): DialogPosition;
   /** Whether the active state matches `state`, as `when` spells it. */

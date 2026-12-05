@@ -21,12 +21,10 @@
  * specified with no engine, no journal and no database — `workflow/client.test.ts`
  * passes a fake, and `eval/workflow-engine.ts` passes an in-process one.
  *
- * ## A workflow has ONE name now
+ * ## A workflow has ONE name
  *
- * The DevKit recorded a run under its COMPILER's identifier while ours was the
- * key in `agent({ workflows })`, and the missing translation silently emptied
- * `recent` and mislabelled every snapshot. The engine now records the declared
- * name, so the declared map is the only index — read by IDENTITY through
+ * The engine records a run under the key in `agent({ workflows })`, so the
+ * declared map is the only index — read by IDENTITY through
  * `declaredWorkflowName` (`sdk/workflow-names.ts`), which is `resolve`'s to
  * explain. `findByKey`/`cancelAll` are composed of `find`/`cancel` in
  * `client-keyed.ts`.
@@ -162,13 +160,8 @@ export function createWorkflowClient(opts: WorkflowClientOptions): WorkflowClien
    * `declaredWorkflowName`'s: the name the lowering recorded on the def, when
    * this map agrees with it, else a scan of the map.
    *
-   * **There used to be a second index here, and its disappearance is the shape
-   * of the DevKit removal.** A workflow had two identities: the key an author
-   * declared it under, and the `workflowId` a compile-time transform stamped
-   * onto the body (`workflow//{file}//{export}`). Everything downstream — the
-   * run record's `workflowName`, `listRuns`'s filter — spoke the second one, so
-   * a map existed to translate back. The engine now takes the declared name
-   * directly, the two identities are one, and the translation is gone with it.
+   * There is no second index: the run record's `workflowName` and
+   * `listRuns`'s filter speak the declared key too.
    *
    * The reverse direction, name → def, is a plain lookup; `resolve` accepts
    * either so every overloaded method can take `WorkflowDef | string` without

@@ -260,12 +260,7 @@
       // Every file here is a test that nothing imports — the whole package is
       // entry points. `_gate-support.ts` is reached through them.
       "entry": ["**/*.test.ts"],
-      "includeEntryExports": true,
-      // `oxc-parser` is imported by the gate specs that need a real parse
-      // (`test-assertion-gate`, `guard-invariants-scanner-rules`) — knip reads
-      // those as entry points and so does not follow the import back to the
-      // manifest.
-      "ignoreDependencies": ["oxc-parser"]
+      "includeEntryExports": true
     },
     "packages/aai-evals": {
       "entry": ["**/*.test.ts", "**/*.eval.test.ts"],

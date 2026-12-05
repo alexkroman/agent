@@ -157,6 +157,23 @@ export function entryHooks(spec: DialogSpec): ReadonlyMap<string, (ctx: SlotHold
 }
 
 /**
+ * Every state a spec declares, keyed by its dotted path — what
+ * `Dialog.states` attaches as each entry's `spec`.
+ */
+export function specsByPath(spec: DialogSpec): ReadonlyMap<string, DialogStateSpec> {
+  const specs = new Map<string, DialogStateSpec>();
+  const walk = (states: Record<string, DialogStateSpec>, prefix: string): void => {
+    for (const [name, state] of Object.entries(states)) {
+      const path = prefix === "" ? name : `${prefix}.${name}`;
+      specs.set(path, state);
+      if (state.states !== undefined) walk(state.states, path);
+    }
+  };
+  walk(spec.states, "");
+  return specs;
+}
+
+/**
  * The XState machine a {@link DialogSpec} describes.
  *
  * A real machine, not a parallel implementation: everything downstream —

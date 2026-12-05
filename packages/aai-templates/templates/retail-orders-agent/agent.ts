@@ -1,4 +1,4 @@
-import { agent } from "@alexkroman1/aai";
+import { agent, toolOutcomeOf } from "@alexkroman1/aai";
 import { callFlow, record, retailSlot, summarize } from "./store.ts";
 
 export default agent({
@@ -34,8 +34,9 @@ export default agent({
    * The activity feed, written by what the session OBSERVES rather than by the
    * tools. `tool.called` fires for every call the model makes — including the
    * ones the gate refuses, which are the most interesting lines the sidebar
-   * shows — and `tool.completed` fills in what each one answered. A hook writes
-   * state and cannot speak; nothing here changes what the agent says.
+   * shows — and `tool.completed`, which every call gets exactly once, fills in
+   * how it ended and what it answered. A hook writes state and cannot speak;
+   * nothing here changes what the agent says.
    */
   events: {
     "tool.called": (event, ctx) =>
@@ -45,7 +46,7 @@ export default agent({
     "tool.completed": (event, ctx) =>
       retailSlot.update(ctx, (state) => {
         const line = state.activity.find((entry) => entry.callId === event.toolCallId);
-        if (line) line.summary = summarize(event.result);
+        if (line) line.summary = summarize(toolOutcomeOf(event));
       }),
   },
 });

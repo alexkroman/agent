@@ -23,7 +23,10 @@
  * suspend read as an ordinary retryable error and was JOURNALED
  * (`{status: "failed", error: "workflow suspended"}`), an entry authoritative
  * forever, so every later replay answered the wait as a failure. The arm is gone
- * with the throw that needed it; everything left here is the retry policy.
+ * with the throw that needed it; everything left here is the retry loop. The
+ * DECISION inside it — retry, wait out a `Retry-After`, or fail — is
+ * `retry-policy.ts`'s, shared with the eval engine's `ctx.step` so the two
+ * cannot drift.
  *
  * ## An attempt is a LEASE, and there are two budgets rather than one
  *
@@ -74,32 +77,20 @@
 
 import type { StandardSchemaV1 } from "@alexkroman1/aai/host-internal";
 import { sleep } from "@alexkroman1/aai/internal";
-import { stepReport } from "@alexkroman1/aai/step";
-import { FatalError, RetryableError } from "@alexkroman1/aai/step-errors";
-import { errorMessage, isRecord, omitUndefined } from "@alexkroman1/aai/utils";
+import { FatalError } from "@alexkroman1/aai/step-errors";
+import { errorMessage, omitUndefined } from "@alexkroman1/aai/utils";
 import type { JournalStore, StepEntry } from "../journal/types.ts";
 import { withStepContext } from "../run-context.ts";
 import type { StepGate } from "../step-gate.ts";
 import { chargeAttempt, StepAbandonedError } from "./attempt.ts";
+import {
+  assertMaxWaits,
+  type Budgets,
+  decideRetry,
+  type RetryDecision,
+  reportRetry,
+} from "./retry-policy.ts";
 import { checkedStepOutput } from "./schema.ts";
-
-/**
- * The longest this will hold a worker waiting to retry a step.
- *
- * A `RetryableError` may name any delay — a rate limiter answering
- * `Retry-After: 300` is ordinary — and honouring it literally would park a
- * worker for five minutes on a run that is doing nothing. So a delay is CLAMPED
- * here, which means a long `retryAfter` is treated as a floor the engine
- * approximates rather than a promise it keeps.
- *
- * Stated plainly because it is the one place this engine is weaker than the
- * DevKit's, which re-enqueued instead of waiting — and it is still OPEN. The
- * machinery a fix would use exists (`journal.claimSleep` plus the suspension
- * channel in `workflow/replay/suspend.ts`): a delay over this cap should park
- * the walk instead, costing nothing. Nothing here does that yet — this clamps
- * and blocks.
- */
-export const MAX_IN_PROCESS_RETRY_MS = 30_000;
 
 // Re-exported: the class is DECLARED beside the charge that raises it, and this
 // stays the module every reader (and `workflow/replay.ts`) already names.
@@ -122,179 +113,21 @@ export function stepFailure(entry: StepEntry): Error {
   return new FatalError(entry.error?.message ?? `step ${entry.name} failed`);
 }
 
-/** How long to wait before a retryable step's next attempt, clamped. */
-function retryDelay(err: unknown): number {
-  const at = RetryableError.is(err) ? err.retryAfter.getTime() - Date.now() : 0;
-  return Math.min(Math.max(at, 0), MAX_IN_PROCESS_RETRY_MS);
-}
-
-/**
- * Is this failure the far side asking the step to COME BACK LATER — a
- * `RetryableError` that NAMED a `retryAfter`, still ahead of the clock?
- *
- * That is the one failure `StepOptions.maxWaits` counts separately: `orFail`
- * mints it from a `Retry-After` on a 429/503, and a rate limit met by a
- * fan-out is the case that spent a whole attempt budget on nobody's fault. A
- * retryable error whose delay has already passed is a plain failure, as is
- * one that named none. The second half is read off `retryAfterNamed`, not the
- * clock: the class fills a one-second default, which is "still in the
- * future" on every catch, and testing the clock alone made every unclassified
- * transient failure — a bare `RetryableError`, a 503 with no header — a free
- * retry under `maxWaits`. An error from an older copy of the class carries no
- * such field and reads as unnamed, which is the direction that spends.
- */
-function isRetryAfterWait(err: unknown): boolean {
-  return (
-    RetryableError.is(err) && err.retryAfterNamed === true && err.retryAfter.getTime() > Date.now()
-  );
-}
-
-/**
- * Refuse a `maxWaits` no loop can count: a non-negative integer, or unset.
- *
- * At the step's declaration, as `ctx.poll` refuses its budget — a `1.5` read
- * as "wait 2 of 1.5" and a negative or `NaN` silently acted as unset, which is
- * a budget the author did not write.
- */
-function assertMaxWaits(name: string, maxWaits: number | undefined): void {
-  if (maxWaits === undefined) return;
-  if (!(Number.isInteger(maxWaits) && maxWaits >= 0)) {
-    throw new RangeError(
-      `ctx.step(${JSON.stringify(name)}): maxWaits must be a non-negative integer, got ${String(maxWaits)}`,
-    );
-  }
-}
-
-/**
- * The two budgets one walk spends on one step: tries (`maxAttempts`) and
- * waited-out delays (`maxWaits`). Both local to the walk — see {@link attemptLoop}.
- */
-type Budgets = { tries: number; waits: number };
-
 /**
  * Decide whether a failed attempt gets another go, and wait out the backoff
  * if so. Resolves `true` when the loop should run the body again, `false`
- * when the failure is the step's verdict.
- *
- * Two ways to go again. A far side's own "come back later", when the body
- * opted in with `maxWaits` and has waits left, is a WAIT out of that budget:
- * the attempt just made is reported as itself, then the try is handed back
- * (`tries--` meets the loop's `tries++`, so the next run of the body is the
- * same attempt number). Anything else retryable is a TRY while tries remain.
- * Once the waits are spent a delay is a failure like any other, which is what
- * stops a far side holding a step forever.
+ * when the failure is the step's verdict. The decision is the shared one —
+ * see `retry-policy.ts`; what is this engine's own is that it really waits.
  */
 async function recover(
   options: StepAttemptOptions,
   budgets: Budgets,
   err: unknown,
 ): Promise<boolean> {
-  const maxWaits = options.maxWaits;
-  if (maxWaits !== undefined && budgets.waits < maxWaits && isRetryAfterWait(err)) {
-    budgets.waits++;
-    await backOff(options, budgets.tries, err, { taken: budgets.waits, max: maxWaits });
-    budgets.tries--;
-    return true;
-  }
-  if (FatalError.is(err) || budgets.tries >= options.maxAttempts) return false;
-  await backOff(options, budgets.tries, err);
+  const decision = decideRetry(options, budgets, err);
+  if (decision.kind === "fail") return false;
+  await backOff(options, decision, err);
   return true;
-}
-
-/**
- * A failure's own message, plus the message of whatever CAUSED it.
- *
- * The `cause` is the half nothing downstream keeps. {@link stepFailure} rebuilds
- * a failed step from `entry.error.message` alone — deliberately, since an
- * `Error` does not survive the journal's codec as a class — so a retry's chain
- * exists in exactly one place: the live value in this `catch`. Losing it costs
- * the sentence that explains the failure rather than merely naming it. The
- * shipped instance is the full scratch disk: `step-files.ts` wraps an `ENOSPC`
- * in a sentence carrying the path and the mount's capacity, and it is the
- * WRAPPER's message that is worth reading — but a wrapper that says only
- * "conversion failed" would leave the reader with nothing at all.
- *
- * NOT `errorDetail`, which is `message + stack`: a stack is the wrong artifact
- * for the two readers this line has (see {@link reportRetry}) — one is a page
- * that renders the line verbatim — and it would not have carried the chain
- * anyway, `Error.prototype.stack` in Node saying nothing about `cause`.
- *
- * One link deep. A chain of wrappers is a design problem, not a thing to print,
- * and the second link is where the useful specificity almost always is.
- */
-function withCause(err: unknown): string {
-  const message = errorMessage(err);
-  const cause = isRecord(err) ? err.cause : undefined;
-  if (cause === undefined) return message;
-  const because = errorMessage(cause);
-  // A wrapper that re-uses its cause's message (or embeds it, which is what
-  // `${message}: ${cause}` composition produces) has nothing to add.
-  return because === "" || message.includes(because)
-    ? message
-    : `${message} — caused by ${because}`;
-}
-
-/**
- * Narrate a failure that is about to be RETRIED, the one outcome this loop used
- * to discard entirely.
- *
- * Only the last attempt was recorded, and only as `error.message` on the
- * journal entry — so a step could fail three times with nothing anywhere saying
- * why: no entry, no log line, no narration. The whole visible output of four
- * failing attempts was the body's own progress line, repeated, with
- * `workflow/report.ts`'s `(attempt N)` suffix on it. That reads as "it keeps
- * converting", which is a slow step; the run was hitting a full disk in ~5.5 s
- * and retrying into it. Hours of the wrong hypothesis came out of that gap, and
- * the fix is one line per non-final failure.
- *
- * ## `stepReport()`, not a logger — and it is not the constraint that decided it
- *
- * `stepReport()` reaches BOTH readers, because `createStepReporter` writes the
- * server log line as well as the run's stream. So the choice is not "page or
- * operator": it is whether the page ALSO sees this, and it should.
- *
- * - The stream is the only channel that reaches the person waiting. A retry
- *   changes what they should expect — a longer wait, then possibly a failure —
- *   and "silently retrying" is precisely the state that read as "working".
- * - The repo has already decided that retries are page-worthy: the `(attempt N)`
- *   suffix exists so "a reader watching sixty segments" can tell a retrying
- *   fan-out from a healthy one. This says what that suffix could not — WHY.
- * - A step's final failure message already reaches the page through the run's
- *   `error`, so a non-final one is not a new class of disclosure; it is the same
- *   sentence, earlier, about an attempt that did not stick.
- *
- * A `logger.warn` would need a `Logger` threaded through `replayRun` and its
- * callers, and would reach only the operator — the reader who was NOT the one
- * misled here.
- *
- * Written as ONE self-contained sentence, and deliberately not inside
- * `withStepContext`: the `catch` is outside the step context by construction, so
- * the log line carries no `step`/`attempt` fields — the sentence names both
- * instead, which is what the stream reader gets either way, and it keeps the
- * reporter's own `(attempt N)` suffix from doubling up on a number the line
- * already states.
- *
- * `stepReport()` swallows its own failures and resolves either way, so awaiting it
- * cannot fail a step or lose an attempt.
- */
-async function reportRetry(
-  name: string,
-  attempt: number,
-  maxAttempts: number,
-  delayMs: number,
-  err: unknown,
-  wait?: { taken: number; max: number },
-): Promise<void> {
-  // A wait is narrated as what it is — the far side's own delay, spending
-  // nothing — so a reader does not count it against the budget the next line
-  // would otherwise report.
-  await stepReport(
-    wait === undefined
-      ? `Step ${name} failed on attempt ${attempt} of ${maxAttempts}, ` +
-          `retrying in ${delayMs}ms: ${withCause(err)}`
-      : `Step ${name} was asked to retry in ${delayMs}ms (wait ${wait.taken} of ${wait.max}, ` +
-          `attempt ${attempt} of ${maxAttempts} not spent): ${withCause(err)}`,
-  );
 }
 
 /**
@@ -416,21 +249,19 @@ export async function runStepAttempts(options: StepAttemptOptions): Promise<Step
  */
 async function backOff(
   options: StepAttemptOptions,
-  tries: number,
+  decision: Exclude<RetryDecision, { kind: "fail" }>,
   err: unknown,
-  wait?: { taken: number; max: number },
 ): Promise<void> {
-  const delayMs = retryDelay(err);
   // BEFORE the wait, not after it: a `retryAfter` of half a minute is ordinary
   // (see MAX_IN_PROCESS_RETRY_MS), and a line explaining the wait is worth
   // nothing once the wait is over.
-  await reportRetry(options.name, tries, options.maxAttempts, delayMs, err, wait);
+  await reportRetry(options, decision, err);
   // Under the WALK's signal, which resolves the wait early rather than
   // rejecting it: the loop's own `throwIfAborted()` at the top of the next try
   // is what turns a cancel into the throw, with the reason `attemptLoop`
   // classifies by identity. Bare, a cancel landing in a `retryAfter` of half a
   // minute held the walk — and the delivery — for all of it.
-  await sleep(delayMs, omitUndefined({ signal: options.signal }));
+  await sleep(decision.delayMs, omitUndefined({ signal: options.signal }));
 }
 
 async function attemptLoop(options: StepAttemptOptions): Promise<StepEntry> {

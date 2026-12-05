@@ -2,8 +2,7 @@
 /**
  * Specs for `ctx.workflows`.
  *
- * The Workflow DevKit is behind a `WdkAdapter` here, which is the point of that
- * seam: what these assert is the TRANSLATION — name resolution, input validation
+ * The engine is behind a `WdkAdapter` here, which is the point of that seam: what these assert is the TRANSLATION — name resolution, input validation
  * before a run exists, the snapshot's discriminated shape, and the two failure
  * decisions that are easy to get backwards (a key write that fails must not fail
  * the start; a `find` result whose run has aged out must not fail the lookup).
@@ -25,8 +24,7 @@ function body<I, R>(result?: R): WorkflowBody<I, R> {
 }
 
 /**
- * The name `digest` is declared under — and, since the DevKit removal, the only
- * identity it has.
+ * The name `digest` is declared under — the only identity it has.
  *
  * Still a constant because the fake has to answer with it, and the assertion it
  * guards is unchanged in spirit: a run record whose `workflowName` disagrees
@@ -669,7 +667,7 @@ describe("listing declared workflows", () => {
 });
 
 describe("minting a public webhook URL", () => {
-  test("composes the agent's public base URL with the DevKit's webhook route", () => {
+  test("composes the agent's public base URL with the webhook route", () => {
     const { client } = makeClient({ publicUrl: "https://aai.example/digest-desk" });
     expect(client.publicWebhookUrl("approval:sess-1")).toBe(
       "https://aai.example/digest-desk/.well-known/workflow/v1/webhook/approval%3Asess-1",

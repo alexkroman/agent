@@ -2,14 +2,14 @@
 /**
  * What a workflow BODY is handed: the journal and the clock, as two methods.
  *
- * It replaced the Workflow DevKit's directives: durability is a method call.
+ * Durability is a method call.
  *
  * ## The body is REPLAYED, which is the whole reason this type exists
  *
  * A durable run survives its process. The engine achieves that by re-running the
  * body from the top on every resume and answering each {@link WorkflowContext.step}
  * from the journal instead of executing it again. So the body is not ordinary
- * async code, and the rule is the one WDK had:
+ * async code, and one rule follows:
  *
  * - **Anything non-deterministic goes inside a `step`.** A clock, a random
  *   number, a uuid, a network call — read outside one, it produces a different
@@ -43,8 +43,7 @@
  * - **`guard-invariants` rule 30, before it ships.** A clock, a random number, a
  *   uuid or a `fetch` in a shipped `workflows/*.ts` is a gate failure; the
  *   legitimate case — the same read inside a step body — is baselined with its
- *   reason at the line. This is the honest lexical pass the DevKit's scan was
- *   not, and it is line-based rather than an AST walk, which is why it bans the
+ *   reason at the line. It is line-based rather than an AST walk, which is why it bans the
  *   call in the file and leaves the boundary to the baseline.
  * - **The ENGINE, at run time.** A walk that mints a journal key no earlier walk
  *   ever reached, while the journal still holds work it cannot explain, is
@@ -194,8 +193,7 @@ export {
  * Deliberately NOT the same object as a tool's `ToolContext`. A tool's `execute`
  * runs once inside a live session, so it holds live things — `send`, `signal`,
  * `generate`. A workflow body is REPLAYED from the top on every resume. Sharing
- * one type would put those in reach of a body that re-runs them on each resume,
- * the bug the DevKit migration removed and which this must not reintroduce.
+ * one type would put those in reach of a body that re-runs them on each resume.
  *
  * @sealed
  * @public
@@ -447,13 +445,9 @@ export type WorkflowContext = {
    * mints a URL that `createServerForRuntime` serves, and a delivery to it resolves the
    * wait: the route calls `WorkflowClient.signal`, which writes the payload
    * against this hook's own journal row and re-walks the body. So a
-   * payment-callback flow is a supported shape.
-   *
-   * It was NOT, until recently, and the note here said so — the URL was served
-   * by the DevKit's own hook table, which knew nothing about this wait and
-   * answered `HookNotFound`. Both hops are covered now: the route→`signal` hop
-   * by `aai-runtime/src/server/workflow-app.test.ts`, and `signal`→resume by
-   * `workflow/in-process.test.ts`.
+   * payment-callback flow is a supported shape. The route→`signal` hop is
+   * covered by `aai-runtime/src/server/workflow-app.test.ts`, and
+   * `signal`→resume by `workflow/in-process.test.ts`.
    *
    * ```ts
    * // file: approval.ts
@@ -476,8 +470,7 @@ export type WorkflowContext = {
    * usually a tool, and a tool cannot see the body's local variables — so a
    * random token leaves the run waiting on something nobody can name. Export one
    * function that computes the token from the run's own input and import it in
-   * both places. This replaced the DevKit's `createHook()`, whose token was
-   * generated body-side for exactly this reason a problem.
+   * both places.
    *
    * **A payload is UNTRUSTED.** It arrives over public HTTP, so validate it with
    * `options.schema` — the type parameter is a claim, not a check, and until

@@ -20,8 +20,9 @@
  * plus a fact about the AI SDK found by trying it. `filterActiveTools` is
  * applied to the EXECUTION set as well as to what the model is sent, so a call
  * naming a hidden tool — a model that still reaches for it, a repaired call, a
- * scripted eval — is a `NoSuchToolError` the pipeline reports as an invalid
- * call with no `tool.completed`, never a result. The persona gate's refusal
+ * scripted eval — is a `NoSuchToolError`, which the pipeline completes with
+ * `outcome: "invalid"` and the SDK's generic error, never the gate's own
+ * answer. The persona gate's refusal (`outcome: "refused"`)
  * ("`lookup_invoice` belongs to the billing persona, and triage is speaking;
  * hand off first") is a result the model READS and can act on, and narrowing
  * would have put a generic error in front of it. So the gate the SDK wraps

@@ -22,6 +22,8 @@
  */
 
 export {
+  type AgentGuardrailDirection,
+  type AgentGuardrailJudgement,
   createRecordingSpeech,
   createRecordingWorkflows,
   createRouteContext,
@@ -39,6 +41,7 @@ export {
   endSessionCalls,
   eventsOf,
   expectDeployable,
+  expectDialogInstructed,
   expectDialogOk,
   expectDialogRefused,
   expectPromptBuiltinsDeclared,
@@ -53,6 +56,8 @@ export {
   type FiredEvent,
   fireEvent,
   isEvent,
+  type JudgeAgentGuardrailsOptions,
+  judgeAgentGuardrails,
   type ProjectFiles,
   parseSchemaInput,
   parseToolInput,

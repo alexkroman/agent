@@ -21,6 +21,10 @@ import type { WorkflowApi, WorkflowRun } from "./workflow-client.ts";
  * written against (`running: true`, a `test.local` origin), so the package's
  * own hook specs exercise the double a consumer's do. Call
  * `core.update(partial)` to mutate the snapshot and notify subscribers.
+ *
+ * `useInbox()` over it dials `createInbox()` for real (`inbox: false`), since
+ * `use-inbox.test.tsx` pins the socket under a stubbed `WebSocket`;
+ * `testing.test.tsx` covers the published `TestSession.inbox`.
  */
 export function createMockSessionCore(
   overrides?: Partial<SessionSnapshot>,
@@ -29,6 +33,7 @@ export function createMockSessionCore(
   return createTestSession({
     snapshot: { running: true, ...overrides },
     identity: { platformUrl: "http://test.local/", ...identity },
+    inbox: false,
   });
 }
 

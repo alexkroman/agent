@@ -17,8 +17,7 @@
  * `_`-prefixed because it is not an import path. `@alexkroman1/aai/step-errors`
  * is, and it publishes every name here — read that module's doc for why this
  * subpath exists at all. The `FatalError`/`RetryableError` it reaches for are
- * this repo's own (`step-error-classes.ts`); they were the Workflow DevKit's
- * until the replay engine that reads a verdict moved in-tree.
+ * declared in `step-error-classes.ts`.
  */
 
 import { isRecord } from "./is-record.ts";
@@ -120,7 +119,7 @@ export function toStepError(cause: unknown, message?: string): Error {
  * siblings all asked again one second later, which is the exact pile-up
  * `orFail(stepX)` was written to prevent. An
  * explicit `throw new FatalError(...)` from the same step stopped in 378ms
- * throughout, which is what located the fault here rather than in the DevKit.
+ * throughout, which is what located the fault here rather than in the engine.
  *
  * The shape is narrow enough not to catch anything else this function takes: a
  * carried verdict has `message`/`retryable` and no `ok`, and an `Error` has

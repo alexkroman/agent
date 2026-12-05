@@ -50,14 +50,10 @@ export const STEP_FETCH_PIPELINING = 1;
 /**
  * How long `stepFetch` tolerates a request making NO PROGRESS.
  *
- * This pool used to set undici's `headersTimeout` and `bodyTimeout` to `0` —
- * off — on the argument that *"a step owns its own deadline: an `AbortSignal` it
- * passes, or the DevKit's step budget."* The second clause was retired with the
- * DevKit, and it was the only one that covered a step which passes no signal. So
- * a user-written `stepFetch` call had a deadline from **no layer at all** — not
- * undici, not the engine (`attemptLoop` hands the body no signal) — and hung
- * until the process died. The SDK's own helpers were never exposed: every one of
- * them passes `AbortSignal.timeout(...)`.
+ * The engine gives a step no deadline (`attemptLoop` hands the body no
+ * signal), so a `stepFetch` call that passes no `AbortSignal` has only this
+ * bound between it and a request that hangs until the process dies. The SDK's
+ * own helpers each pass `AbortSignal.timeout(...)` as well.
  *
  * ## It is an INACTIVITY bound, which is why one number can serve every file
  *

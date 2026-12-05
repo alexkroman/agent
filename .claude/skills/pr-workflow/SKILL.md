@@ -43,19 +43,22 @@ grouped "fix N issues" request as part of HOW you pick them:
 
 ## 1. Before the first commit: `pnpm check:local`
 
-It runs the ratchet gates in parallel, then build, typecheck, lint, publint,
-syncpack, sherif, knip, prettier, polyglot, markdownlint and `test:coverage` in
-one turbo call with `--continue`, the stubbed template evals, and the
-after-build gates, then NAMES what it skipped (`check:attw`, `check:dedupe`,
-`check:shell`, `check:integration`, `check:scenario`, `docs`, `check:e2e`) — a
-green subset is not a green branch; CI runs them all. It takes several minutes,
-so an agent runs it in the BACKGROUND rather than against a 2-minute foreground
-timeout. A failed ratchet stops it before turbo (seconds instead of ten minutes;
-`--keep-going` runs on), and every failed run ENDS with one `Failed:` line
-naming each failed gate, so `| tail` is enough to read the verdict. A run over
-staged work with no unstaged change records the tree you are about to commit, so
-the pre-push job (and the commit reminder) skip it afterwards.
-`pnpm check:affected` limits it to packages changed since `main`.
+It runs the ratchet gates in parallel (formatting, the doc-example `no-check`
+budget and template-API coverage among them), then a first turbo call over the
+static tasks (build, typecheck, lint), then publint, syncpack, sherif, knip,
+polyglot, markdownlint and `test:coverage` in one turbo call with `--continue`,
+the stubbed template evals, and the after-build gates, then NAMES what it
+skipped (`check:attw`, `check:dedupe`, `check:shell`, `check:integration`,
+`check:scenario`, `docs`, `check:e2e`) — a green subset is not a green branch;
+CI runs them all. It takes several minutes, so an agent runs it in the
+BACKGROUND rather than against a 2-minute foreground timeout. A failed ratchet
+stops it before turbo, and a failed typecheck or lint stops it before
+`test:coverage` (seconds instead of ten minutes; `--keep-going` runs on), and
+every failed run ENDS with one `Failed:` line naming each failed gate, so
+`| tail` is enough to read the verdict. A run over staged work with no unstaged
+change records the tree you are about to commit, so the pre-push job (and the
+commit reminder) skip it afterwards. `pnpm check:affected` limits it to packages
+changed since `main`.
 
 A failing gate prints its fix command; **`pnpm fix`** runs every auto-fixer
 (`pnpm format`, the `sync:*` copies, `api-report`, `docs:md`, and the lower-only
@@ -87,7 +90,9 @@ warns when a commit touches `packages/` without one.
 ## 2. Commit
 
 Pre-commit (`scripts/pre-commit-format.mjs`) runs `biome check --write` on
-staged files and `syncpack lint` when a `package.json` changed. A
+staged files, Prettier on staged Markdown, YAML and shell, and `syncpack format`
+plus `syncpack lint` when a `package.json` changed; it also runs the staged
+`guard-invariants` rules and the doc-example `no-check` budget. A
 PARTIALLY-staged file is skipped (and announced) so formatting cannot stage your
 unstaged hunks; format it yourself or CI will fail on it.
 

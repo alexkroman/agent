@@ -282,10 +282,8 @@ export * from "./sdk/random.ts";
  * What a BODY is written against joins it, because that is authoring too:
  * {@link WorkflowContext} (an author annotates a body's second parameter with it),
  * the three option bags its methods take, and {@link DEFAULT_STEP_MAX_ATTEMPTS}.
- * Those replaced the Workflow DevKit's `"use step"` /
- * `"use workflow"` directives and its `sleep`/`defineHook` imports — the engine
- * lives in this repo now, so the durability an author reaches for is a method on
- * `ctx` rather than a package this SDK had to track the surface of.
+ * The durability an author reaches for — a step, a sleep, a wait for an event —
+ * is a method on `ctx`, run by the replay engine.
  */
 /**
  * Reading a credential off `ctx.env`.
@@ -354,6 +352,7 @@ export type {
   SessionEventBody,
   SessionEventMap,
   SessionEventType,
+  ToolOutcome,
 } from "./sdk/session-event-map.ts";
 export type {
   SessionEventContext,
@@ -422,6 +421,11 @@ export { failable, orFail } from "./sdk/tool-failure-flow.ts";
  * rather than discovered by being refused after it has already committed.
  */
 export * from "./sdk/tool-fields.ts";
+/**
+ * How a tool call ended and what it answered, read off its `tool.completed` —
+ * the parse, the failure test and the dialog envelope in one call.
+ */
+export { type ToolCompletedView, toolOutcomeOf } from "./sdk/tool-outcome.ts";
 export * from "./sdk/types.ts";
 /**
  * The utilities written INSIDE a tool body — all fifteen of them, which is

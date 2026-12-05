@@ -2,8 +2,7 @@
 /**
  * The replay executor: run a workflow body against a journal, once.
  *
- * This is what replaced the Workflow DevKit's durable-execution engine, and it
- * is deliberately the smallest thing that is still correct. One function runs a
+ * It is deliberately the smallest thing that is still correct. One function runs a
  * body; a body's `ctx.step` either answers from the journal or executes and
  * appends. There is no event log, no scheduler and no bundle transform, because
  * the identity problem those existed to solve — "which call is this?" — is
@@ -20,7 +19,7 @@
  *
  * ## A failed step throws INTO the body
  *
- * This is the DevKit's semantics and it is worth keeping deliberately: a step
+ * This is deliberate: a step
  * that exhausts its attempts throws, and the body may catch it. A workflow that
  * wants a fallback writes `try { await ctx.step(…) } catch { … }` and gets one.
  * So the run fails only when nothing catches, which is the ordinary way an
@@ -203,9 +202,8 @@ export type ReplayOptions = {
    * How many step bodies may EXECUTE at once, across this whole process.
    *
    * Absent, a step runs the moment the body reaches it — which is what a body's
-   * own fan-out width then means, and is the regression `workflow/step-gate.ts`
-   * documents: the DevKit's world bounded execution and the engine inherited no
-   * such bound. Every production caller passes one.
+   * own fan-out width then means, and is the failure `workflow/step-gate.ts`
+   * documents. Every production caller passes one.
    */
   gate?: StepGate | undefined;
 };

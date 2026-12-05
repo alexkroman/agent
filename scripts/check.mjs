@@ -8,7 +8,7 @@
  *   node scripts/check.mjs --local --skip-if-passed
  *                                           # the pre-push hook: skip a tree that already passed
  *   node scripts/check.mjs --local --keep-going
- *                                           # run turbo even after a ratchet failed
+ *                                           # run on past a failed ratchet or static task
  *   node scripts/check.mjs --fix            # every auto-fixer     (pnpm fix)
  *   node scripts/check.mjs --gates ci       # one phase set, nothing else (CI)
  *   node scripts/check.mjs --turbo ci       # one turbo task set, nothing else (CI)
@@ -28,9 +28,11 @@
  * `fatal: true` stops the run. `fatal: false` records the failure, keeps going,
  * and fails the process at the very end, so a branch that trips three ratchets
  * is told about all three in one run. {@link record} is the only reader of it.
- * In `--local` mode a failed `ratchets` phase stops the run before turbo
- * (`--keep-going` overrides), since those failures cost seconds to fix and the
- * turbo pass costs minutes. Every failed run ends with ONE list of what failed.
+ * In `--local` mode a failed `ratchets` phase stops the run before turbo, and a
+ * failed STATIC turbo call (typecheck and lint, `STATIC_FIRST`) stops it before
+ * `test:coverage` (`--keep-going` overrides both), since those failures cost
+ * seconds to fix and the coverage pass costs minutes. Every failed run ends
+ * with ONE list of what failed.
  *
  * `fix` names the root script that repairs a failure mechanically — a `sync:*`
  * copy, a regenerated report, or a lower-only baseline `--update`. A failing
@@ -64,7 +66,7 @@ import {
   currentPassKey as readCurrentPassKey,
   readPassStamp,
 } from "./_check-pass-state.mjs";
-import { LATER_TURBO, TURBO_SELECTIONS, TURBO_TASKS } from "./_check-turbo-tasks.mjs";
+import { LATER_TURBO, STATIC_FIRST, TURBO_SELECTIONS, TURBO_TASKS } from "./_check-turbo-tasks.mjs";
 import { readJson, repoRoot } from "./_fs.mjs";
 import { boundTurboConcurrency, gateConcurrency } from "./_turbo-concurrency.mjs";
 
@@ -158,6 +160,21 @@ const GATES = [
   { script: "check:scaffold", phase: "ratchets", fatal: false, fix: "sync:scaffold" },
   { script: "check:defaults", phase: "ratchets", fatal: false },
   { script: "check:konsistent", phase: "ratchets", fatal: false },
+  // Formatting is a pure file read too, so it fails here rather than minutes
+  // into the turbo pass (#1947, in #1941). `pnpm format` repairs both.
+  { script: "check:format", phase: "ratchets", fatal: false, fix: "format" },
+  { script: "check:prettier", phase: "ratchets", fatal: false, fix: "format" },
+  // The `no-check` half of check:doc-examples, which needs no build; the
+  // compile half stays in after-build (#1997, in #1941).
+  {
+    script: "check:doc-examples-baseline",
+    phase: "ratchets",
+    fatal: false,
+    fix: "doc-examples:update",
+  },
+  // The template-API coverage ratchet, also asserted under aai-templates'
+  // test:coverage; a static parse, so it fails here first (#1973, in #1941).
+  { script: "check:template-api", phase: "ratchets", fatal: false },
   { script: "check:deploy-changeset", phase: "ratchets", fatal: false },
   { script: "check:migration-order", phase: "ratchets", fatal: false },
   { script: "check:optional-peers", phase: "ratchets", fatal: false },
@@ -207,6 +224,16 @@ const PARALLEL_PHASES = new Set(["ratchets"]);
 
 /** Every turbo task a call in `mode` runs, first call and later ones. */
 const turboTasksOf = (mode) => [...TURBO_TASKS[mode], ...LATER_TURBO[mode].map((c) => c.task)];
+
+// The static first call only runs EARLY what the main call runs anyway: a task
+// here and not there would be a gate the main call never reports.
+const strayStatic = STATIC_FIRST.local.filter((t) => !TURBO_TASKS.local.includes(t));
+if (strayStatic.length > 0) {
+  console.error(
+    `check: STATIC_FIRST names ${strayStatic.join(", ")}, which local mode never runs.`,
+  );
+  process.exit(USAGE_EXIT);
+}
 
 // Full mode must be a strict SUPERSET of local, or a green `pnpm check` could
 // still fail `pnpm check:local` — refuse to run with the tables disagreeing.
@@ -660,6 +687,27 @@ if (MODE === "local" && deferred.length > 0 && FLAGS["keep-going"] !== true) {
     `\n${YELLOW}check:local stops before turbo: fix the ratchet(s) below first (seconds), or pass --keep-going.${NC}`,
   );
   reportDeferred();
+}
+
+// Then the STATIC turbo tasks, fail-fast (#1955, in #1941): a type or lint error
+// is found in seconds, where in the one big call it waited behind the whole
+// coverage matrix. The main call below replays them from cache.
+if (MODE === "local") {
+  console.log(`\n${YELLOW}Running static checks first (typecheck, lint)${NC}`);
+  if (!run("pnpm", ["exec", "turbo", "run", ...STATIC_FIRST.local, "--continue"])) {
+    if (FLAGS["keep-going"] === true) {
+      console.error(
+        `\n${YELLOW}Static checks failed; --keep-going runs the full turbo pass anyway.${NC}`,
+      );
+    } else {
+      console.error(
+        `\n${YELLOW}check:local stops before test:coverage: fix the static failure(s) above first, or pass --keep-going.${NC}`,
+      );
+      reportDeferred([
+        "turbo run (static: typecheck, lint) — its failed tasks are listed in turbo's summary above",
+      ]);
+    }
+  }
 }
 
 const banner = MODE === "local" ? "Running local checks" : "Running full CI checks";

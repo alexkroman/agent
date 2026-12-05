@@ -331,9 +331,10 @@ The `outbound-call-agent` template walks a three-level tree this way.
 `network: evalNetwork({ state, routes })` answers every tool, builtin and step
 `fetch` (a tool's `fetchJson` included), refusing the rest: `ctx.network`. A
 SCRIPTED run that passes none gets an empty one, so a tool's request is refused
-and named rather than sent to a real host; route it, mark the case `live: true`,
-or write `network: "real"`. `workflows` takes a client or per-case factory:
-`ctx.workflowClient`. A failure prints the conversation.
+and named ("get_weather tried wttr.in") rather than sent to a real host; route
+it, mark the case `live: true`, or write `network: "real"` on the suite (or on
+one case, when the suite declared no network). `workflows` takes a client or
+per-case factory: `ctx.workflowClient`. A failure prints the conversation.
 
 **Read what a turn did through the DEF, not a schema you restate.**
 `toolResultIn(turn.toolCalls, placeOrder)` is typed by the tool's `execute` and

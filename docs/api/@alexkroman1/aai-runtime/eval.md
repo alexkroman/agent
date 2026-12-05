@@ -2331,9 +2331,8 @@ durable run calls.
 
 Absent, a workflow-declaring agent gets the client the runtime assembles
 itself, which is what every deployment wants. An eval supplies the
-in-process client `openEvalWorkflows` builds, because a `"use workflow"`
-body imported through a test runner was never through the compiler's
-transform and the real engine cannot start it.
+in-process client `openEvalWorkflows` builds, which runs a body over a
+pass-through context so a case can read what the run did.
 
 ###### Inherited from
 
@@ -2540,9 +2539,8 @@ durable run calls.
 
 Absent, a workflow-declaring agent gets the client the runtime assembles
 itself, which is what every deployment wants. An eval supplies the
-in-process client `openEvalWorkflows` builds, because a `"use workflow"`
-body imported through a test runner was never through the compiler's
-transform and the real engine cannot start it.
+in-process client `openEvalWorkflows` builds, which runs a body over a
+pass-through context so a case can read what the run did.
 
 ###### Inherited from
 
@@ -2686,9 +2684,8 @@ durable run calls.
 
 Absent, a workflow-declaring agent gets the client the runtime assembles
 itself, which is what every deployment wants. An eval supplies the
-in-process client `openEvalWorkflows` builds, because a `"use workflow"`
-body imported through a test runner was never through the compiler's
-transform and the real engine cannot start it.
+in-process client `openEvalWorkflows` builds, which runs a body over a
+pass-through context so a case can read what the run did.
 
 ***
 
@@ -3655,6 +3652,7 @@ type EvalRequest = {
   route?: string;
   status?: number;
   text: string;
+  tool?: string;
   url: URL;
 };
 ```
@@ -3735,6 +3733,16 @@ readonly text: string;
 ```
 
 The body as text — `""` for none.
+
+##### tool?
+
+```ts
+readonly tool?: string;
+```
+
+The tool whose `execute` made the request, when one did — absent for a
+request from a hook, a workflow step, or a case body. It is what lets a
+refusal read "get_weather tried wttr.in" rather than a bare host.
 
 ##### url
 
@@ -4245,6 +4253,82 @@ them the body reached.
 
 ***
 
+### EvalStepAttempts
+
+```ts
+type EvalStepAttempts = {
+  attempts: number;
+  key: string;
+  name: string;
+  retried: readonly string[];
+  status: "running" | "ok" | "failed";
+  waits: number;
+};
+```
+
+**`Sealed`**
+
+One `ctx.step` a run reached, and what its attempts came to.
+
+The eval engine runs a step under the step's own retry policy — the one the
+replay engine applies (`workflow/replay/retry-policy.ts`) — so a case can
+assert that a retry HAPPENED, or that a step it scripted to fail once was
+measured on its second attempt.
+
+#### Properties
+
+##### attempts
+
+```ts
+readonly attempts: number;
+```
+
+Attempts spent, the last one included — the number a real journal entry
+records. A `Retry-After` waited out under `maxWaits` spends none.
+
+##### key
+
+```ts
+readonly key: string;
+```
+
+`name#n`, the n-th call of that name in this run — a real journal's key.
+
+##### name
+
+```ts
+readonly name: string;
+```
+
+The name the body passed `ctx.step`.
+
+##### retried
+
+```ts
+readonly retried: readonly string[];
+```
+
+Every failure the step went again after, oldest first — a retry or a wait.
+The final failure of a step that failed is the run's `error`, not here.
+
+##### status
+
+```ts
+readonly status: "running" | "ok" | "failed";
+```
+
+Where the step is: still running, settled with a value, or failed for good.
+
+##### waits
+
+```ts
+readonly waits: number;
+```
+
+`Retry-After`s waited out under `StepOptions.maxWaits`.
+
+***
+
 ### EvalSuiteSimulationOptions
 
 ```ts
@@ -4655,6 +4739,7 @@ type EvalWorkflowRun<R = unknown> = {
   slept: readonly EvalSleep[];
   snapshot: WorkflowRunSnapshot<R>;
   status: WorkflowRunStatus;
+  steps: readonly EvalStepAttempts[];
   workflow: string;
 };
 ```
@@ -4767,6 +4852,16 @@ What `ctx.workflows.get(runId)` answered — the production union.
 ```ts
 readonly status: WorkflowRunStatus;
 ```
+
+##### steps
+
+```ts
+readonly steps: readonly EvalStepAttempts[];
+```
+
+Every `ctx.step` the body reached, in order, with the attempts each spent
+and the failures it went again after — see [EvalStepAttempts](#evalstepattempts). What
+a case asserts on to say a retry HAPPENED.
 
 ##### workflow
 
@@ -5042,6 +5137,8 @@ type EvalWorkflowsOptions = {
   agent: AgentDef;
   env?: Record<string, string>;
   logger?: Logger;
+  retries?: boolean;
+  retryDelays?: "record" | "wait";
   speech?: (request: {
      apiKey: string;
      language?: string;
@@ -5095,6 +5192,33 @@ readonly logger?: Logger;
 ```
 
 Defaults to silent. Pass `consoleLogger` when diagnosing a case.
+
+##### retries?
+
+```ts
+readonly retries?: boolean;
+```
+
+Whether `ctx.step` applies the step's own retry policy. Defaults to `true`.
+
+On, a thrown error is retried up to `StepOptions.maxAttempts` (default
+`DEFAULT_STEP_MAX_ATTEMPTS`), a `FatalError` fails at once, and a
+`RetryableError` naming a `Retry-After` is waited out under
+`StepOptions.maxWaits` without spending an attempt — the replay engine's
+own decision. `false` runs every step once, so the first failure is the
+step's verdict and `stepInfo().isLastAttempt` is always `true`.
+
+##### retryDelays?
+
+```ts
+readonly retryDelays?: "record" | "wait";
+```
+
+What a retry's backoff does. `"record"` (the default here) skips the
+delay, so a scripted case stays fast; `"wait"` really waits it out, clamped
+as the replay engine clamps it, which is what a LIVE run needs to ride out
+a provider's `Retry-After`. `describeWorkflowEval` picks `"wait"` for a
+LIVE suite and `"record"` for a scripted one.
 
 ##### speech?
 
@@ -5499,7 +5623,7 @@ One menu played: what the agent pressed after hearing it, and where that led.
 readonly menu: string;
 ```
 
-The [PhoneMenu.name](#name-3) that played.
+The [PhoneMenu.name](#name-4) that played.
 
 ##### next
 
@@ -5554,7 +5678,7 @@ Every menu played, in order, with what was pressed.
 readonly reached: string | undefined;
 ```
 
-The [PhoneTreeLeaf.name](#name-4) the agent got through to; `undefined` when it never did.
+The [PhoneTreeLeaf.name](#name-5) the agent got through to; `undefined` when it never did.
 
 ##### stopped
 

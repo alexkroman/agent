@@ -214,11 +214,11 @@ placeholders or guess missing parameters.
   of `mountClient()`. It has no session and no LLM loop, so systemPrompt, tools,
   maxSteps, state and every provider field are TYPE ERRORS on one — do not
   reach for `agent({ mode: "workflow-app" })` and add them back.
-- Workflow BODIES go in `workflows/*.ts` — the build transforms that
-  directory and nothing else, so a `"use workflow"` body written in agent.ts
-  runs inline with no durability and nothing reporting it. The body replays
-  from the top on every resume (no fetch, no clock, no randomness — those go
-  in a `"use step"` function), and a step gets no ctx at all — no ctx.env.
+- Workflow BODIES go in `workflows/*.ts` — a file there default-exporting a
+  `workflow()` def is registered under its file name. The body replays from
+  the top on every resume (no fetch, no clock, no randomness — those go inside
+  a `ctx.step(...)` callback), and a step gets no tool ctx — no ctx.env; it
+  reads keys with `stepEnv()` from "@alexkroman1/aai/step".
 - A workflow app needs NO setup to run durably, and that now covers UPLOADS
   too: a deployed app's runs and its uploaded files both live on the platform
   and survive the sandbox recycling and every redeploy. Do not tell an author to
@@ -3201,12 +3201,13 @@ export async function dial(to: string, callRef: string): Promise<string> {
 
 Credentials: env `TWILIO_ACCOUNT_SID`/`TWILIO_AUTH_TOKEN`, or `credentials`.
 Poll `stepCallStatus({ carrier, callId })` between `ctx.sleep`s until
-`completed`/`busy`/`no-answer`/`failed`/`canceled`. Failures are
-`PlaceCallError` (`retryable` only on 429/5xx/no answer; advice for common
-Twilio codes; never the token; a loopback `agentUrl` is refused). A lost answer
-can ring twice: keep the dial step's `maxAttempts` small. `timeLimitS`
-(default 600) caps the call. Specs: `stubPlaceCall({ publicUrl })` (`/testing`).
-Twilio only.
+`completed`/`busy`/`no-answer`/`failed`/`canceled`. A body that gives up first
+hangs up with `stepEndCall({ carrier, callId })` (a no-op on a call already
+over). Failures are `PlaceCallError` (`retryable` only on 429/5xx/no answer;
+advice for common Twilio codes; never the token; a loopback `agentUrl` is
+refused). A lost answer can ring twice: keep the dial step's `maxAttempts`
+small. `timeLimitS` (default 600) caps the call. Specs:
+`stubPlaceCall({ publicUrl })` (`/testing`). Twilio only.
 
 ### Saying something from outside a turn — `ctx.speech`
 
@@ -4107,9 +4108,10 @@ The `outbound-call-agent` template walks a three-level tree this way.
 `network: evalNetwork({ state, routes })` answers every tool, builtin and step
 `fetch` (a tool's `fetchJson` included), refusing the rest: `ctx.network`. A
 SCRIPTED run that passes none gets an empty one, so a tool's request is refused
-and named rather than sent to a real host; route it, mark the case `live: true`,
-or write `network: "real"`. `workflows` takes a client or per-case factory:
-`ctx.workflowClient`. A failure prints the conversation.
+and named ("get_weather tried wttr.in") rather than sent to a real host; route
+it, mark the case `live: true`, or write `network: "real"` on the suite (or on
+one case, when the suite declared no network). `workflows` takes a client or
+per-case factory: `ctx.workflowClient`. A failure prints the conversation.
 
 **Read what a turn did through the DEF, not a schema you restate.**
 `toolResultIn(turn.toolCalls, placeOrder)` is typed by the tool's `execute` and

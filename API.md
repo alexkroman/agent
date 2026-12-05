@@ -2386,6 +2386,9 @@ interface AgentSessionContext {
 // @public
 type AgentSystemPrompt = string | ((ctx: AgentSessionContext) => string);
 
+// @public
+type AgentTranscriptRecovery = "turn-failed" | "session-failed" | (string & {});
+
 // @public @input
 type AnnounceOptions = {
     onOutcome?: ((outcome: AnnounceOutcome) => void) | undefined;
@@ -2869,6 +2872,9 @@ export function claimDtmfSender(sessionId: string, sender: DtmfSender): () => bo
 
 // @internal
 export function claimSessionEnder(sessionId: string, ender: SessionEnder): () => boolean;
+
+// @internal
+export function classifyToolResult(result: string): ToolOutcome;
 
 // @internal
 export const CLIENT_ID_RE: RegExp;
@@ -3870,6 +3876,20 @@ export function resolveSonioxSttSettings(options: SonioxSttOptions): {
     languageHints?: readonly string[];
 };
 
+// @public @sealed
+interface RestoredToolCall {
+    afterMessageIndex: number;
+    // (undocumented)
+    args: Record<string, unknown>;
+    // (undocumented)
+    callId: string;
+    // (undocumented)
+    name: string;
+    // (undocumented)
+    result?: string | undefined;
+    status: "pending" | "done";
+}
+
 // @public
 export const RETRYABLE_STATUS: Set<number>;
 
@@ -4038,6 +4058,181 @@ type SessionCall = {
 export type SessionEnder = (options: {
     afterReply: boolean;
 }) => void;
+
+// @public
+type SessionErrorCode = "stt" | "llm" | "tts" | "tool" | "protocol" | "connection" | "audio" | "internal" | (string & {});
+
+// @public
+type SessionEventBody<K extends SessionEventType = SessionEventType> = {
+    [T in K]: Omit<SessionEventMap[T], "meta">;
+}[K];
+
+// @public @sealed
+interface SessionEventMap {
+    "agentTranscript.committed": {
+        type: "agentTranscript.committed";
+        meta: SessionEventMeta;
+        text: string;
+        recovery?: AgentTranscriptRecovery | undefined;
+        recorded?: false | undefined;
+    };
+    "agentTranscript.updated": {
+        type: "agentTranscript.updated";
+        meta: SessionEventMeta;
+        text: string;
+    };
+    "audio.completed": {
+        type: "audio.completed";
+        meta: SessionEventMeta;
+    };
+    "custom.emitted": {
+        type: "custom.emitted";
+        meta: SessionEventMeta;
+        event: string;
+        data: unknown;
+    };
+    // (undocumented)
+    "error.reported": {
+        type: "error.reported";
+        meta: SessionEventMeta;
+        code: SessionErrorCode;
+        message: string;
+        fatal: boolean;
+    };
+    "guardrail.blocked": {
+        type: "guardrail.blocked";
+        meta: SessionEventMeta;
+        direction: "input" | "output" | (string & {});
+        replacement: string;
+    };
+    "history.restored": {
+        type: "history.restored";
+        meta: SessionEventMeta;
+        messages: {
+            role: "user" | "assistant";
+            content: string;
+        }[];
+        toolCalls: RestoredToolCall[];
+    };
+    "metrics.collected": {
+        type: "metrics.collected";
+        meta: SessionEventMeta;
+        interrupted: boolean;
+        latencyMs?: number | undefined;
+        stt?: {
+            endpointingMs?: number | undefined;
+        } | undefined;
+        llm?: {
+            ttftMs?: number | undefined;
+            durationMs: number;
+            steps: number;
+            inputTokens?: number | undefined;
+            outputTokens?: number | undefined;
+        } | undefined;
+        tts?: {
+            ttfbMs?: number | undefined;
+            characters: number;
+        } | undefined;
+    };
+    "provider.failedOver": {
+        type: "provider.failedOver";
+        meta: SessionEventMeta;
+        stage: "stt" | "llm" | "tts" | (string & {});
+        from: string;
+        to: string;
+        reason: string;
+    };
+    "reply.cancelled": {
+        type: "reply.cancelled";
+        meta: SessionEventMeta;
+    };
+    "reply.completed": {
+        type: "reply.completed";
+        meta: SessionEventMeta;
+    };
+    "session.configured": {
+        type: "session.configured";
+        meta: SessionEventMeta;
+        audioFormat: string;
+        sampleRate: number;
+        ttsSampleRate: number;
+        sessionId: string;
+    };
+    "session.reset": {
+        type: "session.reset";
+        meta: SessionEventMeta;
+    };
+    "session.timedOut": {
+        type: "session.timedOut";
+        meta: SessionEventMeta;
+    };
+    "speech.started": {
+        type: "speech.started";
+        meta: SessionEventMeta;
+    };
+    // (undocumented)
+    "speech.stopped": {
+        type: "speech.stopped";
+        meta: SessionEventMeta;
+    };
+    "state.updated": {
+        type: "state.updated";
+        meta: SessionEventMeta;
+        state: Record<string, unknown>;
+    };
+    // (undocumented)
+    "tool.called": {
+        type: "tool.called";
+        meta: SessionEventMeta;
+        toolCallId: string;
+        toolName: string;
+        args: Record<string, unknown>;
+    };
+    "tool.completed": {
+        type: "tool.completed";
+        meta: SessionEventMeta;
+        toolCallId: string;
+        toolName?: string | undefined;
+        result: string;
+        outcome?: ToolOutcome | undefined;
+        truncated?: true | undefined;
+    };
+    "usage.updated": {
+        type: "usage.updated";
+        meta: SessionEventMeta;
+        inputTokens: number;
+        outputTokens: number;
+        totalTokens: number;
+        steps: number;
+    };
+    "userTranscript.committed": {
+        type: "userTranscript.committed";
+        meta: SessionEventMeta;
+        text: string;
+    };
+    "userTranscript.updated": {
+        type: "userTranscript.updated";
+        meta: SessionEventMeta;
+        text: string;
+        eotConfidence?: number | undefined;
+    };
+    "userTurn.exceeded": {
+        type: "userTurn.exceeded";
+        meta: SessionEventMeta;
+        limit: "words" | "duration" | (string & {});
+        words: number;
+        durationMs: number;
+    };
+}
+
+// @public @sealed
+interface SessionEventMeta {
+    at: number;
+    id: string;
+}
+
+// @public
+type SessionEventType = Extract<keyof SessionEventMap, string>;
 
 // @internal
 export type SessionIdentity = {
@@ -4392,6 +4587,20 @@ type ToolClient = {
     readonly clientId: string;
 };
 
+// @public
+export type ToolCompletedBody = SessionEventBody<"tool.completed"> & {
+    toolName: string;
+    outcome: ToolOutcome;
+};
+
+// @internal
+export function toolCompletedBody(call: {
+    toolCallId: string;
+    toolName: string;
+    result: string;
+    outcome?: ToolOutcome | undefined;
+}): ToolCompletedBody;
+
 // @public @input
 type ToolCompletionMessage = {
     content: string;
@@ -4488,6 +4697,9 @@ type ToolMessagesInput = {
     complete?: string | readonly (string | ToolCompletionMessage)[];
     failed?: string | readonly (string | ToolCompletionMessage)[];
 };
+
+// @public
+type ToolOutcome = "ok" | "failed" | "refused" | "invalid" | "cancelled" | (string & {});
 
 // @public
 type ToolRefusalReason = "unknown_tool" | "invalid_arguments" | "cancelled" | "persona" | "dialog" | "roster" | "no_client" | (string & {});
@@ -5238,6 +5450,7 @@ export interface Dialog<E = {
     receive(ctx: SlotHolder, event: SessionEvent): DialogPosition;
     reset(ctx: SlotHolder): DialogPosition;
     send(ctx: SlotHolder, event: E): DialogPosition;
+    readonly states: readonly DialogStateInfo[];
     timeout(ctx: SlotHolder): DialogTimeout<E> | undefined;
     tool<P extends ToolInputSchema | undefined = ToolInputSchema, R = unknown, K extends string = string>(def: DialogToolDef<P, R, E, K> & NoInfer<DialogSendFromGuard<K, R, E>>, options?: DialogSendOptions<R, E, K> & NoInfer<DialogSendFromGuard<K, R, E>>): DialogSendFromChecked<K, R, E, ToolDef<P, Promise<DialogToolResult<R> | ToolFailure>>>;
     voiceConfig(ctx: SlotHolder): DialogVoiceConfig | undefined;
@@ -5330,6 +5543,15 @@ export type DialogSessionEventName = `@${SessionEventType}`;
 export interface DialogSpec {
     initial: string;
     states: Record<string, DialogStateSpec>;
+}
+
+// @public @sealed
+export interface DialogStateInfo {
+    readonly final: boolean;
+    readonly instruction: string | undefined;
+    readonly leaf: boolean;
+    readonly path: string;
+    readonly spec?: DialogStateSpec;
 }
 
 // @public @input
@@ -6190,12 +6412,14 @@ export interface SessionEventMap {
         toolName: string;
         args: Record<string, unknown>;
     };
-    // (undocumented)
     "tool.completed": {
         type: "tool.completed";
         meta: SessionEventMeta;
         toolCallId: string;
+        toolName?: string | undefined;
         result: string;
+        outcome?: ToolOutcome | undefined;
+        truncated?: true | undefined;
     };
     "usage.updated": {
         type: "usage.updated";
@@ -6583,6 +6807,13 @@ export type ToolClient = {
     readonly clientId: string;
 };
 
+// @public @sealed
+export interface ToolCompletedView {
+    readonly error: string | undefined;
+    readonly outcome: ToolOutcome;
+    readonly value: unknown;
+}
+
 // @public @input
 export type ToolCompletionMessage = {
     content: string;
@@ -6673,6 +6904,12 @@ export type ToolMessagesInput = {
     complete?: string | readonly (string | ToolCompletionMessage)[];
     failed?: string | readonly (string | ToolCompletionMessage)[];
 };
+
+// @public
+export type ToolOutcome = "ok" | "failed" | "refused" | "invalid" | "cancelled" | (string & {});
+
+// @public
+export function toolOutcomeOf(event: Pick<SessionEvent<"tool.completed">, "result" | "outcome">): ToolCompletedView;
 
 // @public @sealed
 export type ToolRefusal = ToolFailure & {
@@ -8618,6 +8855,7 @@ interface Dialog<E = {
     receive(ctx: SlotHolder, event: SessionEvent): DialogPosition;
     reset(ctx: SlotHolder): DialogPosition;
     send(ctx: SlotHolder, event: E): DialogPosition;
+    readonly states: readonly DialogStateInfo[];
     timeout(ctx: SlotHolder): DialogTimeout<E> | undefined;
     tool<P extends ToolInputSchema | undefined = ToolInputSchema, R = unknown, K extends string = string>(def: DialogToolDef<P, R, E, K> & NoInfer<DialogSendFromGuard<K, R, E>>, options?: DialogSendOptions<R, E, K> & NoInfer<DialogSendFromGuard<K, R, E>>): DialogSendFromChecked<K, R, E, ToolDef<P, Promise<DialogToolResult<R> | ToolFailure>>>;
     voiceConfig(ctx: SlotHolder): DialogVoiceConfig | undefined;
@@ -8666,6 +8904,30 @@ interface DialogSendOptions<R, E, K extends string = string> {
     sendFrom: DialogSendFrom<R, E, K>;
 }
 
+// @public @sealed
+interface DialogStateInfo {
+    readonly final: boolean;
+    readonly instruction: string | undefined;
+    readonly leaf: boolean;
+    readonly path: string;
+    readonly spec?: DialogStateSpec;
+}
+
+// @public @input
+interface DialogStateSpec {
+    final?: true;
+    initial?: string;
+    instruction?: string;
+    interruption?: PipelineTuning["interruption"];
+    on?: Record<string, string>;
+    onEnter?: (ctx: SlotHolder) => void;
+    persona?: string;
+    states?: Record<string, DialogStateSpec>;
+    temperature?: number;
+    timeout?: DialogTimeoutSpec;
+    toolChoice?: ToolChoice;
+}
+
 // @public @input
 interface DialogTimeout<E = {
     type: string;
@@ -8674,6 +8936,12 @@ interface DialogTimeout<E = {
     readonly event: E & {
         readonly type: string;
     };
+}
+
+// @public @input
+interface DialogTimeoutSpec {
+    afterMs: number;
+    send: string;
 }
 
 // @public @input
@@ -9172,12 +9440,14 @@ interface SessionEventMap {
         toolName: string;
         args: Record<string, unknown>;
     };
-    // (undocumented)
     "tool.completed": {
         type: "tool.completed";
         meta: SessionEventMeta;
         toolCallId: string;
+        toolName?: string | undefined;
         result: string;
+        outcome?: ToolOutcome | undefined;
+        truncated?: true | undefined;
     };
     "usage.updated": {
         type: "usage.updated";
@@ -9517,6 +9787,9 @@ export type ToolMessagesInput = {
 
 // @public
 export type ToolModules = Readonly<Record<string, unknown>>;
+
+// @public
+type ToolOutcome = "ok" | "failed" | "refused" | "invalid" | "cancelled" | (string & {});
 
 // @public @sealed
 type ToolRefusal = ToolFailure & {
@@ -10423,12 +10696,14 @@ interface SessionEventMap {
         toolName: string;
         args: Record<string, unknown>;
     };
-    // (undocumented)
     "tool.completed": {
         type: "tool.completed";
         meta: SessionEventMeta;
         toolCallId: string;
+        toolName?: string | undefined;
         result: string;
+        outcome?: ToolOutcome | undefined;
+        truncated?: true | undefined;
     };
     "usage.updated": {
         type: "usage.updated";
@@ -10472,6 +10747,9 @@ export const SessionEventSchema: z.ZodType<SessionEvent>;
 
 // @public
 type SessionEventType = Extract<keyof SessionEventMap, string>;
+
+// @public
+type ToolOutcome = "ok" | "failed" | "refused" | "invalid" | "cancelled" | (string & {});
 
 // @public @input
 type ToolUi = {
@@ -11171,6 +11449,9 @@ export function stepDelegate(subagent: SpeakerDef, options: DelegateOptions): Pr
 
 // @public
 export function stepEmit<T>(namespace: string, chunk: T): Promise<void>;
+
+// @public
+export function stepEndCall(options: CallStatusOptions): Promise<PlacedCallStatus>;
 
 // @public
 export function stepEnv(name: string): string | undefined;
@@ -12164,6 +12445,20 @@ type TtsProvider = ProviderDescriptor<string, Record<string, unknown>> & {
 import { z } from 'zod';
 
 // @public
+type AgentGuardrail = (text: string, ctx: AgentSessionContext) => GuardrailVerdict | Promise<GuardrailVerdict>;
+
+// @public
+export type AgentGuardrailDirection = "input" | "output";
+
+// @public @sealed
+export type AgentGuardrailJudgement = {
+    verdict: true | string;
+    blocked: boolean;
+    by?: number;
+    errors: unknown[];
+};
+
+// @public
 type AgentMode = "pipeline" | "s2s" | "text" | "workflow-app";
 
 // @public @sealed
@@ -12381,6 +12676,7 @@ interface Dialog<E = {
     receive(ctx: SlotHolder, event: SessionEvent): DialogPosition;
     reset(ctx: SlotHolder): DialogPosition;
     send(ctx: SlotHolder, event: E): DialogPosition;
+    readonly states: readonly DialogStateInfo[];
     timeout(ctx: SlotHolder): DialogTimeout<E> | undefined;
     tool<P extends ToolInputSchema | undefined = ToolInputSchema, R = unknown, K extends string = string>(def: DialogToolDef<P, R, E, K> & NoInfer<DialogSendFromGuard<K, R, E>>, options?: DialogSendOptions<R, E, K> & NoInfer<DialogSendFromGuard<K, R, E>>): DialogSendFromChecked<K, R, E, ToolDef<P, Promise<DialogToolResult<R> | ToolFailure>>>;
     voiceConfig(ctx: SlotHolder): DialogVoiceConfig | undefined;
@@ -12440,6 +12736,30 @@ interface DialogSendOptions<R, E, K extends string = string> {
     sendFrom: DialogSendFrom<R, E, K>;
 }
 
+// @public @sealed
+interface DialogStateInfo {
+    readonly final: boolean;
+    readonly instruction: string | undefined;
+    readonly leaf: boolean;
+    readonly path: string;
+    readonly spec?: DialogStateSpec;
+}
+
+// @public @input
+interface DialogStateSpec {
+    final?: true;
+    initial?: string;
+    instruction?: string;
+    interruption?: PipelineTuning["interruption"];
+    on?: Record<string, string>;
+    onEnter?: (ctx: SlotHolder) => void;
+    persona?: string;
+    states?: Record<string, DialogStateSpec>;
+    temperature?: number;
+    timeout?: DialogTimeoutSpec;
+    toolChoice?: ToolChoice;
+}
+
 // @public @input
 interface DialogTimeout<E = {
     type: string;
@@ -12448,6 +12768,12 @@ interface DialogTimeout<E = {
     readonly event: E & {
         readonly type: string;
     };
+}
+
+// @public @input
+interface DialogTimeoutSpec {
+    afterMs: number;
+    send: string;
 }
 
 // @public @input
@@ -12491,6 +12817,9 @@ export function expectDeployable<const D extends {
     readonly llm?: unknown;
     readonly tts?: unknown;
 }>(def: D): DeployedConfig;
+
+// @public
+export function expectDialogInstructed(dialog: AnyDialog): void;
 
 // @public
 export function expectDialogOk<R>(result: R): [Exclude<R, ToolFailure>] extends [DialogToolResult<infer V>] ? DialogToolResult<V> : DialogToolResult<unknown>;
@@ -12641,6 +12970,18 @@ export function isEvent<E extends {
 }, K extends E["type"]>(event: E, type: K): event is Extract<E, {
     type: K;
 }>;
+
+// @public
+export function judgeAgentGuardrails(def: {
+    readonly name?: string | undefined;
+    readonly inputGuardrails?: readonly AgentGuardrail[] | undefined;
+    readonly outputGuardrails?: readonly AgentGuardrail[] | undefined;
+}, direction: AgentGuardrailDirection, text: string, options?: JudgeAgentGuardrailsOptions): Promise<AgentGuardrailJudgement>;
+
+// @public @input
+export type JudgeAgentGuardrailsOptions = {
+    ctx?: AgentSessionContext | undefined;
+};
 
 // @internal
 type Literal<S extends string> = StepName<S>;
@@ -13122,12 +13463,14 @@ interface SessionEventMap {
         toolName: string;
         args: Record<string, unknown>;
     };
-    // (undocumented)
     "tool.completed": {
         type: "tool.completed";
         meta: SessionEventMeta;
         toolCallId: string;
+        toolName?: string | undefined;
         result: string;
+        outcome?: ToolOutcome | undefined;
+        truncated?: true | undefined;
     };
     "usage.updated": {
         type: "usage.updated";
@@ -13575,6 +13918,7 @@ export type StubGenerateScript = {
 // @public @sealed
 export type StubPlaceCall = {
     calls: StubPlacedCall[];
+    hangUps: StubPlacedCall[];
     restore(): void;
 };
 
@@ -13606,6 +13950,7 @@ export type StubPlacedCall = {
     timeLimitS: number;
     ringTimeoutS: number;
     polls: number;
+    hungUp: "canceled" | "completed" | undefined;
 };
 
 // @public @sealed
@@ -13896,6 +14241,9 @@ export function toolNameOf(def: ToolDef<ToolInputSchema>): string;
 
 // @public
 export function toolOf(agent: ToolBearingAgent, name: string): ToolDef;
+
+// @public
+type ToolOutcome = "ok" | "failed" | "refused" | "invalid" | "cancelled" | (string & {});
 
 // @public @sealed
 type ToolRefusal = ToolFailure & {
@@ -14326,6 +14674,7 @@ interface Dialog<E = {
     receive(ctx: SlotHolder, event: SessionEvent): DialogPosition;
     reset(ctx: SlotHolder): DialogPosition;
     send(ctx: SlotHolder, event: E): DialogPosition;
+    readonly states: readonly DialogStateInfo[];
     timeout(ctx: SlotHolder): DialogTimeout<E> | undefined;
     tool<P extends ToolInputSchema | undefined = ToolInputSchema, R = unknown, K extends string = string>(def: DialogToolDef<P, R, E, K> & NoInfer<DialogSendFromGuard<K, R, E>>, options?: DialogSendOptions<R, E, K> & NoInfer<DialogSendFromGuard<K, R, E>>): DialogSendFromChecked<K, R, E, ToolDef<P, Promise<DialogToolResult<R> | ToolFailure>>>;
     voiceConfig(ctx: SlotHolder): DialogVoiceConfig | undefined;
@@ -14374,6 +14723,30 @@ interface DialogSendOptions<R, E, K extends string = string> {
     sendFrom: DialogSendFrom<R, E, K>;
 }
 
+// @public @sealed
+interface DialogStateInfo {
+    readonly final: boolean;
+    readonly instruction: string | undefined;
+    readonly leaf: boolean;
+    readonly path: string;
+    readonly spec?: DialogStateSpec;
+}
+
+// @public @input
+interface DialogStateSpec {
+    final?: true;
+    initial?: string;
+    instruction?: string;
+    interruption?: PipelineTuning["interruption"];
+    on?: Record<string, string>;
+    onEnter?: (ctx: SlotHolder) => void;
+    persona?: string;
+    states?: Record<string, DialogStateSpec>;
+    temperature?: number;
+    timeout?: DialogTimeoutSpec;
+    toolChoice?: ToolChoice;
+}
+
 // @public @input
 interface DialogTimeout<E = {
     type: string;
@@ -14382,6 +14755,12 @@ interface DialogTimeout<E = {
     readonly event: E & {
         readonly type: string;
     };
+}
+
+// @public @input
+interface DialogTimeoutSpec {
+    afterMs: number;
+    send: string;
 }
 
 // @public @input
@@ -14779,12 +15158,14 @@ interface SessionEventMap {
         toolName: string;
         args: Record<string, unknown>;
     };
-    // (undocumented)
     "tool.completed": {
         type: "tool.completed";
         meta: SessionEventMeta;
         toolCallId: string;
+        toolName?: string | undefined;
         result: string;
+        outcome?: ToolOutcome | undefined;
+        truncated?: true | undefined;
     };
     "usage.updated": {
         type: "usage.updated";
@@ -15318,6 +15699,9 @@ type ToolMessagesInput = {
     complete?: string | readonly (string | ToolCompletionMessage)[];
     failed?: string | readonly (string | ToolCompletionMessage)[];
 };
+
+// @public
+type ToolOutcome = "ok" | "failed" | "refused" | "invalid" | "cancelled" | (string & {});
 
 // @public @sealed
 type ToolRunner = <T extends {
@@ -17541,6 +17925,7 @@ export type EvalRequest = {
     readonly outcome: "routed" | "passthrough" | "refused" | (string & {});
     readonly route?: string;
     readonly status?: number;
+    readonly tool?: string;
 };
 
 // @public
@@ -17614,6 +17999,16 @@ export type EvalSleep = {
     readonly duration: string | number | Date;
 };
 
+// @public @sealed
+export type EvalStepAttempts = {
+    readonly name: string;
+    readonly key: string;
+    readonly status: "running" | "ok" | "failed";
+    readonly attempts: number;
+    readonly waits: number;
+    readonly retried: readonly string[];
+};
+
 // @public @input
 export type EvalSuiteSimulationOptions = {
     readonly callerLlm?: LlmProvider;
@@ -17680,6 +18075,7 @@ export type EvalWorkflowRun<R = unknown> = {
     readonly reported: readonly string[];
     readonly emitted: readonly EvalEmitted[];
     readonly slept: readonly EvalSleep[];
+    readonly steps: readonly EvalStepAttempts[];
     readonly elapsedMs: number | undefined;
     readonly snapshot: WorkflowRunSnapshot<R>;
 };
@@ -17720,6 +18116,8 @@ export type EvalWorkflowsOptions = {
         sampleRate: number;
         signal: AbortSignal;
     }) => Promise<Uint8Array>) | undefined;
+    readonly retries?: boolean | undefined;
+    readonly retryDelays?: "record" | "wait" | undefined;
     readonly timeoutMs?: number | undefined;
     readonly logger?: Logger | undefined;
 };
@@ -18287,7 +18685,7 @@ export type EvalCaseOptions<State = unknown> = {
     readonly location?: string | null;
     readonly timeZone?: string | null;
     readonly call?: SessionCall | null;
-    readonly network?: EvalNetwork<State> | (() => EvalNetwork<State>);
+    readonly network?: EvalNetwork<State> | (() => EvalNetwork<State>) | "real";
     readonly beforeSession?: (ctx: {
         readonly network: EvalNetwork<State> | undefined;
     }) => void | Promise<void>;
@@ -18347,6 +18745,7 @@ export type EvalRequest = {
     readonly outcome: "routed" | "passthrough" | "refused" | (string & {});
     readonly route?: string;
     readonly status?: number;
+    readonly tool?: string;
 };
 
 // @public
@@ -18418,6 +18817,16 @@ export type EvalSimulationOptions = EvalSuiteSimulationOptions & {
 export type EvalSleep = {
     readonly label: string;
     readonly duration: string | number | Date;
+};
+
+// @public @sealed
+export type EvalStepAttempts = {
+    readonly name: string;
+    readonly key: string;
+    readonly status: "running" | "ok" | "failed";
+    readonly attempts: number;
+    readonly waits: number;
+    readonly retried: readonly string[];
 };
 
 // @public @sealed
@@ -18532,6 +18941,7 @@ export type EvalWorkflowRun<R = unknown> = {
     readonly reported: readonly string[];
     readonly emitted: readonly EvalEmitted[];
     readonly slept: readonly EvalSleep[];
+    readonly steps: readonly EvalStepAttempts[];
     readonly elapsedMs: number | undefined;
     readonly snapshot: WorkflowRunSnapshot<R>;
 };
@@ -18572,6 +18982,8 @@ export type EvalWorkflowsOptions = {
         sampleRate: number;
         signal: AbortSignal;
     }) => Promise<Uint8Array>) | undefined;
+    readonly retries?: boolean | undefined;
+    readonly retryDelays?: "record" | "wait" | undefined;
     readonly timeoutMs?: number | undefined;
     readonly logger?: Logger | undefined;
 };
@@ -21163,6 +21575,8 @@ export function registerMetricsSink(sink: MetricsSink): () => void;
 ```ts
 import type { AgentDef } from '@alexkroman1/aai';
 import type { AgentEnv } from '@alexkroman1/aai/host-internal';
+import { AgentGuardrailDirection } from '@alexkroman1/aai/testing';
+import { AgentGuardrailJudgement } from '@alexkroman1/aai/testing';
 import { createRecordingSpeech } from '@alexkroman1/aai/testing';
 import { createRecordingWorkflows } from '@alexkroman1/aai/testing';
 import { createRouteContext } from '@alexkroman1/aai/testing';
@@ -21181,6 +21595,7 @@ import { dialogResultSchema } from '@alexkroman1/aai/testing';
 import { endSessionCalls } from '@alexkroman1/aai/testing';
 import { eventsOf } from '@alexkroman1/aai/testing';
 import { expectDeployable } from '@alexkroman1/aai/testing';
+import { expectDialogInstructed } from '@alexkroman1/aai/testing';
 import { expectDialogOk } from '@alexkroman1/aai/testing';
 import { expectDialogRefused } from '@alexkroman1/aai/testing';
 import { expectPromptBuiltinsDeclared } from '@alexkroman1/aai/testing';
@@ -21195,6 +21610,8 @@ import { FetchRouteTable } from '@alexkroman1/aai/testing';
 import { FiredEvent } from '@alexkroman1/aai/testing';
 import { fireEvent } from '@alexkroman1/aai/testing';
 import { isEvent } from '@alexkroman1/aai/testing';
+import { judgeAgentGuardrails } from '@alexkroman1/aai/testing';
+import { JudgeAgentGuardrailsOptions } from '@alexkroman1/aai/testing';
 import type { LanguageModel } from 'ai';
 import type { ModelMessage } from 'ai';
 import { parseSchemaInput } from '@alexkroman1/aai/testing';
@@ -21315,6 +21732,10 @@ import { WorkflowNameOf } from '@alexkroman1/aai/workflow-api';
 import { WorkflowOutputOf } from '@alexkroman1/aai/workflow-api';
 import type { WorkflowRunStatus } from '@alexkroman1/aai/workflow-api';
 
+export { AgentGuardrailDirection }
+
+export { AgentGuardrailJudgement }
+
 // @public
 export function createMemoryJournal(): WorkflowJournal;
 
@@ -21360,6 +21781,8 @@ export { eventsOf }
 
 export { expectDeployable }
 
+export { expectDialogInstructed }
+
 export { expectDialogOk }
 
 export { expectDialogRefused }
@@ -21398,6 +21821,10 @@ export interface HostAgentOptions {
 }
 
 export { isEvent }
+
+export { judgeAgentGuardrails }
+
+export { JudgeAgentGuardrailsOptions }
 
 // @public
 type LogContext = Record<string, unknown>;
@@ -21974,7 +22401,7 @@ export type EvalCaseOptions<State = unknown> = {
     readonly location?: string | null;
     readonly timeZone?: string | null;
     readonly call?: SessionCall | null;
-    readonly network?: EvalNetwork<State> | (() => EvalNetwork<State>);
+    readonly network?: EvalNetwork<State> | (() => EvalNetwork<State>) | "real";
     readonly beforeSession?: (ctx: {
         readonly network: EvalNetwork<State> | undefined;
     }) => void | Promise<void>;
@@ -22034,6 +22461,7 @@ export type EvalRequest = {
     readonly outcome: "routed" | "passthrough" | "refused" | (string & {});
     readonly route?: string;
     readonly status?: number;
+    readonly tool?: string;
 };
 
 // @public
@@ -22105,6 +22533,16 @@ export type EvalSimulationOptions = EvalSuiteSimulationOptions & {
 export type EvalSleep = {
     readonly label: string;
     readonly duration: string | number | Date;
+};
+
+// @public @sealed
+export type EvalStepAttempts = {
+    readonly name: string;
+    readonly key: string;
+    readonly status: "running" | "ok" | "failed";
+    readonly attempts: number;
+    readonly waits: number;
+    readonly retried: readonly string[];
 };
 
 // @public @sealed
@@ -22219,6 +22657,7 @@ export type EvalWorkflowRun<R = unknown> = {
     readonly reported: readonly string[];
     readonly emitted: readonly EvalEmitted[];
     readonly slept: readonly EvalSleep[];
+    readonly steps: readonly EvalStepAttempts[];
     readonly elapsedMs: number | undefined;
     readonly snapshot: WorkflowRunSnapshot<R>;
 };
@@ -22259,6 +22698,8 @@ export type EvalWorkflowsOptions = {
         sampleRate: number;
         signal: AbortSignal;
     }) => Promise<Uint8Array>) | undefined;
+    readonly retries?: boolean | undefined;
+    readonly retryDelays?: "record" | "wait" | undefined;
     readonly timeoutMs?: number | undefined;
     readonly logger?: Logger | undefined;
 };
@@ -23567,6 +24008,9 @@ export function SubmitButton(input: {
 export type SubmitInputOf<D> = [WorkflowInputOf<D>] extends [never] ? undefined : WorkflowInputOf<D>;
 
 // @public
+export type TapToTalkLook = "off" | "connecting" | "listening" | "thinking" | "speaking" | "error" | (string & {});
+
+// @public
 export function TextAreaField(input: FieldShell & {
     split?: TextSplitMode | undefined;
 } & Omit<TextareaHTMLAttributes<HTMLTextAreaElement>, "name" | "className">): JSX.Element;
@@ -23916,12 +24360,15 @@ export type UseTapToTalkOptions = {
     idleHangupMs?: number | undefined;
     thinkingHangupMs?: number | undefined;
     connectTimeoutMs?: number | undefined;
+    beforeConnect?: (() => Promise<void>) | undefined;
+    pinAudioSession?: boolean | undefined;
 };
 
 // @public @sealed
 export type UseTapToTalkResult = {
     phase: "idle" | "connecting" | "active" | (string & {});
     live: boolean;
+    look: TapToTalkLook;
     failed: boolean;
     toggle: () => void;
     send: (text: string) => void;
@@ -24510,6 +24957,29 @@ export type GeolocationStub = {
     readonly [Symbol.dispose]: () => void;
 };
 
+// @public
+type InboxEvent = {
+    readonly type: "session_event";
+    readonly sessionId: string;
+    readonly event: {
+        readonly type: string;
+    } & Readonly<Record<string, unknown>>;
+} | {
+    readonly type: "session_ended";
+    readonly sessionId: string;
+} | {
+    readonly type: "other";
+    readonly frameType: string;
+};
+
+// @public @sealed
+type InboxNotice = {
+    readonly id: string;
+    readonly event: string;
+    readonly data?: Readonly<Record<string, unknown>>;
+    readonly pcm: Uint8Array;
+};
+
 // @public @input
 type SendTextOptions = {
     connect?: boolean | undefined;
@@ -24561,12 +25031,28 @@ export type StubGeolocationOptions = {
 export type StubPermission = PermissionState | "unsupported";
 
 // @public @sealed
+export type TestInbox = {
+    connected: boolean;
+    readonly options: UseInboxOptions | undefined;
+    deliver(notice: TestInboxNotice): "ack" | "busy";
+};
+
+// @public @input
+export type TestInboxNotice = {
+    id?: string | undefined;
+    event: string;
+    data?: Readonly<Record<string, unknown>> | undefined;
+    pcm?: Uint8Array | undefined;
+};
+
+// @public @sealed
 export type TestSession = BrowserSession & {
     update(patch: Partial<SessionSnapshot>): void;
     readonly calls: readonly TestSessionCall[];
     readonly wrapper: (props: {
         children?: ReactNode;
     }) => ReactElement;
+    readonly inbox: TestInbox;
 };
 
 // @public @sealed
@@ -24579,6 +25065,7 @@ export type TestSessionCall = {
 export type TestSessionOptions = {
     snapshot?: Partial<SessionSnapshot> | undefined;
     identity?: Partial<SessionIdentity> | undefined;
+    inbox?: boolean | undefined;
 };
 
 // @public @sealed
@@ -24597,6 +25084,15 @@ type ToolCallOutcome = {
     result: unknown;
 } | {
     error: string;
+};
+
+// @public @input
+type UseInboxOptions = {
+    onNotice?: ((notice: InboxNotice) => void) | undefined;
+    onEvent?: ((event: InboxEvent) => void) | undefined;
+    busy?: (() => boolean) | undefined;
+    play?: boolean | undefined;
+    events?: boolean | undefined;
 };
 
 // @public @sealed

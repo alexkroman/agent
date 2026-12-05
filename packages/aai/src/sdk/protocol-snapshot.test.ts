@@ -173,6 +173,31 @@ describe("server→client event wire format", () => {
     ).toBe(false);
   });
 
+  test("tool.completed carries toolName, outcome and truncated, and an older one without them still parses", () => {
+    const full = {
+      type: "tool.completed",
+      meta: META,
+      toolCallId: "tc1",
+      toolName: "web_search",
+      result: '{"error":"Not here.","reason":"dialog"}',
+      outcome: "refused",
+      truncated: true,
+    };
+    expect(SessionEventSchema.parse(full)).toEqual(full);
+    // An older runtime's frame (a resumed log, an older server) omits all three.
+    expect(
+      SessionEventSchema.safeParse({
+        type: "tool.completed",
+        meta: META,
+        toolCallId: "tc1",
+        result: "72F",
+      }).success,
+    ).toBe(true);
+    // The outcome set is open, so a newer one does not drop the frame.
+    expect(SessionEventSchema.safeParse({ ...full, outcome: "deferred" }).success).toBe(true);
+    expect(SessionEventSchema.safeParse({ ...full, truncated: false }).success).toBe(false);
+  });
+
   test("rejects tool.completed with oversized result", () => {
     expect(
       SessionEventSchema.safeParse({

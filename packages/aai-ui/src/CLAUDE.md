@@ -274,7 +274,7 @@ whose module doc is the authoritative table; the platform brokers them at
   the `wait` clamp and 404-as-answer live in the SDK client; a new route or knob
   is added THERE. `WORKFLOW_API_PREFIX` is declared by the SDK.
 - **Every run route is one `WorkflowClient` call** — never widen the engine type
-  into the WDK journal. No `/signals/:token`, no `/retry`.
+  into the journal. No `/signals/:token`, no `/retry`.
 
 ### The HTTP API
 
@@ -312,9 +312,8 @@ GET    /workflows/uploads/:id/info → { id, name, type, size, complete, ranges 
   `AAI_WORKFLOW_API_TOKEN` makes every route require a bearer. So `<audio src>`
   / `<a href>` cannot point at an upload — use `api.download` → `Blob` →
   `useDownloadUrl`.
-- Run names: the WDK's `workflowName` is the compiler id; ours is the
-  `agent({ workflows })` key. `workflow/client.ts` (SDK) translates both ways,
-  and its test fake stores runs under the compiler id.
+- Run names: a run's `workflowName` is its `agent({ workflows })` key, the only
+  name a workflow has.
 
 ### Watching a run (`useWorkflowRun`)
 

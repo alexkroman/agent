@@ -1,7 +1,8 @@
 // Copyright 2026 the AAI authors. MIT license.
 /**
  * The LOCAL world's upload home: records as JSON files, bytes as window files,
- * both under the directory the DevKit's local world keeps its run state in.
+ * both under the workflow data directory the local journal keeps its run state
+ * in.
  *
  * ## This is not the deleted file backend, and the difference is the whole point
  *

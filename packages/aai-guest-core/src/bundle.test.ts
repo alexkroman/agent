@@ -77,11 +77,10 @@ describe("loadBundle", () => {
 
   test("the bundle is written beside the HARNESS, which is what anchors its requires", async () => {
     // WHY the location matters: the bundled SDK's CJS interop anchors
-    // `createRequire` on the bundle file's own URL, and the Workflow DevKit picks
-    // its world by `require`ing a package NAME, which no bundler can inline. From
-    // `tmpdir()`, as this used to be, there is no `node_modules` above it — a
-    // durable workflow agent died on `Cannot find module
-    // '@workflow/world-postgres'` with a require stack naming a path in `/T/`.
+    // `createRequire` on the bundle file's own URL, and a package `require`d by
+    // NAME at runtime cannot be inlined by any bundler. From `tmpdir()` there is
+    // no `node_modules` above it, so that require dies on `Cannot find module`
+    // with a require stack naming a path in `/T/`.
     //
     // The LOCATION is asserted rather than the resolution, and the reason is a
     // property of this tier rather than a preference: vitest patches

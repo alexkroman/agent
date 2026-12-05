@@ -22,9 +22,26 @@ pre-commit:
         - "*.{ts,mjs,json,jsonc}"
         - ".{changeset,claude}/*.json"
       run: node scripts/pre-commit-format.mjs {staged_files}
+    # Prettier on what `check:prettier` judges (Markdown, MDX, YAML, shell,
+    # Dockerfiles), and `syncpack format` on the manifests `check:format`
+    # judges (`.syncpackrc.json`'s `source`), through the same
+    # partial-staging-safe script as Biome. Both gates are ratchets at push
+    # time, so a long changeset line or an unsorted script failed there (#1947).
+    prettier-staged:
+      glob:
+        - "**/*.{md,mdx,yml,yaml,sh}"
+        - "**/*.Dockerfile"
+        - ".{changeset,claude,github}/**/*.{md,yml,yaml,sh}"
+        - ".*.{yml,yaml}"
+      run: node scripts/pre-commit-format.mjs --with prettier {staged_files}
     syncpack:
       glob: "**/package.json"
       run: pnpm run check:syncpack
+    syncpack-format:
+      glob:
+        - "package.json"
+        - "packages/*/package.json"
+      run: node scripts/pre-commit-format.mjs --with syncpack {staged_files}
     # Headroom nudge, not a gate: prints any staged file within 10% of its
     # code-line cap and always exits 0 (`--staged`). The point is to say it
     # while the file is still open — a cap discovered at push time turns the
@@ -39,6 +56,14 @@ pre-commit:
     guard-invariants:
       glob: "{packages,scripts,examples}/**/*.{ts,tsx,mjs}"
       run: node scripts/guard-invariants.mjs --staged {staged_files}
+    # The `no-check` fence budget of `check:doc-examples`, which needs no build
+    # and takes under a second (#1997). A new `ts no-check` fence in a doc
+    # comment or a guide otherwise surfaced only minutes into the push gate.
+    doc-examples-baseline:
+      glob:
+        - "{packages,docs}/**/*.{ts,tsx,md,mdx}"
+        - "*.md"
+      run: node scripts/check-doc-examples.mjs --baseline-only
 
 # A pull, rebase or branch switch that moves `pnpm-lock.yaml` leaves
 # `node_modules` installed for the OLD commit, and nothing else notices

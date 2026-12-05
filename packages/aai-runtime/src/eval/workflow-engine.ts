@@ -5,16 +5,12 @@
  *
  * ## What this is, and the one thing it can never be
  *
- * A `"use workflow"` body is only durable after the Workflow DevKit's builder
- * has transformed it: the transform is what turns each `"use step"` declaration
- * into a dispatcher, and the queue behind that dispatcher is what journals a
- * result, replays a resume and retries a failure. An eval imports the body
- * through a test runner with no bundler in the path, so **the body is an
- * ordinary async function and its steps are ordinary calls**. There is no
- * journal, no replay, no retry, no suspension, and no `ReplayDivergenceError`.
- * `def.run.workflowId` is not even set — the compiler is what attaches it, which
- * is why {@link createEvalWorkflowEngine} has to attach a synthetic one before
- * the real client will start anything.
+ * A body is durable because the replay engine journals each `ctx.step(...)`
+ * result, replays a resume and retries a failure. An eval runs the body on
+ * `evalCtx` below instead, a {@link WorkflowContext} with no journal, so **the
+ * body is an ordinary async function**. There is no journal, no replay, no
+ * suspension, and no `ReplayDivergenceError` — but a step IS retried, under its
+ * own `StepOptions` (see "A step's retry policy applies" below).
  *
  * So what an eval written on this measures is what the body DOES: which steps
  * run, in what order, what they ask a provider, what the run returns, and what it
@@ -54,27 +50,35 @@
  * | `signal` | `false`, or `true` with a `holdMs` | nothing here registers a waitpoint; a HELD payload is kept for a `waitFor` the body reaches, as production keeps it |
  * | `readOutput` | the value the body returned | no serialization round trip, so a value a real journal would refuse passes here |
  *
- * **And a step's `maxRetries` is INERT**, which is the one consequence worth
- * saying twice because it shows up as a flaky eval rather than as a missing
- * feature. There is no interception point: an untransformed body calls
- * `await fetchArticle(url)` directly, so nothing sits between the body and its
- * step to count an attempt. A rate limit a deployed run would ride out on the
- * provider's own `Retry-After` therefore FAILS an eval run — measured against
- * the live LLM gateway, which answered `429` to a sixth run inside three
- * minutes. That is the eval tier's noisy-instrument rule arriving from a new
- * direction: one live failure is a question, not a verdict. Read the run's
- * `error` before believing it.
+ * ## A step's retry policy applies
+ *
+ * `ctx.step(name, fn, options)` is the interception point, so a step runs under
+ * the policy the replay engine gives it, decided by the SAME function
+ * (`workflow/replay/retry-policy.ts`): a thrown error is retried up to
+ * `options.maxAttempts ?? DEFAULT_STEP_MAX_ATTEMPTS`, a `FatalError` fails at
+ * once, and a `RetryableError` naming a `Retry-After` is waited out under
+ * `options.maxWaits` without spending an attempt. Each retry is narrated with
+ * the replay engine's own line and recorded on the run
+ * ({@link EvalRunRecord.steps}). The delay is SKIPPED by default
+ * (`retryDelays: "record"`), so a scripted case stays fast; `describeWorkflowEval`
+ * really waits it out in a LIVE run, which is what lets a live eval ride out a
+ * provider's 429 the way a deployed run does. `retries: false` runs every step
+ * once.
+ *
+ * What does not apply is everything the JOURNAL buys: a retried step re-runs in
+ * the same process, so a crash between attempts, the attempt LEASE and a
+ * duplicate delivery are not modelled. Work a body does outside `ctx.step` has
+ * no interception point and is never retried here.
  *
  * ## The published slots ARE the observable surface
  *
  * Three are always filled: a step narrates through `publishStepReporter`, reads
  * credentials through `publishStepEnv`, and reads its own attempt through
- * `publishStepInfoReader` — which answers a first-and-only attempt, because
- * nothing here replays and a step that degrades on its last try must not be
- * measured on that branch. What makes a body like
+ * `publishStepInfoReader` — which answers the step's real name, key, attempt
+ * and ceiling inside a `ctx.step`, and `undefined` outside one, as the
+ * production reader does. What makes a body like
  * `link-digest-workflow`'s drivable at all. A body's WAITS need no slot — `ctx.sleep` and
- * `ctx.waitFor` are `evalCtx`'s to answer, where the DevKit's `sleep()` looked
- * for a `Symbol.for("WORKFLOW_SLEEP")` global and threw without one. Two more are
+ * `ctx.waitFor` are `evalCtx`'s to answer. Two more are
  * filled only when a caller supplies one
  * ({@link EvalWorkflowEngineOptions.stepFetch}, `.speech`), and both are
  * unpublished on release either way — a slot this call left empty may hold a
@@ -92,6 +96,7 @@
  */
 
 import { AsyncLocalStorage } from "node:async_hooks";
+import { DEFAULT_STEP_MAX_ATTEMPTS } from "@alexkroman1/aai";
 import {
   asFailureError,
   pollWorkflow,
@@ -106,6 +111,8 @@ import {
   signalTokenFor,
   waitForSignalWorkflow,
 } from "@alexkroman1/aai/host-internal";
+import { sleep } from "@alexkroman1/aai/internal";
+import type { StepInfo } from "@alexkroman1/aai/step";
 import { errorMessage, isRecord, omitUndefined } from "@alexkroman1/aai/utils";
 import type {
   StepOptions,
@@ -115,6 +122,13 @@ import type {
   WorkflowDef,
 } from "@alexkroman1/aai/workflow-api";
 import { holdSignal, takeHeldSignal } from "../workflow/held-signals.ts";
+import {
+  assertMaxWaits,
+  type Budgets,
+  decideRetry,
+  type RetryPolicy,
+  reportRetry,
+} from "../workflow/replay/retry-policy.ts";
 import { checkedStepOutput } from "../workflow/replay/schema.ts";
 import { toWdkRunRecord } from "../workflow/wdk-record.ts";
 import type { WdkAdapter, WdkRunRecord } from "../workflow/wdk-types.ts";
@@ -122,9 +136,13 @@ import type { WdkAdapter, WdkRunRecord } from "../workflow/wdk-types.ts";
 import type {
   EvalBody,
   EvalRunRecord,
+  EvalStepAttempts,
   EvalWorkflowEngine,
   EvalWorkflowEngineOptions,
 } from "./workflow-engine-types.ts";
+
+/** A recorded value this engine fills in as the step goes. */
+type Mutable<T> = { -readonly [K in keyof T]: T[K] };
 
 // Every type this engine takes or records lives one file over — see that module's
 // doc for the seam. Re-exported rather than reached through a second import path,
@@ -134,6 +152,7 @@ export type {
   EvalEmitted,
   EvalRunRecord,
   EvalSleep,
+  EvalStepAttempts,
   EvalWorkflowEngine,
   EvalWorkflowEngineOptions,
 } from "./workflow-engine-types.ts";
@@ -144,13 +163,8 @@ let engines = 0;
 /**
  * Build the in-process engine, publishing what a step reads.
  *
- * **This used to stamp a synthetic `workflowId` onto every body, and the fact
- * that it no longer has to is the shape of the DevKit removal.**
- * `createWorkflowClient` read `def.run.workflowId` and refused without one,
- * because on every real path a compile-time transform had attached it — so an
- * eval, which imports a body through a test runner with no bundler in the path,
- * had to forge one and give it back on `release()`. A workflow is identified by
- * its declared key now, which an eval has for free.
+ * A workflow is identified by its declared key, which an eval has for free, so
+ * nothing is stamped onto a body.
  *
  * @see the module doc for what an eval run does NOT exercise.
  */
@@ -178,31 +192,15 @@ export function createEvalWorkflowEngine(opts: EvalWorkflowEngineOptions): EvalW
     else record.emitted.push({ namespace: options.namespace, chunk });
   });
   publishStepEnv(opts.env);
-  // A body driven here is not REPLAYED, so no step of it is ever retried and the
-  // honest answer to `stepInfo()` is a first-and-only attempt. Filled rather
-  // than left empty because unfilled means `undefined`, which a body reads as
-  // "no run at all" — so a step that degrades on its last attempt would take
-  // that branch in an eval and be measured on the path a real run only reaches
-  // when something has gone wrong. `maxAttempts: 1` is the truth here: this
-  // engine has no retry to spend, which is the same limit
-  // {@link EvalWorkflowEngineOptions} states about `maxRetries` being INERT.
-  //
-  // Which makes `isLastAttempt` always TRUE by default, and that is the cost
-  // {@link EvalWorkflowEngineOptions.stepAttempt} exists to let a case pay
-  // differently: a body with a last-chance branch is otherwise measured on it
-  // every time and on its primary path never.
-  const attempt = opts.stepAttempt ?? { attempt: 1, maxAttempts: 1 };
-  publishStepInfoReader(() =>
-    current.getStore() === undefined
-      ? undefined
-      : {
-          name: "eval",
-          key: "eval#0",
-          attempt: attempt.attempt,
-          maxAttempts: attempt.maxAttempts,
-          isLastAttempt: attempt.attempt >= attempt.maxAttempts,
-        },
-  );
+  // The attempt a `ctx.step` is on, scoped to that attempt's async context —
+  // nested inside the run's, so a fan-out's concurrent steps each read their
+  // own. Derived exactly as `createStepInfoReader` derives it in production
+  // (`attempt >= maxAttempts`), so a body's last-chance branch is taken here on
+  // the attempt a deployed run would take it on, and not before.
+  const currentStep = new AsyncLocalStorage<StepInfo>();
+  publishStepInfoReader(() => currentStep.getStore());
+  const retries = opts.retries ?? true;
+  const waitOutDelays = opts.retryDelays === "wait";
   // Both are caller-supplied and both default to NOTHING, which is what keeps
   // `undici` and `ws` out of the module graph an eval file drags into its own
   // package's program. See the two option docs.
@@ -218,37 +216,102 @@ export function createEvalWorkflowEngine(opts: EvalWorkflowEngineOptions): EvalW
   const toWdkRecord = (record: EvalRunRecord): WdkRunRecord => toWdkRunRecord(record);
 
   /**
-   * The `ctx` a body is handed here — and the one method on it does NOT journal.
+   * Run one `ctx.step` under its own retry policy, recording its attempts.
    *
-   * `step(name, fn)` calls `fn` and returns what it returns. There is no
-   * memoization, because nothing replays; no attempt counting, because nothing
-   * retries; and no persistence, because there is no journal to persist to. It
-   * is a pass-through that exists so the body can be WRITTEN the way a deployed
-   * body is written.
+   * The replay engine's attempt loop (`workflow/replay/step.ts`) minus
+   * everything the journal is for: no memoization (nothing replays), no attempt
+   * charge (nothing dies mid-step), no entry. The DECISION — retry, wait, or
+   * fail — is `decideRetry`, the replay engine's own, and the narration is its
+   * `reportRetry`, so a run's `reported` reads as a deployed run's would.
    *
-   * That is the same limitation the module doc states, moved to where it is now
-   * VISIBLE. Under the DevKit it was invisible and accidental — an untransformed
-   * `"use step"` is just a directive nobody read, so the body silently degraded
-   * to ordinary calls and only prose said so. Here the degradation is a function
-   * a reader can see the whole of, which is strictly better even though it
-   * measures exactly as much.
+   * A declared `schema` is checked inside the attempt, as the replay engine
+   * checks it, so a rejected shape spends an attempt. The step's final failure
+   * is rethrown as the body's error, unchanged.
+   */
+  async function runStep(
+    record: EvalRunRecord,
+    policy: RetryPolicy & { key: string },
+    fn: () => unknown,
+    schema: StepOptions["schema"],
+  ): Promise<unknown> {
+    // A refused option is a verdict about the call, not an attempt.
+    assertMaxWaits(policy.name, policy.maxWaits);
+    const attempts: Mutable<EvalStepAttempts> = {
+      name: policy.name,
+      key: policy.key,
+      status: "running",
+      attempts: 0,
+      waits: 0,
+      retried: [],
+    };
+    record.steps.push(attempts);
+    const budgets: Budgets = { tries: 0, waits: 0 };
+    while (true) {
+      budgets.tries++;
+      attempts.attempts = budgets.tries;
+      const info: StepInfo = {
+        name: policy.name,
+        key: policy.key,
+        attempt: budgets.tries,
+        maxAttempts: policy.maxAttempts,
+        isLastAttempt: budgets.tries >= policy.maxAttempts,
+      };
+      try {
+        const produced = await currentStep.run(info, async () => await fn());
+        const output = await checkedStepOutput(schema, policy.name, produced);
+        attempts.status = "ok";
+        return output;
+      } catch (err: unknown) {
+        const decision = decideRetry(policy, budgets, err);
+        if (decision.kind === "fail") {
+          attempts.status = "failed";
+          throw err;
+        }
+        attempts.waits = budgets.waits;
+        attempts.retried = [...attempts.retried, errorMessage(err)];
+        await reportRetry(policy, decision, err);
+        // Skipped by default — a scripted case proves nothing more by waiting —
+        // and taken in a LIVE run, where the delay is what lets a rate-limited
+        // provider recover. Clamped already, by the shared policy.
+        if (waitOutDelays) await sleep(decision.delayMs);
+      }
+    }
+  }
+
+  /**
+   * The `ctx` a body is handed here — and its `step` does NOT journal.
+   *
+   * `step(name, fn, options)` runs `fn` under the step's retry policy (see
+   * {@link runStep}) and returns what it settled with. There is no memoization,
+   * because nothing replays, and no persistence, because there is no journal to
+   * persist to. It exists so the body can be WRITTEN the way a deployed body is
+   * written and MEASURED under the retry contract a deployed body is given.
    */
   function evalCtx(record: EvalRunRecord): WorkflowContext {
+    /** Calls per step name, for the `name#n` key a real journal would assign. */
+    const occurrences = new Map<string, number>();
     const ctx: WorkflowContext = {
       runId: record.runId,
       workflow: record.workflowName,
       key: record.key,
       // The parameters are annotated because `WorkflowContext.step` is OVERLOADED —
       // a schema selects a second signature — and TypeScript contextually types
-      // a function expression from one signature only. The pass-through is
-      // unchanged; what it gained is that a declared `schema` is still CHECKED
-      // here, which costs nothing and keeps a case from passing on a shape a
-      // deployed run would refuse. (It is the write side only: there is no
-      // journal here, so there is no read side to disagree with it.)
-      step: async (name: string, fn: () => unknown, options?: StepOptions) =>
-        await checkedStepOutput(options?.schema, name, await fn()),
-      // LIVE, not journaled — the same pass-through `step` is, and for the same
-      // reason: there is no journal here, so there is nothing to answer a second
+      // a function expression from one signature only.
+      step: async (name: string, fn: () => unknown, options?: StepOptions) => {
+        const occurrence = occurrences.get(name) ?? 0;
+        occurrences.set(name, occurrence + 1);
+        // `retries: false` is a ceiling of one and no waits: the first failure
+        // is the step's verdict, and `stepInfo()` says so.
+        const policy = {
+          name,
+          key: `${name}#${occurrence}`,
+          maxAttempts: retries ? (options?.maxAttempts ?? DEFAULT_STEP_MAX_ATTEMPTS) : 1,
+          maxWaits: retries ? options?.maxWaits : undefined,
+        };
+        return await runStep(record, policy, fn, options?.schema);
+      },
+      // LIVE, not journaled — as `step` is not, and for the same reason: there
+      // is no journal here, so there is nothing to answer a second
       // walk from and no second walk to answer. A case that needs a FIXED clock
       // or a fixed id wants `createWorkflowContext` from `@alexkroman1/aai/testing`,
       // which freezes all three; what this preserves is that the body can be
@@ -256,8 +319,7 @@ export function createEvalWorkflowEngine(opts: EvalWorkflowEngineOptions): EvalW
       now: async () => Date.now(),
       random: async () => Math.random(),
       uuid: async () => crypto.randomUUID(),
-      // RECORDED, not taken — the same treatment the DevKit's `sleep()` gets
-      // through the global slot above, and for the same reason: a suspension is
+      // RECORDED, not taken: a suspension is
       // the one thing this engine cannot reproduce, and really waiting would
       // make a case slow while proving nothing extra. `link-digest-workflow`'s ten
       // seconds and the six hours its own comment says are mechanically
@@ -280,10 +342,7 @@ export function createEvalWorkflowEngine(opts: EvalWorkflowEngineOptions): EvalW
       // cannot fake: a sleep can be skipped because the body continues either
       // way, but a `waitFor` is defined by what the SIGNALLER sends, and
       // inventing a payload would evaluate a run nobody could have produced.
-      // Under the DevKit this was the same gap arriving less legibly —
-      // `createHook()` threw from inside `@workflow/core` with a message about
-      // workflow functions — and `meeting-recap-agent`'s retention gate is still the
-      // case it costs. The seam that would close it is an
+      // `meeting-recap-agent`'s retention gate is the case it costs. The seam that would close it is an
       // `openEvalWorkflows({ hooks })` supplying payloads by token; it is not
       // built, and this message is what says so.
       // Both option bags, because a wait may carry a schema and no deadline at
@@ -424,6 +483,7 @@ export function createEvalWorkflowEngine(opts: EvalWorkflowEngineOptions): EvalW
         reported: [],
         emitted: [],
         slept: [],
+        steps: [],
         // Replaced on the next statement — see the field's own doc.
         settled: Promise.resolve(),
       };

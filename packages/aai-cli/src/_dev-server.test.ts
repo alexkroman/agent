@@ -388,7 +388,7 @@ describe("loadWorker", () => {
     expect(evaluate).not.toHaveBeenCalled();
   });
 
-  test("emits no workflow exports, the DevKit's two strings being gone", async ({
+  test("emits no workflow exports: the engine reads the agent's own declaration", async ({
     tmpDir: dir,
   }) => {
     await writeAgentTs(dir, "no-workflows");

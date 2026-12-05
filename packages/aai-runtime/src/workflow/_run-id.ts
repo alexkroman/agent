@@ -32,7 +32,7 @@ import { sendJson } from "./api/http.ts";
  * Same remedy as `uploadIdOr400`, and the same reason its doc gives: the
  * grammar is a BOUNDARY, so an id that would escape a store never reaches one,
  * whichever verb asked. A REJECT list rather than an allow list, because the
- * ids are the DevKit's to mint and this only has to name what no store can
+ * ids are the engine's to mint and this only has to name what no store can
  * hold. NUL is absent deliberately — `decodePathSegment` answers it first.
  */
 const UNSAFE_RUN_ID_RE = /[./\\]/;

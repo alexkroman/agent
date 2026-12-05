@@ -110,7 +110,7 @@ describe("stepGenerate", () => {
 });
 
 describe("what a failure tells the step to do", () => {
-  test("a rate limit is RETRYABLE, which is what the DevKit's retries are for", async () => {
+  test("a rate limit is RETRYABLE, which is what the engine's retries are for", async () => {
     vi.stubEnv("ASSEMBLYAI_API_KEY", "sk-test");
     install("", 429);
     await expect(stepGenerate("hi")).rejects.toMatchObject({

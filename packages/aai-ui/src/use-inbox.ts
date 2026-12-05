@@ -32,6 +32,7 @@
  */
 
 import { useCallback, useEffect, useRef, useState } from "react";
+import { inboxSeamFor } from "./_inbox-seam.ts";
 import { storageGet, storageRemove, storageSet } from "./_web-storage.ts";
 import { useSessionCore } from "./context.ts";
 import { createInbox } from "./inbox.ts";
@@ -168,10 +169,17 @@ export function useInbox(options: UseInboxOptions = {}): UseInboxResult {
     };
   }, [session]);
 
+  // A test session (`createTestSession`) stands in for the socket; every real
+  // session has no seam and gets `createInbox`.
+  const seam = inboxSeamFor(session);
+  useEffect(() => {
+    seam?.observe(options);
+  });
+
   useEffect(() => {
     const { identity } = session;
     const holder = identity.holderId();
-    const inbox = createInbox({
+    const inbox = (seam?.create ?? createInbox)({
       platformUrl: identity.platformUrl,
       client: () => identity.clientId(),
       // The session's ticket, so a gated server admits this socket too.
@@ -188,12 +196,14 @@ export function useInbox(options: UseInboxOptions = {}): UseInboxResult {
       onEvent: (event) => latest.current.onEvent?.(event),
     });
     const off = inbox.subscribe(() => setConnected(inbox.connected()));
+    // Read once too: an inbox that is open on creation never calls back.
+    setConnected(inbox.connected());
     return () => {
       off();
       inbox.close();
       setConnected(false);
     };
-  }, [session, events]);
+  }, [session, seam, events]);
 
   const stopPlayback = useCallback(() => player.current?.stop(), []);
   return { connected, stopPlayback };

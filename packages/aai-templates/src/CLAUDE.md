@@ -18,9 +18,12 @@ contracts. The template-authoring rules they enforce are in
 
 Every public export must be exercised by a template or the scaffold, over a
 scope DERIVED from the contract tree so it and `check:api-contracts` cannot
-disagree about the authoring API. Its module doc has why. Exports with no honest
-template use go in `template-api-allowlist.json` — e.g. `defaultClientDir` (its
-only caller is framework code, `aai start`),
+disagree about the authoring API. The computation is
+`scripts/_template-api-coverage.mjs` (its module doc has why), shared with
+`pnpm check:template-api`, which runs it with no build in `check.mjs`'s
+`ratchets` phase. Exports with no honest template use go in
+`template-api-allowlist.json` — e.g. `defaultClientDir` (its only caller is
+framework code, `aai start`),
 `TextAgentParams`/`PipelineAgentParams`/`S2sAgentParams` (union arms an author
 never names), `isFfmpegError`/`FfmpegError`, `stubGateway`. An allowlist entry
 beats a contrived use.

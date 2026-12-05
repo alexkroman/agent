@@ -2,29 +2,18 @@
 /**
  * Where a LOCAL deployment keeps a workflow's on-disk state.
  *
- * Split out of `workflow-world.ts` when the Workflow DevKit was removed, and it
- * is the half that had to survive: the DevKit owned a "local world" whose data
- * directory these two functions described, but the directory is not the DevKit's
- * idea — it is where a databaseless deployment's UPLOAD BYTES live
- * (`../uploads/files.ts`), which is a question that outlives whatever executes the
- * runs.
+ * It is where a databaseless deployment's UPLOAD BYTES live
+ * (`../uploads/files.ts`), which is a question independent of whatever executes
+ * the runs.
  *
- * ## The key is OURS now, and that is a rename with a reason
+ * ## The key
  *
- * It was `WORKFLOW_LOCAL_DATA_DIR`, the DevKit's own key, and it was written by
- * `configureWorkflowWorld` — so both sides read one name and could not disagree.
- * With that writer gone the name would have been a key nothing sets, read by a
- * fallback, which is the shape of a value that is silently always the default.
- *
- * `AAI_WORKFLOW_DATA_DIR` is the same contract under a name this repo owns:
- * `aai dev` sets it to the project's own `.workflow-data`, and anything that does
+ * `AAI_WORKFLOW_DATA_DIR`: `aai dev` sets it to the project's own `.workflow-data`, and anything that does
  * not set it gets the per-process default and is told so at boot.
  *
- * **The one writer is `startDevServer` (`aai-cli/_dev-server.ts`)**, and for a
- * while there was none at all — the rename shipped with the reader and without
- * the writer, so every `aai dev` upload silently took the per-process default
- * and the non-default arm of `installWorkflowSupport`'s boot line was
- * unreachable. That writer imports {@link WORKFLOW_DATA_DIR_ENV} now — the name
+ * **The one writer is `startDevServer` (`aai-cli/_dev-server.ts`)**. Without it
+ * every `aai dev` upload would silently take the per-process default. That
+ * writer imports {@link WORKFLOW_DATA_DIR_ENV} — the name
  * is on `@alexkroman1/aai-runtime/internal`, so the two ends of one variable
  * cannot disagree about its spelling.
  *

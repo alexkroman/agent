@@ -230,13 +230,10 @@ describe("the workflow API mount", () => {
    * The webhook route, which is the one workflow URL handed to a third party.
    *
    * It is mounted HERE — by `createServerForRuntime`, off the same lazy `runtime.workflows`
-   * getter the API uses — and that is the regression. It used to be mounted by
-   * `createWorkflowSurface`, gated on the DevKit's `workflowCode`/`stepCode`
-   * pair; once the engine replaced the DevKit those strings stopped existing, so
-   * the route was reachable from NOWHERE and every callback a deployed run had
-   * handed out answered 404 forever. Nothing else could see it: the run reported
-   * as healthily suspended, and the failure lands weeks later on somebody else's
-   * server.
+   * getter the API uses — and that is the regression this pins. A route
+   * mounted nowhere answers every callback a deployed run handed out with 404,
+   * and nothing else can see it: the run reports as healthily suspended, and the
+   * failure lands weeks later on somebody else's server.
    */
   describe("the webhook route", () => {
     const hookUrl = (port: number | undefined, token: string) =>

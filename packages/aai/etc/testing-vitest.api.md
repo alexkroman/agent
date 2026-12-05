@@ -136,6 +136,7 @@ interface Dialog<E = {
     receive(ctx: SlotHolder, event: SessionEvent): DialogPosition;
     reset(ctx: SlotHolder): DialogPosition;
     send(ctx: SlotHolder, event: E): DialogPosition;
+    readonly states: readonly DialogStateInfo[];
     timeout(ctx: SlotHolder): DialogTimeout<E> | undefined;
     tool<P extends ToolInputSchema | undefined = ToolInputSchema, R = unknown, K extends string = string>(def: DialogToolDef<P, R, E, K> & NoInfer<DialogSendFromGuard<K, R, E>>, options?: DialogSendOptions<R, E, K> & NoInfer<DialogSendFromGuard<K, R, E>>): DialogSendFromChecked<K, R, E, ToolDef<P, Promise<DialogToolResult<R> | ToolFailure>>>;
     voiceConfig(ctx: SlotHolder): DialogVoiceConfig | undefined;
@@ -184,6 +185,30 @@ interface DialogSendOptions<R, E, K extends string = string> {
     sendFrom: DialogSendFrom<R, E, K>;
 }
 
+// @public @sealed
+interface DialogStateInfo {
+    readonly final: boolean;
+    readonly instruction: string | undefined;
+    readonly leaf: boolean;
+    readonly path: string;
+    readonly spec?: DialogStateSpec;
+}
+
+// @public @input
+interface DialogStateSpec {
+    final?: true;
+    initial?: string;
+    instruction?: string;
+    interruption?: PipelineTuning["interruption"];
+    on?: Record<string, string>;
+    onEnter?: (ctx: SlotHolder) => void;
+    persona?: string;
+    states?: Record<string, DialogStateSpec>;
+    temperature?: number;
+    timeout?: DialogTimeoutSpec;
+    toolChoice?: ToolChoice;
+}
+
 // @public @input
 interface DialogTimeout<E = {
     type: string;
@@ -192,6 +217,12 @@ interface DialogTimeout<E = {
     readonly event: E & {
         readonly type: string;
     };
+}
+
+// @public @input
+interface DialogTimeoutSpec {
+    afterMs: number;
+    send: string;
 }
 
 // @public @input
@@ -589,12 +620,14 @@ interface SessionEventMap {
         toolName: string;
         args: Record<string, unknown>;
     };
-    // (undocumented)
     "tool.completed": {
         type: "tool.completed";
         meta: SessionEventMeta;
         toolCallId: string;
+        toolName?: string | undefined;
         result: string;
+        outcome?: ToolOutcome | undefined;
+        truncated?: true | undefined;
     };
     "usage.updated": {
         type: "usage.updated";
@@ -1128,6 +1161,9 @@ type ToolMessagesInput = {
     complete?: string | readonly (string | ToolCompletionMessage)[];
     failed?: string | readonly (string | ToolCompletionMessage)[];
 };
+
+// @public
+type ToolOutcome = "ok" | "failed" | "refused" | "invalid" | "cancelled" | (string & {});
 
 // @public @sealed
 type ToolRunner = <T extends {

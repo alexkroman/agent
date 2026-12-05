@@ -5,11 +5,8 @@
  * The failure a step body throws, classified so the engine retries what is worth
  * retrying and stops on what is not.
  *
- * It OWNS the two classes now. They were the Workflow DevKit's
- * (`FatalError`/`RetryableError` from `@workflow/errors`), which is why this was
- * once described as "the one authoring surface that reaches the DevKit's own
- * error classes"; the engine that reads a verdict lives in this repo, so the
- * vocabulary it reads does too. `DEFAULT_RETRY_DELAY_MS` is on the contract
+ * It OWNS the two classes the engine reads a verdict from, `FatalError` and
+ * `RetryableError`. `DEFAULT_RETRY_DELAY_MS` is on the contract
  * because a caller deciding whether to pass the far side's own `Retry-After`
  * needs to know what omitting it MEANS — one second, which is what a rate limit
  * punishes.

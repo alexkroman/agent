@@ -1,13 +1,12 @@
 // Copyright 2026 the AAI authors. MIT license.
 /**
- * The slice of the Workflow DevKit `ctx.workflows` touches, as TYPES.
+ * The slice of the engine `ctx.workflows` touches, as TYPES.
  *
  * Its own module so the two halves of the seam can name it without either
  * importing the other: `workflow/client.ts` takes it as a parameter (which is what
- * lets its specs run with no world), and `workflow-wdk.ts` is the only module in
- * this package that implements it against the real DevKit. Both used to import it
- * from the client, which made the module that must NOT reach the engine the
- * declaring one.
+ * lets its specs run with no engine), and `workflow/engine.ts` implements it.
+ * Declaring it in the client would make the module that must NOT reach the
+ * engine the declaring one.
  *
  * Split out of `workflow/client.ts` when that file crossed the file-length cap;
  * these are the part of it that is a contract rather than an implementation.
@@ -16,13 +15,12 @@
 import type { WorkflowRunMeta } from "@alexkroman1/aai/workflow-api";
 
 /**
- * The slice of the Workflow DevKit this client touches.
+ * The slice of the engine this client touches.
  *
  * A seam rather than a direct import, and the reason is testability rather than
- * abstraction for its own sake: `workflow/api`'s `start` resolves a World from
- * the environment at call time, so a unit test of "does `start` validate its
- * input before creating a run" would otherwise need a real Postgres or a
- * `.workflow-data/` directory to answer.
+ * abstraction for its own sake: a unit test of "does `start` validate its input
+ * before creating a run" can pass a fake rather than build an engine over a
+ * journal.
  */
 export type WdkAdapter = {
   /**

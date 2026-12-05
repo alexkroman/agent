@@ -232,11 +232,8 @@ describe("createWorkflowActivity", () => {
 
 describe("createAgentRequestHandler", () => {
   /**
-   * The engine's delivery hook, which is what the platform's door calls now.
-   *
-   * It replaced a fake `WorkflowSurface` with three handlers on it — `flow`,
-   * `step` and `webhook`. Two went with the DevKit and the third moved to
-   * `createServerForRuntime`, so one door is left and it takes a run id.
+   * The engine's delivery hook, which is what the platform's door calls. It
+   * takes a run id; the webhook is `createServerForRuntime`'s.
    */
   const deliverWorkflow = () => async () => undefined;
 
@@ -464,11 +461,9 @@ describe("createAgentRequestHandler", () => {
     // inherits it: this handler is what a request off the public Modal tunnel
     // actually meets.
     //
-    // The gate is now the BEARER rather than the peer's network position. The
-    // DevKit's two callbacks were unauthenticated and loopback-gated because
-    // their caller was the guest's own in-container worker; this door's caller is
-    // the platform, outside the container, so a position check would refuse the
-    // only legitimate caller there is.
+    // The gate is the BEARER rather than the peer's network position: this
+    // door's caller is the platform, outside the container, so a position check
+    // would refuse the only legitimate caller there is.
     test("refuses a delivery with no bearer, before the proxy gate", () => {
       const out = fakeRes();
       expect(

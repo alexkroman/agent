@@ -22,7 +22,12 @@ when a row is described nowhere in this file), so no count is written here.
   reads `dist/` and runs serially in source order, because api-report →
   api-contracts → authoring-guide each read what the one before wrote.
 - **Failure.** A fatal gate stops the run; the rest are all reported at the end,
-  so a branch tripping three ratchets hears about three.
+  so a branch tripping three ratchets hears about three. `check:local` fails
+  FAST in two places: a failed `ratchets` phase stops it before turbo, and a
+  failed first turbo call over the static tasks (typecheck and lint,
+  `STATIC_FIRST` in `scripts/_check-turbo-tasks.mjs`) stops it before
+  `test:coverage`; `--keep-going` runs on past both. CI keeps report-everything.
+  Every failed run ends with one `Failed:` line naming each failed gate.
 - **Fix.** The root script that repairs a failure mechanically. A failing gate
   prints it, and **`pnpm fix`** runs `pnpm format` then every fix in table order
   (with `pnpm build` before the first one that reads `dist/`). Every gate whose
@@ -43,45 +48,49 @@ and `git push --no-verify` skipped them entirely.
 
 <!-- gate-catalogue:start (generated: pnpm sync:gate-catalogue) -->
 
-| Gate                       | Phase       | Failure             | Mode | Runs                                              | Fix                           |
-| -------------------------- | ----------- | ------------------- | ---- | ------------------------------------------------- | ----------------------------- |
-| `check:hatches`            | ratchets    | reported at the end | both | `node scripts/check-escape-hatches.mjs`           | `pnpm hatches:update`         |
-| `check:invariants`         | ratchets    | reported at the end | both | `node scripts/guard-invariants.mjs`               | `pnpm invariants:update`      |
-| `check:file-length`        | ratchets    | reported at the end | both | `node scripts/check-file-length.mjs`              | `pnpm file-length:update`     |
-| `check:duplication`        | ratchets    | reported at the end | both | `node scripts/check-duplication.mjs`              | `pnpm duplication:update`     |
-| `check:guest-contract`     | ratchets    | reported at the end | both | `node scripts/check-guest-contract.mjs`           | —                             |
-| `check:package-layout`     | ratchets    | reported at the end | both | `node scripts/check-package-layout.mjs`           | —                             |
-| `check:test-assertions`    | ratchets    | reported at the end | both | `node scripts/check-test-assertions.mjs`          | —                             |
-| `check:property-floors`    | ratchets    | reported at the end | both | `node scripts/check-property-floors.mjs`          | `pnpm property-floors:update` |
-| `check:module-tests`       | ratchets    | reported at the end | both | `node scripts/check-module-tests.mjs`             | `pnpm module-tests:update`    |
-| `check:claude-md`          | ratchets    | reported at the end | both | `node scripts/check-claude-md.mjs`                | `pnpm claude-md:update`       |
-| `check:guide-index`        | ratchets    | reported at the end | both | `node scripts/docs-list.mjs --check`              | `pnpm sync:guide-index`       |
-| `check:gate-catalogue`     | ratchets    | reported at the end | both | `node scripts/check.mjs --catalogue check`        | `pnpm sync:gate-catalogue`    |
-| `check:guest-toolchain`    | ratchets    | reported at the end | both | `node scripts/sync-guest-toolchain.mjs --check`   | `pnpm sync:guest-toolchain`   |
-| `check:agent-guide`        | ratchets    | reported at the end | both | `node scripts/sync-agent-guide.mjs --check`       | `pnpm sync:agent-guide`       |
-| `check:env-example`        | ratchets    | reported at the end | both | `node scripts/sync-env-example.mjs --check`       | `pnpm sync:env-example`       |
-| `check:provider-table`     | ratchets    | reported at the end | both | `node scripts/sync-provider-table.mjs --check`    | `pnpm sync:provider-table`    |
-| `check:studio-prompt`      | ratchets    | reported at the end | both | `node scripts/sync-studio-prompt.mjs --check`     | `pnpm sync:studio-prompt`     |
-| `check:scaffold`           | ratchets    | reported at the end | both | `node scripts/sync-scaffold-versions.mjs --check` | `pnpm sync:scaffold`          |
-| `check:defaults`           | ratchets    | reported at the end | both | `node scripts/check-defaults.mjs`                 | —                             |
-| `check:konsistent`         | ratchets    | reported at the end | both | `konsistent check`                                | —                             |
-| `check:deploy-changeset`   | ratchets    | reported at the end | both | `node scripts/check-deploy-changeset.mjs`         | —                             |
-| `check:migration-order`    | ratchets    | reported at the end | both | `node scripts/check-migration-order.mjs`          | —                             |
-| `check:optional-peers`     | ratchets    | reported at the end | both | `node scripts/check-optional-peers.mjs`           | —                             |
-| `check:untyped-imports`    | ratchets    | reported at the end | both | `node scripts/check-untyped-imports.mjs`          | —                             |
-| `check:api-shape`          | ratchets    | reported at the end | both | `node scripts/check-api-shape.mjs`                | `pnpm api-shape:update`       |
-| `check:migration-contract` | ratchets    | stops the run       | both | `node scripts/check-migration-contract.mjs`       | —                             |
-| `check:coverage-per-file`  | after-tests | reported at the end | both | `node scripts/check-coverage-per-file.mjs`        | —                             |
-| `check:publish-names`      | after-build | stops the run       | both | `node scripts/check-publish-names.mjs`            | —                             |
-| `check:publish-protocols`  | after-build | stops the run       | both | `node scripts/check-publish-protocols.mjs`        | —                             |
-| `check:api-report`         | after-build | stops the run       | both | `node scripts/api-report.mjs --check`             | `pnpm api-report`             |
-| `check:api-nameable`       | after-build | stops the run       | both | `node scripts/check-api-nameable.mjs`             | `pnpm api-nameable:update`    |
-| `check:bundled-deps`       | after-build | reported at the end | both | `node scripts/check-bundled-deps.mjs`             | `pnpm bundled-deps:update`    |
-| `check:api-contracts`      | after-build | stops the run       | both | `node scripts/api-contracts.mjs`                  | —                             |
-| `check:authoring-guide`    | after-build | stops the run       | both | `node scripts/check-authoring-guide.mjs`          | —                             |
-| `check:docs-md`            | after-build | stops the run       | both | `node scripts/docs-markdown.mjs --check`          | `pnpm docs:md`                |
-| `check:template-types`     | after-build | stops the run       | both | `node scripts/check-template-types.mjs`           | —                             |
-| `check:doc-examples`       | after-build | stops the run       | both | `node scripts/check-doc-examples.mjs`             | —                             |
+| Gate                          | Phase       | Failure             | Mode | Runs                                                                                                                                | Fix                           |
+| ----------------------------- | ----------- | ------------------- | ---- | ----------------------------------------------------------------------------------------------------------------------------------- | ----------------------------- |
+| `check:hatches`               | ratchets    | reported at the end | both | `node scripts/check-escape-hatches.mjs`                                                                                             | `pnpm hatches:update`         |
+| `check:invariants`            | ratchets    | reported at the end | both | `node scripts/guard-invariants.mjs`                                                                                                 | `pnpm invariants:update`      |
+| `check:file-length`           | ratchets    | reported at the end | both | `node scripts/check-file-length.mjs`                                                                                                | `pnpm file-length:update`     |
+| `check:duplication`           | ratchets    | reported at the end | both | `node scripts/check-duplication.mjs`                                                                                                | `pnpm duplication:update`     |
+| `check:guest-contract`        | ratchets    | reported at the end | both | `node scripts/check-guest-contract.mjs`                                                                                             | —                             |
+| `check:package-layout`        | ratchets    | reported at the end | both | `node scripts/check-package-layout.mjs`                                                                                             | —                             |
+| `check:test-assertions`       | ratchets    | reported at the end | both | `node scripts/check-test-assertions.mjs`                                                                                            | —                             |
+| `check:property-floors`       | ratchets    | reported at the end | both | `node scripts/check-property-floors.mjs`                                                                                            | `pnpm property-floors:update` |
+| `check:module-tests`          | ratchets    | reported at the end | both | `node scripts/check-module-tests.mjs`                                                                                               | `pnpm module-tests:update`    |
+| `check:claude-md`             | ratchets    | reported at the end | both | `node scripts/check-claude-md.mjs`                                                                                                  | `pnpm claude-md:update`       |
+| `check:guide-index`           | ratchets    | reported at the end | both | `node scripts/docs-list.mjs --check`                                                                                                | `pnpm sync:guide-index`       |
+| `check:gate-catalogue`        | ratchets    | reported at the end | both | `node scripts/check.mjs --catalogue check`                                                                                          | `pnpm sync:gate-catalogue`    |
+| `check:guest-toolchain`       | ratchets    | reported at the end | both | `node scripts/sync-guest-toolchain.mjs --check`                                                                                     | `pnpm sync:guest-toolchain`   |
+| `check:agent-guide`           | ratchets    | reported at the end | both | `node scripts/sync-agent-guide.mjs --check`                                                                                         | `pnpm sync:agent-guide`       |
+| `check:env-example`           | ratchets    | reported at the end | both | `node scripts/sync-env-example.mjs --check`                                                                                         | `pnpm sync:env-example`       |
+| `check:provider-table`        | ratchets    | reported at the end | both | `node scripts/sync-provider-table.mjs --check`                                                                                      | `pnpm sync:provider-table`    |
+| `check:studio-prompt`         | ratchets    | reported at the end | both | `node scripts/sync-studio-prompt.mjs --check`                                                                                       | `pnpm sync:studio-prompt`     |
+| `check:scaffold`              | ratchets    | reported at the end | both | `node scripts/sync-scaffold-versions.mjs --check`                                                                                   | `pnpm sync:scaffold`          |
+| `check:defaults`              | ratchets    | reported at the end | both | `node scripts/check-defaults.mjs`                                                                                                   | —                             |
+| `check:konsistent`            | ratchets    | reported at the end | both | `konsistent check`                                                                                                                  | —                             |
+| `check:format`                | ratchets    | reported at the end | both | `syncpack format --check`                                                                                                           | `pnpm format`                 |
+| `check:prettier`              | ratchets    | reported at the end | both | `prettier --check '**/*.{md,mdx,yml,yaml,sh}' '**/*.Dockerfile' '.{changeset,claude,github}/**/*.{md,yml,yaml,sh}' '.*.{yml,yaml}'` | `pnpm format`                 |
+| `check:doc-examples-baseline` | ratchets    | reported at the end | both | `node scripts/check-doc-examples.mjs --baseline-only`                                                                               | `pnpm doc-examples:update`    |
+| `check:template-api`          | ratchets    | reported at the end | both | `node scripts/check-template-api.mjs`                                                                                               | —                             |
+| `check:deploy-changeset`      | ratchets    | reported at the end | both | `node scripts/check-deploy-changeset.mjs`                                                                                           | —                             |
+| `check:migration-order`       | ratchets    | reported at the end | both | `node scripts/check-migration-order.mjs`                                                                                            | —                             |
+| `check:optional-peers`        | ratchets    | reported at the end | both | `node scripts/check-optional-peers.mjs`                                                                                             | —                             |
+| `check:untyped-imports`       | ratchets    | reported at the end | both | `node scripts/check-untyped-imports.mjs`                                                                                            | —                             |
+| `check:api-shape`             | ratchets    | reported at the end | both | `node scripts/check-api-shape.mjs`                                                                                                  | `pnpm api-shape:update`       |
+| `check:migration-contract`    | ratchets    | stops the run       | both | `node scripts/check-migration-contract.mjs`                                                                                         | —                             |
+| `check:coverage-per-file`     | after-tests | reported at the end | both | `node scripts/check-coverage-per-file.mjs`                                                                                          | —                             |
+| `check:publish-names`         | after-build | stops the run       | both | `node scripts/check-publish-names.mjs`                                                                                              | —                             |
+| `check:publish-protocols`     | after-build | stops the run       | both | `node scripts/check-publish-protocols.mjs`                                                                                          | —                             |
+| `check:api-report`            | after-build | stops the run       | both | `node scripts/api-report.mjs --check`                                                                                               | `pnpm api-report`             |
+| `check:api-nameable`          | after-build | stops the run       | both | `node scripts/check-api-nameable.mjs`                                                                                               | `pnpm api-nameable:update`    |
+| `check:bundled-deps`          | after-build | reported at the end | both | `node scripts/check-bundled-deps.mjs`                                                                                               | `pnpm bundled-deps:update`    |
+| `check:api-contracts`         | after-build | stops the run       | both | `node scripts/api-contracts.mjs`                                                                                                    | —                             |
+| `check:authoring-guide`       | after-build | stops the run       | both | `node scripts/check-authoring-guide.mjs`                                                                                            | —                             |
+| `check:docs-md`               | after-build | stops the run       | both | `node scripts/docs-markdown.mjs --check`                                                                                            | `pnpm docs:md`                |
+| `check:template-types`        | after-build | stops the run       | both | `node scripts/check-template-types.mjs`                                                                                             | —                             |
+| `check:doc-examples`          | after-build | stops the run       | both | `node scripts/check-doc-examples.mjs`                                                                                               | —                             |
 
 <!-- gate-catalogue:end -->
 
@@ -211,6 +220,24 @@ The gates with a section of their own further down (`check:hatches`,
   types), like `check:template-types`; an example spanning files writes each as
   a `// file: <path>` section (`_doc-example-files.mjs`), and a `no-check` fence
   is an escape hatch with its own budget (`no-check-baseline.json`).
+- **`check:doc-examples-baseline`** — that `no-check` budget ALONE
+  (`--baseline-only`), which needs no build, so it is a `ratchets` row and a
+  pre-commit job: a new `no-check` fence used to surface only in after-build,
+  minutes into the push gate, while `pnpm fix` passed. Its fix,
+  `pnpm doc-examples:update`, is lower-only, so `pnpm fix` now FAILS on a budget
+  it may not raise.
+- **`check:template-api`** — every export on the example-facing surface is used
+  by a shipped template or listed in
+  `packages/aai-templates/template-api-allowlist.json`, and no entry is stale
+  (`scripts/_template-api-coverage.mjs`). The same computation is asserted by
+  `aai-templates`' `template-api-coverage.test.ts` under `test:coverage`; the
+  row runs it with no build, so a new export fails in the `ratchets` phase
+  instead of near the end of `check:local`.
+- **`check:format`** and **`check:prettier`** — manifest key order
+  (`.agents/dependencies.md`) and Prettier (below). Pure file reads, so they are
+  `ratchets` rows rather than turbo tasks, and the pre-commit hook runs
+  `syncpack format` and Prettier on the staged files they judge. Their fix is
+  `pnpm format`.
 
 **None of them resolves a git ref, except three, and that is deliberate.** The
 escape-hatch gate used to diff the work tree against its merge-base with
@@ -502,7 +529,13 @@ precedent for skipping.
   (the report names the largest `##` sections); the scaffold guide has to be
   cut. It also pins the root `CLAUDE.md` to `@AGENTS.md`. Mirrored as a test,
   `packages/aai-gates/src/claude-md-limit.test.ts`, which reads the same
-  baseline and asserts the caps match.
+  baseline and asserts the caps match. **The cap is enforced twice on purpose**:
+  the spec finds the guides with its OWN globs and tier rule, so a script whose
+  walk stopped matching (a scan that finds nothing prints a checkmark) is caught
+  by a second, independent reader, and it pins the script's constants and
+  wiring. The double report costs nothing now: in `check:local` the ratchet
+  fails before turbo starts, so the spec never runs on a branch that overflows a
+  guide.
 - **`pnpm check:shell`** (`scripts/check-shell.mjs`) — ShellCheck over every
   tracked `*.sh` and extensionless `sh`/`bash`-shebang file, since Biome reads
   no shell. The binary comes from PATH (or `SHELLCHECK`): a missing one is an

@@ -814,6 +814,60 @@ Naming the invariant that failed, and — for the validation one — the
 
 ***
 
+### expectDialogInstructed()
+
+```ts
+function expectDialogInstructed(dialog: AnyDialog): void;
+```
+
+Assert that every non-final leaf state of `dialog` has an effective
+instruction — its own, or a containing state's.
+
+Reads `Dialog.states`, so it checks a machine-form dialog the same way
+`dialog()` checks a spec at declaration, with the same message — and more
+strictly: declaration lets through a dialog that declares no instruction
+anywhere (a position tracker), and this does not.
+
+#### Parameters
+
+##### dialog
+
+[`AnyDialog`](../aai/index.md#anydialog)
+
+#### Returns
+
+`void`
+
+#### Throws
+
+Naming the dialog and every leaf left without an instruction.
+
+#### Example
+
+```ts
+import { dialog } from "@alexkroman1/aai";
+import { expectDialogInstructed } from "@alexkroman1/aai/testing";
+import { setup } from "xstate";
+
+const claim = dialog(
+  "claim",
+  setup({ types: {} as { events: { type: "VERIFIED" } } }).createMachine({
+    initial: "verifying",
+    states: {
+      verifying: {
+        meta: { instruction: "Verify the policy number." },
+        on: { VERIFIED: "done" },
+      },
+      done: { type: "final" },
+    },
+  }),
+);
+
+expectDialogInstructed(claim);
+```
+
+***
+
 ### expectDialogOk()
 
 ```ts
@@ -1392,6 +1446,85 @@ const def = agent({
 const ctx = createToolContext();
 await fireEvent(def, sessionEvent("userTranscript.committed", { text: "hello" }), ctx);
 heard.get(ctx).lines; // ["hello"]
+```
+
+***
+
+### judgeAgentGuardrails()
+
+```ts
+function judgeAgentGuardrails(
+   def: {
+  inputGuardrails?: readonly AgentGuardrail[];
+  name?: string;
+  outputGuardrails?: readonly AgentGuardrail[];
+}, 
+   direction: AgentGuardrailDirection, 
+   text: string, 
+   options?: JudgeAgentGuardrailsOptions
+): Promise<AgentGuardrailJudgement>;
+```
+
+Run an agent's `inputGuardrails` or `outputGuardrails` over one text with the
+runtime's semantics, and report the verdict.
+
+The guardrails run in order and the first refusal wins; a guardrail that
+returns `""` has accepted; a guardrail that throws fails open, and its throw
+lands in `errors` instead of failing the spec. Async guardrails are awaited.
+
+**Throws when the def declares no guardrails in that direction**, rather than
+answering `true`: a spec calling this is asserting that a check exists, and a
+def that lost its list should fail here, not pass by default.
+
+#### Parameters
+
+##### def
+
+###### inputGuardrails?
+
+readonly [`AgentGuardrail`](../aai/index.md#agentguardrail)[]
+
+###### name?
+
+`string`
+
+###### outputGuardrails?
+
+readonly [`AgentGuardrail`](../aai/index.md#agentguardrail)[]
+
+##### direction
+
+[`AgentGuardrailDirection`](#agentguardraildirection)
+
+##### text
+
+`string`
+
+##### options?
+
+[`JudgeAgentGuardrailsOptions`](#judgeagentguardrailsoptions)
+
+#### Returns
+
+`Promise`\<[`AgentGuardrailJudgement`](#agentguardrailjudgement)\>
+
+#### Example
+
+```ts
+import { agent } from "@alexkroman1/aai";
+import { judgeAgentGuardrails } from "@alexkroman1/aai/testing";
+
+const pharmacy = agent({
+  name: "Pharmacy Line",
+  outputGuardrails: [
+    (text) => (/\b\d+\s?mg\b/i.test(text) ? "Please check with your pharmacist." : true),
+  ],
+});
+
+await judgeAgentGuardrails(pharmacy, "output", "Take 200 mg.");
+// { verdict: "Please check with your pharmacist.", blocked: true, by: 0, errors: [] }
+await judgeAgentGuardrails(pharmacy, "output", "Your order is ready.");
+// { verdict: true, blocked: false, errors: [] }
 ```
 
 ***
@@ -2780,6 +2913,8 @@ import { stubPlaceCall } from "@alexkroman1/aai/testing";
 const twilio = stubPlaceCall({ status: (call) => (call.polls < 2 ? "ringing" : "completed") });
 // … run the workflow, then read what it dialled, as the answering session sees it:
 console.log(twilio.calls[0]?.parameters.call);
+// …and whether the run hung up before it gave up on the call:
+console.log(twilio.hangUps.length);
 twilio.restore(); // in an `afterEach`
 ```
 
@@ -4315,9 +4450,8 @@ durable run calls.
 
 Absent, a workflow-declaring agent gets the client the runtime assembles
 itself, which is what every deployment wants. An eval supplies the
-in-process client `openEvalWorkflows` builds, because a `"use workflow"`
-body imported through a test runner was never through the compiler's
-transform and the real engine cannot start it.
+in-process client `openEvalWorkflows` builds, which runs a body over a
+pass-through context so a case can read what the run did.
 
 ###### Inherited from
 
@@ -4424,6 +4558,72 @@ toolChoice?: ToolChoice;
 Overrides the agent's `toolChoice` for this turn.
 
 ## Type Aliases
+
+### AgentGuardrailDirection
+
+```ts
+type AgentGuardrailDirection = "input" | "output";
+```
+
+Which of an agent's two guardrail lists to run: `"input"` is
+`inputGuardrails` (what the caller said), `"output"` is `outputGuardrails`
+(what the agent is about to say).
+
+***
+
+### AgentGuardrailJudgement
+
+```ts
+type AgentGuardrailJudgement = {
+  blocked: boolean;
+  by?: number;
+  errors: unknown[];
+  verdict: true | string;
+};
+```
+
+**`Sealed`**
+
+The runtime's answer for one text, as [judgeAgentGuardrails](#judgeagentguardrails) reports
+it.
+
+#### Properties
+
+##### blocked
+
+```ts
+blocked: boolean;
+```
+
+`true` when a guardrail refused: `verdict` is a string.
+
+##### by?
+
+```ts
+by?: number;
+```
+
+The index in the list of the guardrail that refused; absent when none did.
+
+##### errors
+
+```ts
+errors: unknown[];
+```
+
+What each guardrail that THREW threw, in list order. The runtime reports
+these on the session's error stream and lets the text through.
+
+##### verdict
+
+```ts
+verdict: true | string;
+```
+
+`true` when every guardrail accepted (or failed open), else the refusal the
+agent says in place of the turn — the first non-empty string in list order.
+
+***
 
 ### Db
 
@@ -4758,6 +4958,33 @@ readonly wildcard: boolean;
 ```
 
 The `"*"` handler ran, after the typed one.
+
+***
+
+### JudgeAgentGuardrailsOptions
+
+```ts
+type JudgeAgentGuardrailsOptions = {
+  ctx?: AgentSessionContext;
+};
+```
+
+**`Input`**
+
+What [judgeAgentGuardrails](#judgeagentguardrails) accepts besides the def and the text.
+
+#### Properties
+
+##### ctx?
+
+```ts
+ctx?: AgentSessionContext;
+```
+
+The session the guardrails read. Pass the context a spec's tools wrote to
+(a `createToolContext()` result is one) when a guardrail reads slots.
+Omitted, a fresh session: a new `sessionId`, an empty `env`, an empty real
+slot store and `turn` 0.
 
 ***
 
@@ -6218,6 +6445,7 @@ route for a call that carries none.
 ```ts
 type StubPlaceCall = {
   calls: StubPlacedCall[];
+  hangUps: StubPlacedCall[];
   restore(): void;
 };
 ```
@@ -6249,6 +6477,16 @@ calls: StubPlacedCall[];
 ```
 
 Every dial, in order — including refused ones.
+
+##### hangUps
+
+```ts
+hangUps: StubPlacedCall[];
+```
+
+Every call a hang-up ended, in the order they were ended — each the same
+object as its entry in `calls`, with `hungUp` set. A call already over when
+the hang-up arrived is not here: nothing was ended.
 
 ***
 
@@ -6376,6 +6614,7 @@ status: number;
 type StubPlacedCall = {
   callId: string | undefined;
   from: string;
+  hungUp: "canceled" | "completed" | undefined;
   parameters: Record<string, string>;
   polls: number;
   ringTimeoutS: number;
@@ -6404,6 +6643,17 @@ The call id the stub answered with (`CA` + a counter), or `undefined` for a refu
 ```ts
 from: string;
 ```
+
+##### hungUp
+
+```ts
+hungUp: "canceled" | "completed" | undefined;
+```
+
+Where a hang-up (`stepEndCall`) left the call — `canceled` for one hung up
+while `queued`/`ringing`, `completed` for one hung up `in-progress` — or
+`undefined` while nothing has hung it up. Once set, every status read
+answers it.
 
 ##### parameters
 

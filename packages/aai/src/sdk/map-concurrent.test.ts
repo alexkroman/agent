@@ -3,8 +3,8 @@
  * What this pins is the ISSUE ORDER, not the results.
  *
  * A bounded map that returned the right values in the wrong order would pass an
- * output-only spec and still be unusable in a workflow body, because the Workflow
- * DevKit correlates a journal entry to a step call by the order the call was
+ * output-only spec and still be unusable in a workflow body, because the replay
+ * engine correlates a journal entry to a step call by the order the call was
  * issued in — see the module doc. So every test here that matters records when
  * each call STARTED, and the settle order is deliberately shuffled against it.
  *
@@ -13,7 +13,7 @@
  * width and under every settle order (which is what makes the window legal), and
  * a slow item does not hold its siblings' successors back (which is what makes it
  * worth having). `aai-cli/dev-workflow.scenario.test.ts` covers the other half
- * against a REAL WDK world — that these are genuine steps through the transform —
+ * against the real engine — that these are genuine `ctx.step` calls —
  * and deliberately not this one: a healthy run is not a resume, so the issue-order
  * property is asserted HERE, directly, or nowhere.
  */
@@ -62,7 +62,7 @@ describe("mapConcurrent", () => {
   test("issues the SAME sequence whichever order the calls settle in", async () => {
     // A replay takes different times, so this is that difference made explicit:
     // two runs of the same list, one settling forwards and one backwards, have to
-    // agree call for call or the DevKit hands the Nth id to a different item.
+    // agree call for call or the engine hands the Nth id to a different item.
     const items = [0, 1, 2, 3, 4, 5, 6, 7, 8];
     const forwards = recorder((item) => item * 3);
     const backwards = recorder((item) => (items.length - item) * 3);
@@ -204,8 +204,7 @@ describe("mapConcurrent", () => {
     // The property a durable fan-out actually needs. `Promise.all` rejects the
     // instant one slot does, which abandons the calls already running — and in a
     // workflow those are steps that have been paid for, whose journal entries
-    // never land, so the resume re-issues and re-bills work that SUCCEEDED. The
-    // DevKit names them: "run failed with N uncommitted operation(s)".
+    // never land, so the resume re-issues and re-bills work that SUCCEEDED.
     const finished: number[] = [];
     const slowSibling = Promise.withResolvers<void>();
 

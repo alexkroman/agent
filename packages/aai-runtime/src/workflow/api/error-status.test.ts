@@ -274,8 +274,8 @@ describe("isInsufficientResources", () => {
     const driver = Object.assign(new Error('too many connections for role "app_abc"'), {
       code: "53300",
     });
-    // graphile-worker → drizzle → the DevKit's world: none re-throws the
-    // original, so the code is only ever reachable through `cause`.
+    // Each layer between the driver and the API wraps rather than re-throws, so
+    // the code is only ever reachable through `cause`.
     const wrapped = new Error("the Postgres world migration failed", {
       cause: new Error("query failed", { cause: driver }),
     });
@@ -316,13 +316,13 @@ describe("isInsufficientResources", () => {
  *
  * The condition was observed on a dev sandbox transcribing uploaded audio: a
  * guest with no `DATABASE_URL` keeps run state and upload bytes on local disk,
- * that disk filled, and every layer treated it as transient — the DevKit's queue
+ * that disk filled, and every layer treated it as transient — the queue
  * retried, the platform's forward answered `503 … retry shortly`, and the log
  * filled with identical lines. Retrying a write that failed for want of space
  * fails again.
  */
 describe("isDiskFull", () => {
-  test("finds ENOSPC through the cause chain the DevKit wraps it in", () => {
+  test("finds ENOSPC through the cause chain it arrives wrapped in", () => {
     // The `code` is almost never on the value that was thrown: the world, the
     // queue and the API each re-wrap it.
     const driver = Object.assign(new Error("ENOSPC: no space left on device, write"), {

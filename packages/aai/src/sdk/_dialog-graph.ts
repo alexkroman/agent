@@ -54,11 +54,22 @@
  * did, this module's own test fixture used a delay-only state as a PASSING
  * case, which is what a check that reads a desugared graph costs you.
  *
+ * ## The same walk lists the states, and finds the silent ones
+ *
+ * `Dialog.states` is built here ({@link listDialogStates}) from the resolved
+ * nodes, so it lists a machine-form dialog as faithfully as a spec-form one, and
+ * {@link assertDialogInstructed} reads that listing for a resting state with no
+ * effective instruction — the defect a refusal with no recovery text comes from.
+ *
  * Internal (`_`-prefixed, per the repo's file-naming rules): nothing outside
  * this package may import it. `dialog()` is the public surface.
  */
 
 import type { AnyStateMachine } from "xstate";
+import type { DialogStateInfo } from "./dialog-handle.ts";
+import type { DialogStateSpec } from "./dialog-types.ts";
+import { isRecord } from "./is-record.ts";
+import { omitUndefined } from "./omit-undefined.ts";
 
 /**
  * One resolved state node.
@@ -237,4 +248,87 @@ export function assertDialogGraph(
       `Dialog "${key}" can never leave ${wedged.sort().join(", ")} — the state declares no transition, and neither does any state containing it. The dialog would stay there for the rest of the call, refusing every gated tool with the same instruction: give it an outgoing event, or mark it \`final: true\` if arriving there is the end.`,
     );
   }
+}
+
+/**
+ * A state's EFFECTIVE instruction: its own, or the deepest containing state's.
+ *
+ * The depth rule `toInstruction` applies to a live snapshot's `getMeta()`, read
+ * off the static node chain instead, so what a listing reports for a state is
+ * what `DialogPosition.instruction` reads while the dialog is in it.
+ */
+function effectiveInstruction(node: DialogNode): string | undefined {
+  for (const at of selfAndAncestors(node)) {
+    const meta: unknown = at.meta;
+    if (isRecord(meta) && typeof meta.instruction === "string") return meta.instruction;
+  }
+  return undefined;
+}
+
+/**
+ * Every state of `machine`, parents before children in declaration order, as
+ * {@link Dialog.states} lists them.
+ *
+ * Read off the COMPILED machine, so the machine form is listed exactly as the
+ * spec form is; `specs` adds each state's own declaration where there is one.
+ *
+ * @param specs - The spec form's states by dotted path; absent for a machine.
+ */
+export function listDialogStates(
+  machine: AnyStateMachine,
+  specs?: ReadonlyMap<string, DialogStateSpec>,
+): readonly DialogStateInfo[] {
+  return Object.freeze(
+    allNodes(machine.root).map((node): DialogStateInfo => {
+      const path = pathOf(node);
+      // `instruction` stays PRESENT when `undefined` (the field is required);
+      // only `spec` is absent for a machine.
+      return Object.freeze({
+        path,
+        leaf: node.type === "atomic" || node.type === "final",
+        final: node.type === "final",
+        instruction: effectiveInstruction(node),
+        ...omitUndefined({ spec: specs?.get(path) }),
+      });
+    }),
+  );
+}
+
+/**
+ * Refuse a dialog with a resting state that carries no instruction.
+ *
+ * A non-final leaf is where the conversation waits, and its effective
+ * instruction is the recovery text every gated tool's refusal quotes there —
+ * with none, the model is refused and told nothing else. Only leaves are
+ * checked: a compound state is never where the dialog rests, and a `final` one
+ * is the end. Reachability needs no second test, because
+ * {@link assertDialogGraph} has already refused every state the dialog cannot
+ * enter.
+ *
+ * `dialog()` runs this for the spec form, where `instruction` is a typed field,
+ * and `expectDialogInstructed` runs it `strict` for either form.
+ *
+ * @param key - The dialog's key, so the message names which dialog.
+ * @param states - The dialog's own {@link listDialogStates} listing.
+ * @param strict - Hold a dialog that declares no instruction ANYWHERE to the
+ *   rule too. Off at declaration: see the boundary below.
+ */
+export function assertDialogInstructed(
+  key: string,
+  states: readonly DialogStateInfo[],
+  strict = false,
+): void {
+  // Like the wedged rule's `moves`, a boundary rather than an exemption: the
+  // defect is guidance with a HOLE in it. A dialog declaring no instruction
+  // anywhere gives none by design — a position tracker whose refusals name the
+  // state — and "give it an instruction" would be advice to write another
+  // feature. A spec that ASKS whether a dialog is instructed gets the answer.
+  if (!strict && states.every((state) => state.instruction === undefined)) return;
+  const silent = states
+    .filter((state) => state.leaf && !state.final && state.instruction === undefined)
+    .map((state) => state.path);
+  if (silent.length === 0) return;
+  throw new Error(
+    `Dialog "${key}" gives no instruction in ${silent.sort().join(", ")} — neither the state nor any state containing it declares one. A gated tool refused there quotes no recovery text, so the model is told "no" and nothing it can act on: give it an \`instruction\` (or give one to a state containing it), or mark it \`final: true\` if arriving there is the end.`,
+  );
 }

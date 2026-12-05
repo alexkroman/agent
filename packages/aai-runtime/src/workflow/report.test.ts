@@ -5,11 +5,9 @@
  *
  * The run is entered through `withRunContext`, the engine's own
  * `AsyncLocalStorage`, which is REAL rather than mocked: it is this package's
- * and a spec can hold one. That replaced a `vi.mock("workflow")` supplying the
- * DevKit's `getWritable`/`getStepMetadata`, mocked because a real one needed a
- * world — so the conversion made the harness less fake, not more.
+ * and a spec can hold one.
  *
- * What is asserted is unchanged: the ORDER (the log first, since a stream write
+ * What is asserted: the ORDER (the log first, since a stream write
  * can fail and an operator still wants the line), the attempt suffix, and that
  * a failing stream never propagates.
  */

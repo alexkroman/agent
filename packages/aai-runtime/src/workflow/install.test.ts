@@ -43,10 +43,8 @@ beforeEach(async () => {
   publishStepReporter(undefined);
   publishStepFetch(undefined);
   dataDir = await mkdtemp(join(tmpdir(), "aai-install-data-"));
-  // `AAI_WORKFLOW_DATA_DIR`, ours — it was `WORKFLOW_LOCAL_DATA_DIR`, the
-  // DevKit's own key, written by `configureWorkflowWorld`. With that writer gone
-  // the old name would have been a key nothing sets, read by a fallback: a value
-  // silently always the default, which is what this case exists to catch.
+  // `AAI_WORKFLOW_DATA_DIR`: a key nothing sets would be read by a fallback, a
+  // value silently always the default, which is what this case exists to catch.
   vi.stubEnv("AAI_WORKFLOW_DATA_DIR", dataDir);
 });
 
@@ -84,10 +82,7 @@ describe("installWorkflowSupport", () => {
   });
 
   test("with no database, uploads WORK and live under the declared data directory", async () => {
-    // A databaseless agent used to have no uploads at all. The directory used to
-    // be the DevKit local world's, paired automatically because both were chosen
-    // off `DATABASE_URL`; the world is gone and the directory is ours, so the
-    // pairing is now simply that this is where a deployment with no database puts
+    // The declared data directory is where a deployment with no database puts
     // things. `AAI_WORKFLOW_DATA_DIR` is what a host declares it with.
     const local = install();
     const created = await local.uploads.create({ name: "a.wav" }, oneChunk());

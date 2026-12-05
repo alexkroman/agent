@@ -1,7 +1,8 @@
 {
   "comment": "check:api-shape's shrink-only baseline (scripts/check-api-shape.mjs). Each list is one finding per line — delete the line when it is fixed; `pnpm api-shape:update` drops fixed entries and lowers numbers but never adds. `exhaustiveByDesign` is a permanent allowlist (entry -> reason) for closed literal sets an author is meant to switch over exhaustively.",
   "exhaustiveByDesign": {
-    "eval: EvalMode — closed literal union in output position": "The credential gate's two arms (`live` on a real key, `stub` on the scripted model). A case switches over it to choose which assertions are honest, and a third arm would need every such switch to decide what it means: a break that should be one."
+    "eval: EvalMode — closed literal union in output position": "The credential gate's two arms (`live` on a real key, `stub` on the scripted model). A case switches over it to choose which assertions are honest, and a third arm would need every such switch to decide what it means: a break that should be one.",
+    "eval: EvalStepAttempts.status — closed literal union in output position": "a step's attempts are still running, settled ok, or failed for good — the three outcomes of the shared retry decision; a case switches on it to assert how a step ended"
   },
   "direction": [
     "auth: SessionIdentity",
@@ -87,7 +88,7 @@
   "unexportedShared": [],
   "budgets": {
     "eval": {
-      "exports": 48,
+      "exports": 49,
       "lines": 285
     }
   },

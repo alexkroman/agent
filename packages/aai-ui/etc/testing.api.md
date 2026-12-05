@@ -75,6 +75,29 @@ export type GeolocationStub = {
     readonly [Symbol.dispose]: () => void;
 };
 
+// @public
+type InboxEvent = {
+    readonly type: "session_event";
+    readonly sessionId: string;
+    readonly event: {
+        readonly type: string;
+    } & Readonly<Record<string, unknown>>;
+} | {
+    readonly type: "session_ended";
+    readonly sessionId: string;
+} | {
+    readonly type: "other";
+    readonly frameType: string;
+};
+
+// @public @sealed
+type InboxNotice = {
+    readonly id: string;
+    readonly event: string;
+    readonly data?: Readonly<Record<string, unknown>>;
+    readonly pcm: Uint8Array;
+};
+
 // @public @input
 type SendTextOptions = {
     connect?: boolean | undefined;
@@ -126,12 +149,28 @@ export type StubGeolocationOptions = {
 export type StubPermission = PermissionState | "unsupported";
 
 // @public @sealed
+export type TestInbox = {
+    connected: boolean;
+    readonly options: UseInboxOptions | undefined;
+    deliver(notice: TestInboxNotice): "ack" | "busy";
+};
+
+// @public @input
+export type TestInboxNotice = {
+    id?: string | undefined;
+    event: string;
+    data?: Readonly<Record<string, unknown>> | undefined;
+    pcm?: Uint8Array | undefined;
+};
+
+// @public @sealed
 export type TestSession = BrowserSession & {
     update(patch: Partial<SessionSnapshot>): void;
     readonly calls: readonly TestSessionCall[];
     readonly wrapper: (props: {
         children?: ReactNode;
     }) => ReactElement;
+    readonly inbox: TestInbox;
 };
 
 // @public @sealed
@@ -144,6 +183,7 @@ export type TestSessionCall = {
 export type TestSessionOptions = {
     snapshot?: Partial<SessionSnapshot> | undefined;
     identity?: Partial<SessionIdentity> | undefined;
+    inbox?: boolean | undefined;
 };
 
 // @public @sealed
@@ -162,6 +202,15 @@ type ToolCallOutcome = {
     result: unknown;
 } | {
     error: string;
+};
+
+// @public @input
+type UseInboxOptions = {
+    onNotice?: ((notice: InboxNotice) => void) | undefined;
+    onEvent?: ((event: InboxEvent) => void) | undefined;
+    busy?: (() => boolean) | undefined;
+    play?: boolean | undefined;
+    events?: boolean | undefined;
 };
 
 // @public @sealed

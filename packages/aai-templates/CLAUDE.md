@@ -303,6 +303,9 @@ is the example.
 
 ## Workflow templates
 
+Comments describe the replay engine as it is — `ctx.step(...)`, "the engine" —
+with no directives, builder or history (`guard-invariants` rule 43).
+
 ### Every template with a `workflows/` directory drives its body DURABLY
 
 A `describe("the run is DURABLE")` block calling `runWorkflow`

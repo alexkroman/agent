@@ -6,6 +6,8 @@
 
 import type { AgentDef } from '@alexkroman1/aai';
 import type { AgentEnv } from '@alexkroman1/aai/host-internal';
+import { AgentGuardrailDirection } from '@alexkroman1/aai/testing';
+import { AgentGuardrailJudgement } from '@alexkroman1/aai/testing';
 import { createRecordingSpeech } from '@alexkroman1/aai/testing';
 import { createRecordingWorkflows } from '@alexkroman1/aai/testing';
 import { createRouteContext } from '@alexkroman1/aai/testing';
@@ -24,6 +26,7 @@ import { dialogResultSchema } from '@alexkroman1/aai/testing';
 import { endSessionCalls } from '@alexkroman1/aai/testing';
 import { eventsOf } from '@alexkroman1/aai/testing';
 import { expectDeployable } from '@alexkroman1/aai/testing';
+import { expectDialogInstructed } from '@alexkroman1/aai/testing';
 import { expectDialogOk } from '@alexkroman1/aai/testing';
 import { expectDialogRefused } from '@alexkroman1/aai/testing';
 import { expectPromptBuiltinsDeclared } from '@alexkroman1/aai/testing';
@@ -38,6 +41,8 @@ import { FetchRouteTable } from '@alexkroman1/aai/testing';
 import { FiredEvent } from '@alexkroman1/aai/testing';
 import { fireEvent } from '@alexkroman1/aai/testing';
 import { isEvent } from '@alexkroman1/aai/testing';
+import { judgeAgentGuardrails } from '@alexkroman1/aai/testing';
+import { JudgeAgentGuardrailsOptions } from '@alexkroman1/aai/testing';
 import type { LanguageModel } from 'ai';
 import type { ModelMessage } from 'ai';
 import { parseSchemaInput } from '@alexkroman1/aai/testing';
@@ -158,6 +163,10 @@ import { WorkflowNameOf } from '@alexkroman1/aai/workflow-api';
 import { WorkflowOutputOf } from '@alexkroman1/aai/workflow-api';
 import type { WorkflowRunStatus } from '@alexkroman1/aai/workflow-api';
 
+export { AgentGuardrailDirection }
+
+export { AgentGuardrailJudgement }
+
 // @public
 export function createMemoryJournal(): WorkflowJournal;
 
@@ -203,6 +212,8 @@ export { eventsOf }
 
 export { expectDeployable }
 
+export { expectDialogInstructed }
+
 export { expectDialogOk }
 
 export { expectDialogRefused }
@@ -241,6 +252,10 @@ export interface HostAgentOptions {
 }
 
 export { isEvent }
+
+export { judgeAgentGuardrails }
+
+export { JudgeAgentGuardrailsOptions }
 
 // @public
 type LogContext = Record<string, unknown>;

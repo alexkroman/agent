@@ -36,10 +36,10 @@
 // each scripted case fakes it with `installStubSpeech`.
 //
 // WHAT NO EVAL HERE COVERS: durability. Imported through vitest with no bundler
-// in the path, a workflow body is an ordinary async function — no
-// journal, no replay, and no per-step retry, so a rate-limited live run FAILS
-// where a deployed one would have ridden it out, and the resume-replays-the-id
-// property that makes speak-and-store ONE step is argued here rather than
+// in the path, a workflow body is an ordinary async function — no journal and
+// no replay. Each `ctx.step` IS retried in process under its own options, so a
+// rate-limited live run retries as a deployed one would; but the
+// resume-replays-the-id property that makes speak-and-store ONE step is argued here rather than
 // exercised. `run.slept` below is the other half of that admission written as
 // an assertion. `aai-cli`'s `dev-workflow.scenario.test.ts` is the tier that
 // really suspends and resumes a run.

@@ -160,7 +160,7 @@ export async function transcribeFailure(
  * verdict off: a job that came back `status: "error"`, a submit that created no
  * id, a recording with no speech in it. Every one of them answers the same way
  * on a retry, so they are NOT retryable — which is the whole value of saying so
- * here rather than letting the DevKit's default retry a decision the provider
+ * here rather than letting the engine's default retry a decision the provider
  * has already made.
  */
 export function transcribeRefusal(message: string): TranscribeError {

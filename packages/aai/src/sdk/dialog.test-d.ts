@@ -22,12 +22,13 @@ import { expectTypeOf, test } from "vitest";
 import { setup } from "xstate";
 import { z } from "zod";
 import { dialog } from "./dialog.ts";
-import type { AnyDialog } from "./dialog-handle.ts";
+import type { AnyDialog, DialogStateInfo } from "./dialog-handle.ts";
 import type {
   DialogEvent,
   DialogSendFromGuard,
   DialogSendFromMisuse,
   DialogSpec,
+  DialogStateSpec,
   DialogTimeout,
   DialogToolResult,
 } from "./dialog-types.ts";
@@ -502,4 +503,21 @@ test("transact types `prepare` into `commit`", () => {
     },
   });
   expectTypeOf(run).toEqualTypeOf<Promise<{ n: number } | ToolFailure>>();
+});
+
+test("`states` lists each state's declaration as the spec type, optional for a machine", () => {
+  const call = dialog("call", {
+    initial: "asking",
+    states: { asking: { instruction: "Ask.", on: { DONE: "done" } }, done: { final: true } },
+  });
+  expectTypeOf(call.states).toEqualTypeOf<readonly DialogStateInfo[]>();
+  expectTypeOf(claim.states).toEqualTypeOf<readonly DialogStateInfo[]>();
+  const [first] = call.states;
+  // `instruction` is always PRESENT and may be `undefined` — the effective one,
+  // absent only when no state in the chain declares any.
+  expectTypeOf<DialogStateInfo["instruction"]>().toEqualTypeOf<string | undefined>();
+  expectTypeOf(first?.spec).toEqualTypeOf<DialogStateSpec | undefined>();
+  // Read-only all the way down: the listing describes the machine, it is not a
+  // way to edit one.
+  expectTypeOf<DialogStateInfo>().toEqualTypeOf<Readonly<DialogStateInfo>>();
 });

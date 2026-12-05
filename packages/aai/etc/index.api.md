@@ -405,6 +405,7 @@ export interface Dialog<E = {
     receive(ctx: SlotHolder, event: SessionEvent): DialogPosition;
     reset(ctx: SlotHolder): DialogPosition;
     send(ctx: SlotHolder, event: E): DialogPosition;
+    readonly states: readonly DialogStateInfo[];
     timeout(ctx: SlotHolder): DialogTimeout<E> | undefined;
     tool<P extends ToolInputSchema | undefined = ToolInputSchema, R = unknown, K extends string = string>(def: DialogToolDef<P, R, E, K> & NoInfer<DialogSendFromGuard<K, R, E>>, options?: DialogSendOptions<R, E, K> & NoInfer<DialogSendFromGuard<K, R, E>>): DialogSendFromChecked<K, R, E, ToolDef<P, Promise<DialogToolResult<R> | ToolFailure>>>;
     voiceConfig(ctx: SlotHolder): DialogVoiceConfig | undefined;
@@ -497,6 +498,15 @@ export type DialogSessionEventName = `@${SessionEventType}`;
 export interface DialogSpec {
     initial: string;
     states: Record<string, DialogStateSpec>;
+}
+
+// @public @sealed
+export interface DialogStateInfo {
+    readonly final: boolean;
+    readonly instruction: string | undefined;
+    readonly leaf: boolean;
+    readonly path: string;
+    readonly spec?: DialogStateSpec;
 }
 
 // @public @input
@@ -1357,12 +1367,14 @@ export interface SessionEventMap {
         toolName: string;
         args: Record<string, unknown>;
     };
-    // (undocumented)
     "tool.completed": {
         type: "tool.completed";
         meta: SessionEventMeta;
         toolCallId: string;
+        toolName?: string | undefined;
         result: string;
+        outcome?: ToolOutcome | undefined;
+        truncated?: true | undefined;
     };
     "usage.updated": {
         type: "usage.updated";
@@ -1750,6 +1762,13 @@ export type ToolClient = {
     readonly clientId: string;
 };
 
+// @public @sealed
+export interface ToolCompletedView {
+    readonly error: string | undefined;
+    readonly outcome: ToolOutcome;
+    readonly value: unknown;
+}
+
 // @public @input
 export type ToolCompletionMessage = {
     content: string;
@@ -1840,6 +1859,12 @@ export type ToolMessagesInput = {
     complete?: string | readonly (string | ToolCompletionMessage)[];
     failed?: string | readonly (string | ToolCompletionMessage)[];
 };
+
+// @public
+export type ToolOutcome = "ok" | "failed" | "refused" | "invalid" | "cancelled" | (string & {});
+
+// @public
+export function toolOutcomeOf(event: Pick<SessionEvent<"tool.completed">, "result" | "outcome">): ToolCompletedView;
 
 // @public @sealed
 export type ToolRefusal = ToolFailure & {
