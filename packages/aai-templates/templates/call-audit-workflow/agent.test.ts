@@ -24,11 +24,12 @@
  * where a mistake is silent, since a `timeout` called fatal is a run that gives
  * up on work that would have finished.
  *
- * The last block adds a third: the ENGINE's half of that classification, on a
- * real run. `runWorkflow` starts this desk's declared workflow on the replay
- * engine, and with no ffmpeg the first step fails fatally — which is exactly the
- * case worth asserting, because `FatalError` exists to stop the engine spending
- * the six attempts this call site asks for on a file that will never convert.
+ * The last block runs the whole desk on the replay engine: `runWorkflow` starts
+ * this desk's declared workflow in process, so the same scripted ffmpeg carries a
+ * run to `completed`, through a failed segment and a resume. Its second half is
+ * the ENGINE's half of the classification: with no ffmpeg the first step fails
+ * fatally, and `FatalError` exists to stop the engine spending the six attempts
+ * this call site asks for on a file that will never convert.
  */
 
 import { readdir, writeFile } from "node:fs/promises";
@@ -713,6 +714,58 @@ describe("auditing the transcript", () => {
   });
 });
 
+/**
+ * What ffprobe prints for the m4a the fixtures above came from, cut to the
+ * fields the step reads: one audio track, its codec, the container's duration.
+ */
+const PROBE_JSON = JSON.stringify({
+  streams: [{ codec_type: "audio", codec_name: "aac", sample_rate: "44100", channels: "2" }],
+  format: { format_name: "mov,mp4,m4a,3gp,3g2,mj2", duration: "20.000000" },
+});
+
+/** What the scripted mastering pass writes: the size `narrate` reports as `bytes`. */
+const MP3_BYTES = 4096;
+
+/**
+ * The ffmpeg invocations, told apart by their argv rather than by their
+ * order: the probe asks for streams, the measure pass writes to `-f null`,
+ * the normalize pass names its silence log in the filter and its output
+ * last, and `narrate`'s mastering pass writes an `.mp3`. Each ingest pass can
+ * be overridden to stage one failure.
+ */
+function stubToolchain(
+  overrides: {
+    probe?: string;
+    measure?: StubFfmpegReply;
+    /** `false` leaves no log behind, which is the one file the step will not tolerate missing. */
+    silenceLog?: string | false;
+    /** How many bytes of PCM the normalize pass writes. Defaults to {@link REAL_PCM_BYTES}. */
+    pcmBytes?: number;
+  } = {},
+) {
+  return installStubFfmpeg(async ({ args }) => {
+    if (args.includes("-show_streams")) return { stdout: overrides.probe ?? PROBE_JSON };
+    if (args.includes("null")) return overrides.measure ?? { stderr: LOUDNORM_STDERR };
+    // `narrate`'s mastering pass: it reads no silence log, and the step stores
+    // whatever the encoder left at its output path, so a few bytes stand in.
+    if (args.at(-1)?.endsWith(".mp3")) {
+      await writeFile(args.at(-1) ?? "", new Uint8Array(MP3_BYTES));
+      return {};
+    }
+    await writeFile(args.at(-1) ?? "", new Uint8Array(overrides.pcmBytes ?? REAL_PCM_BYTES));
+    if (overrides.silenceLog !== false) {
+      await writeFile(silenceLogOf(args), overrides.silenceLog ?? SILENCE_LOG);
+    }
+    return {};
+  });
+}
+
+/** The path the normalize pass's `ametadata=…:file=` names. */
+function silenceLogOf(args: readonly string[]): string {
+  const filter = args[args.indexOf("-af") + 1] ?? "";
+  return filter.slice(filter.indexOf("file=") + "file=".length);
+}
+
 describe("ingesting a recording, end to end on a scripted ffmpeg", () => {
   /**
    * The whole step with the BINARY faked and nothing else: `installStubFfmpeg`
@@ -723,48 +776,8 @@ describe("ingesting a recording, end to end on a scripted ffmpeg", () => {
    * which is what a pass that writes to a path looks like from the step's side.
    */
 
-  /**
-   * What ffprobe prints for the m4a the fixtures above came from, cut to the
-   * fields the step reads: one audio track, its codec, the container's duration.
-   */
-  const PROBE_JSON = JSON.stringify({
-    streams: [{ codec_type: "audio", codec_name: "aac", sample_rate: "44100", channels: "2" }],
-    format: { format_name: "mov,mp4,m4a,3gp,3g2,mj2", duration: "20.000000" },
-  });
-
   /** `durationSeconds(REAL_PCM_BYTES)` as whole milliseconds — 20015.625 rounded. */
   const DURATION_MS = Math.round(EXACT_SECONDS * 1000);
-
-  /**
-   * The three invocations, told apart by their argv rather than by their
-   * order: the probe asks for streams, the measure pass writes to `-f null`,
-   * and the normalize pass names its silence log in the filter and its output
-   * last. Each pass can be overridden to stage one failure.
-   */
-  function stubToolchain(
-    overrides: {
-      probe?: string;
-      measure?: StubFfmpegReply;
-      /** `false` leaves no log behind, which is the one file the step will not tolerate missing. */
-      silenceLog?: string | false;
-    } = {},
-  ) {
-    return installStubFfmpeg(async ({ args }) => {
-      if (args.includes("-show_streams")) return { stdout: overrides.probe ?? PROBE_JSON };
-      if (args.includes("null")) return overrides.measure ?? { stderr: LOUDNORM_STDERR };
-      await writeFile(args.at(-1) ?? "", new Uint8Array(REAL_PCM_BYTES));
-      if (overrides.silenceLog !== false) {
-        await writeFile(silenceLogOf(args), overrides.silenceLog ?? SILENCE_LOG);
-      }
-      return {};
-    });
-  }
-
-  /** The path the normalize pass's `ametadata=…:file=` names. */
-  function silenceLogOf(args: readonly string[]): string {
-    const filter = args[args.indexOf("-af") + 1] ?? "";
-    return filter.slice(filter.indexOf("file=") + "file=".length);
-  }
 
   function stubRecording(name: string) {
     return installStubWorld({
@@ -1049,91 +1062,214 @@ describe("the body's step policy", () => {
 });
 
 /**
- * `auditFlow` on the real replay engine — as far as this tier can take it.
+ * `auditFlow` on the real replay engine, end to end.
  *
- * The block above drives the body through `createWorkflowContext` with
- * `runSteps: false` and a journaled result per step, which is what makes it
- * affordable: `ingestRecording` shells out to the ffmpeg toolchain, which this
- * tier cannot usefully feed — the `ingestRecording` and `narrate` specs above
- * assert the `FatalError` that produces, unconditionally.
+ * `runWorkflow` runs the engine in THIS process, off the agent's own `workflows`
+ * declaration, with no bundler in the path — and `installStubFfmpeg` spies on
+ * the spawn in that same process. So a whole run is reachable here: the ingest's
+ * three passes and `narrate`'s mastering pass answer from {@link stubToolchain},
+ * and everything between them — the plan, the fan-out, the summary, the speech,
+ * the store — is the real code over `installStubWorld`.
  *
- * **The run fails here whether or not ffmpeg is installed, and the two failures
- * do not say the same thing** — which is what the assertion below has to be
- * written against. With no binary on `PATH` the step reports the missing
- * toolchain as an instruction (the template's own doc promises that rather than
- * `spawn ffmpeg ENOENT`); WITH one, the step gets a step further and `ffprobe`
- * rejects the 2 KB stub above with `ffprobe exited with code 1`. This docblock
- * used to state "this repo's test environment has none" as a premise, and the
- * spec below matched `/ffmpeg/i` on the strength of it — so the test passed only
- * on a machine where ffmpeg was ABSENT, and a developer with Homebrew's ffmpeg
- * saw a red suite on a clean checkout of `main`. CI has no ffmpeg, so nothing
- * caught it.
- *
- * So a whole run of this desk is not reachable here and this file does not
- * pretend otherwise; `aai-cli`'s `dev-workflow.scenario.test.ts` is the tier
- * with a built project. What IS reachable, and what nothing else asserts, is the
- * ENGINE's half of the fatal/retryable contract: a step that throws a
- * `FatalError` must fail its run on the first attempt rather than spending the
- * six this body asks for. The step specs above assert the class; only a real
- * engine can assert what the class is FOR.
+ * Two halves. The first drives a run to `completed`, and then one where a
+ * segment fails once and the worker dies before the summary — the property this
+ * desk exists to demonstrate: only the failed `transcribeSegment` is asked
+ * again, and a resume replays every finished one from the journal. The second points the toolchain at a path that does not exist and
+ * asserts the ENGINE's half of the fatal/retryable contract: a step that throws a
+ * `FatalError` fails its run on the first attempt rather than spending the six
+ * this body asks for. The step specs above assert the class; only a real engine
+ * can assert what the class is FOR.
  */
-describe("the run is DURABLE, as far as ffmpeg allows", () => {
-  beforeEach(() => {
-    installStubWorld({
-      uploads: {
-        files: {
-          [UPLOAD_ID]: { bytes: new Uint8Array(2048), name: "call.m4a", type: "audio/mp4" },
+describe("the run is DURABLE", () => {
+  describe("a whole run, on a scripted toolchain", () => {
+    /** A recording long enough to need three requests, cut at its two pauses. */
+    const LONG_SECONDS = 250;
+    const LONG_SILENCES = [
+      "lavfi.silence_start=100",
+      "lavfi.silence_end=102",
+      "lavfi.silence_start=200",
+      "lavfi.silence_end=202",
+      "",
+    ].join("\n");
+    const SUMMARY = {
+      headline: "Renewal call",
+      risks: ["Budget not confirmed"],
+      actions: ["Send the quote"],
+      spoken: "The customer wants a quote by Friday.",
+    };
+
+    /** Which segment a sync request carries, read off its multipart filename. */
+    function segmentIn(body: unknown): number | undefined {
+      const text =
+        typeof body === "string" ? body : new TextDecoder("latin1").decode(sentBytes(body));
+      const index = text.match(/segment-(\d+)\.wav/)?.[1];
+      return index === undefined ? undefined : Number(index);
+    }
+
+    /**
+     * The world one run reaches: the recording, a writable store, the gateway,
+     * the synthesizer — and the sync endpoint answering per SEGMENT, so the
+     * transcript's order is the plan's and not the order the fan-out settled in.
+     * `failOnce` refuses that segment's first request with a `500`, which the
+     * step classifies as retryable.
+     */
+    function stubRun(failOnce?: number) {
+      const asked: number[] = [];
+      let failed = false;
+      const world = installStubWorld({
+        uploads: {
+          writable: true,
+          files: {
+            [UPLOAD_ID]: { bytes: new Uint8Array(2048), name: "call.m4a", type: "audio/mp4" },
+          },
         },
-      },
+        model: JSON.stringify(SUMMARY),
+        speech: true,
+        pages: (request) => {
+          const index = segmentIn(request.body);
+          if (index === undefined) return;
+          asked.push(index);
+          if (index === failOnce && !failed) {
+            failed = true;
+            return { status: 500, body: { error: "staged refusal" } };
+          }
+          return { body: { text: `words of segment ${index}` } };
+        },
+      });
+      stubToolchain({ pcmBytes: LONG_SECONDS * BYTES_PER_SECOND, silenceLog: LONG_SILENCES });
+      return { world, asked };
+    }
+
+    test("runs to completed: ingest, the planned fan-out, the summary and the spoken audit", async () => {
+      const { world, asked } = stubRun();
+
+      const run = await runWorkflow(agentDef, "audit", { recording: UPLOAD_ID });
+
+      expect(run.status).toBe("completed");
+      // Cut at each pause's midpoint, so three requests and no blind cut.
+      expect(run.output).toMatchObject({
+        source: "call.m4a",
+        codec: "aac",
+        durationMs: LONG_SECONDS * 1000,
+        segments: 3,
+        blindCuts: 0,
+        headline: SUMMARY.headline,
+        spoken: SUMMARY.spoken,
+        audioBytes: MP3_BYTES,
+      });
+      // In PLAN order, joined at a pause with a paragraph break.
+      expect(run.output?.transcript).toBe(
+        ["words of segment 0", "words of segment 1", "words of segment 2"].join("\n\n"),
+      );
+      expect([...asked].sort((a, b) => a - b)).toEqual([0, 1, 2]);
+      // The id the run reports is the MP3 `narrate` stored.
+      const mp3 = world.files?.writes.find((write) => write.name === "audit.mp3");
+      expect(run.output?.audio).toBe(mp3?.id);
+      expect(run.steps.filter((step) => step.name === "transcribeSegment")).toHaveLength(3);
     });
-    // Neither binary is this block's subject (see its doc), and a real
-    // conversion here would make a developer with ffmpeg installed run a
-    // slower, different test from CI, which has none.
-    vi.stubEnv("AAI_FFMPEG_PATH", "/nonexistent/ffmpeg");
-    vi.stubEnv("AAI_FFPROBE_PATH", "/nonexistent/ffprobe");
+
+    test("a segment that fails is re-issued ALONE, and a resume replays the whole fan-out", async () => {
+      // Segment 1's first request answers a 500 — retryable — and the worker
+      // dies just before `summarize`, with the fan-out journaled.
+      const { asked } = stubRun(1);
+      const run = await runWorkflow(
+        agentDef,
+        "audit",
+        { recording: UPLOAD_ID },
+        { crashAt: "summarize" },
+      );
+      const attempts = () =>
+        Object.fromEntries(
+          run.steps
+            .filter((step) => step.name === "transcribeSegment")
+            .map((step) => [step.key, step.attempts]),
+        );
+
+      expect(run.crashed).toBe(true);
+      // The failed segment was asked twice and its siblings once each: a retry
+      // re-runs ONE step, never the fan-out around it.
+      expect([...asked].sort((a, b) => a - b)).toEqual([0, 1, 1, 2]);
+      expect(attempts()).toEqual({
+        "transcribeSegment#0": 1,
+        "transcribeSegment#1": 2,
+        "transcribeSegment#2": 1,
+      });
+
+      // The redelivery walks the body again over the same journal: every
+      // segment is replayed from it, so the provider hears nothing more.
+      asked.length = 0;
+      await run.restart();
+
+      expect(run.status).toBe("completed");
+      expect(asked).toEqual([]);
+      expect(attempts()).toEqual({
+        "transcribeSegment#0": 1,
+        "transcribeSegment#1": 2,
+        "transcribeSegment#2": 1,
+      });
+      expect(run.output?.transcript).toBe(
+        ["words of segment 0", "words of segment 1", "words of segment 2"].join("\n\n"),
+      );
+    });
   });
 
-  test("a FatalError in the first step fails the run on ONE attempt, not six", async () => {
-    const run = await runWorkflow(agentDef, "audit", { recording: UPLOAD_ID });
+  describe("a toolchain that is not there", () => {
+    beforeEach(() => {
+      installStubWorld({
+        uploads: {
+          files: {
+            [UPLOAD_ID]: { bytes: new Uint8Array(2048), name: "call.m4a", type: "audio/mp4" },
+          },
+        },
+      });
+      // A path that does not exist, so every machine meets the same missing
+      // toolchain: a developer with ffmpeg installed would otherwise run a real
+      // conversion here, a slower and different test from CI, which has none.
+      vi.stubEnv("AAI_FFMPEG_PATH", "/nonexistent/ffmpeg");
+      vi.stubEnv("AAI_FFPROBE_PATH", "/nonexistent/ffprobe");
+    });
 
-    expect(run.status).toBe("failed");
-    // Either member of the toolchain, for the reason this block's doc gives: the
-    // step names `ffmpeg` when the binary is missing and `ffprobe` when it is
-    // present, and this spec is about neither. What it is about is the two
-    // assertions below — the ENGINE honouring `FatalError`.
-    expect(run.error).toMatch(/ff(mpeg|probe)/i);
-    const ingest = run.steps.find((step) => step.name === "ingestRecording");
-    // The whole point of `FatalError`: `maxAttempts: 6` is the budget this call
-    // site asks for, and a failure that cannot change must not spend it. A step
-    // that burned all six here would delay the real error by minutes in
-    // production and cost five more conversions of a file that is not going to
-    // convert.
-    expect(ingest?.status).toBe("failed");
-    expect(ingest?.attempts).toBe(1);
-  });
+    test("a FatalError in the first step fails the run on ONE attempt, not six", async () => {
+      const run = await runWorkflow(agentDef, "audit", { recording: UPLOAD_ID });
 
-  test("the failure is DURABLE: a redelivery reports it rather than trying again", async () => {
-    const run = await runWorkflow(agentDef, "audit", { recording: UPLOAD_ID });
-    expect(run.status).toBe("failed");
+      expect(run.status).toBe("failed");
+      // Either member of the toolchain: which one the message names is the
+      // step's business, and this spec is about neither. What it is about is the
+      // two assertions below — the ENGINE honouring `FatalError`.
+      expect(run.error).toMatch(/ff(mpeg|probe)/i);
+      const ingest = run.steps.find((step) => step.name === "ingestRecording");
+      // The whole point of `FatalError`: `maxAttempts: 6` is the budget this call
+      // site asks for, and a failure that cannot change must not spend it. A step
+      // that burned all six here would delay the real error by minutes in
+      // production and cost five more conversions of a file that is not going to
+      // convert.
+      expect(ingest?.status).toBe("failed");
+      expect(ingest?.attempts).toBe(1);
+    });
 
-    // A terminal run is done, and a redelivery of one is ordinary rather than an
-    // error — the platform's queue acks on a 200, so any delivery whose ack was
-    // lost arrives again after the run finished.
-    await run.restart();
-    expect(run.status).toBe("failed");
-    expect(run.steps.filter((step) => step.name === "ingestRecording")).toHaveLength(1);
-    expect(run.deliveries).toBe(2);
-  });
+    test("the failure is DURABLE: a redelivery reports it rather than trying again", async () => {
+      const run = await runWorkflow(agentDef, "audit", { recording: UPLOAD_ID });
+      expect(run.status).toBe("failed");
 
-  test("the clock is journaled BEFORE the step that fails, so the run's start survives", async () => {
-    // `ctx.now()` and the ingest are issued together in one `Promise.all`, so a
-    // failing ingest must not lose the clock read that went out beside it. It is
-    // journaled through the same append a step is, into a key space of its own —
-    // which is why it reads back off `reads` rather than `steps`.
-    const run = await runWorkflow(agentDef, "audit", { recording: UPLOAD_ID });
+      // A terminal run is done, and a redelivery of one is ordinary rather than an
+      // error — the platform's queue acks on a 200, so any delivery whose ack was
+      // lost arrives again after the run finished.
+      await run.restart();
+      expect(run.status).toBe("failed");
+      expect(run.steps.filter((step) => step.name === "ingestRecording")).toHaveLength(1);
+      expect(run.deliveries).toBe(2);
+    });
 
-    const clock = run.reads.find((read) => read.key === "now!0");
-    expect(clock?.kind).toBe("now");
-    expect(typeof clock?.value).toBe("number");
+    test("the clock is journaled BEFORE the step that fails, so the run's start survives", async () => {
+      // `ctx.now()` and the ingest are issued together in one `Promise.all`, so a
+      // failing ingest must not lose the clock read that went out beside it. It is
+      // journaled through the same append a step is, into a key space of its own —
+      // which is why it reads back off `reads` rather than `steps`.
+      const run = await runWorkflow(agentDef, "audit", { recording: UPLOAD_ID });
+
+      const clock = run.reads.find((read) => read.key === "now!0");
+      expect(clock?.kind).toBe("now");
+      expect(typeof clock?.value).toBe("number");
+    });
   });
 });

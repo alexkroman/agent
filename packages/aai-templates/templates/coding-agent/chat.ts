@@ -16,12 +16,12 @@
  *   tools from the bundler, which enumerates `tools/` at build time; a plain
  *   Node process has no bundler, so it reads the directory itself. Without it,
  *   `agent.ts`'s default export is an agent with no tools at all.
- * - `env` is where the LLM's credential is read from, and it is also what tool
- *   code sees as `ctx.env` — so pass what the agent needs and nothing else.
- * - `toolTimeoutMs` replaces the SDK's default of 30 seconds, which is a VOICE
- *   budget: past it a caller is listening to silence, so a slow tool is already
- *   a failed turn. Nobody is on a phone here, and a type check or an install is
- *   a minute of honest work.
+ * - `chatOptions` (`shared.ts`) splits the env in two: `env` is what tool code
+ *   sees as `ctx.env`, and `providerEnv` — this shell — is where the LLM's
+ *   credential is read from, so swapping `agent.ts`'s `llm` needs no edit here.
+ *   It also raises `toolTimeoutMs` from the SDK's 30-second VOICE budget to
+ *   `TOOL_TIMEOUT_MS`, the same budget the eval runs under.
+ * - Each turn is cancelled after {@link TURN_TIMEOUT_MS}, the eval's deadline too.
  * - The conversation is a `ModelMessage[]` this file keeps. One `createTextAgent`
  *   is one conversation, and what carries the history between turns is the
  *   array — so this is also where you would trim it, persist it, or start over.
@@ -31,15 +31,11 @@ import path from "node:path";
 import { createInterface } from "node:readline/promises";
 import { createTextAgent, withToolsDir } from "@alexkroman1/aai-runtime";
 import agentDef from "./agent.ts";
-import { WORKSPACE_DIR } from "./shared.ts";
+import { chatOptions, TURN_TIMEOUT_MS, WORKSPACE_DIR } from "./shared.ts";
 
 const agent = await withToolsDir(agentDef, path.join(import.meta.dirname, "tools"));
 
-const chat = createTextAgent({
-  agent,
-  env: { ASSEMBLYAI_API_KEY: process.env.ASSEMBLYAI_API_KEY ?? "" },
-  toolTimeoutMs: 120_000,
-});
+const chat = createTextAgent(chatOptions(agent, process.env));
 
 // The turn's own message type, read off `stream` rather than imported from
 // `ai` — a project scaffolded from this template declares the SDK packages and
@@ -52,7 +48,7 @@ while (true) {
   const line = (await io.question("> ")).trim();
   if (line.length === 0) continue;
   messages.push({ role: "user", content: line });
-  const result = chat.stream({ messages });
+  const result = chat.stream({ messages, signal: AbortSignal.timeout(TURN_TIMEOUT_MS) });
   // Printed as it arrives: a turn that reads four files and edits two is a
   // long wait, and a spinner tells you less than the reply does.
   for await (const delta of result.textStream) process.stdout.write(delta);

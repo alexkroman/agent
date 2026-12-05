@@ -1,4 +1,6 @@
+import type { AgentDef } from "@alexkroman1/aai";
 import { createCodingTools } from "@alexkroman1/aai/coding-tools";
+import type { TextAgentOptions } from "@alexkroman1/aai-runtime";
 
 /**
  * Where the agent may read and write.
@@ -44,3 +46,49 @@ export const WORKSPACE_DIR = process.env.WORKSPACE_DIR ?? process.cwd();
  *   credentials it has no business reading.
  */
 export const codingTools = createCodingTools({ dir: WORKSPACE_DIR });
+
+/**
+ * How long one tool call may run: two minutes, where the SDK's default of 30
+ * seconds is a VOICE budget — past it a caller is listening to silence, so a
+ * slow tool is already a failed turn. Nobody is on a phone here, and a type
+ * check or an install is a minute of honest work (`bash`'s own limit is 60s).
+ *
+ * Exported so `chat.ts` and `agent.eval.test.ts` run the tools under ONE
+ * budget: an eval on the 30s default fails a 45-second `bash` call that the
+ * chat would have finished, and so grades a configuration nobody runs.
+ */
+export const TOOL_TIMEOUT_MS = 120_000;
+
+/**
+ * How long one whole turn may run before it is cancelled — a task of up to
+ * `maxSteps` tool calls, several of them near {@link TOOL_TIMEOUT_MS}. Shared
+ * by the chat and the eval for the same reason; the eval's own default is 90s.
+ */
+export const TURN_TIMEOUT_MS = 15 * 60_000;
+
+/**
+ * What `chat.ts` hands `createTextAgent`, as a function a spec can call.
+ *
+ * Two envs, for two readers. `env` is what tool code sees as `ctx.env`, so it
+ * carries the one key the default LLM runs on and nothing else. `providerEnv`
+ * is where the MODEL's credential is resolved from, and nothing else reads
+ * it — so it is the whole shell. That is what makes the credential follow the
+ * descriptor: swap `agent.ts` onto `llm({ provider: "anthropic", … })` and the
+ * resolver reads `ANTHROPIC_API_KEY` from your shell, with no line here to
+ * change and without that key landing in `ctx.env`.
+ */
+export function chatOptions(
+  agent: AgentDef,
+  shell: Readonly<Record<string, string | undefined>>,
+): TextAgentOptions {
+  const providerEnv: Record<string, string> = {};
+  for (const [name, value] of Object.entries(shell)) {
+    if (value !== undefined) providerEnv[name] = value;
+  }
+  return {
+    agent,
+    env: { ASSEMBLYAI_API_KEY: shell.ASSEMBLYAI_API_KEY ?? "" },
+    providerEnv,
+    toolTimeoutMs: TOOL_TIMEOUT_MS,
+  };
+}

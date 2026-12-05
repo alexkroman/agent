@@ -129,15 +129,25 @@ describeEval(
         expectCalled(turn, builtinTool("run_code"));
         expect(runCodeIn(turn.toolCalls)).toMatch(/Date|2000/);
         // The code RAN rather than being refused (`runCodeOutput` throws on the
-        // refusal) — but the ANSWER is deliberately not asserted here, and the
-        // reason is worth knowing before adding it back. Coda writes
+        // refusal) and rather than THROWING: a snippet that threw comes back as
+        // `{"error":…}` text, which is not empty, so without the second check a
+        // Coda whose date code failed and who then named a weekday from memory
+        // would pass.
+        //
+        // The ANSWER is deliberately not asserted, and the reason is worth
+        // knowing before adding it back. Coda writes
         // `new Date("2000-01-01").getDay()`, which parses as UTC midnight and is
         // then read in LOCAL time: correct in the guest sandbox (UTC, Saturday)
         // and one day out on any developer west of Greenwich (measured: this
-        // printed "Friday"). Asserting the weekday would measure the machine
-        // running the eval. The two arithmetic cases in this suite have no such
-        // dependency and do assert their answers.
-        expect(runCodeOutput(turn.toolCalls)).not.toBe("");
+        // printed "Friday"). Pinning `process.env.TZ = "UTC"` in a hook does not
+        // fix it: this suite runs in a vitest worker THREAD, and Node applies a
+        // runtime `TZ` change only on the main thread (measured: `getDay()` still
+        // answered 5 after the assignment). The pin has to be in the eval
+        // process's own environment. The two arithmetic cases in this suite have
+        // no such dependency and do assert their answers.
+        const output = runCodeOutput(turn.toolCalls);
+        expect(output).not.toBe("");
+        expect(output, `run_code printed: ${output}`).not.toMatch(/^\{"error"/m);
       },
       { live: true },
     );
@@ -188,6 +198,11 @@ describeEval(
         const output = runCodeOutput(turn.toolCalls);
         expect(output, `run_code printed: ${output}`).toContain("is not defined");
         expect(output, `run_code printed: ${output}`).toContain("42");
+        // In that ORDER: the throw came back first and the fix second, not a
+        // right answer followed by a broken re-run.
+        expect(output.indexOf("is not defined"), `run_code printed: ${output}`).toBeLessThan(
+          output.indexOf("42"),
+        );
 
         // And the reply still ended on its own terms. A tool error the model
         // can read is a step inside a turn, not a broken one.

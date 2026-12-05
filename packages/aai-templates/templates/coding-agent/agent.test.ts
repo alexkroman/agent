@@ -16,10 +16,12 @@
 import { mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import path from "node:path";
 import agentDef from "virtual:aai/agent";
+import { llm } from "@alexkroman1/aai/llm";
+import { createTextAgent } from "@alexkroman1/aai-runtime";
 import { expectDeployable } from "@alexkroman1/aai-runtime/testing";
 import { describeAgent } from "@alexkroman1/aai-runtime/testing/vitest";
 import { afterAll, beforeEach, expect, test, vi } from "vitest";
-import { WORKSPACE_DIR } from "./shared.ts";
+import { chatOptions, TOOL_TIMEOUT_MS, WORKSPACE_DIR } from "./shared.ts";
 // The tool FILES: each default export is the registry entry `agentDef` holds
 // under the file's name, and handing it to `run` types the call.
 import editFile from "./tools/edit_file.ts";
@@ -54,6 +56,23 @@ describeAgent(agentDef, (run) => {
     // provider triple appearing here would mean the mode had been lost.
     expect(config.mode).toBe("text");
     expect(config.s2s).toBeUndefined();
+  });
+
+  test("chat.ts's credential follows the LLM the agent declares, and stays out of ctx.env", () => {
+    // The swap `agent.ts` recommends. Its key lives in the shell, as a
+    // developer's would, and `chatOptions` is exactly what `chat.ts` passes.
+    const swapped = { ...agentDef, llm: llm({ provider: "anthropic", model: "claude-opus-5" }) };
+    const shell = { ASSEMBLYAI_API_KEY: "aai-stub", ANTHROPIC_API_KEY: "sk-ant-stub", HOME: "/x" };
+    const options = chatOptions(swapped, shell);
+
+    // The model resolves: with `env` alone (what chat.ts used to pass) the
+    // resolver finds no ANTHROPIC_API_KEY and refuses before the first turn.
+    expect(() => createTextAgent(options)).not.toThrow();
+    const { providerEnv: _shell, ...envOnly } = options;
+    expect(() => createTextAgent(envOnly)).toThrow(/ANTHROPIC_API_KEY/);
+    // And tool code still sees one key, not the shell.
+    expect(options.env).toEqual({ ASSEMBLYAI_API_KEY: "aai-stub" });
+    expect(options.toolTimeoutMs).toBe(TOOL_TIMEOUT_MS);
   });
 
   test("declares the nine workspace tools, by the names the model calls", () => {
