@@ -5,9 +5,10 @@ import {
   expectDialogOk,
   expectDialogRefused,
   expectToolOk,
+  sessionEvent,
 } from "@alexkroman1/aai-runtime/testing";
 import { describe, expect, test } from "vitest";
-import { retailSlot } from "./store.ts";
+import { callFlow, retailSlot } from "./store.ts";
 import cancelChange from "./tools/cancel_change.ts";
 import cancelPendingOrder from "./tools/cancel_pending_order.ts";
 import confirmChange from "./tools/confirm_change.ts";
@@ -28,14 +29,22 @@ async function aaravCtx(): Promise<ToolContext> {
 const stageCancel = (ctx: ToolContext) =>
   cancelPendingOrder.execute({ order_id: "#W9300146", reason: "no longer needed" }, ctx);
 
+/**
+ * The caller answers the read-back: their next committed turn, offered to the
+ * flow the way the session offers it. This — not the model's next step — is
+ * what opens `confirm_change`.
+ */
+const callerAnswers = (ctx: ToolContext) =>
+  callFlow.receive(ctx, sessionEvent("userTranscript.committed", { text: "yes" })).state;
+
 describe("staging", () => {
-  test("a staging tool changes NOTHING and moves the call to awaitingConfirmation", async () => {
+  test("a staging tool changes NOTHING and moves the call to readingBack", async () => {
     const ctx = await aaravCtx();
     const before = structuredClone(retailSlot.get(ctx).store.orders["#W9300146"]);
 
     const staged = expectDialogOk(await stageCancel(ctx));
 
-    expect(staged.state).toBe("serving.awaitingConfirmation");
+    expect(staged.state).toBe("serving.readingBack");
     expect(staged.result.staged).toBe("cancel_pending_order");
     // The whole claim of this template's policy section, as one assertion: the
     // tool that used to cancel and refund on its first call now does neither.
@@ -94,12 +103,23 @@ describe("confirming", () => {
   test("confirm_change applies the staged change and returns to helping", async () => {
     const ctx = await aaravCtx();
     expectToolOk(await stageCancel(ctx));
+    expect(callerAnswers(ctx)).toBe("serving.awaitingConfirmation");
 
     const done = expectDialogOk(await confirmChange.execute({}, ctx));
     expect(done.state).toBe("serving.helping");
     expect(done.result.confirmed).toBe("cancel_pending_order");
     expect(retailSlot.get(ctx).store.orders["#W9300146"]?.status).toBe("cancelled");
     expect(retailSlot.get(ctx).pending).toBeNull();
+  });
+
+  test("confirm_change straight after staging is refused — the caller has not answered", async () => {
+    const ctx = await aaravCtx();
+    expectToolOk(await stageCancel(ctx));
+
+    // The same reply's next step: nothing between the stage and the confirm.
+    expectDialogRefused(await confirmChange.execute({}, ctx), "serving.readingBack");
+    expect(retailSlot.get(ctx).store.orders["#W9300146"]?.status).toBe("pending");
+    expect(retailSlot.get(ctx).pending?.kind).toBe("cancel_pending_order");
   });
 
   test("confirm_change with nothing staged is refused by the GATE, before its body", async () => {
@@ -117,7 +137,10 @@ describe("confirming", () => {
   test("confirming twice is refused — the second call has nothing staged", async () => {
     const ctx = await aaravCtx();
     expectToolOk(await stageCancel(ctx));
+    callerAnswers(ctx);
     expectToolOk(await confirmChange.execute({}, ctx));
+    // Another caller turn moves nothing: `helping` does not watch for one.
+    expect(callerAnswers(ctx)).toBe("serving.helping");
 
     const again = await confirmChange.execute({}, ctx);
     expect(isToolFailure(again)).toBe(true);
@@ -133,6 +156,7 @@ describe("cancelling a staged change", () => {
   test("cancel_change drops it, changes nothing, and frees the call", async () => {
     const ctx = await aaravCtx();
     expectToolOk(await stageCancel(ctx));
+    callerAnswers(ctx);
 
     const dropped = expectDialogOk(await cancelChange.execute({}, ctx));
     expect(dropped.state).toBe("serving.helping");
@@ -171,7 +195,7 @@ describe("what stays legal while a change waits", () => {
     const read = expectDialogOk(await getOrderDetails.execute({ order_id: "#W9300146" }, ctx));
     expect(read.result.order_id).toBe("#W9300146");
     // A read does not settle anything, so the change is still waiting.
-    expect(read.state).toBe("serving.awaitingConfirmation");
+    expect(read.state).toBe("serving.readingBack");
   });
 
   test("a caller can still ask for a human, and everything refuses afterwards", async () => {

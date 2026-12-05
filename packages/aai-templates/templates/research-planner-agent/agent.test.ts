@@ -495,6 +495,99 @@ describeAgent(agentDef, (run) => {
         error: expect.stringContaining('this conversation is at "idle"'),
       });
     });
+    describe("one step per caller turn", () => {
+      /**
+       * The same session at a given caller turn: one slot store, so the plan,
+       * the flow and the turn mark carry over, and only `ctx.turn` moves — as
+       * it does between two of the caller's committed utterances.
+       */
+      const onTurn = (ctx: ToolContext, turn: number): ToolContext => ({ ...ctx, turn });
+
+      test("a second step in the same turn is refused, and claims nothing", async () => {
+        const { ctx } = scriptedDesk({
+          steps: ["Check prices", "Compare hotels", "Book"],
+          acts: [{ kind: "plan", steps: ["Compare hotels", "Book"] }],
+        });
+        await run(startPlan, { objective: "a weekend in Lisbon" }, onTurn(ctx, 2));
+
+        expectToolOk(await run(workNextStep, onTurn(ctx, 3)));
+        expect(await run(workNextStep, onTurn(ctx, 3))).toMatchObject({
+          error: expect.stringContaining("already worked a step this turn"),
+        });
+
+        // Refused before the claim: the next step is still at the head.
+        const state = stateOf(ctx);
+        expect(state.pastSteps.map((past) => past.step)).toEqual(["Check prices"]);
+        expect(state.plan).toEqual(["Compare hotels", "Book"]);
+      });
+
+      test("the caller's next turn may work the next step", async () => {
+        const { ctx } = scriptedDesk({
+          steps: ["Check prices", "Compare hotels", "Book"],
+          acts: [
+            { kind: "plan", steps: ["Compare hotels", "Book"] },
+            { kind: "plan", steps: ["Book"] },
+          ],
+        });
+        await run(startPlan, { objective: "a weekend in Lisbon" }, onTurn(ctx, 2));
+
+        expectToolOk(await run(workNextStep, onTurn(ctx, 3)));
+        expect(expectToolOk(await run(workNextStep, onTurn(ctx, 4)))).toMatchObject({
+          step: "Compare hotels",
+        });
+        expect(stateOf(ctx).pastSteps).toHaveLength(2);
+      });
+
+      test("two CONCURRENT calls in one turn work one step, not two", async () => {
+        // The LLM loop runs a reply's tool calls concurrently, so the mark is
+        // read and written in the same window as the claim.
+        const { ctx } = scriptedDesk({ steps: ["Check prices", "Compare hotels"] });
+        await run(startPlan, { objective: "a weekend in Lisbon" }, onTurn(ctx, 2));
+
+        const both = await Promise.all([
+          run(workNextStep, onTurn(ctx, 3)),
+          run(workNextStep, onTurn(ctx, 3)),
+        ]);
+
+        expect(both.filter((one) => "error" in one)).toHaveLength(1);
+        expect(stateOf(ctx).pastSteps).toHaveLength(1);
+      });
+
+      test("a revision starts the rule over, since the caller has spoken to the plan", async () => {
+        const { ctx } = scriptedDesk({
+          steps: ["Check prices", "Compare hotels"],
+          acts: [
+            { kind: "plan", steps: ["Compare hotels"] },
+            { kind: "plan", steps: ["Compare flights"] },
+            { kind: "plan", steps: [] },
+          ],
+        });
+        await run(startPlan, { objective: "a weekend in Lisbon" }, onTurn(ctx, 2));
+        expectToolOk(await run(workNextStep, onTurn(ctx, 3)));
+
+        await run(revisePlan, { instruction: "fly instead" }, onTurn(ctx, 3));
+
+        expect(expectToolOk(await run(workNextStep, onTurn(ctx, 3)))).toMatchObject({
+          step: "Compare flights",
+        });
+      });
+
+      test("a step that fails is put back with the turn mark, so it may be retried", async () => {
+        const { ctx } = scriptedDesk({ steps: ["Check prices"] });
+        await run(startPlan, { objective: "a weekend in Lisbon" }, onTurn(ctx, 2));
+        // A delegate that rejects: the executor's model call failed.
+        const broken: ToolContext = {
+          ...onTurn(ctx, 3),
+          delegate: () => Promise.reject(new Error("gateway down")),
+        };
+
+        expect(await run(workNextStep, broken)).toMatchObject({
+          error: expect.stringContaining("could not be worked"),
+        });
+        expect(stateOf(ctx).plan).toEqual(["Check prices"]);
+        expect(stateOf(ctx).lastWorkedTurn).toBeNull();
+      });
+    });
   });
 
   describe("revise_plan", () => {

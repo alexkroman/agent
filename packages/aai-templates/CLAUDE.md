@@ -412,7 +412,9 @@ cap is `.transform((a) => a.slice(0, N))` in the schema (`guard-invariants` rule
 ### ffmpeg is what lets a desk cut a recording where a HUMAN would
 
 See [`FFMPEG-CLAUDE.md`](FFMPEG-CLAUDE.md). The test environment has no ffmpeg,
-so an ffmpeg flow's durability is the scenario tier's.
+so a unit spec drives an ffmpeg flow's durability over `installStubFfmpeg`
+(`call-audit-workflow`, `transcription-workflow`); a real ffmpeg run is the
+scenario tier's.
 
 ## Every template ships an EVAL
 

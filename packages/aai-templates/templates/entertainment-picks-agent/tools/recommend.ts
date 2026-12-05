@@ -1,5 +1,4 @@
-import { z } from "zod";
-import { CATEGORIES, type Category, MOODS, type Mood, nightSlot, type Rec } from "../shared.ts";
+import { type Category, type Mood, nightSlot, type Rec, recommendInput } from "../shared.ts";
 
 const PICKS: Record<Category, Record<Mood, string[]>> = {
   movie: {
@@ -53,10 +52,7 @@ const PICKS: Record<Category, Record<Mood, string[]>> = {
 export default nightSlot.updateTool({
   description: "Get recommendations for movies, music, or books based on mood.",
   ui: { icon: "\u{1F989}", label: "Recommending" },
-  inputSchema: z.object({
-    category: z.enum(CATEGORIES),
-    mood: z.enum(MOODS),
-  }),
+  inputSchema: recommendInput,
   execute: (args, night, ctx) => {
     const result: Rec = {
       category: args.category,

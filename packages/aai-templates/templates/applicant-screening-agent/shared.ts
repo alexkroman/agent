@@ -31,10 +31,12 @@ import {
   dialog,
   type ResolveOneOptions,
   resolveOne,
+  type SlotHolder,
   type SlotValueOf,
   sessionSlot,
   type ToolContext,
   type ToolFailure,
+  toolFailure,
 } from "@alexkroman1/aai";
 import leads from "./leads.json" with { type: "json" };
 
@@ -261,6 +263,26 @@ export const SCORED: HiringEvent = { type: "SCORED" };
 
 /** Their option 3 was taken: the emails are written. */
 export const PROCEEDED: HiringEvent = { type: "PROCEEDED" };
+
+/**
+ * The `reviewing` gate again, for a tool's `require` — run UNDER the screening
+ * lock, before the fan-out and again before the write.
+ *
+ * `when: "reviewing"` is checked once, before the body runs, so a call queued
+ * behind the lock was gated against the position from BEFORE a sibling in the
+ * same step moved the dialog. Without this a second `proceed_to_emails` writes
+ * twelve more emails for one ranking, and a re-score that loses the race to
+ * the emails rewrites the ranking the drafts describe. The refusal repeats
+ * where the conversation now is, the way the gate's own refusal does.
+ */
+export function stillReviewing(ctx: SlotHolder): ToolFailure | undefined {
+  if (hiringFlow.matches(ctx, "reviewing")) return undefined;
+  const at = hiringFlow.position(ctx);
+  return toolFailure(
+    `Not done: a call made at the same moment moved this conversation to "${at.state}" first. ` +
+      (at.instruction ?? ""),
+  );
+}
 
 /** How the stage reads to a caller, from the flow's own position. */
 export function stageLabel(at: DialogPosition): string {

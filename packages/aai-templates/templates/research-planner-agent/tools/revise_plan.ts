@@ -42,6 +42,9 @@ export default planSlot.updateTool({
   },
   execute({ instruction }, plan, act) {
     plan.revisions.push(`Caller: ${instruction}`);
+    // The caller has spoken to the plan since the last step, which is the pause
+    // the one-step-per-turn rule exists for — so the rule starts over.
+    plan.lastWorkedTurn = null;
 
     if (act.kind === "respond") {
       plan.plan = [];

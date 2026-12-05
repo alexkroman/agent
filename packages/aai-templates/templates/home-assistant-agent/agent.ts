@@ -13,8 +13,10 @@ import { remind, research } from "./shared.ts";
 // hardware device is the same thing — it connects with its own `?client=` and holds
 // `WS /inbox?client=` open itself.
 //
-// Set TIME_ZONE (an IANA name, e.g. "America/Chicago") once deployed: "remind me at five"
-// means five on the HOME's clock, and a deployed agent's machine is not in the home.
+// "Remind me at five" means five on the HOME's clock: the zone the speaker's page reports
+// (?tz=, sent by client.tsx's mountClient). TIME_ZONE (an IANA name, e.g. "America/Chicago")
+// is only the fallback for a device that reports no zone; a deployed agent's machine is
+// not in the home.
 export default agent({
   name: "Home Assistant",
   listing: "Alexa-style home assistant: weather, quick answers, reminders and deep research",
@@ -24,7 +26,9 @@ export default agent({
   tts: assemblyAITts({ voice: "aai-kyla" }),
   // Setting this REPLACES the default (`["think"]`), so `think` is listed to keep it. All
   // keyless but text_me, which reads TEXTBELT_KEY and SMS_TO_PHONE and texts only the
-  // owner: without them it says it can't, and nothing else here depends on it.
+  // owner: without them it says it can't, and nothing else here depends on it. Set
+  // TEXTBELT_LINKS=strip while Textbelt has not verified the key for links: text_me and
+  // the texted research report then leave links (and the report's [n] citations) out.
   builtinTools: ["think", "open_meteo", "web_search", "calculate", "visit_webpage", "text_me"],
   // Reminders (tools/remind_me.ts): a run per reminder that sleeps until it is due and
   // says it on the speaker. Under `aai dev` without a DATABASE_URL a pending reminder lives

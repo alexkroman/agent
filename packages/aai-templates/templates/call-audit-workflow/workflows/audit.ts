@@ -85,7 +85,8 @@ import { transcribeSpan } from "./sync-api.ts";
  * template measured as the point where the endpoint starts returning `503`s. So
  * the byte bound never binds and what is left is the endpoint's own knee, which it
  * measured at 32. Its `BYTES_IN_FLIGHT` and `MAX_SEGMENT_CONCURRENCY` docs carry
- * both measurements; this is the one number that survives them. *
+ * both measurements; this is the one number that survives them.
+ *
  * **What EXECUTES at this width is the engine's call, not this number's.**
  * `mapConcurrent` bounds how many step calls the body has in flight; how many
  * run at once is `DEFAULT_STEP_CONCURRENCY` (`aai-runtime`), which is **16** —

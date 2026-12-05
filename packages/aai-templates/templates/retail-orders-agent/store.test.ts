@@ -191,7 +191,7 @@ describe("the activity feed", () => {
     expect(
       summarize(
         JSON.stringify({
-          state: "serving.awaitingConfirmation",
+          state: "serving.readingBack",
           done: false,
           result: { read_back: "cancel #W1" },
         }),

@@ -53,6 +53,15 @@ export interface PlanState {
   response: string | null;
   /** Every plan the desk has held on this call, for the sidebar. */
   revisions: string[];
+  /**
+   * The caller turn (`ctx.turn`) the last step was worked on, or `null` when no
+   * step has been worked since the plan was last drafted or revised.
+   *
+   * Not theirs — a notebook has no caller to pause for. It is what makes "one
+   * step, then report" a refusal rather than a request: `work_next_step` reads
+   * it inside its claim window and refuses a second step in the same turn.
+   */
+  lastWorkedTurn: number | null;
 }
 
 /**
@@ -79,6 +88,7 @@ const EMPTY_PLAN: PlanState = {
   pastSteps: [],
   response: null,
   revisions: [],
+  lastWorkedTurn: null,
 };
 
 /**

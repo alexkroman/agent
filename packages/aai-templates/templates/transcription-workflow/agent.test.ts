@@ -4,20 +4,23 @@
  * steps.
  *
  * A step is an ordinary exported async function, so its `FatalError` guards,
- * its HTTP handling and its merge are all testable directly. **And one of the
- * three bodies IS driven**, on the real replay engine — `transcribeBatch`, in
- * the last block, which is the flow that reaches no ffmpeg. The other two normalize the recording first and this repo's test
- * environment has no ffmpeg, so their durability stays `aai-cli`'s
- * `dev-workflow.scenario.test.ts`'s. Saying which of the three is covered is
- * the point: a body test dressed up as a durability test would be the worse
- * failure, and so would a durable one that implied it covered all three.
+ * its HTTP handling and its merge are all testable directly. **And all three
+ * bodies are driven** on the real replay engine, in the last two blocks:
+ * `transcribeBatch` (upload once, journaled clock), and `transcribe` and
+ * `transcribeStream` (a crash mid-fan-out re-issues only the unsettled
+ * segments; the stream completes over a finished upload and parks over one
+ * still arriving). None of that needs a real ffmpeg: a canonical 16 kHz mono
+ * WAV passes `normalizeRecording` with no spawn, `transcribeStream` never
+ * normalizes, and the one conversion case scripts the binary with
+ * `installStubFfmpeg`. What stays out of this tier is a REAL ffmpeg run over a
+ * real non-WAV file, and the resume-on-a-real-worker path a deployed run takes.
  *
  * The WAV half is worth its own section because it is where a silent bug lives:
  * a cut that lands mid-frame, or an off-by-one in the chunk walk, produces audio
  * the decoder happily transcribes into confident nonsense.
  */
 
-import { readdir } from "node:fs/promises";
+import { readdir, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import {
   stepReadUpload,
@@ -33,6 +36,7 @@ import {
   type StubTranscribeOptions,
 } from "@alexkroman1/aai-runtime/testing";
 import {
+  installStubFfmpeg,
   installStubReporter,
   installStubUploads,
   installStubWorld,
@@ -64,6 +68,7 @@ import {
   type UploadProgressView,
 } from "./workflows/stream.ts";
 import {
+  MAX_SEGMENT_CONCURRENCY,
   mergeTranscript,
   splitRecording,
   type Transcript,
@@ -1061,45 +1066,6 @@ describe("the streaming flow", () => {
     });
   }
 
-  /**
-   * The store holding `stored` bytes of a `declared`-byte recording, and the sync
-   * endpoint answering every segment with the same line.
-   */
-  function streamWorld(stored: number, declared: number, complete: boolean) {
-    const bytes = new Uint8Array(44 + stored);
-    bytes.set(wavFile(MONO_16K, declared), 0);
-    return installStubWorld({
-      uploads: {
-        files: { [UPLOAD_ID]: { bytes, name: "standup.wav", type: "audio/wav", complete } },
-      },
-      transcribe: { text: "hello there" },
-    }).provider;
-  }
-
-  test("a run over a finished upload transcribes every segment and stops", async () => {
-    // The body end to end: probe, plan from the header, every segment ready on
-    // the first poll (`uploadCovers` over a complete record), one batch, then a
-    // second probe that finds nothing left and breaks out with the transcript.
-    const calls = streamWorld(96_000, 96_000, true);
-    const run = await runWorkflow(agentDef, "transcribeStream", { recording: UPLOAD_ID });
-
-    expect(run.status).toBe("completed");
-    const segments = calls.filter((call) => call.leg === "sync");
-    expect(segments.length).toBeGreaterThan(0);
-    expect(JSON.stringify(run.output)).toContain("hello there");
-  });
-
-  test("a run over an upload still arriving parks on the poll instead of reading a hole", async () => {
-    // Only the header has landed, so nothing is ready: the body must sleep and
-    // send NOTHING for transcription — a segment read now would come back short.
-    const calls = streamWorld(1000, 96_000, false);
-    const run = await runWorkflow(agentDef, "transcribeStream", { recording: UPLOAD_ID });
-
-    expect(run.status).toBe("running");
-    expect(run.wakeAt).toBeDefined();
-    expect(calls.filter((call) => call.leg === "sync")).toHaveLength(0);
-  });
-
   test("probeUpload reports what has ARRIVED and whether that is all", async () => {
     publishPartial(1000, 320_000);
     // The poll the body runs. `complete` is separate from `size` because a size that
@@ -1716,14 +1682,9 @@ describe("nextPollDelay", () => {
 /**
  * `transcribeBatch`, on the real replay engine.
  *
- * The batch flow is the one of this desk's three that reaches no ffmpeg — it
- * uploads, submits and polls — so it is the one a unit spec can drive end to
- * end. `transcribe` and `transcribeStream` both normalize the recording first,
- * and this repo's test environment has no ffmpeg (the `normalizeRecording` specs
- * above assert the FatalError that produces). Their durability is
- * `aai-cli`'s `dev-workflow.scenario.test.ts`'s to cover; what is asserted here
- * is the half that is honestly reachable, which is better than a body test
- * dressed up as a durability test.
+ * The batch flow uploads, submits and polls one async job, so its claims are
+ * about the async leg; the chunked and streaming flows' own durability — the
+ * fan-out replaying settled segments after a crash — is the next block's.
  *
  * Two claims, and the second is the one no other tier can make:
  *
@@ -1834,5 +1795,197 @@ describe("the batch run is DURABLE", () => {
     // creation was re-issued.
     expect(calls.filter((call) => call.leg === "upload")).toHaveLength(1);
     expect(calls.filter((call) => call.leg === "submit")).toHaveLength(1);
+  });
+});
+
+/**
+ * `transcribe` and `transcribeStream`, on the real replay engine.
+ *
+ * Neither needs ffmpeg for a canonical 16 kHz mono WAV: `normalizeRecording`
+ * passes one through with no spawn (`converted: false`), `downsampleSegment`
+ * leaves its windows alone, and `transcribeStream` never normalizes at all. So
+ * both bodies run here over the stub world, and the non-WAV path runs too, over
+ * `installStubFfmpeg` scripting the one conversion.
+ *
+ * The chunked flow's central claim is the one asserted on the crash: a run that
+ * dies partway through the fan-out replays every segment the journal settled
+ * and re-issues ONLY the ones it did not, counted on the sync legs.
+ */
+describe("the chunked and streaming runs are DURABLE", () => {
+  const INPUT = { recording: UPLOAD_ID };
+  type Fmt = { sampleRate: number; channels: number; bitsPerSample: number };
+
+  /** `seconds` of `fmt` as a canonical WAV, cut the way `splitRecording` will cut it. */
+  function recording(fmt: Fmt, seconds: number) {
+    const dataBytes = seconds * bytesPerSecond(fmt);
+    const bytes = new Uint8Array(WAV_HEADER_BYTES + dataBytes);
+    bytes.set(wavFile(fmt, dataBytes), 0);
+    const segments = planSegments({
+      ...fmt,
+      dataStart: WAV_HEADER_BYTES,
+      dataEnd: WAV_HEADER_BYTES + dataBytes,
+    }).length;
+    return { bytes, segments };
+  }
+
+  /** The recording in the store, and the sync endpoint answering every segment. */
+  function world(bytes: Uint8Array) {
+    return installStubWorld({
+      uploads: { files: { [UPLOAD_ID]: { bytes, name: "standup.wav", type: "audio/wav" } } },
+      transcribe: { text: "hello there" },
+    }).provider;
+  }
+
+  /** The segment index each sync leg carried, read off the part's filename. */
+  function segmentsSent(calls: readonly { leg: string; body?: unknown }[]): number[] {
+    return calls
+      .filter((call) => call.leg === "sync")
+      .map((call) => {
+        // latin1 rather than utf-8: only the part headers are read, and a
+        // single-byte decode cannot fail on the audio between them.
+        const body =
+          call.body instanceof Uint8Array ? new TextDecoder("latin1").decode(call.body) : "";
+        return Number(/filename="segment-(\d+)\.wav"/.exec(body)?.[1] ?? Number.NaN);
+      });
+  }
+
+  const upTo = (n: number) => Array.from({ length: n }, (_, i) => i);
+
+  test("transcribe completes with one transcribeSegment step per planned segment", async () => {
+    const { bytes, segments } = recording(MONO_16K, 300);
+    expect(segments).toBeGreaterThan(1);
+    const calls = world(bytes);
+    const run = await runWorkflow(agentDef, "transcribe", INPUT);
+
+    expect(run.status).toBe("completed");
+    const segmentKeys = run.steps
+      .filter((step) => step.name === "transcribeSegment")
+      .map((step) => step.key);
+    expect(new Set(segmentKeys)).toEqual(
+      new Set(upTo(segments).map((i) => `transcribeSegment#${i}`)),
+    );
+    expect(segmentsSent(calls).sort((a, b) => a - b)).toEqual(upTo(segments));
+    expect(run.output).toMatchObject({ segments, source: "standup.wav" });
+    // The batch flow's key set, which "all three flows report the same SHAPE"
+    // pins on that side.
+    expect(Object.keys(run.output as Transcript).sort((a, b) => a.localeCompare(b))).toEqual([
+      "durationMs",
+      "elapsedMs",
+      "segments",
+      "source",
+      "transcript",
+      "words",
+    ]);
+  });
+
+  test("a worker that dies mid-fan-out re-issues only the segments that had not settled", async () => {
+    const { bytes, segments } = recording(
+      { sampleRate: 8000, channels: 1, bitsPerSample: 8 },
+      (MAX_SEGMENT_CONCURRENCY + 1) * SEGMENT_SECONDS + 30,
+    );
+    const calls = world(bytes);
+    const run = await runWorkflow(agentDef, "transcribe", INPUT, {
+      crashAt: `transcribeSegment#${MAX_SEGMENT_CONCURRENCY}`,
+    });
+    expect(run.crashed).toBe(true);
+    const settled = run.steps
+      .filter((step) => step.name === "transcribeSegment")
+      .map((step) => Number(step.key.split("#")[1]));
+    // Settled work exists AND unsettled work exists, or the claim below is
+    // vacuous. `MAX_SEGMENT_CONCURRENCY + 1` segments is what makes the first
+    // half reachable: the crashing claim waits for a free slot, which only a
+    // settled sibling gives back.
+    expect(settled.length).toBeGreaterThan(0);
+    expect(settled.length).toBeLessThan(segments);
+    const sentBefore = segmentsSent(calls).length;
+
+    await run.restart();
+    expect(run.status).toBe("completed");
+    expect(run.output).toMatchObject({ segments });
+    // The resumed walk replays every settled segment from the journal and puts
+    // ONLY the rest on the wire — once each.
+    const resent = segmentsSent(calls).slice(sentBefore);
+    expect(resent.sort((a, b) => a - b)).toEqual(
+      upTo(segments).filter((index) => !settled.includes(index)),
+    );
+  });
+
+  test("transcribe converts a non-WAV once, then cuts the CONVERTED upload", async () => {
+    // The ffmpeg path with the binary scripted: the probe answers an m4a, and
+    // the transcode writes a canonical 16 kHz mono WAV at the out path, which
+    // `transcodeUpload` stores as a second upload the fan-out then reads.
+    const { bytes: converted, segments } = recording(MONO_16K, 200);
+    const ffmpeg = installStubFfmpeg(async ({ args }) => {
+      if (args.includes("-show_streams")) {
+        return {
+          stdout: JSON.stringify({
+            streams: [
+              { codec_type: "audio", codec_name: "aac", sample_rate: "44100", channels: "2" },
+            ],
+            format: { format_name: "mov,mp4,m4a,3gp,3g2,mj2", duration: "200.000000" },
+          }),
+        };
+      }
+      await writeFile(args.at(-1) ?? "", converted);
+      return {};
+    });
+    const calls = installStubWorld({
+      uploads: {
+        writable: true,
+        files: {
+          // An m4a `ftyp` box, so `cuttable` says no and the conversion runs.
+          [UPLOAD_ID]: {
+            bytes: new Uint8Array([0, 0, 0, 0x20, 0x66, 0x74, 0x79, 0x70, 0x4d, 0x34, 0x41, 0x20]),
+            name: "standup.m4a",
+            type: "audio/mp4",
+          },
+        },
+      },
+      transcribe: { text: "hello there" },
+    }).provider;
+    const run = await runWorkflow(agentDef, "transcribe", INPUT);
+
+    expect(run.status).toBe("completed");
+    // One probe and one transcode, not one per walk or per segment.
+    expect(ffmpeg.calls).toHaveLength(2);
+    expect(segmentsSent(calls).sort((a, b) => a - b)).toEqual(upTo(segments));
+    // The ORIGINAL's name on the report, not the converted copy's.
+    expect(run.output).toMatchObject({ segments, source: "standup.m4a" });
+  });
+
+  test("transcribeStream over a finished upload transcribes every segment and stops", async () => {
+    // The body end to end: probe, plan from the header, every segment ready on
+    // the first poll (`uploadCovers` over a complete record), one batch, then a
+    // second probe that finds nothing left and breaks out with the transcript.
+    // No normalize step: this flow never converts.
+    const { bytes, segments } = recording(MONO_16K, 300);
+    const calls = world(bytes);
+    const run = await runWorkflow(agentDef, "transcribeStream", INPUT);
+
+    expect(run.status).toBe("completed");
+    expect(run.steps.map((step) => step.name)).not.toContain("normalizeRecording");
+    expect(segmentsSent(calls).sort((a, b) => a - b)).toEqual(upTo(segments));
+    expect(run.output).toMatchObject({ segments });
+    expect(JSON.stringify(run.output)).toContain("hello there");
+  });
+
+  test("transcribeStream over an upload still arriving parks on the poll instead of reading a hole", async () => {
+    // Only the header and a sliver have landed, so nothing is ready: the body
+    // must sleep and send NOTHING for transcription — a segment read now would
+    // come back short.
+    const declared = 300 * bytesPerSecond(MONO_16K);
+    const bytes = new Uint8Array(WAV_HEADER_BYTES + 1000);
+    bytes.set(wavFile(MONO_16K, declared), 0);
+    const calls = installStubWorld({
+      uploads: {
+        files: { [UPLOAD_ID]: { bytes, name: "standup.wav", type: "audio/wav", complete: false } },
+      },
+      transcribe: { text: "hello there" },
+    }).provider;
+    const run = await runWorkflow(agentDef, "transcribeStream", INPUT);
+
+    expect(run.status).toBe("running");
+    expect(run.wakeAt).toBeDefined();
+    expect(segmentsSent(calls)).toHaveLength(0);
   });
 });

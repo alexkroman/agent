@@ -46,7 +46,10 @@ export const REVIEW_DELAY_MS = 30_000;
 
 const input = z.object({
   topic: z.string().min(3).describe("What to research"),
-  requestedBy: z.string().describe("Who asked — used when filing the result"),
+  requestedBy: z
+    .string()
+    .optional()
+    .describe("The caller's name, when they gave one — printed on the filed report"),
 });
 
 /** What one research pass answers with — the run's output. */
@@ -73,7 +76,7 @@ export type Findings = {
  */
 export async function deliverResearch(
   result: DeepResearchResult,
-  input: { topic: string; requestedBy: string },
+  input: { topic: string; requestedBy?: string | undefined },
   ctx: WorkflowContext,
 ): Promise<Findings> {
   // The label is also what `file_it_now` wakes, so "send it now" ends THIS

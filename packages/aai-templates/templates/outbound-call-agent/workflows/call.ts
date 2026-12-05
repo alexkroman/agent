@@ -12,10 +12,12 @@
  * 1. **`dial`** — `stepPlaceCall` asks Twilio to ring the number and, once it is
  *    answered, stream the audio to this agent's `WS /phone`, carrying the
  *    signed brief. Two attempts at most: Twilio takes no idempotency key, so a
- *    retried dial whose first answer was lost rings the phone twice.
+ *    retried dial whose first answer was lost rings the phone twice. The run
+ *    then REPORTS `ringing`.
  * 2. **`ring`** — a `ctx.poll` of the carrier's status, until the call is
  *    answered or over. Polled, because a call nobody picks up never reaches a
- *    session, so nothing else would ever say "no answer".
+ *    session, so nothing else would ever say "no answer". An answered call is
+ *    REPORTED `in-progress`.
  * 3. **The call itself** — once it is answered the run PARKS on
  *    `ctx.waitForSignal("callEnded")` until the session's `onSessionEnd`
  *    signals the transcript (`agent.ts`, `signalRun(call, id, "callEnded")`):
@@ -25,6 +27,11 @@
  *    slack, and closing unanswered is an outcome, not a failure.
  * 4. **`summarize`** and **`webhook`** — one model call over the transcript,
  *    then one POST of the finished record to the caller's `webhook_url`.
+ *
+ * The two reports are journaled progress lines (`ctx.report`), written once
+ * however often the body replays; `GET /api/v1/calls/:id` reads the newest
+ * with `lastLine` and maps it through {@link liveStatus}, so a live call says
+ * `ringing` or `in-progress` rather than `queued`.
  *
  * ## A dial the carrier REFUSES is a result, not a failed run
  *
@@ -50,7 +57,7 @@ import {
 import { orFail } from "@alexkroman1/aai/step-errors";
 import { errorMessage, omitUndefined } from "@alexkroman1/aai/utils";
 import { z } from "zod";
-import type { CallOutcome, CallRecord, TranscriptTurn } from "../api-types.ts";
+import type { CallOutcome, CallRecord, LiveCallStatus, TranscriptTurn } from "../api-types.ts";
 
 /** An E.164 number: a `+`, a country code, and up to fifteen digits in all. */
 const E164 = /^\+[1-9]\d{6,14}$/;
@@ -105,6 +112,20 @@ export const RING_BUDGET_MS = 60_000;
  * call's whole time limit, plus slack for the session to wind down.
  */
 export const CALL_WINDOW_MS = (CALL_TIME_LIMIT_S + 120) * 1000;
+
+/**
+ * The stage a live call has reached, from the newest line its run reported
+ * (`WorkflowClient.lastLine`). Anything else — no line yet, or one this
+ * template does not write — is `queued`.
+ */
+export function liveStatus(line: unknown): LiveCallStatus {
+  return line === "ringing" || line === "in-progress" ? line : "queued";
+}
+
+/** What the API says about a call that has reached `ringing` or `in-progress`. */
+export function liveSummary(who: string, status: Exclude<LiveCallStatus, "queued">): string {
+  return status === "ringing" ? `${who}: ringing, waiting for an answer.` : `${who}: on the call.`;
+}
 
 /** A dial the carrier accepted, or the sentence it refused with. */
 export type Dialled = { callId: string } | { refused: string };
@@ -234,6 +255,7 @@ export async function callFlow(input: CallInput, ctx: WorkflowContext): Promise<
   if ("refused" in dialled) {
     return await finish(input, callRecord(input, "failed", { error: dialled.refused }), ctx);
   }
+  await ctx.report("ringing", "ringing" satisfies LiveCallStatus);
 
   const rang = await ctx.poll("ring", () => readStatus(dialled.callId), {
     everyMs: RING_POLL_MS,
@@ -243,6 +265,7 @@ export async function callFlow(input: CallInput, ctx: WorkflowContext): Promise<
   if (!connected(rang.value)) {
     return await finish(input, callRecord(input, unansweredOutcome(rang.value), {}), ctx);
   }
+  await ctx.report("answered", "in-progress" satisfies LiveCallStatus);
 
   // The token is `<workflow>:<key>:callEnded` — the run's key is the call id
   // (`api.ts` starts it so), and `onSessionEnd` answers with `signalRun`.
@@ -302,7 +325,9 @@ export default workflow({
   description: "Place one phone call, follow it to the end, and write up what was said",
   input: callInput,
   run: callFlow,
-  // The one line `GET /v1/calls/:id` says about a call that is not over.
+  // The one line said about a run. A snapshot carries no progress line, so the
+  // unfinished branch is the sentence for a call that has reported no stage yet;
+  // `toRecord` (api.ts) reads the stage with `lastLine` and says the rest.
   describeRun: (run) => {
     const who = run.label ?? "the call";
     switch (run.status) {
@@ -313,7 +338,7 @@ export default workflow({
       case "cancelled":
         return `${who} was cancelled.`;
       default:
-        return `${who}: dialled, waiting for the call to end.`;
+        return `${who}: dialling.`;
     }
   },
   cancelNote: "Cancelling the run does not hang up a call already in progress.",

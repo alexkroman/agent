@@ -28,8 +28,8 @@
 // journal, no replay, and no per-step retry, so the resume-after-segment-27
 // property this template exists to demonstrate is NOT exercised here, and a
 // rate-limited live run fails where a deployed one would have ridden it out.
-// `aai-cli`'s `dev-workflow.scenario.test.ts` is the tier that really resumes a
-// run.
+// `agent.test.ts`'s two "DURABLE" blocks drive all three bodies on the replay
+// engine (`runWorkflow`), including a crash mid-fan-out and its resume.
 import { encodeWav } from "@alexkroman1/aai/step";
 import {
   describeWorkflowEval,

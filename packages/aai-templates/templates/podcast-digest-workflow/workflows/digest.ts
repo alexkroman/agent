@@ -127,7 +127,7 @@ export type IntervalUnit = "minutes" | "hours" | "days";
  * reader handle — not a `undefined` somebody forgets to check. One bad episode
  * must not sink a digest of five.
  */
-type TranscriptJob = Episode &
+export type TranscriptJob = Episode &
   (
     | { transcriptStatus: "submitted"; transcriptId: string }
     | { transcriptStatus: "unavailable"; reason: string }
@@ -142,7 +142,7 @@ type TranscriptJob = Episode &
  * the flattening is what let the duration go nowhere: it was copied out of the
  * poll's result, stored on every finished episode, and read by nothing.
  */
-type TranscriptState = Episode &
+export type TranscriptState = Episode &
   (
     | { transcriptStatus: "done"; transcript: Transcript }
     | { transcriptStatus: "unavailable"; reason: string }

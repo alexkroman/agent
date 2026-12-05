@@ -10,8 +10,19 @@
  * The whole point is the thing a voice agent cannot otherwise do: **answer the
  * caller now, finish the work later.** Research takes minutes; the caller is on
  * the line. So `request_research` starts a run and returns in the same turn, the
- * run outlives the call, and a LATER turn — or a later call — reads the result
+ * run outlives the turn, and a LATER turn of the same call reads the result
  * back.
+ *
+ * ## The run is this SESSION's, not this caller's
+ *
+ * A tool's start is keyed by `ctx.sessionId` by default, and the three run
+ * builtins look runs up by that id alone. So the run is findable for the rest
+ * of the call, and after a resume of the same session inside its grace window
+ * — but a caller who hangs up and rings back is a NEW session, and "any news on
+ * that research?" then honestly hears that nothing was started. What reaches a
+ * person who hung up is the filing (`workflows/filing.ts`), not the phone. Keying
+ * by caller identity instead would need the builtins to read another key, which
+ * they do not.
  *
  * ## Two tools of its own, three the SDK ships
  *
@@ -27,7 +38,8 @@
  * takes an unprompted, interruptible turn on the session that started it, built
  * from the run's own output. It reaches that session only while it is alive,
  * and only on a transport that can take an unprompted turn (pipeline, not S2S)
- * — which is why the run is also keyed: the next call still finds it.
+ * — once the caller has hung up it says nothing, which is why the finished
+ * report is also FILED.
  *
  * ## The research is real, and it really searches the web
  *

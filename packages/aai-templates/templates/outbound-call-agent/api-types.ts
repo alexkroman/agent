@@ -13,12 +13,20 @@ export type TranscriptTurn = { role: "agent" | "callee"; text: string };
 /**
  * Where a call is.
  *
- * `queued` until the carrier rings, `in-progress` once a session is talking,
+ * `queued` until the carrier has taken the dial, `ringing` once it has,
+ * `in-progress` once the call is answered and a session is talking,
  * `completed` when the run has written its result (whatever the outcome), and
  * `failed` when the run itself failed — never for a call nobody answered,
  * which is a `completed` call with `outcome: "no-answer"`.
  */
 export type CallStatus = "queued" | "ringing" | "in-progress" | "completed" | "failed";
+
+/**
+ * Where a call that is not over is. The run REPORTS `ringing` and `in-progress`
+ * as it reaches them (`ctx.report` in `workflows/call.ts`), and the API reads the
+ * newest line back with `lastLine`; a run that has reported neither is `queued`.
+ */
+export type LiveCallStatus = Extract<CallStatus, "queued" | "ringing" | "in-progress">;
 
 /**
  * How it went, once it is over.

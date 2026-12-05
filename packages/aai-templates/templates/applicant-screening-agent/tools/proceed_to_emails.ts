@@ -12,6 +12,7 @@ import {
   type RankedCandidate,
   resolveCandidate,
   SHORTLIST_SIZE,
+  stillReviewing,
   topCandidates,
 } from "../shared.ts";
 
@@ -31,7 +32,10 @@ import {
  *
  * Under the screening lock like the two scoring tools: a re-score running
  * beside this would have it invite the top three of a ranking that no longer
- * exists. Its twelve runs tick the same progress event, phased `writing`.
+ * exists. The gate is checked before the lock, so `require` re-checks
+ * `reviewing` under it ({@link stillReviewing}): a second call in the same
+ * step, queued behind the first, is refused rather than writing twelve more.
+ * Its twelve runs tick the same progress event, phased `writing`.
  */
 export default hiringFlow.tool({
   description:
@@ -54,6 +58,7 @@ export default hiringFlow.tool({
   execute: (args, ctx) =>
     withScreening(ctx, () =>
       hiringSlot.transact(ctx, {
+        require: () => stillReviewing(ctx),
         prepare: async (state) => {
           const job = state.job;
           if (!job) return toolFailure("Nothing has been screened yet — use screen_candidates.");

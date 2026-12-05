@@ -87,13 +87,26 @@ describeAgent(agentDef, (run) => {
 
       // The def, not its name, so the input is typed; no `key`, because a
       // tool's start is keyed by the session by default; and `notify` is what
-      // makes the agent's "I'll let you know" true.
+      // makes the agent's "I'll let you know" true. No `requestedBy` either:
+      // the session id is the run's KEY, not a name a report could print.
       expect(workflows.start).toHaveBeenCalledWith(
         research,
-        { topic: "otters", requestedBy: ctx.sessionId },
+        { topic: "otters" },
         { notify: expect.stringContaining("read the summary") },
       );
       expect(result).toEqual({ started: true, runId: "wrun_stub", topic: "otters" });
+    });
+
+    test("passes on the caller's NAME as who asked, when the caller gave one", async () => {
+      const workflows = installStubWorkflows({ agent: agentDef });
+      const ctx = createToolContext({ workflows });
+      await run(requestResearch, { topic: "otters", requestedBy: "Ada" }, ctx);
+
+      expect(workflows.start).toHaveBeenCalledWith(
+        research,
+        { topic: "otters", requestedBy: "Ada" },
+        expect.anything(),
+      );
     });
   });
 
@@ -273,7 +286,7 @@ describe("filing the findings", () => {
 
   const FILING: Filing = {
     topic: "how otters use tools",
-    requestedBy: "sess_1",
+    requestedBy: "Ada Lovelace",
     summary: "Sea otters use stones to crack shellfish, and the habit is learned.",
     angles: [
       {
@@ -337,13 +350,20 @@ describe("filing the findings", () => {
     const message = renderFiling(FILING);
 
     expect(message.heading).toBe("Research: how otters use tools");
-    expect(message.subtitle).toContain("Requested by sess_1");
-    expect(message.subtitle).toContain("1 source across 1 angle");
+    expect(message.subtitle).toBe("Requested by Ada Lovelace · 1 source across 1 angle");
     expect(message.sections?.[0]).toMatchObject({ title: "In short" });
     expect(message.sections?.[1]).toMatchObject({
       title: "Tool use",
       bullets: ["Otters and stones — https://otters.example/tools"],
     });
+  });
+
+  test("with no name given it says nothing about who asked, rather than an id", () => {
+    // The session id is what the run is KEYED by, and a reader who was not on
+    // the call can do nothing with it — so an unnamed request says no more.
+    const { requestedBy: _name, ...unnamed } = FILING;
+
+    expect(renderFiling(unnamed).subtitle).toBe("1 source across 1 angle");
   });
 
   test("the message still answers where a destination renders no sections", () => {
@@ -378,7 +398,7 @@ describe("the run is DURABLE", () => {
     "The report about otters.",
     "Otters use tools.",
   ];
-  const INPUT = { topic: "otters", requestedBy: "sess_1" };
+  const INPUT = { topic: "otters", requestedBy: "Ada" };
 
   beforeEach(() => {
     // No `RESEARCH_SLACK_WEBHOOK_URL`, so the filing step posts nothing — which

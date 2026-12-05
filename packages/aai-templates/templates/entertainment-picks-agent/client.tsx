@@ -7,12 +7,19 @@
  * the pattern to reach for by default — see `pizza-ordering-agent` for the same shape
  * over a shopping cart.
  *
- * The "recommending…" flash and the wind-down nudge are MOMENTS someone else
- * ends. Neither is worth storing and neither should replay: a spinner for a
- * call that finished before this component mounted would be a lie, and a nudge
- * re-shown on every reconnect is nagging. `useToolCallStart`/`useToolResult`
- * and `useEvent` are for exactly this — they fire once, carry no history, and
- * drive throwaway `useState`.
+ * The "Finding something…" line is not stored here at all: it is the
+ * in-flight `recommend` call, read straight off the session's `toolCalls`. A
+ * copy in `useState`, armed by the call starting and cleared by its result,
+ * would be two halves of one tool call kept in step by hand — and a call that
+ * ends WITHOUT a result (a conversation reset drops it) would leave the line
+ * pulsing for the rest of the page. Read from the snapshot, it clears on
+ * completion, reset and resume alike.
+ *
+ * The wind-down nudge is a MOMENT someone else ends. It is not worth storing
+ * and should not replay — a nudge re-shown on every reconnect is nagging — so
+ * `useEvent` drives a throwaway `useState`, cleared when the night's log goes
+ * back to empty (a reset starts a fresh night). `useToolCallStart` is the
+ * same kind of hook: it fires once per call and carries no history.
  *
  * The read-back line is the third: a moment TIME ends, with nothing coming to
  * clear it. That is `useFlash`, and it is a hook rather than four lines here
@@ -28,23 +35,48 @@ import {
   BulletList,
   Button,
   mountClient,
+  type SessionSnapshot,
   useAgentState,
   useEvent,
   useFlash,
+  useSessionSelector,
   useToolCallStart,
   useToolResult,
 } from "@alexkroman1/aai-ui";
-import { useState } from "react";
-import { MOODS, nightSlot, type Rec } from "./shared.ts";
+import { useEffect, useState } from "react";
+// `RecommendArgs` is the schema `recommend` declares (shared.ts), so a changed
+// tool input is a compile error here rather than a page that silently drifts.
+import {
+  type Category,
+  MOODS,
+  type Mood,
+  nightSlot,
+  type Rec,
+  type RecommendArgs,
+} from "./shared.ts";
 
-const MOOD_EMOJI: Record<string, string> = {
+/**
+ * The mood of the `recommend` call in flight, if one is. Module scope so the
+ * selector is one stable function (a fresh arrow per render re-runs it every
+ * render), and it returns a string, so `Object.is` re-renders only on change.
+ */
+function pendingRecommendMood(snapshot: SessionSnapshot): Mood | undefined {
+  const call = snapshot.toolCalls.findLast(
+    (tc) => tc.name === "recommend" && tc.status === "pending",
+  );
+  return (call?.args as RecommendArgs | undefined)?.mood;
+}
+
+// `Record<Mood, …>` rather than `Record<string, …>`: a mood added to `MOODS`
+// without an emoji is a compile error, not an `undefined` in its chip.
+const MOOD_EMOJI: Record<Mood, string> = {
   chill: "\u{1F60C}",
   intense: "\u{1F525}",
   cozy: "\u{1F9E3}",
   spooky: "\u{1F47B}",
   funny: "\u{1F602}",
 };
-const CAT_EMOJI: Record<string, string> = {
+const CAT_EMOJI: Record<Category, string> = {
   movie: "\u{1F3AC}",
   music: "\u{1F3B5}",
   book: "\u{1F4DA}",
@@ -54,19 +86,23 @@ function RecSidebar() {
   // State: the agent's own log. No `useState` mirror, no event diffing.
   const { recs } = useAgentState(nightSlot.projected);
   // Page-local view state — which mood chip is pressed. Nothing to sync.
-  const [activeMood, setActiveMood] = useState<string | null>(null);
-  // Moments. Both are cleared by this page, never re-delivered by the session.
-  const [pendingMood, setPendingMood] = useState<string | null>(null);
+  const [activeMood, setActiveMood] = useState<Mood | null>(null);
+  // The in-flight call, off the session itself: no page state to clear.
+  const pendingMood = useSessionSelector(pendingRecommendMood);
+  // A moment: cleared by this page, never re-delivered by the session.
   const [nudge, setNudge] = useState<string | null>(null);
-
-  // The flash is armed by the call STARTING and cleared by that same call
-  // SETTLING — the two halves of one tool call, which is what these two hooks
-  // are. Clearing it off `recs.length` instead was a proxy: a `recommend` that
-  // returned no picks, or whose picks were all deduped away, left "Finding
-  // something chill…" pulsing for the rest of the call.
-  useToolCallStart("recommend", (tc) => setPendingMood(String(tc.args.mood)));
-  useToolResult("recommend", () => setPendingMood(null));
   useEvent("wind_down", (text: string) => setNudge(text));
+  // An empty log is a fresh night (a reset), and "Three picks in…" is not.
+  useEffect(() => {
+    if (recs.length === 0) setNudge(null);
+  }, [recs.length]);
+
+  // A pick for another mood would land hidden behind the pressed chip, so a
+  // starting `recommend` lets go of a filter it does not match. A moment the
+  // call's START owns, which is what `useToolCallStart` is for.
+  useToolCallStart<RecommendArgs>("recommend", (tc) =>
+    setActiveMood((mood) => (mood === null || mood === tc.args.mood ? mood : null)),
+  );
 
   // A read-back names a pick the sidebar is ALREADY showing, so there is
   // nothing to add to the list — the line just says which one is being read

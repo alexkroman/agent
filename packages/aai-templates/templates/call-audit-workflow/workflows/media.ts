@@ -63,7 +63,7 @@ import {
   type MediaInfo,
   type MediaStreamInfo,
 } from "@alexkroman1/aai/ffmpeg";
-import type { PcmFormat } from "@alexkroman1/aai/step";
+import { blockAlign, bytesPerSecond, type PcmFormat } from "@alexkroman1/aai/step";
 import type { WithTempDirOptions } from "@alexkroman1/aai/step-files";
 import { safeJsonParse } from "@alexkroman1/aai/utils";
 import { z } from "zod";
@@ -97,8 +97,7 @@ export const ANALYSIS_FORMAT = {
 } as const satisfies PcmFormat;
 
 /** Bytes of {@link ANALYSIS_FORMAT} audio per second of wall clock. */
-export const BYTES_PER_SECOND =
-  (ANALYSIS_FORMAT.sampleRate * ANALYSIS_FORMAT.channels * ANALYSIS_FORMAT.bitsPerSample) / 8;
+export const BYTES_PER_SECOND = bytesPerSecond(ANALYSIS_FORMAT);
 
 /**
  * Where the ingest materializes — the recording and the levelled PCM — as a
@@ -666,7 +665,7 @@ export function speechFraction(silences: readonly Silence[], durationSec: number
  * transcribes into confident nonsense.
  */
 function byteAt(seconds: number): number {
-  const frame = (ANALYSIS_FORMAT.channels * ANALYSIS_FORMAT.bitsPerSample) / 8;
+  const frame = blockAlign(ANALYSIS_FORMAT);
   return Math.floor((seconds * BYTES_PER_SECOND) / frame) * frame;
 }
 

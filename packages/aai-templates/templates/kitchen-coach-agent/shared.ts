@@ -2,6 +2,8 @@
 // and the rows of the "Earlier" list. Plain functions over plain values, so the page's
 // tool handlers are tested without a browser (agent.test.ts).
 
+import type { TimerRequest } from "./timer-request.ts";
+
 /** The diets the page offers. "anything" is no restriction. */
 export const DIETS = ["anything", "vegetarian", "vegan", "pescatarian", "gluten-free"] as const;
 export type Diet = (typeof DIETS)[number];
@@ -122,9 +124,6 @@ export const MAX_TIMERS = 6;
 
 /** One kitchen timer, as the page runs it. */
 export type Timer = { id: string; label: string; endsAt: number; rung: boolean };
-
-/** What start_timer is called with. */
-export type TimerRequest = { label: string; minutes: number };
 
 /**
  * Add a timer, or say why not. The page's start_timer handler is this plus a setState;

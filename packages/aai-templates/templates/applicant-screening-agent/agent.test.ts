@@ -653,6 +653,55 @@ describeAgent(agentDef, (run) => {
       expect(refused.error).toMatch(/read_email/);
       expect(desk.calls).toEqual([]);
     });
+
+    // The two specs below race tools in ONE step. `when` was checked for both
+    // calls before either body ran, so the gate alone lets the second through;
+    // what refuses it is `require`, re-checking `reviewing` under the lock.
+
+    test("two calls in the same step write ONE round of emails: the second is refused under the lock", async () => {
+      const { ctx, desk } = await screened();
+
+      const answers = await Promise.all([
+        run(proceedToEmails, {}, ctx),
+        run(proceedToEmails, {}, ctx),
+      ]);
+
+      expect(desk.calls).toHaveLength(LEADS.length);
+      const refused = answers.filter(isToolFailure);
+      expect(refused).toHaveLength(1);
+      expect(refused[0]?.error).toMatch(/"emailed"/);
+      expect(refused[0]?.error).toMatch(/read_email/);
+      expect(at(ctx)).toBe("emailed");
+      expect(stateOf(ctx).drafts).toHaveLength(LEADS.length);
+    });
+
+    test("a re-score racing the emails cannot rewrite the ranking the drafts were written from", async () => {
+      const { ctx, desk, model, script } = await screened();
+      script.scores = TYPESCRIPT_SCORES;
+
+      const [emails, rescore] = await Promise.all([
+        run(proceedToEmails, {}, ctx),
+        run(rescoreWithFeedback, { feedback: "more TypeScript" }, ctx),
+      ]);
+
+      // The emails won the lock, so the re-score finds the conversation at
+      // `emailed` and spends no evaluator.
+      expect(isToolFailure(emails)).toBe(false);
+      expect(isToolFailure(rescore)).toBe(true);
+      expect(model.calls).toEqual([]);
+      expect(desk.calls).toHaveLength(LEADS.length);
+      const state = stateOf(ctx);
+      expect(state.rounds).toBe(0);
+      expect(state.feedback).toEqual([]);
+      // The shortlist the drafts invite is still the top three of the stored ranking.
+      const top = ranked(state)
+        .slice(0, SHORTLIST_SIZE)
+        .map((one) => one.id);
+      expect(state.shortlist).toEqual(top);
+      const invited = state.drafts.filter((draft) => draft.proceed).map((d) => d.candidateId);
+      expect(new Set(invited)).toEqual(new Set(top));
+      expect(at(ctx)).toBe("emailed");
+    });
   });
 
   // ─── The wait ────────────────────────────────────────────────────────────────

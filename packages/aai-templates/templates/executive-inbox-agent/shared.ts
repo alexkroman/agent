@@ -40,6 +40,8 @@ import {
   dialog,
   type SessionEventType,
   type SlotCaps,
+  type SlotDraftOf,
+  type SlotValueOf,
   sessionSlot,
   spokenDate,
   spokenTime,
@@ -243,19 +245,14 @@ export const assistantSlot = sessionSlot("assistant", seedAssistant, {
   caps: CAPS,
 });
 
-/**
- * The state as a READ hands it out: deep-frozen, and typed to say so. A mutable
- * value still satisfies it, so every `update` draft passes unchanged, while a
- * helper that WOULD have mutated stops compiling instead of throwing.
- */
-export type FrozenAssistantState = DeepReadonly<AssistantState>;
-
-export function openEmail(state: FrozenAssistantState): DeepReadonly<InboxEmail> | undefined {
+export function openEmail(
+  state: SlotValueOf<typeof assistantSlot>,
+): DeepReadonly<InboxEmail> | undefined {
   return state.openId ? findEmail(state.emails, state.openId) : undefined;
 }
 
 /** Their `get_trajectory_clean`, over the exchange. */
-export function trajectoryOf(state: FrozenAssistantState): string {
+export function trajectoryOf(state: SlotValueOf<typeof assistantSlot>): string {
   return state.exchange.length === 0 ? "(nothing yet)" : state.exchange.join("\n");
 }
 
@@ -264,7 +261,9 @@ export function trajectoryOf(state: FrozenAssistantState): string {
  * oldest first within each — their cron works a thread at a time, and a caller
  * wants the ones that need them first.
  */
-export function nextToOpen(state: FrozenAssistantState): DeepReadonly<InboxEmail> | undefined {
+export function nextToOpen(
+  state: SlotValueOf<typeof assistantSlot>,
+): DeepReadonly<InboxEmail> | undefined {
   const rank = (email: DeepReadonly<InboxEmail>) => (email.triage?.response === "notify" ? 1 : 0);
   return state.emails
     .filter((email) => email.status === "queued")
@@ -272,7 +271,11 @@ export function nextToOpen(state: FrozenAssistantState): DeepReadonly<InboxEmail
 }
 
 /** Close a thread — their `mark_as_read`, with the reason kept for the sidebar. */
-export function closeEmail(state: AssistantState, id: string, closedAs: ClosedAs): void {
+export function closeEmail(
+  state: SlotDraftOf<typeof assistantSlot>,
+  id: string,
+  closedAs: ClosedAs,
+): void {
   const email = findEmail(state.emails, id);
   if (!email) return;
   email.status = "closed";
@@ -285,7 +288,7 @@ export function closeEmail(state: AssistantState, id: string, closedAs: ClosedAs
  * when the executive engaged with it — exactly the two values theirs stores.
  */
 export function rememberExample(
-  state: AssistantState,
+  state: SlotDraftOf<typeof assistantSlot>,
   email: DeepReadonly<InboxEmail>,
   result: TriageExample["result"],
 ): void {
@@ -455,8 +458,13 @@ export interface AssistantView {
  * What the browser sees — the Agent Inbox, rendered. The triage examples stay
  * server-side (they are a prompt, not a display), and the proposal goes out as
  * PROSE rather than as a union the client would have to re-switch on.
+ *
+ * The one reader typed off the STATE rather than the slot: it is the slot's
+ * own `view`, so `SlotValueOf<typeof assistantSlot>` here would make the
+ * slot's type depend on itself. `DeepReadonly` of the seed's shape is what
+ * that alias resolves to.
  */
-export function assistantView(state: FrozenAssistantState): AssistantView {
+export function assistantView(state: DeepReadonly<AssistantState>): AssistantView {
   const open = openEmail(state);
   return {
     phase: state.proposal ? "awaitingDecision" : open ? "drafting" : "inbox",

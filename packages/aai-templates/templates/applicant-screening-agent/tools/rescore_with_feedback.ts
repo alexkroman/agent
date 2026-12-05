@@ -11,6 +11,7 @@ import {
   progressTicker,
   ranked,
   SCORED,
+  stillReviewing,
   topCandidates,
 } from "../shared.ts";
 
@@ -29,7 +30,9 @@ import {
  * The briefs are built in `prepare` from the feedback trail as it stood, and
  * `commit` replaces `scores` wholesale, so the whole transaction runs under the
  * screening lock (`screening-lock.ts`): a second round's briefs must carry the
- * first round's feedback.
+ * first round's feedback. `require` re-checks `reviewing` under that lock
+ * ({@link stillReviewing}), so a re-score queued behind `proceed_to_emails`
+ * is refused instead of rewriting the ranking the drafts were written from.
  */
 export default hiringFlow.tool({
   description:
@@ -52,13 +55,14 @@ export default hiringFlow.tool({
     return withScreening(ctx, () =>
       hiringSlot.transact(ctx, {
         require: (before) =>
-          before.rounds >= MAX_FEEDBACK_ROUNDS
+          stillReviewing(ctx) ??
+          (before.rounds >= MAX_FEEDBACK_ROUNDS
             ? toolFailure(
                 `That would be round ${before.rounds + 1} of feedback and the limit is ` +
                   `${MAX_FEEDBACK_ROUNDS}. Offer to proceed to emails with the current shortlist, ` +
                   "or to stop here.",
               )
-            : undefined,
+            : undefined),
         prepare: async (before) => {
           // Unreachable by the flow's own guarantee (`reviewing` means a
           // screening ran); kept because the slot and the flow are two values.

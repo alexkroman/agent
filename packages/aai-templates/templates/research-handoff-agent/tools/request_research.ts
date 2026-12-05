@@ -4,14 +4,26 @@ import research from "../workflows/research.ts";
 
 export default tool({
   description: "Start researching a topic. Returns immediately; the work continues after the call.",
-  inputSchema: z.object({ topic: z.string().min(3) }),
-  execute: async ({ topic }, ctx) => {
-    // The definition, not the string "research": that types `topic` against the
-    // workflow's own schema. The run is keyed by this session by default, which
-    // is what the run builtins and `file_it_now` look it up by.
+  inputSchema: z.object({
+    topic: z.string().min(3),
+    requestedBy: z
+      .string()
+      .trim()
+      .min(1)
+      .optional()
+      .describe(
+        "The caller's name, if they have given it — printed on the filed report. Leave it out otherwise.",
+      ),
+  }),
+  execute: async ({ topic, requestedBy }, ctx) => {
+    // The definition, not the string "research": that types the input against
+    // the workflow's own schema. The run is keyed by this session by default,
+    // which is what the run builtins and `file_it_now` look it up by — and also
+    // the only correlation the run needs, so the session id is not passed as
+    // "who asked": a reader of the filed report could do nothing with it.
     const runId = await ctx.workflows.start(
       research,
-      { topic, requestedBy: ctx.sessionId },
+      { topic, requestedBy },
       {
         // The run finishes minutes later, with no turn to land in — so the
         // session takes one, built from the run's output. The instruction is a

@@ -35,7 +35,9 @@ export default agent({
   // No `llm` declared, so it runs the default AssemblyAI LLM gateway on
   // ASSEMBLYAI_API_KEY. Swap in `llm({ provider: "anthropic", model: "claude-opus-5" })` (or
   // any provider from `@alexkroman1/aai/llm`) when a task needs a stronger
-  // model — the credential follows the descriptor.
+  // model — the credential follows the descriptor: `chat.ts` resolves the model
+  // from your shell (`chatOptions` in `shared.ts`), so export that provider's
+  // key (`ANTHROPIC_API_KEY`) and nothing else changes.
   mode: "text",
   // Long, deliberately: a real change is read-read-edit-run-fix, and a budget
   // that runs out mid-task leaves a half-applied edit behind. The last step is

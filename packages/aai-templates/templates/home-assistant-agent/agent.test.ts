@@ -1,5 +1,6 @@
 import deployedDef from "virtual:aai/agent";
 import type { RouteHandler, RouteRequest } from "@alexkroman1/aai";
+import { spokenWhen } from "@alexkroman1/aai/experimental";
 import { DEFAULT_CLIENT_DELIVERY_ATTEMPTS } from "@alexkroman1/aai/step";
 import {
   createRouteContext,
@@ -20,14 +21,7 @@ import {
 } from "@alexkroman1/aai-runtime/testing/vitest";
 import { describe, expect, test, vi } from "vitest";
 import agentDef from "./agent.ts";
-import {
-  homeTimeZone,
-  MAX_REMINDER_MS,
-  remind,
-  reminderDueAt,
-  research,
-  spokenDue,
-} from "./shared.ts";
+import { homeTimeZone, MAX_REMINDER_MS, remind, reminderDueAt, research } from "./shared.ts";
 import cancelReminders from "./tools/cancel_reminders.ts";
 import deepResearch from "./tools/deep_research.ts";
 import remindMe from "./tools/remind_me.ts";
@@ -171,12 +165,17 @@ describeAgent(deployedDef, (run) => {
   });
 
   describe("homeTimeZone", () => {
-    test("is TIME_ZONE when it names a zone, else this machine's", () => {
+    test("is the zone the speaker reported, else TIME_ZONE when it names one, else this machine's", () => {
       const machine = Intl.DateTimeFormat().resolvedOptions().timeZone;
-      expect(homeTimeZone({ TIME_ZONE: "America/Chicago" })).toBe("America/Chicago");
-      expect(homeTimeZone({ TIME_ZONE: " Europe/Paris " })).toBe("Europe/Paris");
-      expect(homeTimeZone({})).toBe(machine);
-      expect(homeTimeZone({ TIME_ZONE: "Not/AZone" })).toBe(machine);
+      const zoneOf = (overrides: Parameters<typeof createToolContext>[0]) =>
+        homeTimeZone(createToolContext(overrides));
+      expect(zoneOf({ clientTimeZone: "Asia/Tokyo", env: { TIME_ZONE: "America/Chicago" } })).toBe(
+        "Asia/Tokyo",
+      );
+      expect(zoneOf({ env: { TIME_ZONE: "America/Chicago" } })).toBe("America/Chicago");
+      expect(zoneOf({ env: { TIME_ZONE: " Europe/Paris " } })).toBe("Europe/Paris");
+      expect(zoneOf({ env: {} })).toBe(machine);
+      expect(zoneOf({ env: { TIME_ZONE: "Not/AZone" } })).toBe(machine);
     });
   });
 
@@ -213,22 +212,27 @@ describeAgent(deployedDef, (run) => {
     });
   });
 
-  describe("spokenDue", () => {
+  // What remind_me says back is the SDK's spokenWhen on the home's clock.
+  describe("the spoken due time", () => {
+    test("under an hour it says how long, not a clock time", () => {
+      expect(spokenWhen(NOW, NOW.getTime() + 10 * 60_000, ZONE)).toBe("in 10 minutes");
+    });
+
     test("says today's time bare, and names tomorrow or the weekday", () => {
-      expect(spokenDue(NOW, pdt(9, 28, 17), ZONE)).toBe("5 PM");
-      expect(spokenDue(NOW, pdt(9, 28, 17, 30), ZONE)).toBe("5:30 PM");
-      expect(spokenDue(NOW, pdt(9, 29, 7), ZONE)).toBe("tomorrow at 7 AM");
-      expect(spokenDue(NOW, pdt(9, 30, 7, 5), ZONE)).toBe("Wednesday at 7:05 AM");
-      expect(spokenDue(NOW, pdt(10, 4, 9), ZONE)).toBe("Sunday at 9 AM");
+      expect(spokenWhen(NOW, pdt(9, 28, 17), ZONE)).toBe("5 PM");
+      expect(spokenWhen(NOW, pdt(9, 28, 17, 30), ZONE)).toBe("5:30 PM");
+      expect(spokenWhen(NOW, pdt(9, 29, 7), ZONE)).toBe("tomorrow at 7 AM");
+      expect(spokenWhen(NOW, pdt(9, 30, 7, 5), ZONE)).toBe("Wednesday at 7:05 AM");
+      expect(spokenWhen(NOW, pdt(10, 4, 9), ZONE)).toBe("Sunday at 9 AM");
     });
 
     test("a week out is today's weekday again, so it says the date too", () => {
-      expect(spokenDue(NOW, pdt(10, 5, 9), ZONE)).toBe("Monday, October 5 at 9 AM");
+      expect(spokenWhen(NOW, pdt(10, 5, 9), ZONE)).toBe("Monday, October 5 at 9 AM");
     });
 
     test("midnight and noon", () => {
-      expect(spokenDue(NOW, pdt(9, 29, 0), ZONE)).toBe("tomorrow at 12 AM");
-      expect(spokenDue(NOW, pdt(9, 29, 12), ZONE)).toBe("tomorrow at 12 PM");
+      expect(spokenWhen(NOW, pdt(9, 29, 0), ZONE)).toBe("tomorrow at 12 AM");
+      expect(spokenWhen(NOW, pdt(9, 29, 12), ZONE)).toBe("tomorrow at 12 PM");
     });
   });
 
@@ -249,6 +253,35 @@ describeAgent(deployedDef, (run) => {
         { clientId: "kitchen", text: "call the plumber", dueAt: pdt(9, 28, 17) },
         { key: "kitchen", label: "call the plumber · due 5 PM" },
       );
+    });
+
+    test("the zone the speaker reported wins over TIME_ZONE", async () => {
+      const workflows = installStubWorkflows({ runId: "wrun_1" });
+      // 2 PM in Los Angeles is 5 PM in New York, so "at 18:00" there is an hour away.
+      const ctx = createToolContext({
+        clientId: "kitchen",
+        clientTimeZone: "America/New_York",
+        env,
+        workflows,
+        now: () => NOW.getTime(),
+      });
+      const result = await run(remindMe, { text: "start dinner", at: "18:00" }, ctx);
+      expect(result).toEqual({ scheduled: true, text: "start dinner", due: "6 PM" });
+      expect(workflows.start).toHaveBeenCalledWith(
+        remind,
+        { clientId: "kitchen", text: "start dinner", dueAt: NOW.getTime() + 3_600_000 },
+        { key: "kitchen", label: "start dinner · due 6 PM" },
+      );
+    });
+
+    test("a timer under an hour is said as how long", async () => {
+      const workflows = installStubWorkflows();
+      const ctx = createToolContext({ clientId: "k", env, workflows, now: () => NOW.getTime() });
+      expect(await run(remindMe, { text: "your timer", in_seconds: 600 }, ctx)).toEqual({
+        scheduled: true,
+        text: "your timer",
+        due: "in 10 minutes",
+      });
     });
 
     test("a session with no client id has no inbox to say it on, so it cannot take one", async () => {
@@ -608,13 +641,20 @@ describeAgent(deployedDef, (run) => {
       expect(fetched.calls).toEqual([]);
     });
 
-    test("links are taken out before Textbelt sees the report", async () => {
+    const cited =
+      "Research: heat pumps\n\nIt works [1], mostly [2][3].\n\nSources:\n[1] https://example.com/heat-pumps\n[2] https://example.com/cold";
+
+    test("the sources go with the report when TEXTBELT_LINKS is unset", async () => {
       const sent = textbelt();
-      await textOwner(
-        "+15555550111",
-        "It works [1].\n\nSources:\n[1] https://example.com/heat-pumps",
-      );
-      expect(sent().message).toBe("It works [1].");
+      await textOwner("+15555550111", cited);
+      expect(sent().message).toBe(cited);
+    });
+
+    test("TEXTBELT_LINKS=strip takes out the sources AND the [n] markers that cite them", async () => {
+      const sent = textbelt();
+      vi.stubEnv("TEXTBELT_LINKS", "strip");
+      await textOwner("+15555550111", cited);
+      expect(sent().message).toBe("Research: heat pumps\n\nIt works, mostly.");
     });
 
     test("a recipient with no TEXTBELT_KEY fails the step for good, naming the key", async () => {

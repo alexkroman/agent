@@ -16,10 +16,10 @@
  * The narrower factory is what the page uses under `useWorkflowSubmit`, and a
  * page needs nothing more: it is served BY the agent, so it already knows which
  * agent it is. A script does not. `createAgentClient` is that client plus the
- * one read that answers "what have I been pointed at" — `GET /client-config` —
- * and {@link connect} spends it once so the failure for a mistyped or
- * repurposed base URL is a sentence naming the URL, rather than a 404 from
- * `POST /workflows/runs` three calls later.
+ * one read that answers "is this an agent at all" — `GET /client-config` — and
+ * {@link connect} spends it, then the workflow list, once, so the failure for a
+ * mistyped or repurposed base URL is a sentence naming the URL, rather than a
+ * 400 from `POST /workflows/runs` three calls later.
  *
  * ## The run outlives the call, here as much as in the tab
  *
@@ -80,22 +80,33 @@ export type SettledDigest = TerminalWorkflowRun<WorkflowOutputOf<typeof digest>>
 /**
  * Point a client at a deployed Link Digest, and refuse anything that is not one.
  *
- * `config()` is the one read that works on every agent whatever shape it is, and
- * `mode: "workflow-app"` is the discriminant `workflowApp()` sets — so this catches
- * the mistake a script actually makes, which is a base URL copied from the wrong
- * agent. Unauthenticated on a deployed agent, like the page it describes, so it
- * works before any `token` is involved.
+ * The question is "is there a `"digest"` workflow at this URL", and only the
+ * agent's own workflow list answers it: a voice agent can declare workflows too
+ * (`agent({ workflows })`), and any OTHER workflow app is a page that would start
+ * nothing called `"digest"`. So this reads `agent.list()` and refuses a URL whose
+ * summaries do not name {@link WORKFLOW} — the mistake a script actually makes is
+ * a base URL copied from the wrong agent, and without this it surfaces later as a
+ * 400 from `POST /workflows/runs`.
+ *
+ * `config()` goes first because it is unauthenticated on a deployed agent: when
+ * it fails, the URL is not an agent at all, and the error says so; when it
+ * answers, a failure from `list()` (a missing or wrong `token`, say) is the
+ * agent's own answer and is passed through as it is.
  */
 export async function connect(options: WorkflowApiClientOptions): Promise<AgentClient> {
   const agent = createAgentClient(options);
-  const config = await agent.config();
-  if (config.page !== "static") {
-    // `agent.baseUrl` rather than `options.baseUrl`: the client normalizes away
-    // a trailing slash, and quoting what it actually called is what makes a
-    // `//workflows` typo visible.
-    throw new Error(
-      `${agent.baseUrl} answers as a voice agent, not a workflow app — there is no "${WORKFLOW}" to start there.`,
-    );
+  // `agent.baseUrl` rather than `options.baseUrl` in every message: the client
+  // normalizes away a trailing slash, and quoting what it actually called is what
+  // makes a `//workflows` typo visible.
+  try {
+    await agent.config();
+  } catch (cause) {
+    const reason = cause instanceof Error ? cause.message : String(cause);
+    throw new Error(`${agent.baseUrl} does not answer as an agent (${reason}).`, { cause });
+  }
+  const workflows = await agent.list();
+  if (!workflows.some((w) => w.name === WORKFLOW)) {
+    throw new Error(`${agent.baseUrl} declares no "${WORKFLOW}" workflow to start.`);
   }
   return agent;
 }

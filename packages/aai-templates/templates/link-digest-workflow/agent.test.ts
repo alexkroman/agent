@@ -449,11 +449,14 @@ function frame(event: string, data: unknown): string {
 /**
  * A deployed Link Digest, as far as `fetch` is concerned.
  *
- * `page` is a parameter because the one thing {@link connect} exists to catch is
- * a base URL pointing at a VOICE agent, and that case is only reachable by
- * answering `client-config` differently.
+ * `page` and `workflows` are parameters because what {@link connect} exists to
+ * catch is a base URL pointing at an agent with no `"digest"` to start, whatever
+ * its front door is — and that is only reachable by answering `client-config`
+ * and the workflow list differently.
  */
-function stubAgent(options: { page?: string; runs?: unknown[]; events?: string } = {}) {
+function stubAgent(
+  options: { page?: string; workflows?: string[]; runs?: unknown[]; events?: string } = {},
+) {
   // An unmatched request THROWS (the default), so a mistyped path fails here
   // rather than answering a 404 the client would then have to interpret. The
   // most specific key answers: the `/events` URL beats the `/workflows/runs`
@@ -461,6 +464,9 @@ function stubAgent(options: { page?: string; runs?: unknown[]; events?: string }
   return installStubFetchRoutes({
     [`GET ${BASE}/client-config`]: {
       body: { name: "Link Digest", page: options.page ?? "static" },
+    },
+    [`GET ${BASE}/workflows`]: {
+      body: { workflows: (options.workflows ?? ["digest"]).map((name) => ({ name })) },
     },
     [`POST ${BASE}/workflows/runs`]: { body: { runId: RUN_ID } },
     [`GET ${BASE}/workflows/runs/${RUN_ID}/events`]: () =>
@@ -487,12 +493,40 @@ test("connect reads the agent's own description before anything else", async () 
   expect(agent.baseUrl).toBe(BASE);
 });
 
-test("connect refuses a base URL pointing at a VOICE agent, naming it", async () => {
-  // The mistake a script actually makes. Without this read it surfaces three
-  // calls later as a 404 from a route that was never going to exist.
-  stubAgent({ page: "voice" });
+test("connect asks the agent which workflows it declares, after its description", async () => {
+  const net = stubAgent();
+  await connect({ baseUrl: BASE });
+  expect(net.hits.map((h) => `${h.method} ${h.url}`)).toEqual([
+    `GET ${BASE}/client-config`,
+    `GET ${BASE}/workflows`,
+  ]);
+});
+
+test("connect accepts a VOICE agent that declares digest", async () => {
+  // The front door is not the question: `agent({ workflows })` on a voice agent
+  // serves the same workflow routes a workflow app does.
+  stubAgent({ page: "voice", workflows: ["handoff", "digest"] });
+  const agent = await connect({ baseUrl: BASE });
+  expect(agent.baseUrl).toBe(BASE);
+});
+
+test("connect refuses a workflow app with no digest, naming the URL and the workflow", async () => {
+  // The mistake a script actually makes: a base URL copied from ANOTHER workflow
+  // app. Its page is static too, so only the workflow list can tell them apart —
+  // without this read it surfaces later as a 400 from `POST /workflows/runs`.
+  const net = stubAgent({ page: "static", workflows: ["transcribe"] });
   await expect(connect({ baseUrl: `${BASE}/` })).rejects.toThrow(
-    /agents\.example\/link-digest-workflow answers as a voice agent/,
+    /agents\.example\/link-digest-workflow declares no "digest" workflow/,
+  );
+  expect(net.to(`POST ${BASE}/workflows/runs`)).toHaveLength(0);
+});
+
+test("connect says a URL that answers no client-config is not an agent", async () => {
+  installStubFetchRoutes({
+    [`GET ${BASE}/client-config`]: { status: 404, body: { error: "Not Found" } },
+  });
+  await expect(connect({ baseUrl: BASE })).rejects.toThrow(
+    /agents\.example\/link-digest-workflow does not answer as an agent/,
   );
 });
 

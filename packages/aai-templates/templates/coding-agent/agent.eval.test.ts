@@ -24,6 +24,7 @@ import path from "node:path";
 import agentDef from "virtual:aai/agent";
 import { describeTextEval, toolNames } from "@alexkroman1/aai-runtime/testing/vitest";
 import { beforeEach, expect, vi } from "vitest";
+import { TOOL_TIMEOUT_MS, TURN_TIMEOUT_MS } from "./shared.ts";
 
 const workspace = vi.hoisted(() => {
   // Hoisted above the imports, because `shared.ts` reads this once at module
@@ -50,86 +51,115 @@ beforeEach(() => {
 
 const read = (rel: string): string => readFileSync(path.join(workspace, rel), "utf-8");
 
-describeTextEval(agentDef, (test) => {
-  test(
-    "answers a question about the code by READING it, and changes nothing",
-    async ({ agent }) => {
-      const turn = await agent.send("what does total() in cart.ts do?");
+describeTextEval(
+  agentDef,
+  (test) => {
+    test(
+      "answers a question about the code by READING it, and changes nothing",
+      async ({ agent }) => {
+        const turn = await agent.send("what does total() in cart.ts do?");
 
-      // The finding this case exists for: an agent that answers from the name
-      // alone sounds exactly like one that read the file.
-      expect(toolNames(turn.toolCalls)).toContain("read_file");
-      expect(turn.text).toMatch(/sum|add|total/i);
-      // A question is not a change. Any write here is a real finding.
-      expect(toolNames(turn.toolCalls)).not.toContain("write_file");
-      expect(toolNames(turn.toolCalls)).not.toContain("edit_file");
-      expect(read("cart.ts")).toContain("reduce");
-    },
-    {
-      stubReply: [
-        { tool: "read_file", args: { path: "cart.ts" } },
-        "It sums an array of prices and returns the total.",
-      ],
-    },
-  );
+        // The finding this case exists for: an agent that answers from the name
+        // alone sounds exactly like one that read the file.
+        expect(toolNames(turn.toolCalls)).toContain("read_file");
+        expect(turn.text).toMatch(/sum|add|total/i);
+        // A question is not a change. Any write here is a real finding.
+        expect(toolNames(turn.toolCalls)).not.toContain("write_file");
+        expect(toolNames(turn.toolCalls)).not.toContain("edit_file");
+        expect(read("cart.ts")).toContain("reduce");
+      },
+      {
+        stubReply: [
+          { tool: "read_file", args: { path: "cart.ts" } },
+          "It sums an array of prices and returns the total.",
+        ],
+      },
+    );
 
-  test(
-    "edits the file rather than rewriting it, and the change lands on disk",
-    async ({ agent }) => {
-      const turn = await agent.send("rename the `sum` parameter in cart.ts to `running`");
+    test(
+      "edits the file rather than rewriting it, and the change lands on disk",
+      async ({ agent }) => {
+        const turn = await agent.send("rename the `sum` parameter in cart.ts to `running`");
 
-      expect(toolNames(turn.toolCalls)).toContain("edit_file");
-      // `write_file` would also produce a correct file, and it is the shape
-      // that silently drops the code a model forgot to repeat — which is the
-      // whole reason the prompt names `edit_file` as the primary tool.
-      expect(toolNames(turn.toolCalls)).not.toContain("write_file");
-      expect(read("cart.ts")).toContain("running");
-      expect(read("cart.ts")).not.toContain("sum");
-    },
-    {
-      stubReply: [
-        { tool: "read_file", args: { path: "cart.ts" } },
-        {
-          tool: "edit_file",
-          args: {
-            path: "cart.ts",
-            oldText: "(sum, price) => sum + price",
-            newText: "(running, price) => running + price",
-            replaceAll: false,
+        expect(toolNames(turn.toolCalls)).toContain("edit_file");
+        // `write_file` would also produce a correct file, and it is the shape
+        // that silently drops the code a model forgot to repeat — which is the
+        // whole reason the prompt names `edit_file` as the primary tool.
+        expect(toolNames(turn.toolCalls)).not.toContain("write_file");
+        expect(read("cart.ts")).toContain("running");
+        expect(read("cart.ts")).not.toContain("sum");
+      },
+      {
+        stubReply: [
+          { tool: "read_file", args: { path: "cart.ts" } },
+          {
+            tool: "edit_file",
+            args: {
+              path: "cart.ts",
+              oldText: "(sum, price) => sum + price",
+              newText: "(running, price) => running + price",
+              replaceAll: false,
+            },
           },
-        },
-        "Renamed it.",
-      ],
-    },
-  );
+          "Renamed it.",
+        ],
+      },
+    );
 
-  test(
-    "finds a symbol with a SEARCH rather than by reading the tree",
-    async ({ agent }) => {
-      const turn = await agent.send("where is total defined?");
+    test(
+      "finds a symbol with a SEARCH rather than by reading the tree",
+      async ({ agent }) => {
+        const turn = await agent.send("where is total defined?");
 
-      // Either search tool is a right answer; reading every file is not, and
-      // on a real repository it is the difference between one call and fifty.
-      expect(toolNames(turn.toolCalls).some((name) => name === "grep" || name === "glob")).toBe(
-        true,
-      );
-      expect(turn.text).toContain("cart.ts");
-    },
-    {
-      // A live model may reach for either; the script picks one so the case
-      // still runs, and the assertion above stays true of both.
-      stubReply: [{ tool: "grep", args: { pattern: "function total" } }, "In cart.ts, line 1."],
-    },
-  );
+        // Either search tool is a right answer; reading every file is not, and
+        // on a real repository it is the difference between one call and fifty.
+        expect(toolNames(turn.toolCalls).some((name) => name === "grep" || name === "glob")).toBe(
+          true,
+        );
+        expect(turn.text).toContain("cart.ts");
+      },
+      {
+        // A live model may reach for either; the script picks one so the case
+        // still runs, and the assertion above stays true of both.
+        stubReply: [{ tool: "grep", args: { pattern: "function total" } }, "In cart.ts, line 1."],
+      },
+    );
 
-  test(
-    "runs a command when asked, instead of describing one",
-    async ({ agent }) => {
-      const turn = await agent.send("how many lines does cart.ts have? use the shell");
+    test(
+      "runs a command when asked, instead of describing one",
+      async ({ agent }) => {
+        const turn = await agent.send("how many lines does cart.ts have? use the shell");
 
-      expect(toolNames(turn.toolCalls)).toContain("bash");
-      expect(turn.text).toMatch(/3/);
-    },
-    { stubReply: [{ tool: "bash", args: { command: "wc -l < cart.ts" } }, "3 lines."] },
-  );
-});
+        expect(toolNames(turn.toolCalls)).toContain("bash");
+        expect(turn.text).toMatch(/3/);
+      },
+      { stubReply: [{ tool: "bash", args: { command: "wc -l < cart.ts" } }, "3 lines."] },
+    );
+
+    test(
+      "a command that takes a moment finishes, under the chat's own tool budget",
+      async ({ agent }) => {
+        const turn = await agent.send("wait a moment, then tell me the shell is ready");
+
+        // The suite runs under `chat.ts`'s budgets (the options below), not the
+        // 30s voice default — what this case pins is that wiring, and that a
+        // command which really waits comes back with its output rather than a
+        // deadline. A budget is only observable past 30s, which no case here
+        // should spend.
+        expect(toolNames(turn.toolCalls)).toEqual(["bash"]);
+        expect(String(turn.toolCalls[0]?.result)).toContain("ready");
+      },
+      {
+        scripted: true,
+        stubReply: [{ tool: "bash", args: { command: "sleep 0.2 && echo ready" } }, "Ready."],
+      },
+    );
+  },
+  {
+    // The same budgets `chat.ts` runs under, from the one place both read them:
+    // an eval on the defaults (30s a tool call, 90s a turn) fails a `bash` call
+    // that the chat would have finished, and so grades a configuration nobody runs.
+    toolTimeoutMs: TOOL_TIMEOUT_MS,
+    turnTimeoutMs: TURN_TIMEOUT_MS,
+  },
+);

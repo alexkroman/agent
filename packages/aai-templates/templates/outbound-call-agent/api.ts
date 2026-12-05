@@ -13,7 +13,7 @@
  * | Route | Answers |
  * | --- | --- |
  * | `POST /v1/calls` | `201` and the queued {@link CallRecord} — the call is dialled in the background |
- * | `GET /v1/calls/:id` | the call as it stands: its status line while it is going, the full record once done |
+ * | `GET /v1/calls/:id` | the call as it stands: `queued`, `ringing` or `in-progress` while it is going, the full record once done |
  * | `GET /v1/calls` | the most recent calls, newest first |
  *
  * Every route sits behind `apiKeyRoute`, which checks `Authorization` against
@@ -22,7 +22,8 @@
  * is not one to leave open.
  *
  * Each call is one run of the `call` workflow, started with `key` = the call
- * id, so the API stores nothing of its own: a read is `find(call, id)`.
+ * id, so the API stores nothing of its own: a read is `find(call, id)`, plus
+ * `lastLine(runId)` for a run still going — the stage it last reported.
  */
 
 import {
@@ -30,11 +31,12 @@ import {
   route,
   routeError,
   routeResponse,
+  type WorkflowClient,
   type WorkflowRunOf,
 } from "@alexkroman1/aai";
 import { describeRun } from "@alexkroman1/aai/workflow-api";
 import type { CallList, CallRecord } from "./api-types.ts";
-import call, { callRequest } from "./workflows/call.ts";
+import call, { callRequest, liveStatus, liveSummary } from "./workflows/call.ts";
 
 /** Most calls `GET /v1/calls` lists. */
 export const LIST_LIMIT = 50;
@@ -49,9 +51,10 @@ export function newCallId(): string {
 
 /**
  * What a run says about its call. A finished run's output IS the record; an
- * unfinished one carries the run's own status line as its summary so far.
+ * unfinished one is at the stage `line` — the newest line the run reported
+ * (`lastLine`) — names, with a summary of that stage.
  */
-export function toRecord(run: WorkflowRunOf<typeof call>): CallRecord {
+export function toRecord(run: WorkflowRunOf<typeof call>, line?: unknown): CallRecord {
   if (run.status === "completed") return run.output;
   const base = {
     id: run.key ?? run.runId,
@@ -61,7 +64,18 @@ export function toRecord(run: WorkflowRunOf<typeof call>): CallRecord {
   };
   if (run.status === "failed") return { ...base, status: "failed", error: run.error };
   if (run.status === "cancelled") return { ...base, status: "completed", outcome: "canceled" };
-  return { ...base, status: "queued", summary: describeRun(call, run) };
+  const status = liveStatus(line);
+  const summary =
+    status === "queued" ? describeRun(call, run) : liveSummary(run.label ?? "the call", status);
+  return { ...base, status, summary };
+}
+
+/** {@link toRecord}, reading a running run's stage first. */
+async function readRecord(
+  run: WorkflowRunOf<typeof call>,
+  workflows: Pick<WorkflowClient, "lastLine">,
+): Promise<CallRecord> {
+  return toRecord(run, run.status === "running" ? await workflows.lastLine(run.runId) : undefined);
 }
 
 /** `POST /v1/calls` — validate, start the run, answer at once. */
@@ -96,12 +110,14 @@ export const getCall = apiKeyRoute(AUTH, async (req, ctx) => {
   const id = req.params.id ?? "";
   const [run] = await ctx.workflows.find(call, id, { limit: 1 });
   if (run === undefined) throw routeError(404, `No call ${id}.`);
-  return toRecord(run);
+  return await readRecord(run, ctx.workflows);
 });
 
 /** `GET /v1/calls` — the most recent calls, newest first. */
 export const listCalls = apiKeyRoute(AUTH, async (_req, ctx) => {
   const runs = await ctx.workflows.recent(call, { limit: LIST_LIMIT });
-  const list: CallList = { calls: runs.map(toRecord) };
+  const list: CallList = {
+    calls: await Promise.all(runs.map((run) => readRecord(run, ctx.workflows))),
+  };
   return list;
 });

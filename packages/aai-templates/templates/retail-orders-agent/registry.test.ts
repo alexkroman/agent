@@ -233,7 +233,7 @@ describe("the activity feed", () => {
     const ctx = createToolContext();
     await called("cancel_pending_order", ctx);
     await completed(
-      { state: "serving.awaitingConfirmation", done: false, result: { read_back: "cancel #W1" } },
+      { state: "serving.readingBack", done: false, result: { read_back: "cancel #W1" } },
       ctx,
     );
     expect(retailSlot.get(ctx).activity.at(-1)?.summary).toBe("staged: cancel #W1");

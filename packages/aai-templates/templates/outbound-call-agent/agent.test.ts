@@ -40,9 +40,13 @@ import {
   stubPlaceCall,
   type TestToolContext,
 } from "@alexkroman1/aai-runtime/testing";
-import { describeAgent, installStubWorkflows } from "@alexkroman1/aai-runtime/testing/vitest";
+import {
+  describeAgent,
+  installStubReporter,
+  installStubWorkflows,
+} from "@alexkroman1/aai-runtime/testing/vitest";
 import { beforeEach, describe, expect, onTestFinished, test, vi } from "vitest";
-import { createCall, getCall, listCalls, newCallId } from "./api.ts";
+import { createCall, getCall, listCalls, newCallId, toRecord } from "./api.ts";
 import type { CallRecord } from "./api-types.ts";
 import { voicemailSlot } from "./shared.ts";
 import endCall from "./tools/end_call.ts";
@@ -220,28 +224,63 @@ describeAgent(agentDef, (run) => {
       expect(await listCalls(request(), ctx)).toEqual({ calls: [record] });
     });
 
-    test("a call still going says where it is, in the run's own words", async () => {
-      const workflows = installStubWorkflows({
-        agent: agentDef,
-        runs: [
-          createRunSnapshot(call, {
-            key: "call_live",
-            status: "running",
-            createdAt: 5,
-            label: "+14155550132",
-          }),
-        ],
-      });
-      expect(
-        await getCall(request({ params: { id: "call_live" } }), routeContext(workflows)),
-      ).toEqual({
+    test("a call still going says the stage its run last reported", async () => {
+      // `queued` before the run has reported anything, then whatever `callFlow`
+      // reported last — read with `lastLine`, never inferred from the run status.
+      const live = (lastLine?: string) =>
+        installStubWorkflows({
+          agent: agentDef,
+          lastLine,
+          runs: [
+            createRunSnapshot(call, {
+              runId: "wrun_live",
+              key: "call_live",
+              status: "running",
+              createdAt: 5,
+              label: "+14155550132",
+            }),
+          ],
+        });
+      const read = (workflows: ReturnType<typeof live>) =>
+        getCall(request({ params: { id: "call_live" } }), routeContext(workflows));
+      const base = {
         id: "call_live",
-        status: "queued",
         phone_number: "+14155550132",
         created_at: 5,
         transcript: [],
-        summary: "+14155550132: dialled, waiting for the call to end.",
+      };
+
+      expect(await read(live())).toEqual({
+        ...base,
+        status: "queued",
+        summary: "+14155550132: dialling.",
       });
+      const ringing = live("ringing");
+      expect(await read(ringing)).toEqual({
+        ...base,
+        status: "ringing",
+        summary: "+14155550132: ringing, waiting for an answer.",
+      });
+      expect(ringing.lastLine).toHaveBeenCalledWith("wrun_live");
+      expect(await read(live("in-progress"))).toEqual({
+        ...base,
+        status: "in-progress",
+        summary: "+14155550132: on the call.",
+      });
+      // The list reads the same stage for each running call.
+      expect(await listCalls(request(), routeContext(live("in-progress")))).toMatchObject({
+        calls: [{ id: "call_live", status: "in-progress" }],
+      });
+    });
+
+    test("a finished call reads no progress line", async () => {
+      const workflows = installStubWorkflows({
+        agent: agentDef,
+        lastLine: "in-progress",
+        runs: [createRunSnapshot(call, { key: "call_bad", status: "failed", error: "boom" })],
+      });
+      await getCall(request({ params: { id: "call_bad" } }), routeContext(workflows));
+      expect(workflows.lastLine).not.toHaveBeenCalled();
     });
 
     test("a run that failed says why; an unknown id is a 404", async () => {
@@ -442,10 +481,18 @@ describeAgent(agentDef, (run) => {
 
     test("rings, parks on the call, and resumes on the session's signal into the finished record", async () => {
       const world = stubWorld();
+      // What `GET /v1/calls/:id` would answer at each stage: the newest line the
+      // run reported, mapped the way `toRecord` maps `lastLine`.
+      const reported = installStubReporter();
+      const live = createRunSnapshot(call, { key: INPUT.id, status: "running" });
+      const stage = () => toRecord(live, reported.lines.at(-1)).status;
+      expect(stage()).toBe("queued");
+
       const handle = await start();
 
       // Suspended between ring polls, with the dial already journaled.
       expect(handle.status).toBe("running");
+      expect(stage()).toBe("ringing");
       expect(world.twilio.calls).toHaveLength(1);
       const placed = world.twilio.calls[0];
       expect(placed?.to).toBe(INPUT.phone_number);
@@ -458,6 +505,7 @@ describeAgent(agentDef, (run) => {
 
       await handle.advanceSleep(); // answered — now parked on the call
       expect(handle.status).toBe("running");
+      expect(stage()).toBe("in-progress");
 
       await handle.signalRun("callEnded", ENDED);
       expect(handle.signalled).toBe(true);
@@ -474,6 +522,8 @@ describeAgent(agentDef, (run) => {
         transcript: ENDED.transcript,
       };
       expect(handle.output).toEqual(expected);
+      // Each stage reported once, across every walk of the body.
+      expect(reported.lines).toEqual(["ringing", "in-progress"]);
       expect(world.webhook).toHaveBeenCalledWith(expected);
       // One dial, one model call, across every suspension.
       expect(world.twilio.calls).toHaveLength(1);
@@ -501,8 +551,11 @@ describeAgent(agentDef, (run) => {
 
     test("nobody answering completes as no-answer, with no model call", async () => {
       const world = stubWorld({ status: "no-answer" });
+      const reported = installStubReporter();
       const handle = await start();
 
+      // It rang, and was never answered: no `in-progress` was ever reported.
+      expect(reported.lines).toEqual(["ringing"]);
       expect(handle.status).toBe("completed");
       expect(handle.output).toMatchObject({ outcome: "no-answer", transcript: [] });
       expect(world.model).toHaveLength(0);

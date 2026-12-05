@@ -13,7 +13,14 @@ import { type PastStep, planFlow, planSlot } from "../shared.ts";
 type Claim =
   | { kind: "failed"; failure: ToolFailure }
   | { kind: "dry" }
-  | { kind: "step"; step: string; objective: string; pastSteps: PastStep[] };
+  | {
+      kind: "step";
+      step: string;
+      /** The mark this claim replaced, restored if the step is put back. */
+      previousTurn: number | null;
+      objective: string;
+      pastSteps: PastStep[];
+    };
 
 /**
  * One turn of their execute→replan loop: do the head step, then let the
@@ -35,6 +42,16 @@ type Claim =
  * behind each other to get the same guarantee. A step whose work then FAILS is
  * put back, because a failed model call is worth retrying and a silently dropped
  * step leaves the caller with a plan that skipped something.
+ *
+ * **One step per caller TURN is enforced, not only asked for.** The prompt and
+ * the description both say "once per step, never in a loop", and a live model
+ * was measured calling this twice in one turn anyway — which skips the pause
+ * the caller changes their mind in. So the claim window also reads `ctx.turn`
+ * (the session's committed user-turn count) against the turn the last step was
+ * worked on, and refuses a second step in the same turn. In the same window as
+ * the claim, so two CONCURRENT calls of one reply cannot both get through: the
+ * second sees the first's mark. A context with no turn (`ctx.turn === 0`, a
+ * sessionless caller) has no pause to protect and is not limited.
  *
  * **`when: "working"` replaced two hand-rolled guards** — the `!plan.objective`
  * check and the already-answered one — and neither was a data check: both asked
@@ -64,11 +81,24 @@ export default planFlow.tool({
       if (!plan.objective) {
         return { kind: "failed", failure: toolFailure("There is no plan yet — use start_plan.") };
       }
+      // Before the shift, so a refusal claims nothing and the step stays at
+      // the head of the plan.
+      if (ctx.turn > 0 && plan.lastWorkedTurn === ctx.turn) {
+        return {
+          kind: "failed",
+          failure: toolFailure(
+            "You already worked a step this turn — report it and ask whether to carry on.",
+          ),
+        };
+      }
       const step = plan.plan.shift();
       if (!step) return { kind: "dry" };
+      const previousTurn = plan.lastWorkedTurn;
+      plan.lastWorkedTurn = ctx.turn;
       return {
         kind: "step",
         step,
+        previousTurn,
         objective: plan.objective,
         pastSteps: [...plan.pastSteps] as PastStep[],
       };
@@ -83,15 +113,17 @@ export default planFlow.tool({
         "No steps are left. Ask the caller what they want next.",
       );
     }
-    const { step, objective, pastSteps } = claimed;
+    const { step, previousTurn, objective, pastSteps } = claimed;
 
     let outcome: Awaited<ReturnType<typeof executeStep>>;
     try {
       outcome = await executeStep(ctx.delegate, objective, step, pastSteps);
     } catch (err: unknown) {
-      // Put the claimed step back at the head, where a retry will find it.
+      // Put the claimed step back at the head, where a retry will find it — and
+      // the turn mark with it, since no step was worked.
       planSlot.update(ctx, (plan) => {
         plan.plan.unshift(step);
+        plan.lastWorkedTurn = previousTurn;
       });
       return toolFailure(`That step could not be worked: ${errorMessage(err)}`);
     }

@@ -24,9 +24,9 @@ import {
   MAX_SERVINGS,
   startTimer,
   type Timer,
-  type TimerRequest,
   timeLeft,
 } from "./shared.ts";
+import type { TimerRequest } from "./timer-request.ts";
 
 // The kitchen is the page's: a form remembered in this browser, timers that tick and chime
 // here, and the two client tools that let the agent read the one and start the other.
@@ -141,7 +141,8 @@ function Timers() {
     setTimers(next);
   };
 
-  // start_timer (tools/start_timer.ts): what startTimer returns is what the model reads.
+  // start_timer: the arguments are typed off the schema the tool declares
+  // (timer-request.ts, type-only), and what startTimer returns is what the model reads.
   useClientTool<TimerRequest>("start_timer", (request) => {
     const next = startTimer(current.current, request, Date.now(), crypto.randomUUID());
     update(next.timers);
