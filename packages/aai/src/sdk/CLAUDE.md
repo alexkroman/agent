@@ -204,7 +204,10 @@ detail; the rules:
   of a builtin's name declares it. The rule and its misses are on
   `SINGLE_WORD_POSITIONS`.
 - **`runGuardrail(def, text, answer?)`** THROWS on a def with none or a promise
-  verdict.
+  verdict. **`judgeAgentGuardrails(def, "input" | "output", text, { ctx })`**
+  runs an AGENT's list through the runtime's own `runAgentGuardrails` (first
+  refusal wins, `""` accepts, a throw fails open into `errors`), THROWS on an
+  empty direction, and defaults `ctx` to a fresh `AgentSessionContext`.
 - `createStubWorkflows()` is a flat override map over `rejectingWorkflows`.
 
 ## Concurrency primitives (use these, don't hand-roll)

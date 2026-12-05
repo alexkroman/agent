@@ -7,7 +7,8 @@
  * `fireEvent(agentDef, event, ctx)` runs the handlers the agent declares for it,
  * answering what they did. The session's two bracketing hooks are run the same
  * way: `runSessionContext(agentDef, overrides)` and
- * `runSessionEnd(agentDef, overrides)`.
+ * `runSessionEnd(agentDef, overrides)`. So are its guardrail lists:
+ * `judgeAgentGuardrails(agentDef, "input" | "output", text, { ctx })`.
  *
  * Its own member of the `testing` family rather than part of `testing` for the
  * reason the others were split off: `testing` is at its export budget, and an
@@ -22,12 +23,16 @@
  */
 
 export {
+  type AgentGuardrailDirection,
+  type AgentGuardrailJudgement,
   // `isEvent(e, type)` and `eventsOf(events, type)`: the narrowing reads over a
   // recorded event list, declared in the same module as `sessionEvent`.
   eventsOf,
   type FiredEvent,
   fireEvent,
   isEvent,
+  type JudgeAgentGuardrailsOptions,
+  judgeAgentGuardrails,
   runSessionContext,
   runSessionEnd,
   type SessionContextOverrides,

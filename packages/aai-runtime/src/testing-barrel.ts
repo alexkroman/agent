@@ -81,6 +81,8 @@
 // `testing-doors.test.ts` holds this list to that barrel's, so a helper the SDK
 // gains and this door lacks fails there rather than in an author's import.
 export {
+  type AgentGuardrailDirection,
+  type AgentGuardrailJudgement,
   createRecordingSpeech,
   createRecordingWorkflows,
   createRouteContext,
@@ -112,6 +114,8 @@ export {
   type FiredEvent,
   fireEvent,
   isEvent,
+  type JudgeAgentGuardrailsOptions,
+  judgeAgentGuardrails,
   type ProjectFiles,
   parseSchemaInput,
   parseToolInput,

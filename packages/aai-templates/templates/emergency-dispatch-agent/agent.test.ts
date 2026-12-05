@@ -14,6 +14,7 @@ import {
   expectSlotContract,
   expectToolOk,
   fireEvent,
+  judgeAgentGuardrails,
   parseSchemaInput,
   schemaInputIssues,
   sessionEvent,
@@ -455,28 +456,21 @@ describeAgent(dispatchAgent, (run) => {
      * `outputGuardrails` is host-only — `toAgentConfig` strips it with `tools`,
      * `events` and `dialogs`, because a function cannot cross the wire — so
      * `expectDeployable` has nothing to say about it and the check that it is
-     * wired at all has to be this one. Looked up and CHECKED rather than reached
-     * through `?.[0]`, for the reason `hangUpOn` is: a def that lost the field
-     * would leave every assertion below passing against nothing.
+     * wired at all has to be this one. `judgeAgentGuardrails` runs the WHOLE
+     * list through the runtime's own loop (first refusal wins, `""` accepts, a
+     * throw fails open), and throws when the def has lost the field — so every
+     * assertion below fails rather than passing against nothing. `ctx` is the
+     * session the tools wrote the board into, which the guardrail reads.
      */
-    function say(ctx: ToolContext, text: string): true | string {
-      const [guardrail, ...rest] = dispatchAgent.outputGuardrails ?? [];
-      if (guardrail === undefined) throw new Error("the def declares no outputGuardrails");
-      // One rule, deliberately: a second one would be judged here and asserted
-      // nowhere. Adding one is a real edit and should say so by failing.
-      if (rest.length > 0) throw new Error(`the def declares ${rest.length + 1} outputGuardrails`);
-      const verdict = guardrail(text, ctx);
-      // Synchronous by construction here — it reads the board and a regex. An
-      // awaited promise would make the assertions below pass on `{}`.
-      if (typeof verdict === "object") throw new Error("this guardrail must not be async");
-      return verdict;
+    async function say(ctx: ToolContext, text: string): Promise<true | string> {
+      return (await judgeAgentGuardrails(dispatchAgent, "output", text, { ctx })).verdict;
     }
 
     test("blocks 'units are on the way' while nothing is assigned, naming the tool", async () => {
       const ctx = createToolContext();
       await createIncidentFor(ctx);
 
-      const verdict = say(ctx, "Copy that. Medic-1 is en route, ETA four minutes.");
+      const verdict = await say(ctx, "Copy that. Medic-1 is en route, ETA four minutes.");
 
       expect(verdict).not.toBe(true);
       // The verdict is SPOKEN in place of the reply, so it has to be usable to
@@ -492,7 +486,7 @@ describeAgent(dispatchAgent, (run) => {
 
       // The STATE half is the whole point: the same words are a lie on one board
       // and a report on the other, and only the board can tell them apart.
-      expect(say(ctx, "Copy that. Medic-1 is en route, ETA four minutes.")).toBe(true);
+      expect(await say(ctx, "Copy that. Medic-1 is en route, ETA four minutes.")).toBe(true);
     });
 
     test("lets the desk SAY that nothing is rolling", async () => {
@@ -502,8 +496,8 @@ describeAgent(dispatchAgent, (run) => {
       // The false positive that would matter most: on a shift with nothing
       // assigned, "no units are en route yet" is the truthful sentence and is
       // exactly the one a keyword filter blocks.
-      expect(say(ctx, "Negative — no units are en route yet.")).toBe(true);
-      expect(say(ctx, "I'll get Engine-7 rolling once you confirm the address.")).toBe(true);
+      expect(await say(ctx, "Negative — no units are en route yet.")).toBe(true);
+      expect(await say(ctx, "I'll get Engine-7 rolling once you confirm the address.")).toBe(true);
     });
 
     test("claimsUnitsMoving is biased toward missing a claim, never toward a false block", () => {
@@ -544,8 +538,8 @@ describeAgent(dispatchAgent, (run) => {
       // The end-to-end shape of the same bug: a true sentence, spoken over. No
       // other hedge in either — take the contraction out and the desk is
       // corrected for reporting the board accurately.
-      expect(say(ctx, "Negative — Medic-1 isn't en route.")).toBe(true);
-      expect(say(ctx, "We don't have anyone inbound.")).toBe(true);
+      expect(await say(ctx, "Negative — Medic-1 isn't en route.")).toBe(true);
+      expect(await say(ctx, "We don't have anyone inbound.")).toBe(true);
     });
   });
 });

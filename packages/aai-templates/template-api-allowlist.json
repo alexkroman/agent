@@ -162,6 +162,8 @@
     "toolRefusal"
   ],
   "@alexkroman1/aai-runtime/testing": [
+    "AgentGuardrailDirection",
+    "AgentGuardrailJudgement",
     "DEFAULT_MAX_DELIVERIES",
     "Db",
     "DeployedConfig",
@@ -171,6 +173,7 @@
     "FetchRoutesOptions",
     "FiredEvent",
     "HostAgentOptions",
+    "JudgeAgentGuardrailsOptions",
     "ProjectFiles",
     "RecordedSignal",
     "RecordedSleep",

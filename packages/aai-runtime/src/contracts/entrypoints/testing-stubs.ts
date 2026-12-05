@@ -30,6 +30,8 @@
  */
 
 export {
+  type AgentGuardrailDirection,
+  type AgentGuardrailJudgement,
   createRecordingSpeech,
   createRouteContext,
   createRunSnapshot,
@@ -56,6 +58,8 @@ export {
   type FetchRouteTable,
   type FiredEvent,
   fireEvent,
+  type JudgeAgentGuardrailsOptions,
+  judgeAgentGuardrails,
   type ProjectFiles,
   parseSchemaInput,
   parseToolInput,

@@ -1,9 +1,9 @@
 import { type InferToolInput, instructionOf, isToolFailure } from "@alexkroman1/aai";
 import {
-  createToolContext,
   expectDeployable,
   expectPromptBuiltinsDeclared,
   expectToolOk,
+  judgeAgentGuardrails,
   runTool,
   toolInputIssues,
 } from "@alexkroman1/aai-runtime/testing";
@@ -253,21 +253,18 @@ describe("fda.ts helpers", () => {
  * a declaration rather than as another line in `system-prompt.md`. A prompt rule
  * can only be tested by asking a model and hoping; this one has an answer.
  *
- * `createToolContext()` stands in for the `AgentSessionContext` the runtime
- * passes second. This check reads only the text, but a guardrail that counted
- * strikes in `ctx.slots` would be driven exactly the same way.
+ * `judgeAgentGuardrails` runs the WHOLE `outputGuardrails` list through the
+ * runtime's own loop — first refusal wins, `""` accepts, a throw fails open —
+ * so a guardrail added ahead of this one is judged here too, and it throws when
+ * the def has lost the list rather than passing by default. This check reads
+ * only the text; one that counted strikes in slots would take `{ ctx }`.
  *
  * Asserted on the DEF and not on `expectDeployable`'s config: a guardrail is a
  * function, so nothing about it goes on the wire.
  */
 describe("the dose guardrail", () => {
-  const judge = async (text: string) => {
-    const [check] = agentDef.outputGuardrails ?? [];
-    // Not a fallback to `true`: a spec whose subject is that a check EXISTS has
-    // to fail when it has gone, rather than pass by default.
-    if (!check) throw new Error("Dr. Sage declares no output guardrail.");
-    return await check(text, createToolContext());
-  };
+  const judge = async (text: string) =>
+    (await judgeAgentGuardrails(agentDef, "output", text)).verdict;
 
   test("a reply carrying a dose is never spoken — the caller hears the refusal instead", async () => {
     // A string verdict IS what is said, in place of the reply; there is no

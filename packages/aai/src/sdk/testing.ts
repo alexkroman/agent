@@ -97,6 +97,14 @@ export {
   type StubTranscribeOptions,
   stubTranscribe,
 } from "./_testing-transcribe.ts";
+// An AGENT's guardrail list, run by the runtime's own loop: first refusal wins,
+// `""` accepts, a throw fails open and is reported.
+export {
+  type AgentGuardrailDirection,
+  type AgentGuardrailJudgement,
+  type JudgeAgentGuardrailsOptions,
+  judgeAgentGuardrails,
+} from "./testing-agent-guardrails.ts";
 // A device answering `stepNotifyClient`, in memory.
 export {
   type StubClientInbox,

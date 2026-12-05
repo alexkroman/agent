@@ -22,6 +22,8 @@
  */
 
 export {
+  type AgentGuardrailDirection,
+  type AgentGuardrailJudgement,
   createRecordingSpeech,
   createRecordingWorkflows,
   createRouteContext,
@@ -53,6 +55,8 @@ export {
   type FiredEvent,
   fireEvent,
   isEvent,
+  type JudgeAgentGuardrailsOptions,
+  judgeAgentGuardrails,
   type ProjectFiles,
   parseSchemaInput,
   parseToolInput,
