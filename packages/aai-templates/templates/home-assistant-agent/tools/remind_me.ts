@@ -1,6 +1,7 @@
 import { clockTime, tool } from "@alexkroman1/aai";
+import { spokenWhen } from "@alexkroman1/aai/experimental";
 import { z } from "zod";
-import { homeTimeZone, MAX_REMINDER_MS, remind, reminderDueAt, spokenDue } from "../shared.ts";
+import { homeTimeZone, MAX_REMINDER_MS, remind, reminderDueAt } from "../shared.ts";
 
 // "Remind me to call the plumber at five." Held by the AGENT, not the speaker, so it outlives
 // the session and a restart: a durable run sleeps until it is due, speaks the reminder, and
@@ -32,7 +33,7 @@ export default tool({
   // No ?client= id means no inbox to say it on later: refused, not silently dropped.
   requiresClient: "This device can't receive reminders.",
   async execute({ text, in_seconds, at }, ctx, { clientId }) {
-    const zone = homeTimeZone(ctx.env);
+    const zone = homeTimeZone(ctx);
     // `ctx.now()` rather than `Date.now()`: the clock a spec can set.
     const now = new Date(ctx.now());
     const dueAt = reminderDueAt(now, { inSeconds: in_seconds, at }, zone);
@@ -40,7 +41,7 @@ export default tool({
     if (dueAt - now.getTime() > MAX_REMINDER_MS) {
       return { error: "Reminders can be at most a week away." };
     }
-    const due = spokenDue(now, dueAt, zone);
+    const due = spokenWhen(now, dueAt, zone);
     // Keyed by the speaker, so cancel_reminders finds every one it set.
     await ctx.workflows.start(
       remind,

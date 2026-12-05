@@ -144,14 +144,15 @@ describeAgent(agentDef, (run) => {
 
     test("a healthy line gets no technician", async () => {
       const ctx = createToolContext();
-      await run(verifyAccount, { accountNumber: "1001", zip: "94107", needs: "support" }, ctx);
-      // Dana's line is intermittent; make the point with the refusal path on a
-      // fixture whose line IS healthy would need a third account — so assert the
-      // guard's message through the shared helper instead.
+      await run(verifyAccount, { accountNumber: "3003", zip: "60601", needs: "support" }, ctx);
       expect(await run(runDiagnostic, ctx)).toEqual({
-        line: "intermittent",
-        needsTechnician: true,
+        line: "healthy",
+        needsTechnician: false,
       });
+      expect(
+        refusal(await run(scheduleTechnician, { day: "Tuesday", window: "morning" }, ctx)),
+      ).toContain("found no fault");
+      expect(deskSlot.get(ctx).appointment).toBeUndefined();
     });
   });
 

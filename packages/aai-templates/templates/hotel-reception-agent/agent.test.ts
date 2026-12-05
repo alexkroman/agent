@@ -18,7 +18,7 @@ import { describe, expect, test } from "vitest";
 import { luhnOk, validateCard } from "./card.ts";
 import { deskFlow } from "./desk.ts";
 import { DISPUTE_POLICIES, resolveDisputeOutcome } from "./disputes.ts";
-import { listRoomOptions } from "./hotel.ts";
+import { bookRoom, listRoomOptions } from "./hotel.ts";
 import { POLICIES } from "./policies.ts";
 import {
   addDays,
@@ -132,6 +132,38 @@ describeAgent(agentDef, (run) => {
       ),
     );
     expectDialogOk(await run(recordCard, A_CARD, ctx));
+  }
+
+  /**
+   * Another caller books every room the open draft could still get — what happens
+   * when the last one goes between the read-back and the confirm. Answers how many.
+   */
+  function takeEveryRoomLeft(ctx: ToolContext): number {
+    return hotelSlot.update(ctx, (hotel) => {
+      const d = hotel.draft;
+      if (!(d?.roomType && d.checkIn && d.checkOut && d.guests)) {
+        throw new Error("no drafted room to take");
+      }
+      let taken = 0;
+      while (true) {
+        const other = bookRoom(hotel, {
+          roomType: d.roomType,
+          smoking: d.smoking,
+          view: d.view,
+          guests: d.guests,
+          checkIn: d.checkIn,
+          checkOut: d.checkOut,
+          firstName: "Other",
+          lastName: "Caller",
+          email: "other@example.com",
+          phone: "1235550199",
+          cardLast4: "0000",
+          extras: [],
+        });
+        if (isToolFailure(other)) return taken;
+        taken += 1;
+      }
+    });
   }
 
   // ─── 1. Records: money, dates, codes ─────────────────────────────────────────
@@ -424,6 +456,38 @@ describeAgent(agentDef, (run) => {
       expect(hotel.draft).toBeNull();
     });
 
+    test("a room taken before the confirm lands on booking.room and keeps the rest of the draft", async () => {
+      const ctx = createToolContext();
+      await bookUpToReadBack(ctx);
+      expect(callerAnswers(ctx)).toBe("booking.agreeing");
+      const before = hotelSlot.get(ctx).draft;
+      expect(takeEveryRoomLeft(ctx)).toBeGreaterThan(0);
+      const bookings = hotelSlot.get(ctx).bookings.length;
+
+      // A success shape, not a ToolFailure: a refusal would leave the call at
+      // `agreeing` with no room on the draft and nothing it could pick.
+      const taken = expectDialogOk(await run(confirmBooking, ctx));
+      expect(taken.state).toBe("booking.room");
+      expect(taken.result.outcome).toBe("room_taken");
+      expect(taken.result.next).toBe("NEED_ROOM");
+
+      const draft = hotelSlot.get(ctx).draft;
+      expect(draft).toMatchObject({
+        roomType: null,
+        view: null,
+        firstName: "Maria",
+        lastName: "Whitfield",
+        email: "maria.whitfield@gmail.com",
+        phone: "1235550170",
+        cardLast4: "4471",
+        extras: before?.extras,
+        checkIn: "2026-07-14",
+        checkOut: "2026-07-17",
+      });
+      expect(hotelSlot.get(ctx).bookings).toHaveLength(bookings);
+      expect(hotelSlot.get(ctx).bookings.some((b) => b.lastName === "Whitfield")).toBe(false);
+    });
+
     test("a correction after the read-back re-arms it", async () => {
       const ctx = createToolContext();
       await bookUpToReadBack(ctx);
@@ -559,6 +623,32 @@ describeAgent(agentDef, (run) => {
       expect(booking).toMatchObject({ roomId: "205", total: 49_280 });
       // Still verified as the same guest, on the post-modify booking.
       expect(hotelSlot.get(ctx).verifiedCode).toBe("HTL-RK20");
+    });
+
+    test("a move whose room is taken before the confirm lands on booking.room, booking untouched", async () => {
+      const ctx = createToolContext();
+      await verify(ctx, "Klein", "HTL-RK20");
+      expectDialogOk(await run(startBookingModification, ctx));
+      expectDialogOk(await run(chooseRoom, { roomType: "queen_2beds", view: "garden" }, ctx));
+      expect(callerAnswers(ctx)).toBe("booking.agreeing");
+      const original = hotelSlot.get(ctx).bookings.find((b) => b.code === "HTL-RK20");
+      expect(takeEveryRoomLeft(ctx)).toBeGreaterThan(0);
+
+      const taken = expectDialogOk(await run(confirmBooking, ctx));
+      expect(taken.state).toBe("booking.room");
+      expect(taken.result.outcome).toBe("room_taken");
+      expect(taken.result.next).toBe("NEED_ROOM");
+      expect(hotelSlot.get(ctx).draft).toMatchObject({
+        mode: "modify",
+        existingCode: "HTL-RK20",
+        roomType: null,
+        view: null,
+        lastName: "Klein",
+        cardLast4: original?.cardLast4,
+        extras: original?.extras,
+      });
+      // updateBooking failed, so the booking is exactly what it was.
+      expect(hotelSlot.get(ctx).bookings.find((b) => b.code === "HTL-RK20")).toEqual(original);
     });
 
     test("a date-only change keeps the room the guest already has", async () => {

@@ -1,5 +1,5 @@
 import type { StepOptions } from "@alexkroman1/aai";
-import { stepTextOwner } from "@alexkroman1/aai/step";
+import { stepEnv, stepTextOwner } from "@alexkroman1/aai/step";
 
 // A run's result by text, for a run that texts it only when asked (research.ts). The
 // speaker still says the answer either way.
@@ -20,11 +20,24 @@ export const TEXT_STEP = { maxAttempts: 3 } satisfies StepOptions;
 export type Texted = { sent: true } | { sent: false; why?: string };
 
 /**
- * Text `report` to the owner (or the claimed `phone`, when listed). Links out: Textbelt
- * refuses a text with one until the key is verified for links. The number it went to is
- * dropped: this is journaled and in the run's output, which the page shows.
+ * Text `report` to the owner (or the claimed `phone`, when listed). `TEXTBELT_LINKS`
+ * decides whether its links go, as it does for the text_me builtin: Textbelt refuses a
+ * text with a link until the key is verified for links, so an unverified key sets it to
+ * `strip`. Stripping takes the sources list out, so the inline [n] markers that point
+ * into it go too: the text never cites a source it doesn't carry. The number it went to
+ * is dropped: this is journaled and in the run's output, which the page shows.
  */
 export async function textOwner(phone: string | undefined, report: string): Promise<Texted> {
-  const texted = await stepTextOwner(report, { phone, links: "strip" });
+  const links = stepEnv("TEXTBELT_LINKS")?.trim().toLowerCase() === "strip" ? "strip" : "keep";
+  const text = links === "strip" ? withoutCitations(report) : report;
+  const texted = await stepTextOwner(text, { phone, links });
   return texted.sent ? { sent: true } : texted;
+}
+
+/** `report` without its "Sources:" list and the inline [n] markers that cite it. */
+export function withoutCitations(report: string): string {
+  return report
+    .replace(/\n+Sources:\n[\s\S]*$/, "")
+    .replace(/[ \t]*\[\d+\]/g, "")
+    .trim();
 }

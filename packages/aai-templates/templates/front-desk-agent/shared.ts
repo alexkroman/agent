@@ -70,6 +70,13 @@ export const ACCOUNTS: readonly Account[] = [
     invoices: [{ id: "INV-2002-1", amount: 45.0, status: "open" }],
     line: "no-signal",
   },
+  {
+    number: "3003",
+    zip: "60601",
+    name: "Riley",
+    invoices: [{ id: "INV-3003-1", amount: 39.0, status: "paid" }],
+    line: "healthy",
+  },
 ];
 
 export function findAccount(number: string, zip: string): Account | undefined {
