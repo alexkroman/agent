@@ -2,6 +2,8 @@ import agentDef from "virtual:aai/agent";
 import type {
   DialogPosition,
   DialogSessionEventName,
+  DialogStateInfo,
+  DialogStateSpec,
   DialogTimeout,
   DialogVoiceConfig,
   PipelineTuning,
@@ -14,6 +16,7 @@ import { isToolFailure } from "@alexkroman1/aai";
 import {
   createToolContext,
   dialogRefusalPattern,
+  expectDialogInstructed,
   expectDialogOk,
   expectDialogRefused,
   expectSlotContract,
@@ -554,6 +557,29 @@ describeAgent(agentDef, (run) => {
       // turns that happened to call a tool, and the three knobs were read by
       // nobody. There is no other assertion in this file that can see that.
       expect(agentDef.dialogs).toContain(roadsideCall);
+    });
+
+    test("the knob audit reaches every state, and each knob is pinned where it is argued", () => {
+      // Read off the dialog's own listing rather than a walk over the spec, so a
+      // phase added later is audited without this test learning its name.
+      expect(roadsideCall.states.filter((state) => state.leaf).map((state) => state.path)).toEqual([
+        "onCall.locating",
+        "onCall.quiet",
+        "onCall.verifying",
+        "onCall.disclosure",
+        "onCall.dispatching",
+        "abandoned",
+      ]);
+      /** The states whose OWN declaration sets what `pick` reads. */
+      const declaring = (pick: (spec: DialogStateSpec) => unknown): string[] =>
+        roadsideCall.states.flatMap((state: DialogStateInfo) =>
+          state.spec !== undefined && pick(state.spec) ? [state.path] : [],
+        );
+      expect(declaring((spec) => spec.interruption === "off")).toEqual(["onCall.disclosure"]);
+      expect(declaring((spec) => spec.timeout)).toEqual(["onCall.locating", "onCall.verifying"]);
+      expect(declaring((spec) => spec.toolChoice)).toEqual(["onCall.dispatching"]);
+      // Every phase a caller can wait in tells the model what to do there.
+      expectDialogInstructed(roadsideCall);
     });
   });
 });

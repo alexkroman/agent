@@ -420,6 +420,11 @@ module doc owns it, `packages/aai-runtime/DIALOG-CLAUDE.md` owns the knobs.
   author only reads it, and `check:api-shape` reaches it both ways through
   `expectSlotContract(slot)`; `DialogSendFromGuard` fails `sendFrom: "count"` at
   the CALL (its doc says why `NoInfer` and the `unknown extends R` arm).
+- **`dialog.states` lists every state off the COMPILED machine** (path, leaf,
+  final, effective instruction, and the spec form's own `spec`), so an audit
+  never walks a spec by hand (`_dialog-graph.ts`). Beside the orphan/wedged
+  checks, a spec-form dialog that declares any instruction refuses a non-final
+  leaf with none; `expectDialogInstructed` holds either form to it, strictly.
 - Types sit beside factories: `dialog-types.ts`/`dialog-handle.ts`,
   `session-slot-types.ts`, re-exported from the factories.
 

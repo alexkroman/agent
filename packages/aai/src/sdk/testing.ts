@@ -139,6 +139,8 @@ export {
   type DeployedStage,
   expectDeployable,
 } from "./testing-deployable.ts";
+// Every resting state of a dialog carries an instruction, either form.
+export { expectDialogInstructed } from "./testing-dialog-instructed.ts";
 export {
   deployedAgent,
   type ProjectFiles,

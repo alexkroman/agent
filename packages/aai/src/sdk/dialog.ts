@@ -65,7 +65,7 @@ import {
   toDialogEventType,
 } from "./_dialog-events.ts";
 import { compileDialogGate } from "./_dialog-gate.ts";
-import { assertDialogGraph } from "./_dialog-graph.ts";
+import { assertDialogGraph, assertDialogInstructed, listDialogStates } from "./_dialog-graph.ts";
 import { toInstruction, toPersona, toTimeout, toVoiceConfig } from "./_dialog-meta.ts";
 import { type DialogReading, registerDialogReader } from "./_dialog-reader.ts";
 import {
@@ -75,6 +75,7 @@ import {
   type FlowState,
   machineFromSpec,
   readState,
+  specsByPath,
   statePaths,
   toStatePath,
 } from "./_dialog-snapshot.ts";
@@ -109,6 +110,7 @@ export type {
   Dialog,
   DialogMachine,
   DialogOptions,
+  DialogStateInfo,
 } from "./dialog-handle.ts";
 export type {
   DialogEvent,
@@ -298,6 +300,13 @@ export function dialog(
   assertNoStateVoice(key, machine);
   const valid = statePaths(machine);
   assertDialogGraph(key, machine, valid);
+  const states = listDialogStates(
+    machine,
+    "transition" in source ? undefined : specsByPath(source),
+  );
+  // The spec form only: its `instruction` is a typed field, where a machine's
+  // `meta` is free-form — `expectDialogInstructed` holds a machine to it.
+  if (!("transition" in source)) assertDialogInstructed(key, states);
   // After the graph, because an unreachable or wedged state is the more
   // fundamental defect and its message should be the one an author sees first.
   assertDialogSessionEvents(key, machine);
@@ -446,6 +455,7 @@ export function dialog(
   const handle: Dialog = {
     key,
     machine,
+    states,
     position,
     matches,
     send,
