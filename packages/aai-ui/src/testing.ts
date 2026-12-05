@@ -15,6 +15,11 @@
  * literal standing in for it does not type-check, and a cast one silently
  * misses each member the session gains.
  *
+ * The inbox is part of it: `useInbox()` over a test session holds a
+ * {@link TestInbox} instead of a socket, so `session.inbox.deliver(notice)`
+ * reaches the REAL hook — its default busy, its playback and its `onNotice` —
+ * through the same receiving rules as a real socket.
+ *
  * {@link stubGeolocation} is the rest of a page's browser that a spec has to
  * fake: a `navigator.geolocation` that answers only when the spec says so,
  * and a `navigator.permissions.query` that reports the permission the spec
@@ -26,9 +31,13 @@
  * @module testing
  */
 
+import { CLIENT_ID_RE } from "@alexkroman1/aai/internal";
 import { createElement, type ReactElement, type ReactNode } from "react";
-import type { SessionIdentity } from "./client-identity.ts";
+import { registerInboxSeam } from "./_inbox-seam.ts";
+import { resolveReported, type SessionIdentity } from "./client-identity.ts";
 import { SessionProvider } from "./context.ts";
+import type { CreateInboxOptions, Inbox } from "./inbox.ts";
+import { createNoticeAssembler } from "./inbox-protocol.ts";
 import {
   type BrowserSession,
   type browserSessionBrand,
@@ -36,6 +45,7 @@ import {
   CLEARED_SESSION_STATE,
   type SessionSnapshot,
 } from "./session/index.ts";
+import type { UseInboxOptions } from "./use-inbox.ts";
 
 /**
  * One method call a {@link TestSession} recorded.
@@ -76,6 +86,73 @@ export type TestSession = BrowserSession & {
    * `wrapper`: `render(<Page />, { wrapper: session.wrapper })`.
    */
   readonly wrapper: (props: { children?: ReactNode }) => ReactElement;
+  /**
+   * The inbox every `useInbox()` mounted over this session holds in place of
+   * its `WS /inbox` socket — see {@link TestInbox}.
+   */
+  readonly inbox: TestInbox;
+};
+
+/**
+ * A notice for {@link TestInbox.deliver}: an `InboxNotice` whose `id` and
+ * `pcm` may be left out.
+ *
+ * @input
+ * @public
+ */
+export type TestInboxNotice = {
+  /**
+   * The delivery id; a repeat of one already acked is acked again and not
+   * delivered twice. Default: a fresh `notice-<n>` per call.
+   */
+  id?: string | undefined;
+  /** What the notice is, as a step would name it — `"reminder"`, say. */
+  event: string;
+  /** The step's `data`. */
+  data?: Readonly<Record<string, unknown>> | undefined;
+  /**
+   * The audio, PCM16LE mono: an even number of bytes, at most
+   * `MAX_NOTICE_BYTES`. Default: none.
+   */
+  pcm?: Uint8Array | undefined;
+};
+
+/**
+ * The inbox of a {@link TestSession}: what `useInbox()` holds over it in place
+ * of a socket. Nothing dials, but a notice passes through the same receiving
+ * rules (`busy`, repeats) a socket's would.
+ *
+ * @sealed
+ * @public
+ */
+export type TestInbox = {
+  /**
+   * Whether the inbox reads as open, for each `useInbox()` whose session names
+   * a valid `clientId` (with none, no socket would open, so it stays closed).
+   * Default `true`. Assign to drop or restore it: mounted hooks re-render with
+   * the new `connected` at once — there is no reconnect backoff to wait out.
+   */
+  connected: boolean;
+  /**
+   * The options of the last `useInbox()` render to commit, or `undefined`
+   * before one has.
+   */
+  readonly options: UseInboxOptions | undefined;
+  /**
+   * Deliver `notice` as the agent's `stepNotifyClient` would, to every
+   * mounted `useInbox()`, and return what they answer: `"busy"` when one of
+   * them refused it for now (by default, while the session is `running`),
+   * else `"ack"`. An acked notice has been played (unless `play: false`) and
+   * handed to `onNotice`; a repeat of an acked `id` is acked without either.
+   * Wrap it in `act()` when `onNotice` sets state.
+   *
+   * @throws Error when no `useInbox()` is mounted, the inbox is not
+   * connected, or the session was created with `inbox: false` — a real
+   * page would never receive it.
+   * @throws RangeError when `pcm` is not PCM16 or is longer than
+   * `MAX_NOTICE_BYTES`, which a real page would refuse unanswered.
+   */
+  deliver(notice: TestInboxNotice): "ack" | "busy";
 };
 
 /**
@@ -94,9 +171,15 @@ export type TestSessionOptions = {
   /**
    * Who the session is, over one that names no client, no server session and
    * no ticket. A getter (`sessionId: () => id`) is read each time a hook
-   * reads it. With no `clientId`, `useInbox()` never dials.
+   * reads it. With no `clientId`, `useInbox()` never connects.
    */
   identity?: Partial<SessionIdentity> | undefined;
+  /**
+   * Whether `useInbox()` holds {@link TestSession.inbox} rather than a real
+   * socket. Default `true`. `false` leaves it on `createInbox()`, for a spec
+   * that stubs the page's `WebSocket` itself.
+   */
+  inbox?: boolean | undefined;
 };
 
 /**
@@ -150,6 +233,7 @@ export function createTestSession(options: TestSessionOptions = {}): TestSession
   };
   const subscribers = new Set<() => void>();
   const calls: TestSessionCall[] = [];
+  const inbox = createTestInbox(options.inbox !== false);
   const notify = () => {
     for (const sub of subscribers) sub();
   };
@@ -204,12 +288,127 @@ export function createTestSession(options: TestSessionOptions = {}): TestSession
     calls,
     wrapper: ({ children }) =>
       createElement(SessionProvider, { value: session as TestSession }, children),
+    inbox: inbox.handle,
     [Symbol.dispose]() {
       /* nothing to release */
     },
   };
   // The seal is this package's to grant: built without it, cast once here.
-  return session as TestSession;
+  const sealed = session as TestSession;
+  if (options.inbox !== false) registerInboxSeam(sealed, inbox.seam);
+  return sealed;
+}
+
+/** One `useInbox()`'s stand-in socket: its options, and the real assembler. */
+type HeldInbox = {
+  readonly options: CreateInboxOptions;
+  readonly assembler: ReturnType<typeof createNoticeAssembler>;
+  readonly subscribers: Set<() => void>;
+};
+
+/** The wire's notice header for `notice`, as the server would send it. */
+function noticeHeader(notice: TestInboxNotice, mintId: () => string): string {
+  return JSON.stringify({
+    type: "notice",
+    id: notice.id ?? mintId(),
+    event: notice.event,
+    // `JSON.stringify` leaves an undefined `data` out, as the server does.
+    data: notice.data,
+    bytes: notice.pcm?.length ?? 0,
+  });
+}
+
+/**
+ * Feed one notice to one inbox through its assembler, as a socket's header
+ * and audio frames would arrive, and hand a delivered notice to `onNotice`.
+ */
+function receive(entry: HeldInbox, header: string, pcm: Uint8Array | undefined): "ack" | "busy" {
+  const out = entry.assembler.text(header) ?? entry.assembler.bytes(pcm ?? new Uint8Array(0));
+  if (!out) {
+    entry.assembler.reset();
+    throw new RangeError(
+      "TestInbox.deliver: pcm must be PCM16 (an even byte count) within MAX_NOTICE_BYTES",
+    );
+  }
+  if (out.notice) entry.options.onNotice?.(out.notice);
+  return out.reply.type;
+}
+
+/**
+ * The {@link TestInbox} handle, and the seam that hands each `useInbox()` an
+ * `Inbox` over it.
+ */
+function createTestInbox(enabled: boolean) {
+  const held = new Set<HeldInbox>();
+  let connected = true;
+  let options: UseInboxOptions | undefined;
+  let nextId = 1;
+
+  const hasClient = (entry: HeldInbox): boolean => {
+    const client = resolveReported(entry.options.client);
+    return client !== undefined && CLIENT_ID_RE.test(client);
+  };
+  const isOpen = (entry: HeldInbox): boolean => connected && held.has(entry) && hasClient(entry);
+  const openInboxes = (): HeldInbox[] => {
+    if (!enabled) {
+      throw new Error("TestInbox.deliver: this session was created with inbox: false");
+    }
+    if (held.size === 0) throw new Error("TestInbox.deliver: no useInbox() is mounted");
+    const open = [...held].filter(isOpen);
+    if (open.length === 0) throw new Error("TestInbox.deliver: the inbox is not connected");
+    return open;
+  };
+
+  const handle: TestInbox = {
+    get connected() {
+      return connected;
+    },
+    set connected(next: boolean) {
+      if (connected === next) return;
+      connected = next;
+      for (const entry of [...held]) for (const callback of [...entry.subscribers]) callback();
+    },
+    get options() {
+      return options;
+    },
+    deliver(notice) {
+      const open = openInboxes();
+      const header = noticeHeader(notice, () => `notice-${nextId++}`);
+      const replies = open.map((entry) => receive(entry, header, notice.pcm));
+      return replies.includes("busy") ? "busy" : "ack";
+    },
+  };
+
+  const seam = {
+    create(createOptions: CreateInboxOptions): Inbox {
+      if (!CLIENT_ID_RE.test(createOptions.holder)) {
+        throw new RangeError(`createInbox: holder "${createOptions.holder}" is not a valid id`);
+      }
+      const entry: HeldInbox = {
+        options: createOptions,
+        // One per inbox, as `createInbox` keeps one across reconnects.
+        assembler: createNoticeAssembler(() => createOptions.busy?.() ?? false),
+        subscribers: new Set(),
+      };
+      held.add(entry);
+      return {
+        connected: () => isOpen(entry),
+        subscribe(callback) {
+          entry.subscribers.add(callback);
+          return () => {
+            entry.subscribers.delete(callback);
+          };
+        },
+        close() {
+          held.delete(entry);
+        },
+      };
+    },
+    observe(next: UseInboxOptions): void {
+      options = next;
+    },
+  };
+  return { handle, seam };
 }
 
 /**

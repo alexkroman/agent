@@ -52,12 +52,19 @@ Guides under `src/` are not published: `package.json` `files` is `dist` +
   hooks run over it. May not import `vitest` or Testing Library. The package's
   own `createMockSessionCore` (`_react-test-utils.ts`) delegates to it — one
   double, exercised by every hook spec. Its `restart`/`resume` call `end` and
-  `start` THROUGH the session, so a spy on either sees the pair. Also
-  `stubGeolocation(permission)` for a page reading `browserLocation()`: it
-  redefines only `navigator.geolocation`/`.permissions` (so `userAgent`, which
-  react-dom reads, survives), records `asks`, holds `pending[i].ok/fail` until
-  the spec answers, and takes a settable `permission`. Being runner-free, it
-  hands back a `restore()` the caller owns (the `published-testing-split` rule);
+  `start` THROUGH the session, so a spy on either sees the pair. Its `inbox` is
+  what `useInbox()` holds instead of a socket (registered per session in
+  `_inbox-seam.ts`, a `WeakMap` the hook reads, so no public type carries the
+  seam): `deliver(notice)` runs the REAL assembler and the hook's busy, play and
+  `onNotice` and answers `"ack" | "busy"`; `connected` is settable; `options` is
+  the last committed `UseInboxOptions`. `inbox: false` keeps the real
+  `createInbox()` — `createMockSessionCore` passes it, since
+  `use-inbox.test.tsx` pins the socket. Also `stubGeolocation(permission)` for a
+  page reading `browserLocation()`: it redefines only
+  `navigator.geolocation`/`.permissions` (so `userAgent`, which react-dom reads,
+  survives), records `asks`, holds `pending[i].ok/fail` until the spec answers,
+  and takes a settable `permission`. Being runner-free, it hands back a
+  `restore()` the caller owns (the `published-testing-split` rule);
   `browser-location.test.ts` uses it.
 - `./internal` — what `mountClient()` installs for itself and framework tuning
   constants (`SessionProvider`, `ThemeProvider`, `ToolConfigContext`, the URL

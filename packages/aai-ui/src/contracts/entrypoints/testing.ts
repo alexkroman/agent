@@ -5,7 +5,7 @@
  * A session for a `client.tsx`'s specs: `createTestSession()` (a sealed
  * `BrowserSession` with no socket, whose snapshot a spec moves and whose calls
  * it records, with a `wrapper` that puts it where the session hooks read
- * it), and `stubGeolocation()` (a `navigator.geolocation` +
+ * it, and an `inbox` that `useInbox()` holds in place of its socket), and `stubGeolocation()` (a `navigator.geolocation` +
  * `navigator.permissions` that answer on cue, for a page using
  * `browserLocation()`).
  *
@@ -22,6 +22,8 @@ export {
   type StubGeolocationOptions,
   type StubPermission,
   stubGeolocation,
+  type TestInbox,
+  type TestInboxNotice,
   type TestSession,
   type TestSessionCall,
   type TestSessionOptions,
