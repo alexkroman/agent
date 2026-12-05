@@ -57,8 +57,8 @@ Guides under `src/` are not published: `package.json` `files` is `dist` +
   redefines only `navigator.geolocation`/`.permissions` (so `userAgent`, which
   react-dom reads, survives), records `asks`, holds `pending[i].ok/fail` until
   the spec answers, and takes a settable `permission`. Being runner-free, it
-  hands back a `restore()` the caller owns (the `published-testing-split`
-  rule); `browser-location.test.ts` uses it.
+  hands back a `restore()` the caller owns (the `published-testing-split` rule);
+  `browser-location.test.ts` uses it.
 - `./internal` — what `mountClient()` installs for itself and framework tuning
   constants (`SessionProvider`, `ThemeProvider`, `ToolConfigContext`, the URL
   chips, `buildAgentUrl`, `loadClientConfig`, `VOICE_CAPTURE_CONSTRAINTS`,
