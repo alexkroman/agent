@@ -133,7 +133,8 @@ export function findModuleScopeEnvReads(source: string, file: string): ModuleSco
     const line = lineOf(node.start);
     findings.push({ file, line, key, text: (lines[line - 1] ?? "").trim() });
   };
-  visit(parsed.program as unknown as AstNode, undefined);
+  const program: unknown = parsed.program;
+  if (isNode(program)) visit(program, undefined);
   return findings;
 }
 
