@@ -559,12 +559,12 @@ export async function consumeLlmStream(params: ConsumeLlmStreamParams): Promise<
         // `../reply/stream-parts.ts` keeps its own two parameters: it is transport
         // INTERNALS, where an `on*` argument is ordinary function decomposition
         // rather than an observability surface. This is the seam where the two
-        // vocabularies meet. `result` arrives already capped (`capToolResult`
-        // there), which the wire schema requires.
+        // vocabularies meet. A completion arrives as a finished body, its
+        // `result` already capped (`toolCompletedBody` there), which the wire
+        // schema requires.
         onToolCall: (callId, name, args) =>
           callbacks.report({ type: "tool.called", toolCallId: callId, toolName: name, args }),
-        onToolCallDone: (callId, result) =>
-          callbacks.report({ type: "tool.completed", toolCallId: callId, result }),
+        onToolCallDone: (done) => callbacks.report(done),
         emitError,
         log,
         sid,

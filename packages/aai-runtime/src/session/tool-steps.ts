@@ -23,13 +23,15 @@
  */
 
 import type { Message } from "@alexkroman1/aai";
-import { serializeToolFailure } from "@alexkroman1/aai/host-internal";
-import { capToolResult } from "@alexkroman1/aai/internal";
+import { serializeToolFailure, toolCompletedBody } from "@alexkroman1/aai/host-internal";
 import type { AgentConfig } from "@alexkroman1/aai/manifest";
 import { errorMessage } from "@alexkroman1/aai/utils";
 import type { Logger } from "../logger.ts";
 import { runToolCall, type ToolCallContext, toolResultMessage } from "../tools/index.ts";
 import type { SessionEmitter } from "./emitter.ts";
+
+/** What the model is told when a reply's tool calls pass `maxSteps`. */
+const MAX_STEPS_REFUSAL = "Maximum tool steps reached. Please respond to the user now.";
 
 /** One settled tool call, awaiting the flush that hands it to the transport. */
 export type PendingTool = { callId: string; result: string };
@@ -107,13 +109,20 @@ export function runToolStep(
       toolCallCount: reply.toolCallCount,
       maxSteps,
     });
-    reply.pendingTools.push({
-      callId,
-      result: serializeToolFailure("Maximum tool steps reached. Please respond to the user now."),
-    });
-    emit({ type: "tool.completed", toolCallId: callId, result: "{}" });
+    // ONE string for the model, the event and the history: the event says what
+    // the model was told, and a resume rebuilds the history from the event.
+    const refusal = serializeToolFailure(MAX_STEPS_REFUSAL);
+    reply.pendingTools.push({ callId, result: refusal });
+    emit(
+      toolCompletedBody({
+        toolCallId: callId,
+        toolName: name,
+        result: refusal,
+        outcome: "refused",
+      }),
+    );
     deps.toolCall.recordToolResult(
-      toolResultMessage({ result: "{}", toolName: name, toolCallId: callId }),
+      toolResultMessage({ result: refusal, toolName: name, toolCallId: callId }),
     );
     return undefined;
   }
@@ -148,7 +157,7 @@ export function runToolStep(
       // the history keep the tool's own.
       if (dropped()) return;
       reply.pendingTools.push({ callId, result: forModel });
-      emit({ type: "tool.completed", toolCallId: callId, result: capToolResult(result) });
+      emit(toolCompletedBody({ toolCallId: callId, toolName: name, result }));
     } catch (err) {
       // What a rejection BECOMES is this transport's half: an S2S service
       // cannot be stopped mid-reply (the `fatalTool` capability), so a fatal
@@ -157,7 +166,14 @@ export function runToolStep(
       if (dropped()) return;
       const message = errorMessage(err);
       reply.pendingTools.push({ callId, result: serializeToolFailure(message) });
-      emit({ type: "tool.completed", toolCallId: callId, result: capToolResult(message) });
+      emit(
+        toolCompletedBody({
+          toolCallId: callId,
+          toolName: name,
+          result: message,
+          outcome: "failed",
+        }),
+      );
       // The EVENT's string, not the provider's — see `recordToolResult`. The
       // two differ here (the provider gets `serializeToolFailure(message)`),
       // and it is the event a resume replays.

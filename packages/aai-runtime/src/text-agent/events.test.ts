@@ -13,7 +13,7 @@
 import { type AgentDef, agent, type SessionEvent, tool } from "@alexkroman1/aai";
 import { type ToolRegistry, withTools } from "@alexkroman1/aai/manifest";
 import { SessionEventSchema } from "@alexkroman1/aai/protocol";
-import type { TextStreamPart, ToolSet } from "ai";
+import { NoSuchToolError, type TextStreamPart, type ToolSet } from "ai";
 import { describe, expect, test } from "vitest";
 import { z } from "zod";
 import { createFakeLanguageModel } from "../_fake-llm.ts";
@@ -483,6 +483,40 @@ describe("createTextAgentEvents", () => {
         output: { ok: true },
       },
     });
-    expect(events[0]).toMatchObject({ type: "tool.completed", result: '{"ok":true}' });
+    expect(events[0]).toMatchObject({
+      type: "tool.completed",
+      toolName: "look_up",
+      result: '{"ok":true}',
+      outcome: "ok",
+    });
+  });
+
+  test("a call the SDK rejected is invalid; a tool that threw is failed", () => {
+    const events: SessionEvent[] = [];
+    const turn = createTextAgentEvents((event) => events.push(event), silentLogger).openTurn([]);
+    const errorChunk = (toolCallId: string, error: unknown): TextStreamPart<ToolSet> =>
+      ({ type: "tool-error", toolCallId, toolName: "look_up", input: {}, error }) as never;
+    turn?.onChunk({
+      chunk: errorChunk("c1", new NoSuchToolError({ toolName: "look_up", availableTools: [] })),
+    });
+    turn?.onChunk({ chunk: errorChunk("c2", new Error("boom")) });
+    expect(
+      events.map((e) => (e.type === "tool.completed" ? [e.toolCallId, e.outcome] : [])),
+    ).toEqual([
+      ["c1", "invalid"],
+      ["c2", "failed"],
+    ]);
+  });
+
+  test("a gate's refusal is refused, and a result past the wire cap is marked truncated", () => {
+    const events: SessionEvent[] = [];
+    const turn = createTextAgentEvents((event) => events.push(event), silentLogger).openTurn([]);
+    const resultChunk = (toolCallId: string, output: string): TextStreamPart<ToolSet> =>
+      ({ type: "tool-result", toolCallId, toolName: "pay", input: {}, output }) as never;
+    turn?.onChunk({ chunk: resultChunk("c1", '{"error":"Not yet.","reason":"persona"}') });
+    turn?.onChunk({ chunk: resultChunk("c2", JSON.stringify({ rows: "x".repeat(20_000) })) });
+    expect(events[0]).toMatchObject({ toolCallId: "c1", outcome: "refused" });
+    expect(events[1]).toMatchObject({ toolCallId: "c2", outcome: "ok", truncated: true });
+    expect(events.every((e) => SessionEventSchema.safeParse(e).success)).toBe(true);
   });
 });

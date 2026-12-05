@@ -212,10 +212,14 @@ describe("the activity feed", () => {
       sessionEvent("tool.called", { toolName: name, toolCallId: callId, args: {} }),
       ctx,
     );
-  const completed = (result: unknown, ctx: TestToolContext, callId = "call_1") =>
+  const completed = (result: unknown, ctx: TestToolContext, callId = "call_1", outcome?: string) =>
     fireEvent(
       retailAgent,
-      sessionEvent("tool.completed", { toolCallId: callId, result: JSON.stringify(result) }),
+      sessionEvent("tool.completed", {
+        toolCallId: callId,
+        result: typeof result === "string" ? result : JSON.stringify(result),
+        outcome,
+      }),
       ctx,
     );
 
@@ -242,10 +246,21 @@ describe("the activity feed", () => {
   test("a call the gate refused shows where the call was", async () => {
     const ctx = createToolContext();
     await called("get_user_details", ctx);
-    await completed(await run(getUserDetails, { user_id: "x" }, ctx), ctx);
+    await completed(await run(getUserDetails, { user_id: "x" }, ctx), ctx, "call_1", "refused");
     const line = retailSlot.get(ctx).activity.at(-1);
-    expect(line?.summary).toMatch(/^error: /);
+    expect(line?.summary).toMatch(/^refused: /);
     expect(line?.summary).toMatch(dialogRefusalPattern("identifying"));
+  });
+
+  test("a call the model could not make is completed, never left running", async () => {
+    // A hidden or unknown tool, or input the AI SDK rejects: the body never ran,
+    // and the runtime still completes the call — with the SDK's own error.
+    const ctx = createToolContext();
+    await called("get_user_details", ctx);
+    await completed("Invalid input for tool get_user_details", ctx, "call_1", "invalid");
+    expect(retailSlot.get(ctx).activity.at(-1)?.summary).toBe(
+      "invalid: Invalid input for tool get_user_details",
+    );
   });
 
   test("two calls in one step keep their own lines", async () => {
@@ -256,7 +271,7 @@ describe("the activity feed", () => {
     await completed({ result: { item_id: "1" } }, ctx, "call_a");
     expect(retailSlot.get(ctx).activity.map((line) => [line.tool, line.summary])).toEqual([
       ["get_item_details", "done"],
-      ["get_product_details", "error: no such product"],
+      ["get_product_details", "failed: no such product"],
     ]);
   });
 });

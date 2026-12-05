@@ -101,7 +101,11 @@ async function twoTurns(
   const second = promptOf(llmCalls(opts).calls.at(-1));
   const errors = callbacks.reported("error.reported").mock.calls.map((c) => c[0]);
   await t.stop();
-  return { second, errors, log };
+  const called = callbacks
+    .reported("tool.called")
+    .mock.calls.flatMap(([e]) => (e.type === "tool.called" ? [e.toolCallId] : []));
+  const completed = callbacks.reported("tool.completed").mock.calls.map((c) => c[0]);
+  return { second, errors, log, called, completed };
 }
 
 describe("a tool call the SDK never executed", () => {
@@ -143,11 +147,21 @@ describe("a tool call the SDK never executed", () => {
 
 describe("the other candidate paths already leave a paired history", () => {
   test("a call to an unknown tool is answered with its error, and the reason is logged", async () => {
-    const { second, log } = await twoTurns([
+    const { second, log, called, completed } = await twoTurns([
       [{ ...CALL, toolName: "no_such_tool" }],
       [{ type: "text", text: "Sorry." }],
     ]);
     expect(unansweredCalls(second)).toEqual([]);
+    // The call is COMPLETED too — once, as invalid, with what the model read.
+    expect(called).toEqual(["call_x9f"]);
+    expect(completed).toEqual([
+      expect.objectContaining({
+        toolCallId: "call_x9f",
+        toolName: "no_such_tool",
+        outcome: "invalid",
+        result: expect.stringContaining("unavailable tool"),
+      }),
+    ]);
     expect(log.warn).toHaveBeenCalledWith(
       "Tool call failed",
       expect.objectContaining({
@@ -163,9 +177,12 @@ describe("the other candidate paths already leave a paired history", () => {
     const executeTool = vi.fn(async () => {
       throw new FatalToolError("lookup", new Error("credential missing"));
     });
-    const { second, log } = await twoTurns([[CALL]], { executeTool });
+    const { second, log, completed } = await twoTurns([[CALL]], { executeTool });
     expect(executeTool).toHaveBeenCalledOnce();
     expect(unansweredCalls(second)).toEqual([]);
+    expect(completed).toEqual([
+      expect.objectContaining({ toolCallId: "call_x9f", outcome: "failed" }),
+    ]);
     expect(log.warn).not.toHaveBeenCalledWith("Orphaned tool call repaired", expect.anything());
   });
 
@@ -178,7 +195,7 @@ describe("the other candidate paths already leave a paired history", () => {
           reject(new Error("aborted"));
         });
       });
-    const { second, log } = await twoTurns(
+    const { second, log, called, completed } = await twoTurns(
       [[{ type: "text", text: "Let me check. " }, CALL]],
       { executeTool },
       async (t) => {
@@ -189,6 +206,11 @@ describe("the other candidate paths already leave a paired history", () => {
     // The abort really landed INSIDE the execution, which is the window at issue.
     expect(aborted).toHaveBeenCalled();
     expect(unansweredCalls(second)).toEqual([]);
+    // And the cut call is completed once, as cancelled — not left "running".
+    expect(called).toEqual(["call_x9f"]);
+    expect(completed).toEqual([
+      expect.objectContaining({ toolCallId: "call_x9f", toolName: "lookup", outcome: "cancelled" }),
+    ]);
     expect(log.warn).not.toHaveBeenCalledWith("Orphaned tool call repaired", expect.anything());
   });
 });

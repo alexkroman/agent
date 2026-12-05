@@ -133,6 +133,12 @@ export {
 // A context with no live session behind it: every `say` settles `"dropped"`.
 export { DETACHED_SESSION_SPEECH } from "./sdk/_session-speech-detached.ts";
 export { serializeToolFailure } from "./sdk/_tool-failure-wire.ts";
+// The one spelling of a `tool.completed` body, and the outcome rule behind it.
+export {
+  classifyToolResult,
+  type ToolCompletedBody,
+  toolCompletedBody,
+} from "./sdk/_tool-outcome.ts";
 export { RETRYABLE_STATUS } from "./sdk/_upload-retry.ts";
 export type { ExecuteTool, ExecuteToolOptions } from "./sdk/agent-config.ts";
 export { AGENT_CSP } from "./sdk/agent-csp.ts";

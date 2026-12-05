@@ -7,14 +7,23 @@
 // Split out of `../output/tts.ts`, which owns the turn-level plumbing
 // (streamText invocation, TTS coalescing and flush, audio conversion).
 
-import { DEFAULT_DEAD_AIR_COVER_MS } from "@alexkroman1/aai/host-internal";
-import { capToolResult, toArgsRecord } from "@alexkroman1/aai/internal";
+import {
+  DEFAULT_DEAD_AIR_COVER_MS,
+  serializeToolFailure,
+  type ToolCompletedBody,
+  toolCompletedBody,
+} from "@alexkroman1/aai/host-internal";
+import { toArgsRecord } from "@alexkroman1/aai/internal";
 import { errorMessage, omitUndefined } from "@alexkroman1/aai/utils";
 import { APICallError, RetryError } from "ai";
 import type { Logger } from "../../../logger.ts";
 import type { EmitError, SendTtsText } from "../../types.ts";
+import { INTERRUPTED_TOOL_CALL_RESULT } from "../history/index.ts";
 import { createDeadAirCover, openingCoverMs } from "./dead-air.ts";
 import { type InReplyLineFlags, speakInReply } from "./lines.ts";
+
+/** The completion of a call a turn ended without answering, the turn not cut. */
+const UNANSWERED_CALL_FAILURE = serializeToolFailure("The reply ended before this call returned.");
 
 /** Dead-air filler's flags — see `lines.ts`'s table. */
 const FILLER: InReplyLineFlags = { record: false, interruptible: true };
@@ -28,6 +37,8 @@ export type StreamPart = {
   readonly toolCallId?: string;
   readonly toolName?: string;
   readonly error?: unknown;
+  /** On `tool-call`: the AI SDK cannot run this call (unknown tool, bad input). */
+  readonly invalid?: boolean;
   /** On `finish-step`: why the step ended — read by the turn trace. */
   readonly finishReason?: string;
   readonly rawFinishReason?: string;
@@ -46,8 +57,12 @@ type StreamPartHandlerDeps = {
   onTtsBoundary?: (() => void) | undefined;
   /** Observability-only tool-call notification. */
   onToolCall: (callId: string, name: string, args: Record<string, unknown>) => void;
-  /** Tool-result completion, so the client UI can flip pending → done. */
-  onToolCallDone?: ((callId: string, result: string) => void) | undefined;
+  /**
+   * A call ENDED — exactly once per `onToolCall` with an id, whatever became of
+   * it (see the `tool-error` case and `settleUnanswered`). The body is the
+   * finished `tool.completed`: capped, named and classified.
+   */
+  onToolCallDone?: ((done: ToolCompletedBody) => void) | undefined;
   /** Report an LLM-stream error. */
   emitError: EmitError;
   /**
@@ -278,6 +293,13 @@ export function createStreamPartHandler(deps: StreamPartHandlerDeps): StreamPart
   let spokeText = false;
   // An `error` part arrived — see StreamPartHandler.errored.
   let errored = false;
+  // Calls announced and not yet answered, id → name. This is what makes the
+  // completion exactly-once: an answered call leaves, and `settleUnanswered`
+  // answers whatever is left when the turn is cut or ends.
+  const unanswered = new Map<string, string>();
+  // The calls the AI SDK flagged `invalid` on their `tool-call` part, so their
+  // `tool-error` reads as a malformed call rather than a failed one.
+  const invalidCalls = new Set<string>();
 
   /**
    * Send text to the caller.
@@ -340,8 +362,35 @@ export function createStreamPartHandler(deps: StreamPartHandlerDeps): StreamPart
     sid,
   });
 
+  /** Report one call's end, once: a call already answered is ignored. */
+  function complete(callId: string, result: string, outcome?: ToolCompletedBody["outcome"]): void {
+    const toolName = unanswered.get(callId);
+    if (toolName === undefined) return;
+    unanswered.delete(callId);
+    onToolCallDone?.(toolCompletedBody({ toolCallId: callId, toolName, result, outcome }));
+  }
+
+  /**
+   * Answer every call the stream will no longer answer. On a CUT (the turn's
+   * signal: a barge-in, a cancel, a reset) it runs from the abort listener,
+   * synchronously, so the completions precede the `reply.cancelled` or
+   * `session.reset` the cut is reported with — the drain stops reading parts
+   * on abort, so nothing else would answer them — and carries the result the
+   * pipeline's history records for a call cut before it answered. On any
+   * other end (a fatal tool, a failed request, a step that stopped before
+   * executing its calls) it runs from `dispose`, as a failure.
+   */
+  function settleUnanswered(outcome: "cancelled" | "failed"): void {
+    const result = outcome === "cancelled" ? INTERRUPTED_TOOL_CALL_RESULT : UNANSWERED_CALL_FAILURE;
+    for (const callId of [...unanswered.keys()]) complete(callId, result, outcome);
+  }
+  const onCut = (): void => settleUnanswered("cancelled");
+  signal?.addEventListener("abort", onCut, { once: true });
+
   function dispose(): void {
     cover.dispose();
+    signal?.removeEventListener("abort", onCut);
+    settleUnanswered(signal?.aborted === true ? "cancelled" : "failed");
   }
 
   function speak(text: string, line: InReplyLineFlags): void {
@@ -358,16 +407,45 @@ export function createStreamPartHandler(deps: StreamPartHandlerDeps): StreamPart
 
   function emitToolResult(part: StreamPart): void {
     // Inline execution finished — surface completion so the client UI can
-    // flip the tool-call from "pending" to "done". Schema requires a
-    // string result capped at MAX_TOOL_RESULT_CHARS.
+    // flip the tool-call from "pending" to "done". The body builder classifies
+    // the string whole, then caps it to the wire schema's limit.
     const callId = part.toolCallId ?? "";
     if (!callId) return;
     const raw =
       (part as { output?: unknown; result?: unknown }).output ??
       (part as { result?: unknown }).result ??
       "";
-    const str = typeof raw === "string" ? raw : JSON.stringify(raw);
-    onToolCallDone?.(callId, capToolResult(str));
+    complete(callId, typeof raw === "string" ? raw : JSON.stringify(raw));
+  }
+
+  function emitToolCall(part: StreamPart): void {
+    // Observability only — actual execution happens inline via toVercelTools.
+    // An invalid tool call carries raw-string input; coerce it so the
+    // `tool_call` frame stays schema-valid (a non-record args drops it).
+    const callId = part.toolCallId ?? "";
+    if (callId) {
+      unanswered.set(callId, part.toolName ?? "");
+      if (part.invalid === true) invalidCalls.add(callId);
+    }
+    onToolCall(callId, part.toolName ?? "", toArgsRecord(part.input));
+  }
+
+  function emitToolError(part: StreamPart): void {
+    // What an INVALID call (unknown tool, unparseable input) and a thrown
+    // `execute` both become. The model gets it as an error result in the
+    // step's messages; this line is the only place an operator sees WHY.
+    log.warn("Tool call failed", {
+      sid,
+      toolCallId: part.toolCallId,
+      toolName: part.toolName,
+      error: errorMessage(part.error),
+    });
+    // And it is the call's completion: such a call gets no `tool-result`, so
+    // without this its `tool.called` was never answered. The result is the
+    // error the model was handed.
+    const callId = part.toolCallId;
+    if (!callId) return;
+    complete(callId, errorMessage(part.error), invalidCalls.has(callId) ? "invalid" : "failed");
   }
 
   function handle(part: StreamPart): void {
@@ -406,10 +484,7 @@ export function createStreamPartHandler(deps: StreamPartHandlerDeps): StreamPart
         // window, and a deadline a tool call may only pull IN — are
         // `DeadAirCover.onToolCall`'s.
         cover.onToolCall();
-        // Observability only — actual execution happens inline via toVercelTools.
-        // An invalid tool call carries raw-string input; coerce it so the
-        // `tool_call` frame stays schema-valid (a non-record args drops it).
-        onToolCall(part.toolCallId ?? "", part.toolName ?? "", toArgsRecord(part.input));
+        emitToolCall(part);
         return;
       }
       case "tool-result":
@@ -419,15 +494,7 @@ export function createStreamPartHandler(deps: StreamPartHandlerDeps): StreamPart
       case "tool-error":
         // A failed call is over too — the cover's in-flight count needs it.
         cover.onToolResult();
-        // What an INVALID call (unknown tool, unparseable input) and a thrown
-        // `execute` both become. The model gets it as an error result in the
-        // step's messages; this line is the only place an operator sees WHY.
-        log.warn("Tool call failed", {
-          sid,
-          toolCallId: part.toolCallId,
-          toolName: part.toolName,
-          error: errorMessage(part.error),
-        });
+        emitToolError(part);
         return;
       case "error": {
         errored = true;

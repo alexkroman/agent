@@ -1,6 +1,6 @@
-import type { ToolFailure } from "@alexkroman1/aai";
+import type { ToolCompletedView, ToolFailure } from "@alexkroman1/aai";
 import { dialog, isToolFailure, sessionSlot } from "@alexkroman1/aai";
-import { isRecord, roundMoney, safeJsonParse } from "@alexkroman1/aai/utils";
+import { isRecord, roundMoney } from "@alexkroman1/aai/utils";
 import seedJson from "./seed.json";
 import type {
   GiftCard,
@@ -331,7 +331,8 @@ export function requireOwnUser(state: RetailState, userId: string): User | ToolF
  * Written by the `tool.called` hook in `agent.ts`, for EVERY call the model
  * makes — the ones the gate refuses included, which no tool body could record
  * because a refusal short-circuits before the body. The summary is filled in
- * by the `tool.completed` hook once the result is known.
+ * by the `tool.completed` hook, which the runtime fires exactly once for every
+ * `tool.called` — an invalid or cut call included — so no line stays running.
  */
 export function record(
   state: RetailState,
@@ -345,16 +346,15 @@ export function record(
 }
 
 /**
- * The line a finished call gets, read off the result the model was handed:
- * the refusal or error for a failure, the sentence read back for a staged
- * change, and what was settled for the two settling tools.
+ * The line a finished call gets, read off its `tool.completed`: how the call
+ * ended and the sentence the model was handed when it did not answer (a gate's
+ * refusal, a failure, a malformed call, a cut reply), the sentence read back
+ * for a staged change, and what was settled for the two settling tools.
+ * The hook hands it `toolOutcomeOf(event)`, which does the reading — the parse,
+ * the failure test, and taking a gated tool's own value out of the dialog's envelope.
  */
-export function summarize(result: string): string {
-  const parsed = safeJsonParse(result);
-  if (isToolFailure(parsed)) return `error: ${parsed.error}`;
-  if (!isRecord(parsed)) return "done";
-  // A gated tool answers the dialog's envelope; the tool's own value is under `result`.
-  const own = "result" in parsed ? parsed.result : parsed;
+export function summarize({ outcome, value: own, error }: ToolCompletedView): string {
+  if (outcome !== "ok") return `${outcome}: ${error}`;
   if (!isRecord(own)) return "done";
   if ("read_back" in own) return `staged: ${String(own.read_back)}`;
   if ("confirmed" in own) return `confirmed ${String(own.confirmed)}`;

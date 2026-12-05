@@ -352,6 +352,7 @@ export type {
   SessionEventBody,
   SessionEventMap,
   SessionEventType,
+  ToolOutcome,
 } from "./sdk/session-event-map.ts";
 export type {
   SessionEventContext,
@@ -420,6 +421,11 @@ export { failable, orFail } from "./sdk/tool-failure-flow.ts";
  * rather than discovered by being refused after it has already committed.
  */
 export * from "./sdk/tool-fields.ts";
+/**
+ * How a tool call ended and what it answered, read off its `tool.completed` —
+ * the parse, the failure test and the dialog envelope in one call.
+ */
+export { type ToolCompletedView, toolOutcomeOf } from "./sdk/tool-outcome.ts";
 export * from "./sdk/types.ts";
 /**
  * The utilities written INSIDE a tool body — all fifteen of them, which is

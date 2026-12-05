@@ -75,6 +75,24 @@ export type SessionErrorCode =
 export type AgentTranscriptRecovery = "turn-failed" | "session-failed" | (string & {});
 
 /**
+ * How a tool call ENDED — `tool.completed`'s `outcome`. Open: a new outcome is
+ * not a break.
+ *
+ * - `"ok"` — the tool answered.
+ * - `"failed"` — the tool ran and failed: a returned `ToolFailure`, a throw.
+ * - `"refused"` — a gate answered instead of the body: a `dialog()` state, a
+ *   persona, a roster, `maxSteps`, or a guard on a repeated or misshapen call.
+ *   The result carries the refusal the model read.
+ * - `"invalid"` — the call itself was malformed: an unknown or hidden tool, or
+ *   arguments its schema rejects.
+ * - `"cancelled"` — the reply was cut (a barge-in, a reset) before the call
+ *   answered.
+ *
+ * @public
+ */
+export type ToolOutcome = "ok" | "failed" | "refused" | "invalid" | "cancelled" | (string & {});
+
+/**
  * One tool call a resumed conversation carries back — `history.restored`'s
  * `toolCalls`.
  *
@@ -166,11 +184,33 @@ export interface SessionEventMap {
     toolName: string;
     args: Record<string, unknown>;
   };
+  /**
+   * A tool call ENDED. Every `tool.called` gets exactly one, whatever became of
+   * the call — a refused, invalid or cut one included. Read it with
+   * `toolOutcomeOf`, which also answers for an event that predates `outcome`.
+   */
   "tool.completed": {
     type: "tool.completed";
     meta: SessionEventMeta;
     toolCallId: string;
+    /**
+     * The tool's name, as on its `tool.called`. Absent only from an event an
+     * older runtime recorded (a resumed log, an older server).
+     */
+    toolName?: string | undefined;
+    /**
+     * The result as the tool returned it, capped to the wire limit (see
+     * `truncated`). For a refused, invalid or cancelled call, what the model
+     * was handed instead.
+     */
     result: string;
+    /**
+     * How the call ended. Absent only from an event an older runtime recorded;
+     * `toolOutcomeOf` derives it from `result` then.
+     */
+    outcome?: ToolOutcome | undefined;
+    /** Present when `result` was cut to the wire limit, so it may not parse. */
+    truncated?: true | undefined;
   };
   /** The reply finished on its own terms. */
   "reply.completed": { type: "reply.completed"; meta: SessionEventMeta };

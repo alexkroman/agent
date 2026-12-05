@@ -1,4 +1,4 @@
-import { isToolFailure } from "@alexkroman1/aai";
+import { isToolFailure, toolOutcomeOf } from "@alexkroman1/aai";
 import { formatMoney } from "@alexkroman1/aai/utils";
 import {
   createToolContext,
@@ -186,29 +186,30 @@ describe("the activity feed", () => {
     ]);
   });
 
-  test("summarize reads the line off what the model was handed", () => {
-    expect(summarize(JSON.stringify({ error: "nope" }))).toBe("error: nope");
-    expect(
-      summarize(
-        JSON.stringify({
-          state: "serving.readingBack",
-          done: false,
-          result: { read_back: "cancel #W1" },
-        }),
-      ),
-    ).toBe("staged: cancel #W1");
-    expect(
-      summarize(
-        JSON.stringify({
-          state: "serving.helping",
-          done: false,
-          result: { confirmed: "cancel_pending_order" },
-        }),
-      ),
-    ).toBe("confirmed cancel_pending_order");
-    expect(summarize(JSON.stringify({ result: { dropped: null } }))).toBe("dropped nothing");
-    expect(summarize(JSON.stringify({ result: { order_id: "#W1" } }))).toBe("done");
-    expect(summarize("not json")).toBe("done");
+  test("summarize reads the line off the call's completion", () => {
+    /** A completion as the runtime emits it; no `outcome` is one an older runtime recorded. */
+    const done = (result: unknown, outcome?: string) =>
+      toolOutcomeOf({
+        result: typeof result === "string" ? result : JSON.stringify(result),
+        outcome,
+      });
+    const envelope = (result: unknown) => ({ state: "serving.helping", done: false, result });
+    expect(summarize(done({ error: "nope" }, "failed"))).toBe("failed: nope");
+    expect(summarize(done({ error: "Not yet.", reason: "dialog" }, "refused"))).toBe(
+      "refused: Not yet.",
+    );
+    expect(summarize(done("Model tried to call unavailable tool 'x'.", "invalid"))).toBe(
+      "invalid: Model tried to call unavailable tool 'x'.",
+    );
+    expect(summarize(done(envelope({ read_back: "cancel #W1" }), "ok"))).toBe("staged: cancel #W1");
+    expect(summarize(done(envelope({ confirmed: "cancel_pending_order" }), "ok"))).toBe(
+      "confirmed cancel_pending_order",
+    );
+    expect(summarize(done(envelope({ dropped: null }), "ok"))).toBe("dropped nothing");
+    expect(summarize(done(envelope({ order_id: "#W1" }), "ok"))).toBe("done");
+    expect(summarize(done("not json", "ok"))).toBe("done");
+    // Classified off the result when the completion carries no `outcome`.
+    expect(summarize(done({ error: "nope" }))).toBe("failed: nope");
   });
 
   test("activity is capped so a long call cannot grow the payload", () => {
