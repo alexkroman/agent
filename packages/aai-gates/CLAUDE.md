@@ -44,6 +44,22 @@ asserting a module against itself, and the scripts reach `node:` builtins this
 package's `tsconfig.json` does not admit. `_gate-support.ts`'s hand-rolled path
 walk exists for exactly that reason and says so at the declaration.
 
+### What a value-imported script may do
+
+The exception is a spec that imports a script's PURE module as a real value (a
+glob with no `query`), to test a function from text to text. "Pure" means
+behaviour, not "imports nothing" — several such modules reach `node:fs` and
+`node:module`. `script-value-imports-gate.test.ts` holds the rule:
+
+- **Importing it does nothing**: no module it reaches (transitively, through
+  `./*.mjs` imports) has a top-level expression statement or `await`. The CLI
+  entry guard (an `if` on `import.meta.url`) is the one allowed shape.
+- **It neither writes nor spawns**: the imported module imports no
+  `node:child_process` and calls no filesystem write API.
+- **A writer it reaches is named**: `_fs.mjs`, `_ratchet.mjs` and
+  `_api-contracts-tree.mjs` hold writers the imported functions never call;
+  adding a fourth means editing `WRITER_HELPERS` and saying why.
+
 The same rule runs the other way: `byCodeUnit` and `sole` are duplicated in
 `aai-templates/src/_template-support.ts` rather than exported from here. That is
 the repo's `test-helper-modules` convention — a spec reaches for the helper
