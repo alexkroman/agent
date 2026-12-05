@@ -71,8 +71,12 @@ export type FiledAngle = Pick<DeepResearchNote, "angle" | "sources">;
 /** Everything a filed report says. */
 export type Filing = {
   readonly topic: string;
-  /** Who asked — the run input's `requestedBy`, which is the calling session. */
-  readonly requestedBy: string;
+  /**
+   * Who asked, by NAME — the run input's `requestedBy`, which the caller gave
+   * or did not. Absent, the report says nothing about who asked rather than
+   * printing an id no reader can do anything with.
+   */
+  readonly requestedBy?: string | undefined;
   /** The two sentences, the same ones the agent reads down the phone. */
   readonly summary: string;
   readonly angles: readonly FiledAngle[];
@@ -108,7 +112,12 @@ export function renderFiling(filing: Filing): ChannelMessage {
     // The notification line — what a push alert and a screen reader read.
     text: `${filing.topic}: ${filing.summary}`,
     heading: `Research: ${filing.topic}`,
-    subtitle: `Requested by ${filing.requestedBy} · ${sources} ${plural(sources, "source")} across ${filing.angles.length} ${plural(filing.angles.length, "angle")}`,
+    subtitle: [
+      filing.requestedBy ? `Requested by ${filing.requestedBy}` : undefined,
+      `${sources} ${plural(sources, "source")} across ${filing.angles.length} ${plural(filing.angles.length, "angle")}`,
+    ]
+      .filter((part) => part !== undefined)
+      .join(" · "),
     // The ANSWER is a section rather than only `text`, and a spec caught that:
     // a plain-text destination renders `heading ?? text`, so a message whose
     // summary lived only in `text` loses it in exactly the place the whole

@@ -38,6 +38,8 @@ export default planSlot.updateTool({
     plan.plan = steps;
     plan.pastSteps = [];
     plan.response = null;
+    // A fresh plan: its first step may be worked on this very turn.
+    plan.lastWorkedTurn = null;
     plan.revisions.push(`Planned ${steps.length} step(s) for: ${objective}`);
     return withInstruction(
       { objective, steps },

@@ -101,10 +101,13 @@ export const retailSlot = sessionSlot("retail", createDefaultState, {
  * must get one.
  *
  * **"Confirm every change out loud."** This was the last rule in the policy
- * carried by nothing at all, and it is `serving`'s two children now. Nothing in
+ * carried by nothing at all, and it is `serving`'s children now. Nothing in
  * this template mutates the store except `confirm_change`, which is legal only
- * in `awaitingConfirmation`, which is reachable only by staging a change. See
- * `pending.ts` for what that buys and what it still cannot promise.
+ * in `awaitingConfirmation`. Staging lands in `readingBack`, and only the
+ * caller's NEXT committed turn (`@userTranscript.committed`) moves the call on
+ * to `awaitingConfirmation` — so a change cannot be staged and applied in one
+ * reply, however the model sequences its calls. See `pending.ts` for what that
+ * buys and what it still cannot promise.
  *
  * **`IDENTIFIED` is deliberately NOT declared on `serving`.** It was, while
  * `serving` was a leaf, so that a caller repeating their email did not hit an
@@ -135,7 +138,7 @@ const callSpec = {
     },
     serving: {
       initial: "helping",
-      // Declared on the PARENT, so it reaches `helping` and
+      // Declared on the PARENT, so it reaches `helping`, `readingBack` and
       // `awaitingConfirmation` alike — a caller hangs up mid-confirmation more
       // often than anywhere else on this call. It targets a SIBLING rather than
       // itself, so it is not the re-entering self-transition the `IDENTIFIED`
@@ -147,14 +150,23 @@ const callSpec = {
             "You are helping one identified customer, and only that one. Nothing is " +
             "waiting on their word. A tool that changes something only STAGES it and " +
             "hands you a sentence to read back.",
-          on: { STAGED: "awaitingConfirmation" },
+          on: { STAGED: "readingBack" },
+        },
+        readingBack: {
+          instruction:
+            "A change is staged and NOTHING HAS HAPPENED YET. Read the staged sentence " +
+            "back — the order, the items, the amounts, where the money goes — ask for an " +
+            "explicit yes, and then WAIT. confirm_change is closed until the caller has " +
+            "answered. Use cancel_change if they already said no.",
+          // The caller's next committed turn is what opens `confirm_change`: the
+          // reply that staged the change cannot also apply it.
+          on: { "@userTranscript.committed": "awaitingConfirmation", SETTLED: "helping" },
         },
         awaitingConfirmation: {
           instruction:
-            "A change is staged and NOTHING HAS HAPPENED YET. Read the staged sentence " +
-            "back — the order, the items, the amounts, where the money goes — and wait " +
-            "for an explicit yes. Then call confirm_change, or cancel_change if they " +
-            "say no or want to change any part of it.",
+            "A change is staged and the caller has answered the read-back. If they gave " +
+            "an explicit yes, call confirm_change. If they said no, hesitated, or want any " +
+            "part of it different, call cancel_change.",
           on: { SETTLED: "helping" },
         },
       },

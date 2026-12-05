@@ -11,6 +11,7 @@ import {
 import { describeAgent } from "@alexkroman1/aai-runtime/testing/vitest";
 import { describe, expect, test } from "vitest";
 import { callFlow, retailSlot } from "./store.ts";
+import cancelChange from "./tools/cancel_change.ts";
 import cancelPendingOrder from "./tools/cancel_pending_order.ts";
 import confirmChange from "./tools/confirm_change.ts";
 import exchangeDeliveredOrderItems from "./tools/exchange_delivered_order_items.ts";
@@ -38,15 +39,21 @@ describeAgent(agentDef, (run) => {
     return ctx;
   }
 
+  /** What the runtime offers the call flow when the caller answers the read-back. */
+  const CALLER_ANSWERS = sessionEvent("userTranscript.committed", { text: "yes, go ahead" });
+
   /**
-   * Stage a change and say yes — the two calls one caller turn now produces.
+   * Stage a change, let the caller answer, and say yes — two tool calls with a
+   * committed caller turn between them.
    *
    * Nothing in this template mutates before `confirm_change`, so every spec about
-   * an APPLIED change has to run both halves. That is not helper ceremony: it is
-   * the property under test, and a spec that forgot the second call would find
-   * the store untouched. It asserts the readback exists on the way through,
-   * because a staged change the agent has no sentence for is the one shape that
-   * would let this gate pass while carrying nothing to confirm.
+   * an APPLIED change has to run both halves — and `confirm_change` opens only
+   * on the caller's NEXT turn, so the turn has to be fired in between, the way
+   * the session dispatches it. That is not helper ceremony: it is the property
+   * under test, and a spec that forgot either step would find the confirm
+   * refused. It asserts the readback exists on the way through, because a staged
+   * change the agent has no sentence for is the one shape that would let this
+   * gate pass while carrying nothing to confirm.
    */
   async function confirmed<R extends Confirmed = Confirmed>(
     staged: Staged,
@@ -58,6 +65,7 @@ describeAgent(agentDef, (run) => {
     // read back is the one shape that would let the gate pass while carrying
     // nothing to confirm, so it stops the spec here rather than downstream.
     if (stage.read_back.length === 0) throw new Error(`${stage.staged} staged with no readback`);
+    await fireEvent(agentDef, CALLER_ANSWERS, ctx);
     // The def answers every arm `applyAction` has; the caller names the one it staged.
     return (await applied(ctx)) as R;
   }
@@ -1203,6 +1211,43 @@ describeAgent(agentDef, (run) => {
     return callFlow.position(ctx).state;
   }
 
+  describe("the caller's answer is what opens confirm_change", () => {
+    test("a change cannot be staged and applied in one reply", async () => {
+      const ctx = await authedCtx("aarav.anderson9752@example.com");
+      expect(await stageFor(ctx)).toBe("serving.readingBack");
+
+      // The model's next step in the SAME reply: refused by the gate, before
+      // the body — the caller has not said anything yet.
+      expectDialogRefused(await run(confirmChange, ctx), "serving.readingBack");
+      expect(retailSlot.get(ctx).store.orders["#W9300146"]?.status).toBe("pending");
+      expect(retailSlot.get(ctx).pending?.kind).toBe("cancel_pending_order");
+
+      // The caller answers: their committed turn moves the call on.
+      await fireEvent(agentDef, CALLER_ANSWERS, ctx);
+      expect(callFlow.position(ctx).state).toBe("serving.awaitingConfirmation");
+
+      expect(expectToolOk(await run(confirmChange, ctx)).confirmed).toBe("cancel_pending_order");
+      expect(retailSlot.get(ctx).store.orders["#W9300146"]?.status).toBe("cancelled");
+      expect(callFlow.position(ctx).state).toBe("serving.helping");
+    });
+
+    test("a staged change can still be dropped before the caller answers", async () => {
+      const ctx = await authedCtx("aarav.anderson9752@example.com");
+      await stageFor(ctx);
+
+      expect(expectToolOk(await run(cancelChange, ctx)).dropped).toBe("cancel_pending_order");
+      expect(callFlow.position(ctx).state).toBe("serving.helping");
+    });
+
+    test("a caller can ask for a human before they have answered", async () => {
+      const ctx = await authedCtx("aarav.anderson9752@example.com");
+      await stageFor(ctx);
+
+      expectToolOk(await run(transferToHumanAgents, { summary: "wants a human" }, ctx));
+      expect(callFlow.position(ctx).state).toBe("transferred");
+    });
+  });
+
   describe("a caller who hangs up", () => {
     /** The frame the runtime offers a declared dialog when a session times out. */
     const CALLER_GONE = sessionEvent("session.timedOut");
@@ -1220,7 +1265,7 @@ describeAgent(agentDef, (run) => {
     test("ends it from a staged confirmation, which is where it matters", async () => {
       const ctx = await authedCtx("aarav.anderson9752@example.com");
       const staged = await stageFor(ctx);
-      expect(staged).toBe("serving.awaitingConfirmation");
+      expect(staged).toBe("serving.readingBack");
 
       // Declared on the PARENT, so it reaches this child without `serving`
       // re-entering and resetting to `helping`.
@@ -1253,7 +1298,7 @@ describeAgent(agentDef, (run) => {
   });
 
   describe("the read-back knob", () => {
-    test("awaitingConfirmation sets no sampling knob — the default model rejects one", async () => {
+    test("the read-back sets no sampling knob — the default model rejects one", async () => {
       const ctx = await authedCtx("aarav.anderson9752@example.com");
       expect(callFlow.voiceConfig(ctx)?.temperature).toBeUndefined();
 

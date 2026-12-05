@@ -46,6 +46,8 @@ import {
   scheduleIntervalMs,
   submitTranscript,
   summarizeTranscript,
+  type TranscriptJob,
+  type TranscriptState,
 } from "./workflows/digest.ts";
 import {
   carriesAudio,
@@ -916,13 +918,45 @@ describe("posting the digest", () => {
 });
 
 describe("the body — the run that IS the schedule", () => {
+  /** The `Episode` half of {@link EPISODE}, which is all a job carries. */
+  const {
+    transcriptSource: _source,
+    summary: _summary,
+    keyPoints: _points,
+    ...EPISODE_ONLY
+  } = EPISODE;
+  const { durationMs: _duration, ...EPISODE_FIELDS } = EPISODE_ONLY;
+
   /**
-   * The body driven end to end with no I/O.
+   * The step answers, built from the template's OWN state types.
    *
-   * `runSteps: false` plus a skeleton of results: what this pins is the body's
-   * own logic — the digest loop, the shrinking pending set in
-   * `waitForTranscripts`, and the sleep between digests — none of which any
-   * per-step spec can see, and all of which is the template's actual subject.
+   * `results` is `Record<string, unknown>`, so nothing else type-checks a
+   * fixture: `satisfies` is what makes a renamed arm (`completed` → `done`) or a
+   * dropped discriminant a compile error here instead of a spec that drives a
+   * run the body can never see.
+   */
+  const SUBMITTED = {
+    ...EPISODE_FIELDS,
+    transcriptStatus: "submitted",
+    transcriptId: "t_1",
+  } satisfies TranscriptJob;
+  const DONE = {
+    ...EPISODE_FIELDS,
+    transcriptStatus: "done",
+    transcript: { id: "t_1", text: "Otters use tools.", durationMs: 61_000 },
+  } satisfies TranscriptState;
+
+  /**
+   * The body driven end to end with no network.
+   *
+   * A skeleton of results: what this pins is the body's own logic — the digest
+   * loop, the shrinking pending set in `waitForTranscripts`, and the sleep
+   * between digests — none of which any per-step spec can see, and all of which
+   * is the template's actual subject.
+   *
+   * `summary` stubs `summarizeTranscript` when given. Left out, the real step
+   * runs, so a case can read what the body actually handed it — the give-up
+   * reason, or a transcript that finished.
    *
    * `WorkflowContextRecorder` is the RETURN type, and it is why this hands the
    * context back bare rather than in a `{ ctx }` wrapper: it is a
@@ -930,15 +964,20 @@ describe("the body — the run that IS the schedule", () => {
    * case below reads, so nothing has to be destructured out of a holder to say
    * so.
    */
-  function digestContext(pollResults: unknown): WorkflowContextRecorder {
+  function digestContext(
+    poll: TranscriptJob | TranscriptState,
+    summary?: EpisodeDigest,
+  ): WorkflowContextRecorder {
     return createWorkflowContext({
-      runSteps: false,
+      // Every step but (optionally) `summarizeTranscript` is answered below, so
+      // running is what lets the real summarize step see the poll's answer.
+      runSteps: true,
       results: {
-        discoverEpisodes: [EPISODE],
-        submitTranscript: { id: EPISODE.id, transcriptId: "t_1" },
-        pollTranscript: pollResults,
-        summarizeTranscript: EPISODE,
-        postDigest: { ok: true },
+        discoverEpisodes: [EPISODE_FIELDS],
+        submitTranscript: SUBMITTED,
+        pollTranscript: poll,
+        ...(summary === undefined ? {} : { summarizeTranscript: summary }),
+        postDigest: "ok",
       },
       // The clock is `ctx.now()`, a journaled READ rather than a step, so it is
       // scripted here instead of in `results`.
@@ -946,24 +985,23 @@ describe("the body — the run that IS the schedule", () => {
     });
   }
 
+  /** One digest, delivered once — the schedule most cases below run. */
+  const ONCE = {
+    ...VALID,
+    slackWorkflowTextParam: "text",
+    daysToRun: 1,
+    maxEpisodesPerDigest: 1,
+    intervalEvery: 1,
+    intervalUnit: "days" as const,
+  };
+
   test("sends one digest per interval and sleeps BETWEEN them, never after the last", async () => {
     // A run that has delivered everything it owes should end, not sleep for a
     // day and then end.
-    const ctx = digestContext({
-      id: EPISODE.id,
-      transcriptStatus: "completed",
-      transcript: "words",
-    });
+    const ctx = digestContext(DONE, EPISODE);
 
     const output = await dailyDigestFlow(
-      {
-        ...VALID,
-        slackWorkflowTextParam: "text",
-        daysToRun: 2,
-        maxEpisodesPerDigest: 1,
-        intervalEvery: 2,
-        intervalUnit: "hours",
-      },
+      { ...ONCE, daysToRun: 2, intervalEvery: 2, intervalUnit: "hours" },
       ctx,
     );
 
@@ -976,23 +1014,9 @@ describe("the body — the run that IS the schedule", () => {
   });
 
   test("reports the last digest it actually sent", async () => {
-    const ctx = digestContext({
-      id: EPISODE.id,
-      transcriptStatus: "completed",
-      transcript: "words",
-    });
+    const ctx = digestContext(DONE, EPISODE);
 
-    const output = await dailyDigestFlow(
-      {
-        ...VALID,
-        slackWorkflowTextParam: "text",
-        daysToRun: 1,
-        maxEpisodesPerDigest: 1,
-        intervalEvery: 1,
-        intervalUnit: "days",
-      },
-      ctx,
-    );
+    const output = await dailyDigestFlow(ONCE, ctx);
 
     expect(output.lastDigest).toMatchObject({
       sentAt: "2026-08-21T00:00:00.000Z",
@@ -1001,25 +1025,44 @@ describe("the body — the run that IS the schedule", () => {
     expect(ctx.slept).toEqual([]);
   });
 
+  test("summarizes an episode whose poll answers done, and stops polling it", async () => {
+    // The pending set shrinks to nothing on the first round, so the body
+    // neither polls again nor sleeps — and the episode reaches the real
+    // summarize step as a finished transcript, not a degraded one.
+    installStubWorld({
+      model: '{"summary":"Otters are clever.","keyPoints":["They use tools","They float"]}',
+    });
+    const ctx = digestContext(DONE);
+
+    const output = await dailyDigestFlow(ONCE, ctx);
+
+    expect(output.lastDigest?.episodes).toEqual([
+      expect.objectContaining({
+        id: EPISODE.id,
+        transcriptSource: "assemblyai",
+        summary: "Otters are clever.",
+        durationMs: 61_000,
+      }),
+    ]);
+    expect(ctx.steps.filter((step) => step.name === "pollTranscript")).toHaveLength(1);
+    expect(ctx.slept).toEqual([]);
+  });
+
   test("gives up on an episode that never finishes rather than failing the digest", async () => {
     // Running out of poll rounds is NOT an error: a partial digest beats none,
     // and the reason is printed where a reader will see it. The poll answers
-    // `submitted` forever, so the loop exhausts its rounds.
-    const ctx = digestContext({ id: EPISODE.id, transcriptStatus: "submitted" });
+    // the submitted job unchanged forever, so the loop exhausts its rounds.
+    const ctx = digestContext(SUBMITTED);
 
-    const output = await dailyDigestFlow(
-      {
-        ...VALID,
-        slackWorkflowTextParam: "text",
-        daysToRun: 1,
-        maxEpisodesPerDigest: 1,
-        intervalEvery: 1,
-        intervalUnit: "days",
-      },
-      ctx,
-    );
+    const output = await dailyDigestFlow(ONCE, ctx);
 
     expect(output.digestsSent).toBe(1);
+    // The give-up sentence, naming the id the transcript can still be read by —
+    // the point of giving up rather than failing.
+    const [episode] = output.lastDigest?.episodes ?? [];
+    expect(episode?.transcriptSource).toBe("unavailable");
+    expect(episode?.summary).toContain("still unfinished after");
+    expect(episode?.summary).toContain("t_1");
     // Every round slept except the last, which is what bounds the wait.
     expect(ctx.slept.length).toBeGreaterThan(0);
     for (const sleep of ctx.slept) expect(sleep.until).toBe(POLL_DELAY_MS);

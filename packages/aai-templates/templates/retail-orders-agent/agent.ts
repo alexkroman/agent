@@ -19,8 +19,9 @@ export default agent({
   usageLimits: { totalTokens: 2_000_000 },
   // Declaring the flow is what lets the CALL move it, not just a tool:
   // `@session.timedOut` carries a hung-up call into `abandoned`, and
-  // `awaitingConfirmation`'s instruction reaches the turn that reads a staged
-  // change back.
+  // `@userTranscript.committed` carries a staged change from `readingBack` to
+  // `awaitingConfirmation` — the caller's answer is what opens confirm_change —
+  // and `readingBack`'s instruction reaches the turn that reads it back.
   dialogs: [callFlow],
   // Callers read order numbers and ten-digit item numbers in bursts with pauses
   // inside one utterance ("W seven six seven … eight oh seven two"). The default

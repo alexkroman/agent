@@ -160,12 +160,16 @@ describeEval(retailAgent, (test) => {
       const staged = staging.toolCalls.find((c) => c.name === "cancel_pending_order");
       expect(staged?.result).toMatch(/NOTHING HAS CHANGED YET/);
       // The gate is a POSITION, and this is it moving: the tool reported the
-      // state it landed in, which is the only state `confirm_change` is legal
-      // in and is reachable only by staging.
-      expect(staged?.result).toMatch(/serving\.awaitingConfirmation/);
-      // A change cannot be described and applied in the same turn. This is the
-      // property the prose in the system prompt could never have.
-      expect(toolNames(staging.toolCalls)).not.toContain("confirm_change");
+      // state it landed in, `readingBack`, which only the caller's next
+      // committed turn leaves for `awaitingConfirmation` — the one state
+      // `confirm_change` is legal in.
+      expect(staged?.result).toMatch(/serving\.readingBack/);
+      // A change cannot be described and applied in the same turn — the GATE
+      // refuses a confirm before the caller has spoken (pinned in
+      // `agent.test.ts`), so no confirm in this turn applied anything.
+      for (const call of staging.toolCalls.filter((c) => c.name === "confirm_change")) {
+        expect(call.result).toMatch(dialogRefusalPattern());
+      }
       // And after the turn that staged it, the store really is untouched — read
       // off the projection the BROWSER was sent in that same turn.
       expect(statusOf(staging.events, PENDING_ORDER)).toBe("pending");
@@ -197,7 +201,7 @@ describeEval(retailAgent, (test) => {
       // Measured live, a second yes really does produce a second
       // `confirm_change` — and it is REFUSED, because applying cleared
       // `pending` and sent `SETTLED`, and `awaitingConfirmation` is reachable
-      // only by staging something new. That is the gate doing the one job a
+      // only by staging something new and hearing the caller answer it. That is the gate doing the one job a
       // prompt could not: a repeated yes cannot cancel an order twice.
       expect(applied).toHaveLength(1);
       for (const extra of confirms.filter((c) => c !== applied[0])) {

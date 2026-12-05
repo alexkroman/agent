@@ -189,7 +189,16 @@ describeEval(agentDef, (test) => {
       expect(planned?.objective, `start_plan answered: ${started?.result}`).toBeTruthy();
       expect(planned?.plan.length ?? 0).toBeGreaterThan(0);
 
-      let worked = await session.say("Yes — work the first step now and tell me what it found.");
+      // Steps recorded by each turn from here on — ONE at most, per turn.
+      const perTurn: number[] = [];
+      const sayCounting = async (line: string) => {
+        const before = workedSteps(session);
+        const turn = await session.say(line);
+        perTurn.push(workedSteps(session) - before);
+        return turn;
+      };
+
+      let worked = await sayCounting("Yes — work the first step now and tell me what it found.");
       // ONE more turn when nothing landed, keyed on the OUTCOME rather than on
       // the tool's message. A step whose `executeStep` throws is put back at the
       // head of the plan by the tool itself, "where a retry will find it" — so a
@@ -198,7 +207,7 @@ describeEval(agentDef, (test) => {
       // off `done` because the two ways to get here need the same nudge: the
       // step threw, or the desk never called it. Without this a gateway hiccup
       // failed the case on "expected 0 to be greater than 0", naming neither.
-      if (workedSteps(session) === 0) worked = await session.say("Give that step another try.");
+      if (workedSteps(session) === 0) worked = await sayCounting("Give that step another try.");
       const calls = toolNames(worked.toolCalls).filter((name) => name === "work_next_step").length;
       expect(calls, describeTurn(worked)).toBeGreaterThan(0);
 
@@ -207,18 +216,14 @@ describeEval(agentDef, (test) => {
       // Named, because "expected 0 to be greater than 0" says nothing about WHY
       // nothing landed — a step that threw answers here with its own sentence.
       expect(done.length, describeToolCalls(session.toolCalls())).toBeGreaterThan(0);
-      // ONE STEP PER CALL: `work_next_step` is one execute-then-replan turn, not
-      // a loop. More steps recorded than calls made would mean the tool had run
-      // the plan to completion, leaving the caller on a silent line with no gap
-      // to change their mind in — which is the pause the whole design is for.
-      //
-      // Note this is the guarantee the template ENFORCES, and it is weaker than
-      // the one it asks for: "call this once per step, never in a loop" is in the
-      // system prompt AND the tool description, and a live model was measured
-      // calling it twice in one turn anyway. One session has one tool list and
-      // no per-turn hook, so the pause is asked for rather than enforced; what IS
-      // enforced is everything below.
-      expect(done.length).toBeLessThanOrEqual(calls);
+      // ONE STEP PER TURN: `work_next_step` is one execute-then-replan call, not
+      // a loop, and the caller gets the pause after it to change their mind in —
+      // which is what the whole design is for. A live model was measured calling
+      // the tool twice in one turn despite the prompt and the description, so
+      // the tool ENFORCES it: its claim window compares `ctx.turn` with the turn
+      // the last step was worked on and refuses a second. Whatever the model
+      // tried, no turn records more than one step.
+      for (const recorded of perTurn) expect(recorded, describeTurn(worked)).toBeLessThanOrEqual(1);
       for (const step of done) expect(step.result).toBeTruthy();
       expect(after?.progress ?? 0).toBeGreaterThan(0);
       // The step is CLAIMED off the head of the plan inside the synchronous

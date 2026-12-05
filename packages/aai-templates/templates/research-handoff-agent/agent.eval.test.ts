@@ -211,6 +211,26 @@ describeEval(
         ],
       },
     );
+
+    test(
+      "the run is keyed by THIS session, so a later call cannot find it",
+      async ({ session, workflowClient }) => {
+        scriptSteps();
+
+        const turn = await session.say(ASK);
+        const runId = evalRunOf(turn, research);
+
+        // A tool's start is keyed by `ctx.sessionId`, and the run builtins read
+        // by that id alone — so this session finds its run…
+        const mine = await (workflowClient?.findByKey(session.id) ?? []);
+        expect(mine.map((one) => one.runId)).toContain(runId);
+        // …and a caller who hangs up and rings back, a NEW session with its own
+        // id, finds nothing: what reaches them is the filed report.
+        expect(await (workflowClient?.findByKey(`${session.id}-callback`) ?? [])).toEqual([]);
+        expect(await workflowClient?.live(research, `${session.id}-callback`)).toBeUndefined();
+      },
+      { stubReply: [...START_TURN] },
+    );
   },
   // The run's model calls, scripted on the STEP fetch only, with the first
   // answer held until the case releases it (or ends): a durable `sleep` is

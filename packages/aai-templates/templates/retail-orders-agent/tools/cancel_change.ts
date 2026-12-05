@@ -4,14 +4,16 @@ import { callFlow, retailSlot } from "../store.ts";
  * Drop the staged change and go back to helping.
  *
  * Clears `pending` UNCONDITIONALLY and always sends `SETTLED`, so this is the
- * way out of `awaitingConfirmation` from any state the store could be in — a
- * caller who says no, changes their mind about one item, or wants to talk about
- * something else entirely must never leave the call wedged on a change nobody
- * is going to make.
+ * way out of a staged change — read back or answered — from any state the store
+ * could be in: a caller who says no, changes their mind about one item, or
+ * wants to talk about something else entirely must never leave the call wedged
+ * on a change nobody is going to make.
  */
 export default retailSlot.updateTool({
   dialog: callFlow,
-  when: "serving.awaitingConfirmation",
+  // Both staged children: a change staged wrongly can be dropped before the
+  // caller has even answered, not only after.
+  when: ["serving.readingBack", "serving.awaitingConfirmation"],
   send: { type: "SETTLED" },
   description:
     "Drop the change that is waiting, without applying it. Use this when the caller says no, " +

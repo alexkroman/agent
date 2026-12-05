@@ -5,9 +5,10 @@ import { callFlow, retailSlot } from "../store.ts";
  * The only tool in this template that writes to the store.
  *
  * Gated on `serving.awaitingConfirmation`, which is reachable only by staging a
- * change — so "confirm what nobody staged" is refused by the SDK before this
- * body runs, and the refusal quotes the state's own instruction. See
- * `pending.ts`.
+ * change AND then the caller's next committed turn — so "confirm what nobody
+ * staged" and "confirm in the reply that staged it" are both refused by the SDK
+ * before this body runs, and the refusal quotes the state's own instruction.
+ * See `pending.ts`.
  */
 export default retailSlot.updateTool({
   effect: "write",
@@ -21,8 +22,8 @@ export default retailSlot.updateTool({
   execute: (_args, state) => {
     const action = state.pending;
     // Unreachable while the gate holds: `awaitingConfirmation` is entered only
-    // by a staging tool, which writes `pending` in the same synchronous window
-    // it sends `STAGED` in. Kept and reported rather than thrown for the reason
+    // through `readingBack`, which only a staging tool enters — writing
+    // `pending` in the same synchronous window it sends `STAGED` in. Kept and reported rather than thrown for the reason
     // `authenticatedUser` keeps its own — this runs mid-call, and a sentence
     // the model can act on beats an exception. `cancel_change` is the way out
     // if it ever did fire, which is why that tool clears unconditionally.

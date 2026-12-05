@@ -14,16 +14,20 @@
  *    it, write a {@link PendingAction} here and return the sentence to read
  *    back. `confirm_change` is the only thing in the template that writes to
  *    the store.
- * 2. **`confirm_change` is gated on a STATE.** `callFlow`'s
- *    `serving.awaitingConfirmation` (`store.ts`) is reachable only by staging,
- *    so confirming a change nobody staged is refused by the SDK before the body
- *    runs — and the refusal says where the call is and what has to happen first.
+ * 2. **`confirm_change` is gated on a STATE.** Staging moves `callFlow` to
+ *    `serving.readingBack` (`store.ts`), and only the caller's next committed
+ *    turn — the `@userTranscript.committed` session event — moves it on to
+ *    `serving.awaitingConfirmation`, the one state `confirm_change` is legal
+ *    in. So confirming a change nobody staged, or confirming in the same reply
+ *    that staged it, is refused by the SDK before the body runs — and the
+ *    refusal says where the call is and what has to happen first.
  *
  * The half that is not enforceable stays honest about it: nothing here can know
- * that the agent really SAID the sentence, or that the caller really answered
- * yes. What the gate buys is that a change cannot happen in the same turn it was
- * described in — the model has to come back for a second call, with the caller's
- * answer in between — which is the property the prose could not have.
+ * that the agent really SAID the sentence, or that what the caller answered was
+ * a yes. What the gate buys is that a change cannot happen in the same turn it
+ * was described in — the caller must have spoken between the stage and the
+ * confirm, which the session event proves — and that is the property the prose
+ * could not have.
  *
  * Adapted from `travel-concierge-agent`, whose `stageAction`/`confirm_action` pair is
  * the same shape one domain over. The difference worth noting: its plans are
@@ -70,8 +74,8 @@ export interface StagedResult {
  *
  * A SECOND stage is refused rather than queued, and the refusal names the
  * sentence already waiting — which is the whole reason the staging tools are
- * gated on `serving` (either child) rather than on `serving.helping`. A state
- * gate could only say "you are at serving.awaitingConfirmation", a state's
+ * gated on `serving` (any child) rather than on `serving.helping`. A state
+ * gate could only say "you are at serving.readingBack", a state's
  * instruction being static; this can say *which* change is waiting, which is
  * what lets the model settle that one and re-stage the other. Same resolution
  * as `travel-concierge-agent`, and for the same reason.
@@ -99,9 +103,10 @@ export function stageAction(state: RetailState, action: PendingAction): StagedRe
  * Perform the staged change.
  *
  * Total: every plan was validated against this same store, and nothing between
- * staging and confirming can invalidate one — `confirm_change` and
- * `cancel_change` are the only tools legal in `awaitingConfirmation`, and
- * neither is a mutation the other's plan depends on. That totality is the
+ * staging and confirming can invalidate one — no tool but `confirm_change`
+ * mutates the store, a second stage is refused while one waits, and
+ * `cancel_change` drops the plan rather than changing what it was priced
+ * against. That totality is the
  * point. An `applyAction` that could fail would mean a caller saying yes and
  * hearing "actually, no", which is exactly the outcome staging exists to
  * prevent.
