@@ -89,7 +89,8 @@ export interface DispatchState {
  * name/phone here — this reaches the connected browser client, which only
  * renders these fields.
  *
- * This is precisely why `syncState` takes a projection rather than a flag:
+ * This is precisely why a synced `sessionSlot` takes a `view` projection
+ * rather than a flag:
  * `DispatchState` holds caller details, and the author decides what leaves
  * the server.
  */

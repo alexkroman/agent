@@ -100,6 +100,20 @@ function resolveJsonSchema(
 }
 
 /**
+ * The model answered with something the call's own schema rejects.
+ *
+ * A CLASS rather than a bare `Error` because one caller has to tell this apart
+ * from every other way a generation can fail, and it is the caller for whom the
+ * word "model" is wrong: an EVAL's model is a script its author wrote, so
+ * `eval/describe.ts` catches this and re-throws blaming the script and naming
+ * it. Matching on the message would have made that a string comparison across
+ * two packages.
+ */
+export class GenerateSchemaMismatchError extends Error {
+  override readonly name = "GenerateSchemaMismatchError";
+}
+
+/**
  * Check what the model produced against the call's own `schema` and answer the
  * PARSED value.
  *
@@ -129,20 +143,6 @@ function resolveJsonSchema(
  * `catch` a rejection would, and unlike a workflow run there is nothing here to
  * mark failed or redeliver.
  */
-/**
- * The model answered with something the call's own schema rejects.
- *
- * A CLASS rather than a bare `Error` because one caller has to tell this apart
- * from every other way a generation can fail, and it is the caller for whom the
- * word "model" is wrong: an EVAL's model is a script its author wrote, so
- * `eval/describe.ts` catches this and re-throws blaming the script and naming
- * it. Matching on the message would have made that a string comparison across
- * two packages.
- */
-export class GenerateSchemaMismatchError extends Error {
-  override readonly name = "GenerateSchemaMismatchError";
-}
-
 export async function checkGenerated(
   schema: NonNullable<GenerateOptions["schema"]>,
   output: unknown,

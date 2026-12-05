@@ -207,7 +207,7 @@ export function seedAssistant(): AssistantState {
 /**
  * The growth bounds, as one table.
  *
- * Every one of these lists rides in a `syncState` frame or a prompt, and a
+ * Every one of these lists rides in a sync frame or a prompt, and a
  * `note()` wrapper around `pushCapped` used to bound two of them — `log` and
  * `exchange` — while `reflections`, `sent` and `triageExamples` were pushed to
  * directly and grew for the length of the call. A cap on the slot holds

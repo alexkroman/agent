@@ -1,8 +1,9 @@
 /**
  * Three kinds of thing arrive from the agent, and this page keeps them apart.
  *
- * The recommendation LOG is state: the agent owns it in a `sessionSlot`,
- * `syncState` projects it, and `useAgentState(nightSlot.projected)` reads it. The
+ * The recommendation LOG is state: the agent owns it in a
+ * `sessionSlot(key, create, { sync: true, view })`, and
+ * `useAgentState(nightSlot.projected)` reads the view. The
  * page stores no copy, so a reload resumes with every pick still there. That is
  * the pattern to reach for by default — see `pizza-ordering-agent` for the same shape
  * over a shopping cart.

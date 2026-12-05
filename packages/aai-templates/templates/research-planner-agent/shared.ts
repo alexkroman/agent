@@ -66,12 +66,12 @@ export interface PlanState {
 
 /**
  * Growth cap on the completed-step trail; the revision trail has one too, on
- * the slot below, because it rides in every `syncState` frame.
+ * the slot below, because it rides in every sync frame.
  *
  * `pastSteps` is not only a render: `historyOf` writes the whole list into the
  * EXECUTOR's prompt and the REPLANNER's, so an uncapped list is a model bill
  * that grows linearly with the plan's length — ~12 KB per call at twenty steps
- * — on top of riding in every `syncState` frame. The cap drops the OLDEST,
+ * — on top of riding in every sync frame. The cap drops the OLDEST,
  * which is the right end: the replanner decides from what has just been found,
  * and its fallback answer is `pastSteps.at(-1)`. Past the cap `progress` is
  * over the steps still remembered, which is the price of a bound and is
@@ -79,7 +79,7 @@ export interface PlanState {
  */
 export const MAX_PAST_STEPS = 20;
 
-/** Growth cap on the revision trail, which rides in every `syncState` frame. */
+/** Growth cap on the revision trail, which rides in every sync frame. */
 export const MAX_REVISIONS = 20;
 
 const EMPTY_PLAN: PlanState = {

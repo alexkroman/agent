@@ -1,8 +1,9 @@
 /**
  * A hold-to-talk page. Three things arrive from the agent and one goes back.
  *
- * The notebook is STATE: the agent owns it in a `sessionSlot`, `syncState`
- * projects it, `useAgentState(notebookSlot.projected)` reads it — so a reload
+ * The notebook is STATE: the agent owns it in a
+ * `sessionSlot(key, create, { sync: true, view })`, and
+ * `useAgentState(notebookSlot.projected)` reads the view — so a reload
  * resumes with every note on the page.
  *
  * The conversation is the stock `<MessageList>`, and the Start / Pause / End

@@ -384,7 +384,7 @@ export interface StoryArcView {
  *
  * The sidebar reads 26 of ~35 fields and none of the seven dropped here, and of
  * the blueprint only the act COUNT and the current act's phase — an unplayed
- * act's goal and mood must never ride a `syncState` frame. The slot's view is
+ * act's goal and mood must never ride a sync frame. The slot's view is
  * the only defence there is (slot state is otherwise server-side), and a
  * spoiler leak is invisible in the UI and permanent once someone opens
  * devtools.
@@ -444,7 +444,7 @@ export function gameView(game: DeepReadonly<GameState>) {
  *   rolling for as long as they liked.
  *
  * **What stays in {@link GameState} is what the CLIENT renders** —
- * `initialized`, `crisisMode`, `gameOver` — because `syncState` carries one
+ * `initialized`, `crisisMode`, `gameOver` — because the sync frame carries one
  * projection and it is the campaign's. The flow holds the POSITION and the slot
  * holds the campaign, which is the same split `travel-concierge-agent` makes between
  * its gate and its trip: one tool call moves both, in one synchronous window

@@ -475,7 +475,7 @@ describeAgent(agentDef, (run) => {
 
     test("the plan is per session, and both trails are capped, dropping the OLDEST", () => {
       // `historyOf` renders every past step into the executor's prompt AND the
-      // replanner's, and `revisions` rides in every `syncState` frame — so both
+      // replanner's, and `revisions` rides in every sync frame — so both
       // are bounded on the slot, and the oldest go: the replanner decides from
       // what was just found, and a caller wants recent history read back.
       expectSlotContract(planSlot, {

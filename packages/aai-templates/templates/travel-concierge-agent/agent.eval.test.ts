@@ -272,13 +272,10 @@ describeEval(agentDef, (test) => {
     // Live only: which desk the model hands the call to is exactly the judgement
     // a script would be making on its behalf.
     //
-    // This case is what turned the narrowing into a MECHANISM. It was written
-    // when the delegation was asked for in the prompt and nothing enforced it —
-    // one session has one tool list — and it measured the asking losing 0 of 5:
-    // the model called `search_hotels` from the concierge desk every run. Every
-    // desk tool now checks the stack (`deskGate` in `shared.ts`), so what
-    // this measures is that the refusal really does route the model through the
-    // desk, inside one turn.
+    // One session has one tool list, so asking for the delegation in the prompt
+    // does not enforce it. Every desk tool checks the stack (`deskGate` in
+    // `shared.ts`), and this case checks that the refusal really does route the
+    // model through the desk, inside one turn.
     { live: true },
   );
 });

@@ -84,7 +84,7 @@ export const ASKED_CAP = 20;
  * `SlotCaps<SupportState>` admits only the state's array-valued keys, so a cap
  * on `ticketCounter` or a mistyped `askedd` is a compile error at the
  * declaration rather than a bound that silently caps nothing. `asked` rides in
- * every `syncState` frame, which is why it is the field that needs one.
+ * every sync frame, which is why it is the field that needs one.
  */
 const caps: SlotCaps<SupportState> = { asked: ASKED_CAP };
 

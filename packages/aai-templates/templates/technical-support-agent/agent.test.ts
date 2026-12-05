@@ -371,7 +371,7 @@ describeAgent(agentDef, (run) => {
 
   describe("the support slot", () => {
     test("is per session, projects its default, and bounds the asked list at the cap it declares", () => {
-      // `asked` rides in every `syncState` frame, so an unbounded one is a call
+      // `asked` rides in every sync frame, so an unbounded one is a call
       // that grows its own state forever; the bound is `caps` on the SLOT, so it
       // holds for whatever path wrote.
       expectSlotContract(supportSlot, {

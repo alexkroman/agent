@@ -704,7 +704,7 @@ describeAgent(agentDef, (run) => {
       // The bound is declared as `caps` on `gameSlot` and enforced by nothing in
       // this tool, which is exactly why it is worth a test: `update_state` pushes
       // unconditionally, so a dropped `caps` key would leave the log growing into
-      // every `syncState` frame with nothing red.
+      // every sync frame with nothing red.
       const ctx = createToolContext();
       seedPlaying(ctx);
       for (let i = 1; i <= MAX_LOG_ENTRIES + 5; i++) {

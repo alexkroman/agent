@@ -11,9 +11,9 @@ import { gateFlow, tripSlot } from "./shared.ts";
  * session has one model with one tool list for its whole life, so every desk
  * tool declares `require: deskGate(id)` instead — it refuses from any other
  * desk with the `to_…_assistant` to call, so the position the sidebar renders
- * is always the position the work is being done at. The prompt alone was
- * measured losing 0 of 5 live runs (`agent.eval.test.ts`, "a hotel request goes
- * to the hotel desk").
+ * is always the position the work is being done at. The prompt alone does not
+ * enforce that; `agent.eval.test.ts` ("a hotel request goes to the hotel desk")
+ * checks that the gate does.
  */
 export default agent({
   name: "Swiss Air Concierge",
