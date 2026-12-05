@@ -190,7 +190,7 @@ function parseJson(path) {
 
 /**
  * `JSON.parse`, with an error that names the file — the half of `parseJson`
- * a caller that pre-processes the text (`docs-markdown.mjs`'s JSONC) reuses.
+ * a caller that pre-processes the text ({@link readJsonc}) reuses.
  *
  * @param {string} text
  * @param {string | URL} path - only for the message
@@ -205,6 +205,34 @@ export function parseJsonText(text, path) {
       { cause: err },
     );
   }
+}
+
+/**
+ * A string literal, a line comment, a block comment, or a trailing comma — in
+ * that order, which is the whole trick.
+ *
+ * The string branch is tried first at every position, so `"https://…"` and a
+ * `","` inside a value are consumed AS strings and the comment and comma
+ * branches never see them. A naive `//`-strip is wrong on the first URL it
+ * meets, which is what a `$schema` line is.
+ */
+const JSONC_TOKEN = /("(?:\\.|[^"\\])*")|\/\/[^\n]*|\/\*[\s\S]*?\*\/|,(?=\s*[}\]])/g;
+
+/**
+ * JSON with comments, which is what a `typedoc.json` in this repo is.
+ *
+ * `packages/aai/typedoc.json` carries block comments explaining its
+ * `intentionallyNotExported` list. Trailing commas go too, since a config a
+ * human hand-edits will eventually have one and `JSON.parse` rejects it with a
+ * message that names neither the file nor the line. Read by `docs-markdown.mjs`
+ * and by `_api-contracts-unexported.mjs`, which must agree on that list.
+ *
+ * @param {string} path
+ * @returns {any}
+ */
+export function readJsonc(path) {
+  const text = readFileSync(path, "utf8").replace(JSONC_TOKEN, (_match, string) => string ?? "");
+  return parseJsonText(text, path);
 }
 
 /**

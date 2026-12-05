@@ -82,7 +82,7 @@ import { stripVTControlCharacters } from "node:util";
 import { REGENERATE_AFTER_MERGE } from "./_api-derived.mjs";
 import { parseCheckFlag } from "./_args.mjs";
 import { ensureDistFresh } from "./_assert-dist-fresh.mjs";
-import { compareNames, parseJsonText, repoRoot } from "./_fs.mjs";
+import { compareNames, readJsonc, repoRoot } from "./_fs.mjs";
 import { resolveLinks } from "./docs-markdown-links.mjs";
 
 const ROOT = repoRoot(import.meta.url).replace(/\/$/, "");
@@ -243,34 +243,6 @@ const UNDOCUMENTED_SUBPATHS = {
  */
 const MIN_SUBPATHS = 15;
 
-/**
- * A string literal, a line comment, a block comment, or a trailing comma — in
- * that order, which is the whole trick.
- *
- * The string branch is tried first at every position, so `"https://…"` and a
- * `","` inside a value are consumed AS strings and the comment and comma
- * branches never see them. A naive `//`-strip is wrong on the first URL it
- * meets, which is what a `$schema` line is.
- */
-const JSONC_TOKEN = /("(?:\\.|[^"\\])*")|\/\/[^\n]*|\/\*[\s\S]*?\*\/|,(?=\s*[}\]])/g;
-
-/**
- * JSON with comments, which is what a `typedoc.json` in this repo is.
- *
- * `readJson` from `_fs.mjs` is `JSON.parse`, and `packages/aai/typedoc.json`
- * carries block comments explaining its `intentionallyNotExported` list.
- * Trailing commas go too, since a config a human hand-edits will eventually
- * have one and `JSON.parse` rejects it with a message that names neither the
- * file nor the line.
- *
- * @param {string} path
- * @returns {any}
- */
-function parseJsonc(path) {
-  const text = readFileSync(path, "utf8").replace(JSONC_TOKEN, (_match, string) => string ?? "");
-  return parseJsonText(text, path);
-}
-
 /** Every `exports` key of `manifest` whose target declares `types`. */
 function typedSubpaths(manifest) {
   return Object.entries(manifest.exports ?? {}).flatMap(([subpath, target]) =>
@@ -282,8 +254,8 @@ function typedSubpaths(manifest) {
 
 /** One package's disagreements between what it publishes and what it documents. */
 function subpathProblems(dir, denied) {
-  const manifest = parseJsonc(join(ROOT, dir, "package.json"));
-  const entryPoints = new Set(parseJsonc(join(ROOT, dir, "typedoc.json")).entryPoints ?? []);
+  const manifest = readJsonc(join(ROOT, dir, "package.json"));
+  const entryPoints = new Set(readJsonc(join(ROOT, dir, "typedoc.json")).entryPoints ?? []);
   const published = typedSubpaths(manifest);
   /** @type {string[]} */
   const problems = [];
@@ -326,7 +298,7 @@ function subpathProblems(dir, denied) {
  * mean remembering to opt it into this check.
  */
 function assertSubpathCoverage() {
-  const docsConfig = parseJsonc(join(ROOT, "docs/typedoc.json"));
+  const docsConfig = readJsonc(join(ROOT, "docs/typedoc.json"));
   const packageDirs = (docsConfig.entryPoints ?? []).map((entry) => entry.replace(/^\.\.\//, ""));
   /** @type {string[]} */
   const problems = [];

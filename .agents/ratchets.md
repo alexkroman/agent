@@ -198,7 +198,9 @@ The gates with a section of their own further down (`check:hatches`,
   authoring surface out of the committed reports: turns "the signature moved"
   into "and it is a major, and here is the frozen example proving epoch N still
   compiles". Recording a hash is a decision (`api-contract-epoch-bump` skill),
-  so it has no fix.
+  so it has no fix. It also fails on a documented signature naming an
+  unexported, non-`@internal` type (`_api-contracts-unexported.mjs`), before
+  `docs:md` would.
 - **`check:authoring-guide`** — after THAT: the guide that ships to users must
   name every capability the contracts version. `check:agent-guide` asserts it is
   CURRENT; this asserts it is COMPLETE.

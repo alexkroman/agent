@@ -138,15 +138,15 @@ from text to text, and scraping it would test the scrape.
 program over two in-memory rollups; it reads lib files and writes nothing),
 `api-contracts-compat-rewrite.test.ts` what the probe makes both sides agree on
 first (shared brands, `@sealed`, misuse literals), and
-`api-contracts-epochs.test.ts` the one-per-branch arithmetic, the mirror checks
-and the one-owner baseline. Every one is written in PAIRS: each change the gate
-lets through beside the neighbouring break it must still catch, because an
-over-eager normalization or probe ships a breaking change under a checkmark.
-What reads files or git (`_api-contracts-mint.mjs`, `-base.mjs`) is kept thin
-over those pure modules and has NO spec here — a unit spec may not write files
-or spawn git — so its flows (pass-unrecorded, re-mint in place, `--unbump`,
-point back) were exercised by hand against an edited `dist` when they landed.
-That is a known gap, not a guarantee.
+`api-contracts-epochs.test.ts` the one-per-branch arithmetic, the mirror checks,
+the one-owner baseline and the unexported-reference pass. Every one is written
+in PAIRS: each change the gate lets through beside the neighbouring break it
+must still catch, because an over-eager normalization or probe ships a breaking
+change under a checkmark. What reads files or git (`_api-contracts-mint.mjs`,
+`-base.mjs`) is kept thin over those pure modules and has NO spec here — a unit
+spec may not write files or spawn git — so its flows (pass-unrecorded, re-mint
+in place, `--unbump`, point back) were exercised by hand against an edited
+`dist` when they landed. That is a known gap, not a guarantee.
 
 ## A new guard-invariants rule, and what the linter cannot do for you
 
