@@ -32,6 +32,11 @@ describe("toolEntry", () => {
     expect(toolEntry(echo)).toEqual({ def: echo, executor: "host" });
   });
 
+  it("carries a host def's own timeoutMs as the entry's deadline", () => {
+    const slow = tool({ description: "Slow", timeoutMs: 300_000, execute: () => "done" });
+    expect(toolEntry(slow)).toEqual({ def: slow, executor: "host", timeoutMs: 300_000 });
+  });
+
   it("classifies a clientTool as client-executed, carrying its deadline", () => {
     const where = clientTool({ description: "Where", timeoutMs: 20_000 });
     expect(toolEntry(where)).toEqual({ def: where, executor: "client", timeoutMs: 20_000 });

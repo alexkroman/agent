@@ -910,7 +910,7 @@ readonly executor: ToolExecutor;
 readonly timeoutMs?: number;
 ```
 
-A per-call deadline the entry carries (a `clientTool`'s `timeoutMs`).
+A per-call deadline the entry carries (the def's `timeoutMs`, or a `clientTool`'s).
 
 ***
 

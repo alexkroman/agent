@@ -20,7 +20,7 @@ import { llm } from "@alexkroman1/aai/llm";
 import { expectDeployable } from "@alexkroman1/aai-runtime/testing";
 import { describeAgent } from "@alexkroman1/aai-runtime/testing/vitest";
 import { afterAll, beforeEach, expect, test, vi } from "vitest";
-import { chatOptions, TOOL_TIMEOUT_MS, WORKSPACE_DIR } from "./shared.ts";
+import { chatOptions, WORKSPACE_DIR } from "./shared.ts";
 // The tool FILES: each default export is the registry entry `agentDef` holds
 // under the file's name, and handing it to `run` types the call.
 import editFile from "./tools/edit_file.ts";
@@ -73,7 +73,6 @@ describeAgent(agentDef, (run) => {
     expect(options.providerEnv).toEqual(shell);
     // And tool code still sees one key, not the shell.
     expect(options.env).toEqual({ ASSEMBLYAI_API_KEY: "aai-stub" });
-    expect(options.toolTimeoutMs).toBe(TOOL_TIMEOUT_MS);
   });
 
   test("declares the nine workspace tools, by the names the model calls", () => {

@@ -369,6 +369,34 @@ export type ToolDef<
    * ```
    */
   effect?: ToolEffect | undefined;
+  /**
+   * This tool's own per-call deadline, in ms — how long a call may run before
+   * the runtime answers the model with a timeout and aborts `ctx.signal`.
+   *
+   * Without it a call gets the host's deadline: `TOOL_EXECUTION_TIMEOUT_MS`
+   * (30 000, sized for a voice turn), or whatever the host passed as its
+   * tool timeout. Set it on the ONE tool that legitimately runs longer — a
+   * build, a test run, a shell command — rather than raising every tool's
+   * deadline with the host-wide value. It wins over that value in both
+   * directions, and `ctx.deadlineAt` reports it.
+   *
+   * @example
+   * ```ts
+   * import { tool } from "@alexkroman1/aai";
+   * import { z } from "zod";
+   *
+   * export default tool({
+   *   description: "Run the project's test suite.",
+   *   inputSchema: z.object({}),
+   *   timeoutMs: 120_000,
+   *   execute: async (_args, ctx) => {
+   *     const res = await fetch("https://ci.example/run", { signal: ctx.signal });
+   *     return await res.json();
+   *   },
+   * });
+   * ```
+   */
+  timeoutMs?: number | undefined;
 };
 
 /**

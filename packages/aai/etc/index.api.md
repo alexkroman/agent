@@ -1788,6 +1788,7 @@ export type ToolDef<P extends ToolInputSchema | undefined = ToolInputSchema | un
     messages?: ToolMessagesInput;
     ui?: ToolUi;
     effect?: ToolEffect | undefined;
+    timeoutMs?: number | undefined;
 };
 
 // @public @input

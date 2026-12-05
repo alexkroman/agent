@@ -654,6 +654,7 @@ type ToolDef<P extends ToolInputSchema | undefined = ToolInputSchema | undefined
     messages?: ToolMessagesInput;
     ui?: ToolUi;
     effect?: ToolEffect | undefined;
+    timeoutMs?: number | undefined;
 };
 
 // @public @input
@@ -1885,6 +1886,7 @@ type ToolDef<P extends ToolInputSchema | undefined = ToolInputSchema | undefined
     messages?: ToolMessagesInput;
     ui?: ToolUi;
     effect?: ToolEffect | undefined;
+    timeoutMs?: number | undefined;
 };
 
 // @public @input
@@ -3941,6 +3943,7 @@ export type RunCappedOptions = {
     timeoutMs: number;
     cap: number;
     combineStreams?: boolean;
+    signal?: AbortSignal | undefined;
 };
 
 // @public
@@ -4415,6 +4418,7 @@ type ToolDef<P extends ToolInputSchema | undefined = ToolInputSchema | undefined
     messages?: ToolMessagesInput;
     ui?: ToolUi;
     effect?: ToolEffect | undefined;
+    timeoutMs?: number | undefined;
 };
 
 // @public
@@ -6605,6 +6609,7 @@ export type ToolDef<P extends ToolInputSchema | undefined = ToolInputSchema | un
     messages?: ToolMessagesInput;
     ui?: ToolUi;
     effect?: ToolEffect | undefined;
+    timeoutMs?: number | undefined;
 };
 
 // @public @input
@@ -7870,6 +7875,7 @@ type ToolDef<P extends ToolInputSchema | undefined = ToolInputSchema | undefined
     messages?: ToolMessagesInput;
     ui?: ToolUi;
     effect?: ToolEffect | undefined;
+    timeoutMs?: number | undefined;
 };
 
 // @public @input
@@ -9438,6 +9444,7 @@ type ToolDef<P extends ToolInputSchema | undefined = ToolInputSchema | undefined
     messages?: ToolMessagesInput;
     ui?: ToolUi;
     effect?: ToolEffect | undefined;
+    timeoutMs?: number | undefined;
 };
 
 // @public @input
@@ -11415,6 +11422,7 @@ type ToolDef<P extends ToolInputSchema | undefined = ToolInputSchema | undefined
     messages?: ToolMessagesInput;
     ui?: ToolUi;
     effect?: ToolEffect | undefined;
+    timeoutMs?: number | undefined;
 };
 
 // @public @input
@@ -13826,6 +13834,7 @@ type ToolDef<P extends ToolInputSchema | undefined = ToolInputSchema | undefined
     messages?: ToolMessagesInput;
     ui?: ToolUi;
     effect?: ToolEffect | undefined;
+    timeoutMs?: number | undefined;
 };
 
 // @public @input
@@ -15256,6 +15265,7 @@ type ToolDef<P extends ToolInputSchema | undefined = ToolInputSchema | undefined
     messages?: ToolMessagesInput;
     ui?: ToolUi;
     effect?: ToolEffect | undefined;
+    timeoutMs?: number | undefined;
 };
 
 // @public @input
@@ -15939,6 +15949,7 @@ type ToolDef<P extends ToolInputSchema | undefined = ToolInputSchema | undefined
     messages?: ToolMessagesInput;
     ui?: ToolUi;
     effect?: ToolEffect | undefined;
+    timeoutMs?: number | undefined;
 };
 
 // @public @input

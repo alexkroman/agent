@@ -196,6 +196,47 @@ describe("runCapped", () => {
     expect(outputWithKillNote(result, 100)).toContain("[killed by SIGTERM after 100ms]");
   });
 
+  test("an abort kills the child the way the deadline does, without claiming the deadline", async () => {
+    vi.useFakeTimers();
+    onTestFinished(() => {
+      vi.useRealTimers();
+    });
+    const child = installChild();
+    const controller = new AbortController();
+    const run = runCapped("bash", [], {
+      cwd: "/work",
+      timeoutMs: 60_000,
+      cap: 100,
+      signal: controller.signal,
+    });
+    controller.abort();
+    expect(child.kills).toEqual(["SIGTERM"]);
+    vi.advanceTimersByTime(KILL_GRACE_MS);
+    expect(child.kills).toEqual(["SIGTERM", "SIGKILL"]);
+    child.close(null, "SIGKILL");
+    // `timedOut` stays the fact about this runner's own deadline; the caller
+    // holding the signal knows it aborted.
+    await expect(run).resolves.toMatchObject({ timedOut: false, signal: "SIGKILL" });
+  });
+
+  test("an already-aborted signal spawns nothing", async () => {
+    const spawn = vi.spyOn(cappedProcess, "spawn");
+    const result = await runCapped("bash", [], {
+      cwd: "/work",
+      timeoutMs: 1000,
+      cap: 100,
+      signal: AbortSignal.abort(),
+    });
+    expect(spawn).not.toHaveBeenCalled();
+    expect(result).toEqual({
+      exitCode: null,
+      signal: null,
+      timedOut: false,
+      stdout: "",
+      stderr: "",
+    });
+  });
+
   test("settles shortly after EXIT when something else still holds the pipes", async () => {
     vi.useFakeTimers();
     onTestFinished(() => {

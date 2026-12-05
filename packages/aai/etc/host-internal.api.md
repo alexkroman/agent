@@ -1683,6 +1683,7 @@ export type RunCappedOptions = {
     timeoutMs: number;
     cap: number;
     combineStreams?: boolean;
+    signal?: AbortSignal | undefined;
 };
 
 // @public
@@ -2160,6 +2161,7 @@ type ToolDef<P extends ToolInputSchema | undefined = ToolInputSchema | undefined
     messages?: ToolMessagesInput;
     ui?: ToolUi;
     effect?: ToolEffect | undefined;
+    timeoutMs?: number | undefined;
 };
 
 // @public

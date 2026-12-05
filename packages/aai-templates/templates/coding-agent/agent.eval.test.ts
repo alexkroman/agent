@@ -24,7 +24,7 @@ import path from "node:path";
 import agentDef from "virtual:aai/agent";
 import { describeTextEval, toolNames } from "@alexkroman1/aai-runtime/testing/vitest";
 import { beforeEach, expect, vi } from "vitest";
-import { TOOL_TIMEOUT_MS, TURN_TIMEOUT_MS } from "./shared.ts";
+import { TURN_TIMEOUT_MS } from "./shared.ts";
 
 const workspace = vi.hoisted(() => {
   // Hoisted above the imports, because `shared.ts` reads this once at module
@@ -137,15 +137,15 @@ describeTextEval(
     );
 
     test(
-      "a command that takes a moment finishes, under the chat's own tool budget",
+      "a command that takes a moment finishes, under bash's own deadline",
       async ({ agent }) => {
         const turn = await agent.send("wait a moment, then tell me the shell is ready");
 
-        // The suite runs under `chat.ts`'s budgets (the options below), not the
-        // 30s voice default — what this case pins is that wiring, and that a
-        // command which really waits comes back with its output rather than a
-        // deadline. A budget is only observable past 30s, which no case here
-        // should spend.
+        // `bash` carries its own per-call deadline (the def's `timeoutMs`), so
+        // the eval runs it under the same one `chat.ts` does with no option
+        // passed here — what this case pins is that a command which really
+        // waits comes back with its output rather than a deadline. A budget is
+        // only observable past 30s, which no case here should spend.
         expect(toolNames(turn.toolCalls)).toEqual(["bash"]);
         expect(String(turn.toolCalls[0]?.result)).toContain("ready");
       },
@@ -156,10 +156,10 @@ describeTextEval(
     );
   },
   {
-    // The same budgets `chat.ts` runs under, from the one place both read them:
-    // an eval on the defaults (30s a tool call, 90s a turn) fails a `bash` call
-    // that the chat would have finished, and so grades a configuration nobody runs.
-    toolTimeoutMs: TOOL_TIMEOUT_MS,
+    // The same turn budget `chat.ts` runs under, from the one place both read
+    // it: the eval's 90s default cancels a turn the chat would have finished,
+    // and so grades a configuration nobody runs. No tool budget rides beside
+    // it — `bash` declares its own deadline, the same in every front door.
     turnTimeoutMs: TURN_TIMEOUT_MS,
   },
 );

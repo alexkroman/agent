@@ -19,8 +19,6 @@
  * - `chatOptions` (`shared.ts`) splits the env in two: `env` is what tool code
  *   sees as `ctx.env`, and `providerEnv` — this shell — is where the LLM's
  *   credential is read from, so swapping `agent.ts`'s `llm` needs no edit here.
- *   It also raises `toolTimeoutMs` from the SDK's 30-second VOICE budget to
- *   `TOOL_TIMEOUT_MS`, the same budget the eval runs under.
  * - Each turn is cancelled after {@link TURN_TIMEOUT_MS}, the eval's deadline too.
  * - The conversation is a `ModelMessage[]` this file keeps. One `createTextAgent`
  *   is one conversation, and what carries the history between turns is the
