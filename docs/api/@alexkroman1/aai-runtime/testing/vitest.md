@@ -1230,6 +1230,12 @@ Re-exports [EvalStepsOptions](../eval/vitest.md#evalstepsoptions)
 
 ***
 
+### EvalSuiteSimulationOptions
+
+Re-exports [EvalSuiteSimulationOptions](../eval.md#evalsuitesimulationoptions)
+
+***
+
 ### EvalTest
 
 Re-exports [EvalTest](../eval/vitest.md#evaltest)

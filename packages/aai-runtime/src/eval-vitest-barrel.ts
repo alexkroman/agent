@@ -170,6 +170,7 @@ export {
   type EvalSimulationContext,
   type EvalSimulationOptions,
   type EvalSleep,
+  type EvalSuiteSimulationOptions,
   type EvalTextAgent,
   type EvalTextAgentOptions,
   type EvalToolCall,

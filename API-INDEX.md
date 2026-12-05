@@ -20,7 +20,7 @@ of it — and want the import.
 
 - [Agent authoring](#agent-authoring) — 672 names
 - [Browser client](#browser-client) — 217 names
-- [Testing and evals](#testing-and-evals) — 297 names
+- [Testing and evals](#testing-and-evals) — 293 names
 - [Hosting and tooling](#hosting-and-tooling) — 264 names
 - [Framework internals](#framework-internals) — 559 names
 
@@ -868,6 +868,7 @@ What an agent's specs and evals import: stubs, harnesses, the eval runner.
 | `EvalSimulationContext` | type | `@alexkroman1/aai-runtime/eval` (also `@alexkroman1/aai-runtime/eval/vitest`, `@alexkroman1/aai-runtime/testing/vitest`) | `aai-runtime:eval-simulate` | What a case gets for running a simulated caller and grading the result. |
 | `EvalSleep` | type | `@alexkroman1/aai-runtime/eval` (also `@alexkroman1/aai-runtime/eval/vitest`, `@alexkroman1/aai-runtime/testing/vitest`) | `aai-runtime:eval` | One durable `sleep()` a body asked for — and did NOT take. |
 | `EvalSteps`, `EvalStepsOptions` | type | `@alexkroman1/aai-runtime/eval/vitest` (also `@alexkroman1/aai-runtime/testing/vitest`) | `aai-runtime:eval-network` | What a case is handed as `ctx.steps`. |
+| `EvalSuiteSimulationOptions` | type | `@alexkroman1/aai-runtime/eval` (also `@alexkroman1/aai-runtime/eval/vitest`, `@alexkroman1/aai-runtime/testing/vitest`) | `aai-runtime:eval-simulate` | A suite's simulation defaults — `describeEval`'s (and `describeTextEval`'s) `simulation` option. |
 | `EvalTest` | type | `@alexkroman1/aai-runtime/eval/vitest` (also `@alexkroman1/aai-runtime/testing/vitest`) | `aai-runtime:eval` | Declare one eval case. |
 | `EvalTestContext` | type | `@alexkroman1/aai-runtime/eval/vitest` (also `@alexkroman1/aai-runtime/testing/vitest`) | `aai-runtime:eval` | What a case body is handed: its own session, which model it is on, and the workflow app behind it. |
 | `EvalTextAgent`, `EvalTextAgentOptions` | type | `@alexkroman1/aai-runtime/eval` (also `@alexkroman1/aai-runtime/eval/vitest`, `@alexkroman1/aai-runtime/testing/vitest`) | `aai-runtime:eval` | One live eval conversation with a text agent. |
@@ -888,8 +889,6 @@ What an agent's specs and evals import: stubs, harnesses, the eval runner.
 | `FetchRouteTable` | type | `@alexkroman1/aai/testing` (also `@alexkroman1/aai-runtime/testing`) | `aai:testing-network` | Routes by where they answer. |
 | `FetchRoutesOptions` | type | `@alexkroman1/aai/testing` (also `@alexkroman1/aai-runtime/testing`) | `aai:testing-network` | What `stubFetchRoutes` may be told. |
 | `FiredEvent` | type | `@alexkroman1/aai/testing` (also `@alexkroman1/aai-runtime/testing`) | `aai:testing-events` | What `fireEvent` reports: how many handlers the event reached. |
-| `GeolocationAnswer` | type | `@alexkroman1/aai-ui/testing` | `aai-ui:testing` | One `getCurrentPosition` call a `GeolocationStub` is holding. |
-| `GeolocationStub` | type | `@alexkroman1/aai-ui/testing` | `aai-ui:testing` | What `stubGeolocation` returns. |
 | `JudgeInput` | type | `@alexkroman1/aai-runtime/eval` (also `@alexkroman1/aai-runtime/eval/vitest`, `@alexkroman1/aai-runtime/testing/vitest`) | `aai-runtime:eval-simulate` | What a judge may be handed: a simulated call, a list of turns, a SESSION (anything with its event stream — an `EvalSession`, an `EvalTextAgent`), or a … |
 | `PhoneMenu` | type | `@alexkroman1/aai-runtime/eval` (also `@alexkroman1/aai-runtime/eval/vitest`, `@alexkroman1/aai-runtime/testing/vitest`) | `aai-runtime:eval-phone-tree` | One automated menu: a prompt, and where each entry leads. |
 | `PhoneTree` | type | `@alexkroman1/aai-runtime/eval` (also `@alexkroman1/aai-runtime/eval/vitest`, `@alexkroman1/aai-runtime/testing/vitest`) | `aai-runtime:eval-phone-tree` | A menu or the leaf it ends in — the tree `walkPhoneTree` plays. |
@@ -914,7 +913,7 @@ What an agent's specs and evals import: stubs, harnesses, the eval runner.
 | `ScriptedTextStep` | type | `@alexkroman1/aai-runtime/testing` | `aai-runtime:testing` | One step of a scripted turn: what the model says, and what it calls. |
 | `ScriptedToolCall` | type | `@alexkroman1/aai-runtime/testing` | `aai-runtime:testing` | One tool call in a `ScriptedTextStep`. |
 | `SentEvent` | interface | `@alexkroman1/aai/testing` (also `@alexkroman1/aai-runtime/testing`) | `aai:testing` | One `ctx.send(event, data)` call that would REACH the client, as recorded by `createToolContext` — see the `send` default for what is left out. |
-| `SessionContextOverrides` | type | `@alexkroman1/aai/testing` (also `@alexkroman1/aai-runtime/testing`) | `aai:testing-events` | What `runSessionContext` accepts: any `SessionContextArgs` field, each also taking `undefined` for one the spec does not have, plus what the client's … |
+| `SessionContextOverrides` | type | `@alexkroman1/aai/testing` (also `@alexkroman1/aai-runtime/testing`) | `aai:testing-events` | What `runSessionContext` accepts: any `SessionContextArgs` field, each also taking `undefined` for one the spec does not have. |
 | `SessionEndOverrides` | type | `@alexkroman1/aai/testing` (also `@alexkroman1/aai-runtime/testing`) | `aai:testing-events` | What `runSessionEnd` accepts: any `SessionEndContext` field, each also taking `undefined` for one the spec does not have. |
 | `SessionEventFields` | type | `@alexkroman1/aai/testing` (also `@alexkroman1/aai-runtime/testing`) | `aai:testing-events` | The fields of one event beyond its envelope — what `sessionEvent` takes after the type: the member of `SessionEventMap` minus `type` and `meta`. |
 | `SessionEventRest` | type | `@alexkroman1/aai/testing` (also `@alexkroman1/aai-runtime/testing`) | `aai:testing-events` | The trailing parameters of `sessionEvent`: `[meta?]` for an envelope-only event, `[fields, meta?]` for one with a payload. |
@@ -950,7 +949,6 @@ What an agent's specs and evals import: stubs, harnesses, the eval runner.
 | `StubGenerateRoute` | type | `@alexkroman1/aai/testing` (also `@alexkroman1/aai-runtime/testing`) | `aai:testing` | How a route answers: a fixed reply, or a function of the call. |
 | `StubGenerateScript` | type | `@alexkroman1/aai/testing` (also `@alexkroman1/aai-runtime/testing`) | `aai:testing` | Everything `stubGenerate` accepts: ONE route answering every call, or a table of routes keyed by system prompt — each under a key that says which. |
 | `StubLlm` | type | `@alexkroman1/aai-runtime/eval` (also `@alexkroman1/aai-runtime/eval/vitest`, `@alexkroman1/aai-runtime/testing/vitest`) | `aai-runtime:eval` | A registered stub model, and what to hand a session. |
-| `StubPermission` | type | `@alexkroman1/aai-ui/testing` | `aai-ui:testing` | The geolocation permission a `GeolocationStub` reports: a browser's `PermissionState`, or `"unsupported"` for a browser with no Permissions API (older Safari), … |
 | `StubPlaceCall`, `StubPlaceCallOptions` | type | `@alexkroman1/aai/testing` (also `@alexkroman1/aai-runtime/testing`) | `aai:testing-steps` | What `stubPlaceCall` returns: the call log, and how to put the slot back. |
 | `StubPlaceCallRefusal` | type | `@alexkroman1/aai/testing` (also `@alexkroman1/aai-runtime/testing`) | `aai:testing-steps` | A Twilio refusal to stage: the HTTP status and, optionally, Twilio's error code and message. |
 | `StubPlacedCall` | type | `@alexkroman1/aai/testing` (also `@alexkroman1/aai-runtime/testing`) | `aai:testing-steps` | One call a step placed, as `stubPlaceCall` records it. |
@@ -1093,7 +1091,6 @@ What an agent's specs and evals import: stubs, harnesses, the eval runner.
 | `stubGateway` | function | `@alexkroman1/aai/testing` (also `@alexkroman1/aai-runtime/testing`) | `aai:testing-network` | Build a fake LLM gateway answering `replies` in order, as a `fetch` for the caller to install on the GLOBAL `fetch`. |
 | `stubGatewayRoute` | function | `@alexkroman1/aai/testing` (also `@alexkroman1/aai-runtime/eval/vitest`, `@alexkroman1/aai-runtime/testing`, `@alexkroman1/aai-runtime/testing/vitest`) | `aai:testing-network` | A gateway reply for a step that goes through the PUBLISHED `stepFetch` slot rather than the global `fetch` — a ROUTE to compose, not a fake to install. |
 | `stubGenerate` | function | `@alexkroman1/aai/testing` (also `@alexkroman1/aai-runtime/testing`) | `aai:testing` | Build a fake `ctx.generate` from a script: one reply, or routes keyed by system prompt. |
-| `stubGeolocation`, `StubGeolocationOptions` | function | `@alexkroman1/aai-ui/testing` | `aai-ui:testing` | Replace `navigator.geolocation` and `navigator.permissions` with fakes that answer on cue, for a page that reads `browserLocation()`. |
 | `stubPlaceCall` | function | `@alexkroman1/aai/testing` (also `@alexkroman1/aai-runtime/testing`) | `aai:testing-steps` | Publish a Twilio whose Calls API records every dial and answers it. |
 | `stubReporter` | function | `@alexkroman1/aai/testing` (also `@alexkroman1/aai-runtime/testing`) | `aai:testing-steps` | Capture what a step narrates and emits. |
 | `stubSpeech` | function | `@alexkroman1/aai/testing` (also `@alexkroman1/aai-runtime/testing`) | `aai:testing-steps` | Publish a synthesizer that records what it was asked to say and answers with silence. |

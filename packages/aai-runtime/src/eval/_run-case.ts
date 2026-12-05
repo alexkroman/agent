@@ -27,6 +27,7 @@ import { type EvalNetworkSource, type SuiteNetwork, stepFetchOver } from "./_net
 import { noteTranscript } from "./_spread.ts";
 import { isRoutedGenerateScript, routedGenerate } from "./_stub-generate.ts";
 import { stubbedEnv, stubProcessEnv } from "./_stubbed-env.ts";
+import { withEvalSuite } from "./_suite-frame.ts";
 import type { DescribeEvalOptions, EvalCaseOptions, EvalTestContext } from "./describe.ts";
 import { openEvalSessionWithSeams } from "./session.ts";
 import { installStubLlm, type StubScript } from "./stub-llm.ts";
@@ -119,6 +120,8 @@ export async function runCase(run: CaseRun): Promise<void> {
     timeZone,
     call,
     workflows: _suiteWorkflows,
+    // Not a session option: what `evalSimulation` reads off the suite frame.
+    simulation,
     ...suite
   } = options ?? {};
   const session = await openEvalSessionWithSeams({
@@ -162,7 +165,18 @@ export async function runCase(run: CaseRun): Promise<void> {
     workflows,
     async (steps) => {
       try {
-        await body({ session, mode, workflows, workflowClient, network: net?.network, steps });
+        // Inside the suite's frame, so `evalSimulation({ mode, target })` in
+        // the body finds the agent, the suite's env and model, and `simulation`.
+        await withEvalSuite(
+          {
+            agent,
+            env: options?.env,
+            llm: options?.llm,
+            providerEnv: options?.providerEnv,
+            simulation,
+          },
+          () => body({ session, mode, workflows, workflowClient, network: net?.network, steps }),
+        );
       } catch (err) {
         bodyFailed = true;
         // Taken NOW, before the close below adds its own events: this is the

@@ -114,6 +114,7 @@ export {
   type EvalSleep,
   type EvalSteps,
   type EvalStepsOptions,
+  type EvalSuiteSimulationOptions,
   type EvalTest,
   type EvalTestContext,
   type EvalTextAgent,

@@ -499,10 +499,15 @@ criterion over the result. Both are their own `eval-simulate` capability, on
 `@alexkroman1/aai-runtime/eval/vitest` (re-exported by `/testing/vitest`, the
 eval file's door) and the runner-free `/eval` — they once had a subpath of their
 own — and a `describeEval`/`describeTextEval` case builds the pair with
-`evalSimulation({ agent, mode, target: session })`
-(`eval/simulation-context.ts`) rather than finding it on its context. They used
+`evalSimulation({ mode, target: session })` (`eval/simulation-context.ts`)
+rather than finding it on its context. The `agent`, the suite's `env`, `llm` and
+`providerEnv`, and its
+`simulation: { callerLlm, judgeLlm, judgeMaxOutputTokens }` defaults come from
+the RUNNING suite — an `AsyncLocalStorage` frame that `runCase` and
+`describeTextEval` enter around the body (`eval/_suite-frame.ts`) — and anything
+the call passes wins; outside a case, a call with no `agent` throws. They used
 to be intersected into `EvalTestContext` and the suite/case options, which made
-every change to a simulation an epoch of the harness a case runs in. Five
+every change to a simulation an epoch of the harness a case runs in. Six
 decisions worth not undoing:
 
 - **The caller drives the same `say()`/`send()` a scripted case does.** A
@@ -532,8 +537,13 @@ decisions worth not undoing:
   verdict carries `scripted: true`. `runJudge`'s flag is in-package so nothing
   else can label a verdict.
 - **Live, both default to the model the agent is evaluated on**, overridable
-  with `callerLlm`/`judgeLlm`. One key, one bill; a stronger judge is one option
-  away.
+  with `callerLlm`/`judgeLlm` per call or per suite. One key, one bill; a
+  stronger judge is one option away.
+- **The judge always sends an output-token budget** —
+  `JudgeCallOptions.maxOutputTokens`, default 8000
+  (`DEFAULT_JUDGE_MAX_OUTPUT_TOKENS`), `judgeMaxOutputTokens` on
+  `evalSimulation` and the suite — because a provider's own small default cut
+  long verdicts off mid-JSON, which reads as the judge skipping criteria.
 
 Text only, like everything on this subpath: `latencyMs` is committed utterance
 to first reply text, i.e. model and tool time, never endpointing or synthesis.

@@ -189,7 +189,7 @@ export interface EvalSessionOptions extends HostAgentOptions {
 }
 
 // @public
-export function evalSimulation(settings: EvalSimulationOptions): EvalSimulationContext;
+export function evalSimulation(options: EvalSimulationOptions): EvalSimulationContext;
 
 // @public @sealed
 export type EvalSimulationContext = {
@@ -202,12 +202,10 @@ export type EvalSimulationContext = {
 };
 
 // @public @input
-export type EvalSimulationOptions = {
-    readonly agent: AgentDef;
+export type EvalSimulationOptions = EvalSuiteSimulationOptions & {
+    readonly agent?: AgentDef;
     readonly mode: EvalMode;
     readonly target: SimulationTarget;
-    readonly callerLlm?: LlmProvider;
-    readonly judgeLlm?: LlmProvider;
     readonly llm?: LlmProvider;
     readonly env?: Record<string, string>;
     readonly providerEnv?: ProviderEnv;
@@ -219,6 +217,13 @@ export type EvalSimulationOptions = {
 export type EvalSleep = {
     readonly label: string;
     readonly duration: string | number | Date;
+};
+
+// @public @input
+export type EvalSuiteSimulationOptions = {
+    readonly callerLlm?: LlmProvider;
+    readonly judgeLlm?: LlmProvider;
+    readonly judgeMaxOutputTokens?: number;
 };
 
 // @public @sealed
@@ -363,6 +368,7 @@ export type JudgeCallOptions = {
     readonly llm: LlmProvider;
     readonly providerEnv?: ProviderEnv;
     readonly context?: string;
+    readonly maxOutputTokens?: number;
 };
 
 // @public

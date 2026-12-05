@@ -180,6 +180,7 @@ export {
 export {
   type EvalSimulationContext,
   type EvalSimulationOptions,
+  type EvalSuiteSimulationOptions,
   evalSimulation,
 } from "./eval/simulation-context.ts";
 // The scripted model a keyless run falls back to. Public because the FALLBACK

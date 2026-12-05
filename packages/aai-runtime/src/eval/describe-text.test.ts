@@ -23,6 +23,7 @@ import { describe, expect, test, vi } from "vitest";
 import { z } from "zod";
 import { describeTextEval } from "./describe-text.ts";
 import { toolNames } from "./events.ts";
+import { evalSimulation } from "./simulation-context.ts";
 import { evalTextCredentials } from "./text-agent.ts";
 
 const def = agent({ name: "Text Mode", mode: "text" });
@@ -103,6 +104,17 @@ describeTextEval(withTools(agent({ name: "Text Stub Suite", mode: "text" }), { e
       expect(turn.toolCalls[0]?.result).toBe("echoed: hello");
     },
     { stubReply: [{ tool: "echo", args: { line: "hello" } }, "Done."] },
+  );
+
+  test(
+    "evalSimulation({ mode, target }) takes the agent from the running suite",
+    async ({ agent: textAgent, mode }) => {
+      const { simulate } = evalSimulation({ mode, target: textAgent });
+      const call = await simulate({ persona: "a regular", goal: "say hi" });
+      expect(call.endedBy).toBe("caller");
+      expect(call.turns[0]?.turn.text).toBe("hello from the script");
+    },
+    { stubReply: "hello from the script" },
   );
 
   test(
