@@ -55,8 +55,8 @@ describe("guest toolchain install scripts", () => {
   test("the lockfile is really being read", () => {
     // The whole assertion below is a set difference, so a parse that stopped
     // finding packages would compare nothing against nothing and pass. 143
-    // entries today — it was 258 before the Workflow DevKit left, and the floor
-    // TRACKS the real number rather than being relaxed to zero.
+    // entries today, and the floor TRACKS the real number rather than being
+    // relaxed to zero.
     expect(Object.keys(lockPackages()).length).toBeGreaterThan(120);
   });
 

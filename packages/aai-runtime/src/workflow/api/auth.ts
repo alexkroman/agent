@@ -33,7 +33,7 @@
  * arms of that one route are different questions, and `findRuns` already says so
  * in place: `?workflow=X&key=K` is `find`, which reads OUR key index and needs
  * the correlation key the CALLER chose; `?workflow=X` alone is `recent`, which
- * reads the DevKit's own store and returns that workflow's recent runs whatever
+ * reads the journal and returns that workflow's recent runs whatever
  * key they carry — its own comment calls it "the operator's read (a console has
  * no key to ask about)". That arm is the one route on this surface that converts
  * *knowing a slug* into *knowing run ids*, and run ids are what everything in (3)

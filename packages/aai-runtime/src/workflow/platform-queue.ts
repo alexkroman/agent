@@ -1,30 +1,11 @@
 // Copyright 2026 the AAI authors. MIT license.
 /**
- * The guest half of the platform-owned queue: `queue()` becomes one HTTP request
- * instead of a `graphile_worker.add_job`.
+ * The guest half of the platform-owned queue: a dispatch becomes one HTTP
+ * request to the platform's enqueue route.
  *
- * ## What this replaces, and what it costs the tenant today
- *
- * `@workflow/world-postgres` runs graphile-worker INSIDE the guest, against the
- * tenant's own database. That is a `LISTEN` connection held for the life of the
- * process plus a worker pool, and `sdk/app-db-budget.ts` counts the total: six of
- * an app role's connections, none of them shareable, on a cluster whose
- * `max_connections` every other app is drawing from too. It is the ceiling a load
- * test found — not the broker, which was fine at 23k rps.
- *
- * The platform already owns a queue table, a claim, a delivery sweep and a
- * bearer-gated door into each guest. What was missing was this: the guest asking
- * for a message to be queued rather than queueing it itself.
- *
- * ## Only ONE of the Queue's three methods is replaced
- *
- * `Queue` is `getDeploymentId`, `queue`, and `createQueueHandler`. The last is a
- * pure request→handler adapter — `world-postgres` delegates it straight to the
- * LOCAL world, and it touches no database and no worker — so the composition
- * keeps the postgres world's own and overrides `queue` alone. That is also why
- * this module is small enough to be obvious: the interesting behaviour (per-run
- * ordering, backoff, abandonment, `sleep`) all moved to the platform in earlier
- * increments, and what is left here is one POST.
+ * The platform owns the queue table, the claim, the delivery sweep and the
+ * bearer-gated door into each guest, so per-run ordering, backoff, abandonment
+ * and a delayed delivery are all its business; what is left here is one POST.
  *
  * ## Failing is CORRECT, and the platform's retry is why
  *
@@ -47,9 +28,8 @@ import { encodeTypedJson } from "./typed-json.ts";
  *
  * A single indexed INSERT on the platform's database, reached over the platform's
  * own network — so this bounds a hung socket rather than real work. Short, because
- * a step is BLOCKED on it: the DevKit awaits `queue()` inside the handler that is
- * dispatching the next message, and a step parked on a dead socket holds a
- * delivery slot on the platform side too.
+ * the delivery that dispatched it awaits it, and a delivery parked on a dead
+ * socket holds a delivery slot on the platform side too.
  */
 const ENQUEUE_TIMEOUT_MS = 15_000;
 
@@ -78,10 +58,9 @@ export type PlatformQueueOptions = PlatformEndpoint;
  *
  * The platform serializes a run's messages against each other on this, so a
  * message with no run id would be ordered against nothing. Every real payload has
- * one: `WorkflowInvokePayloadSchema` carries `runId`, a step payload carries
- * `workflowRunId`, and the DevKit's health-check payload carries a
- * `correlationId` — which is the right key for it, since a health check is its own
- * one-message run.
+ * one, under one of three keys: `runId`, `workflowRunId`, or a health check's
+ * `correlationId` — which is the right key for it, since a health check is its
+ * own one-message run.
  *
  * @internal
  */
@@ -98,14 +77,14 @@ export function payloadRunId(message: unknown): string | undefined {
  * Post one message to the platform's enqueue route.
  *
  * Returns the message id the platform SETTLED on, which is not always a new one:
- * an idempotency key collapses onto a row already queued, and the DevKit uses the
- * id it is handed back to correlate.
+ * an idempotency key collapses onto a row already queued, and the caller
+ * correlates on the id it is handed back.
  *
  * The one platform route that answers OUTSIDE the `{result}` envelope, which is
  * why this reads the reply itself rather than going through `platformResult`. A
  * 200 whose body will not parse has to read as "no message id" — the same failure
  * as a 200 that omits it — because a syntax error here would say nothing about
- * what the DevKit is missing.
+ * what the caller is missing.
  *
  * @internal
  */
@@ -126,7 +105,7 @@ export async function enqueueToPlatform(
   if (messageId === undefined) {
     // A 200 with no id is a platform that changed its contract. Throwing means the
     // step retries and the run survives; returning a made-up id would let the
-    // DevKit correlate against something that does not exist.
+    // caller correlate against something that does not exist.
     throw new Error("enqueue answered 200 without a messageId");
   }
   return messageId;
@@ -146,12 +125,8 @@ function messageIdOf(text: string): string | undefined {
 }
 
 /**
- * Build the one `Queue` method that changes.
- *
- * Typed against its own narrow signature rather than the DevKit's `Queue`, which
- * this package does not import: `@workflow/world` is a transitive dependency it
- * does not declare, and the composition site supplies the real type by spreading
- * this over a world that already has one.
+ * Build the send function the platform dispatcher (`platform-dispatch.ts`)
+ * posts each delivery through.
  *
  * @internal
  */
@@ -178,8 +153,8 @@ export function createPlatformQueueSend(options: PlatformQueueOptions): (
       runId,
       // devalue's output is binary, and the platform's payload column is jsonb
       // because its claim reads `runId` out of it — so the bytes ride as base64.
-      // The inner encoding is the DevKit's own tagged-envelope JSON, which is what
-      // their `createQueueHandler` reads back (`workflow/typed-json.ts`).
+      // The inner encoding is `workflow/typed-json.ts`'s tagged-envelope JSON, so
+      // binary survives the trip.
       data: Buffer.from(encodeTypedJson(message)).toString("base64"),
       ...queueOptions,
     });

@@ -94,7 +94,7 @@ import { transcribeStreamFlow } from "./workflows/stream.ts";
 import { transcribeFlow } from "./workflows/transcribe.ts";
 
 /**
- * The declaration: schema, description, and the directive body.
+ * The declaration: schema, description, and the workflow body.
  *
  * Exported so `WorkflowOutputOf<typeof transcribe>` names the output type in one
  * place — including from `client.tsx`, where `import type` is erased and so

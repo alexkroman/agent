@@ -3,12 +3,9 @@
  * The engine's LIFECYCLE, as distinct from the replay semantics one file over
  * and from a run that PARKS in `workflow/engine-waits.test.ts`.
  *
- * What is stated here is the part `workflow-wdk.ts` needed a speculative read,
- * two error-class predicates and a bounded cause-chain walk to get right: the
- * three-way answer to `cancel`, a redelivery of a terminal run, and a run whose
- * workflow the agent no longer declares. Each of those was a real defect against
- * the DevKit — its own module doc carries the measurements — so each is a test
- * rather than a claim.
+ * What is stated here is the part easy to get wrong: the three-way answer to
+ * `cancel`, a redelivery of a terminal run, and a run whose workflow the agent
+ * no longer declares — each a test rather than a claim.
  *
  * Durable sleeps, hooks and hook deadlines are the sibling file's; the harness
  * both use is `workflow/_engine-harness.ts`.
@@ -46,8 +43,8 @@ describe("start", () => {
   });
 
   test("refuses more than one input argument", async () => {
-    // The DevKit's `start` was variadic; a body takes one input. A second
-    // argument would be silently dropped, so it is refused instead.
+    // The adapter's `start` takes an argument array; a body takes one input. A
+    // second argument would be silently dropped, so it is refused instead.
     const { engine } = harness({ digest: () => "done" });
     await expect(engine.start("digest", [{}, {}])).rejects.toThrow(/one input/);
   });
@@ -147,8 +144,8 @@ describe("cancel", () => {
   });
 
   test("reports false for a run that had already finished", async () => {
-    // The two-tabs race: a run that completed between the render and the click.
-    // Against the DevKit this answered a 500 on the public API.
+    // The two-tabs race: a run that completed between the render and the click
+    // must not answer a 500 on the public API.
     const { engine } = harness({ digest: () => "done" });
     const runId = await engine.start("digest", [{}]);
     await engine.execute(runId);
@@ -234,8 +231,8 @@ describe("listRuns", () => {
 
 describe("readOutput", () => {
   test("answers undefined for a run that has not completed, rather than waiting", async () => {
-    // The DevKit's `returnValue` polled a pending run at 1s intervals with no
-    // ceiling, so a speculative read turned a snapshot into a wait for the run.
+    // Polling a pending run would turn a speculative read into a wait for the
+    // whole run.
     const { engine } = harness({ digest: () => "done" });
     const runId = await engine.start("digest", [{}]);
     await expect(engine.readOutput(runId)).resolves.toBeUndefined();
@@ -278,8 +275,7 @@ describe("the run record carries the output", () => {
 describe("progress", () => {
   test("a stepReport() from inside a step reaches the run's stream", async () => {
     // The seam this proves: `stepReport()` finds its run through
-    // `workflow/run-context.ts` rather than through the DevKit's
-    // `getWritable()`, and the executor enters that context per STEP so the
+    // `workflow/run-context.ts`, and the executor enters that context per STEP so the
     // line is attributed to the right one.
     const journal = createMemoryJournal();
     const streams = createMemoryStreams();
@@ -324,9 +320,8 @@ describe("step execution is BOUNDED, whatever the body opens", () => {
     // spec proves the gate, and this proves the ENGINE applies it. Removing
     // `gate` from `replayRun`'s options in `workflow/engine.ts` fails only here.
     //
-    // What it prevented: `mapConcurrent(32)` meant "32 queued jobs, three
-    // running" under the DevKit's world and "thirty-two running" once steps
-    // executed inline. A 50-minute recording opened 32 transcriptions against a
+    // What it prevents: with steps executed inline and no gate,
+    // `mapConcurrent(32)` means thirty-two running at once. A 50-minute recording opened 32 transcriptions against a
     // 640 MB in-flight budget and the microVM died five seconds later — before
     // any settled, so nothing journaled and every redelivery redid all 32.
     const running: number[] = [];

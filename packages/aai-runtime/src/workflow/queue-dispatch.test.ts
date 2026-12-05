@@ -2,16 +2,11 @@
 /**
  * Specs for the platform's queue-delivery door.
  *
- * The subject is the queue NAME. It used to be a CLASSIFICATION — the grammar
- * named a flow topic or a step topic and the door routed to one of the DevKit's
- * two callbacks — and what survives is narrower and still load-bearing: the name
- * is where the RUN ID comes from, and the platform's claim matches the same
- * grammar to serialize orchestration per run.
- *
- * `queueNameKind` outlives the routing it existed for because the platform's SQL
- * matches both patterns it exports. A step topic reaching this door can now only
- * be a DevKit-era message in flight across a deploy, and answering 400 retires it
- * rather than spending the whole abandonment budget on it first.
+ * The subject is the queue NAME: it is where the RUN ID comes from, and the
+ * platform stores `queueNameKind`'s answer to serialize orchestration per run.
+ * A step topic reaching this door is one this engine never composes, and
+ * answering 400 retires it rather than spending the whole abandonment budget on
+ * it first.
  */
 
 import { describe, expect, test, vi } from "vitest";
@@ -22,11 +17,9 @@ import { deliverQueueMessage, queueNameKind } from "./queue-dispatch.ts";
 import { QUEUE_DELIVERY_BUSY_SECONDS, QUEUE_DELIVERY_LONG_WALK_SECONDS } from "./queue-park.ts";
 
 describe("queueNameKind", () => {
-  // The grammar is `__[<namespace>_]wkf_(workflow|step)_<id>` — `parseQueueName`
-  // in `@workflow/world`. Both namespaced spellings are real: the DevKit reads
-  // `WORKFLOW_QUEUE_NAMESPACE`, so a deployment that sets one produces the
-  // longer form and a classifier that only knew the short one would answer 400
-  // for every message.
+  // The grammar is `__[<namespace>_]wkf_(workflow|step)_<id>`. Both namespaced
+  // spellings are accepted, so a message named in the longer form is classified
+  // rather than answered 400.
   test.each([
     ["__wkf_workflow_run_01H", "workflow"],
     ["__wkf_step_run_01H:step_3", "step"],
@@ -43,14 +36,14 @@ describe("queueNameKind", () => {
     "__wkf_step_",
     // Neither kind.
     "__wkf_hook_r1",
-    // A namespace must start with a letter, per the DevKit's own pattern.
+    // A namespace must start with a letter.
     "__2ns_wkf_step_r1",
     // Not the prefix at all — including the shape a caller might invent.
     "workflow_r1",
     "step",
     "",
-    // Uppercase: the DevKit's pattern is lowercase-only, and accepting this
-    // would mean two spellings of one queue.
+    // Uppercase: the pattern is lowercase-only, and accepting this would mean
+    // two spellings of one queue.
     "__WKF_WORKFLOW_r1",
   ])("refuses to classify %s", (name) => {
     expect(queueNameKind(name)).toBeUndefined();
@@ -116,7 +109,7 @@ describe("deliverQueueMessage", () => {
     // grow one. A 500 would spend the whole budget first and abandon it anyway,
     // several minutes later. A step topic is included deliberately: this engine
     // runs a step inline during the walk and never as its own message, so such a
-    // name can only be a DevKit-era message still in flight across a deploy.
+    // name is one it did not compose.
     const deliver = vi.fn(async () => undefined);
     const res = await deliverQueueMessage(deliver, post(queueName));
     expect(res.status).toBe(400);

@@ -92,8 +92,8 @@ import { checkedStepOutput } from "./schema.ts";
  * here, which means a long `retryAfter` is treated as a floor the engine
  * approximates rather than a promise it keeps.
  *
- * Stated plainly because it is the one place this engine is weaker than the
- * DevKit's, which re-enqueued instead of waiting — and it is still OPEN. The
+ * Stated plainly because it is a known weakness — a re-enqueue instead of a wait
+ * would cost nothing — and it is still OPEN. The
  * machinery a fix would use exists (`journal.claimSleep` plus the suspension
  * channel in `workflow/replay/suspend.ts`): a delay over this cap should park
  * the walk instead, costing nothing. Nothing here does that yet — this clamps

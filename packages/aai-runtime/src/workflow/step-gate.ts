@@ -2,18 +2,10 @@
 /**
  * How many step bodies may EXECUTE at once in this process.
  *
- * ## The bound the world used to provide, and its absence killed a guest
+ * ## Without it, a body's fan-out width IS its execution concurrency
  *
- * A body's fan-out width and its execution concurrency were two different
- * numbers under the Workflow DevKit, and only one of them was the author's.
- * `mapConcurrent(32)` bounded how many step CALLS the body had in flight; each
- * call became a queued job, and how many RAN at once was the world's worker
- * concurrency — three, on the `DATABASE_URL` path. The transcription template
- * says so in its own doc: "what EXECUTES at this width is the world's call, not
- * this number's".
- *
- * The replay engine runs a step INLINE during the walk, so those two numbers
- * collapsed into one and nothing was left holding the second. A 50-minute
+ * The replay engine runs a step INLINE during the walk, so `mapConcurrent(32)`
+ * would mean thirty-two step bodies running at once. A 50-minute
  * recording planned 34 segments, the body opened 32 of them at once against a
  * 640 MB in-flight budget, and the microVM died about five seconds later —
  * before any segment settled, so nothing journaled and every redelivery redid

@@ -232,8 +232,8 @@ export const UNIT_TEST_FILE_PATHSPECS = [
  * template.
  *
  * A directory rather than a file list, and unlike rules 12 and 16 the role IS
- * derivable from the path: `workflows/` is where the WDK builder looks for a
- * `"use step"` body, so a module there is a step module by construction. That
+ * derivable from the path: `workflows/` is where a template keeps its workflow
+ * bodies and step helpers, so a module there is a step module by construction. That
  * is also why the rule cannot simply scan every file naming `stepGenerate` —
  * the SDK's own `sdk/step-errors.ts` calls all six of them, which is what the
  * wrappers ARE.
@@ -242,6 +242,23 @@ export const UNIT_TEST_FILE_PATHSPECS = [
  * and would also reach a nested one. `git ls-files` it rather than reading it.
  */
 export const WORKFLOW_BODY_PATHSPECS = ["packages/aai-templates/templates/*/workflows/*.ts"];
+
+/**
+ * Rule 43's scope: the TEACHING TEXT — what an author and the studio's coding
+ * agent learn the workflow model from.
+ *
+ * The templates and the scaffold whole (source, specs, prose and config: a
+ * comment in a spec teaches as well as one in a body), the package's own
+ * reference guides, and the published SDK's `sdk/` and `aai-ui`'s source,
+ * whose doc comments render into `docs/api/**`.
+ */
+export const TEACHING_TEXT_PATHSPECS = [
+  "packages/aai-templates/templates",
+  "packages/aai-templates/scaffold",
+  "packages/aai-templates/*.md",
+  "packages/aai/src/sdk",
+  "packages/aai-ui/src",
+];
 
 /**
  * Rule 12's scope: the files that make up the GUEST'S HTTP SURFACE.
@@ -440,6 +457,11 @@ export const SCAN_CORPORA = [
     pathspecs: WORKFLOW_BODY_PATHSPECS,
     minFiles: 15,
   }, // 24
+  {
+    what: "rule 43's teaching-text scan",
+    pathspecs: TEACHING_TEXT_PATHSPECS,
+    minFiles: 1000,
+  }, // 1,514
   // Both pathspec shapes: the nested one resolves ZERO now and `scripts/*.mjs`
   // carries the whole corpus — see SCRIPT_PATHSPECS for why the pair stays.
   { what: "rule 28's gate-script scan", pathspecs: SCRIPT_PATHSPECS, minFiles: 50 }, // 69

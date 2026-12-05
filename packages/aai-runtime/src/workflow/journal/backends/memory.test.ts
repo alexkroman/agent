@@ -94,7 +94,7 @@ describe("the terminal-run sweep", () => {
   test("gives a forgotten run's hook TOKENS back", async () => {
     // `byToken` is an index INTO the slots, so a swept slot whose entry stayed
     // would hold its token against every later run for the life of the process
-    // — the lifetime half of what the DevKit's `using`-scoped hook released.
+    // — which is the token's lifetime: it ends with its run.
     const journal = createMemoryJournal();
     await journal.createRun(runRecord("wrun_old", { createdAt: 0 }));
     await journal.claimHook("wrun_old", "hook!0", "retention:session-7");

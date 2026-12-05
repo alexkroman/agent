@@ -8,8 +8,8 @@
  * the two type modules it composes — `workflow-options.ts` for the per-call bags,
  * `workflow-run.ts` for the snapshot — rather than in front of them.
  *
- * The IMPLEMENTATION of this type is `host/workflow-client.ts`, which is host-only
- * (it holds the WDK seam and the key store). This file has no runtime content at
+ * The IMPLEMENTATION of this type is `aai-runtime/src/workflow/client.ts`, which
+ * is host-only (it holds the engine adapter and the key store). This file has no runtime content at
  * all, which is what lets the zero-Node half of the SDK name the type without
  * pulling any of that in.
  */
@@ -328,14 +328,13 @@ export type WorkflowClient = {
   lastLine(runId: string, options?: StreamOptions): Promise<unknown | undefined>;
   /**
    * The PUBLIC URL a third party delivers a webhook to, for a hook holding
-   * `token` — this agent's configured public base URL plus the DevKit's webhook
-   * route.
+   * `token` — this agent's configured public base URL plus the webhook route
+   * (`/.well-known/workflow/v1/webhook/:token`).
    *
-   * **Not `hook.url`, and that is the whole reason it exists**: the DevKit
-   * composes its own from `getWorkflowMetadata().url`, which is
-   * `http://localhost:<port>` off the running process — the inside of a container
-   * that has self-exited by the time the callback comes. Treat `hook.url` as
-   * guest-local and use this for anything leaving the system.
+   * **Not the running process's own origin, and that is the whole reason it
+   * exists**: that origin is `http://localhost:<port>` — the inside of a
+   * container that has self-exited by the time the callback comes. Use this for
+   * anything leaving the system.
    *
    * Synchronous, and it THROWS when no public URL is configured, naming the
    * option. The token is the CALLER's, exactly as {@link signal} takes it. See

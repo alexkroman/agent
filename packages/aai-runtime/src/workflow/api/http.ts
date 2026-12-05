@@ -218,7 +218,7 @@ export function bearerMatches(header: string | undefined, token: string): boolea
  * Small on purpose. A run's input is serialized into the run record and read
  * back on every replay, so a generous cap here buys nothing an author wants: the
  * bytes a workflow actually works on belong behind a URL or in the app's own
- * storage, fetched from inside a `"use step"` function where they are read once
+ * storage, fetched from inside a `ctx.step(...)` callback where they are read once
  * per execution rather than on every resume.
  */
 export const MAX_WORKFLOW_INPUT_BYTES = 64 * 1024;

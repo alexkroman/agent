@@ -39,9 +39,8 @@ function sentBody(raw: string | undefined): Record<string, unknown> {
 }
 
 describe("payloadRunId", () => {
-  // Three spellings, because the DevKit uses three: a run invoke carries `runId`,
-  // a step payload carries `workflowRunId`, and its health-check payload carries
-  // a `correlationId` — which IS the right key for it, a health check being its
+  // Three spellings: a run invoke carries `runId`, a step payload carries
+  // `workflowRunId`, and a health-check payload carries a `correlationId` — which IS the right key for it, a health check being its
   // own one-message run.
   test.each([
     [{ runId: "r1" }, "r1"],
@@ -95,7 +94,7 @@ describe("createPlatformQueueSend", () => {
     expect(body.runId).toBe("r9");
   });
 
-  test("passes the DevKit's queue options through untouched", async () => {
+  test("passes the queue options through untouched", async () => {
     const { send, requests } = sendWith();
     await send(
       "__wkf_step_r1",
@@ -119,14 +118,12 @@ describe("createPlatformQueueSend", () => {
     /**
      * The round trip that matters, spelled as the reader really does it.
      *
-     * The local world's `createQueueHandler` deserializes with
-     * `TypedJsonTransport`: `JSON.parse` with a reviver that turns
+     * The tagged envelope is read back with `JSON.parse` and a reviver that turns
      * `{__type:"Uint8Array", data:"<base64>"}` back into a `Uint8Array`. This is
-     * that reviver, and it is here rather than imported because
-     * `@workflow/world-local` is a transitive dependency this package does not
-     * declare — which is also why the format is reproduced in the source.
+     * that reviver, written out independently of the encoder so the two cannot
+     * agree on a mistake.
      */
-    const devKitReviver = (_key: string, value: unknown): unknown => {
+    const typedJsonReviver = (_key: string, value: unknown): unknown => {
       if (
         value !== null &&
         typeof value === "object" &&
@@ -139,9 +136,9 @@ describe("createPlatformQueueSend", () => {
     };
 
     const deserialize = (base64: unknown): unknown =>
-      JSON.parse(Buffer.from(String(base64), "base64").toString(), devKitReviver);
+      JSON.parse(Buffer.from(String(base64), "base64").toString(), typedJsonReviver);
 
-    test("survives the DevKit's own reviver unchanged", async () => {
+    test("survives a tagged-envelope reviver unchanged", async () => {
       const { send, requests } = sendWith();
       const message = { runId: "r1", nested: { list: [1, "two", null], flag: true } };
       await send("__wkf_workflow_r1", message);
@@ -180,7 +177,7 @@ describe("createPlatformQueueSend", () => {
   describe("failing rather than pretending", () => {
     test("returns the message id the PLATFORM settled on", async () => {
       // Not the one it minted: an idempotency key collapses onto the row already
-      // queued, and the DevKit correlates on what it is handed back.
+      // queued, and the caller correlates on what it is handed back.
       const { send } = sendWith(() => Response.json({ messageId: "wfq_existing" }));
       await expect(send("__wkf_step_r1", { runId: "r1" })).resolves.toEqual({
         messageId: "wfq_existing",
@@ -214,7 +211,7 @@ describe("createPlatformQueueSend", () => {
       ["a body that is not JSON", () => new Response("ok", { status: 200 })],
     ])("rejects a 200 with %s", async (_label, answer) => {
       // A 200 the contract does not cover is a platform that moved. Throwing means
-      // the step retries and the run survives; a made-up id would let the DevKit
+      // the step retries and the run survives; a made-up id would let the caller
       // correlate against something that does not exist.
       const { send } = sendWith(answer);
       await expect(send("__wkf_step_r1", { runId: "r1" })).rejects.toThrow(/messageId/);

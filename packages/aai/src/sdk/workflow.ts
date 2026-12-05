@@ -21,9 +21,8 @@
  * - a **description**, for that page and for `aai workflow`;
  * - **`uploads`**, naming the input properties that carry an upload id rather
  *   than bytes;
- * - a **name**, the key it is declared under in `agent({ workflows })` — and,
- *   since the Workflow DevKit was removed, the workflow's identity everywhere
- *   else too.
+ * - a **name**, the key it is declared under in `agent({ workflows })`, which is
+ *   the workflow's identity everywhere else too.
  *
  * ## What an author writes
  *
@@ -59,12 +58,10 @@
  * export default agent({ name: "Researcher", workflows: { digest } });
  * ```
  *
- * ## The rule that outlived the engine
+ * ## The replay rule
  *
  * A body is REPLAYED from the top on every resume, so it may hold no live handle
- * and may do nothing non-deterministic outside a step. That was true of the
- * DevKit's `"use step"` and is true of `ctx.step`: the mechanism changed, the
- * constraint did not. `ctx.generate` is absent from a body for exactly that
+ * and may do nothing non-deterministic outside a `ctx.step(...)`. `ctx.generate` is absent from a body for exactly that
  * reason — it belongs inside a step, which runs at most once per successful
  * execution and has the whole Node runtime.
  *
@@ -134,14 +131,10 @@ export type { SayOnClientNotice } from "./workflow-say-on-client.ts";
  * A workflow body: an ordinary async function of its input and a
  * {@link WorkflowContext}.
  *
- * **There is no `workflowId` any more, and its absence is the point.** Under the
- * Workflow DevKit this type carried one, attached by a compile-time transform, and
- * `start()` read it — so a body that the bundler plugin had not reached looked
- * perfectly valid at the declaration site and failed at the first `start()` with
- * `MISSING_WORKFLOW_ID`. An agent that builds, deploys, boots and answers the
- * phone but cannot start a run is a bad failure to design in. A workflow is now
- * identified by the key it is declared under in `agent({ workflows })`, which
- * cannot go missing because the declaration IS the registration.
+ * **It carries no id.** A workflow is identified by the key it is declared
+ * under in `agent({ workflows })`, which cannot go missing because the
+ * declaration IS the registration — no transform has to attach anything for
+ * `start()` to find it.
  *
  * The body is REPLAYED — see {@link WorkflowContext} for what that forbids.
  *

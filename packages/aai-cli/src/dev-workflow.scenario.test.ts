@@ -2,33 +2,20 @@
 /**
  * `aai dev` runs a durable workflow end to end.
  *
- * This is the one test that exercises the whole chain rather than a link of it,
- * and every link in it has already been wrong once:
- *
- * - the two builder outputs being ROUTE MODULES, not raw workflow code — handing
- *   the flow module to `workflowEntrypoint` compiles it in a `node:vm` Script
- *   and every run dies at replay;
- * - the import rewrite, without which a bundle loaded from `/tmp` cannot resolve
- *   `workflow`;
- * - the world being configured BEFORE anything imports `workflow/runtime`;
- * - the three routes being mounted on the dev server at all.
- *
- * Each of those has a unit spec of its own, and NONE of them fails when a
- * neighbouring one does: a run that never completes is the only symptom the
- * chain has, and it is invisible to every layer's own suite.
+ * This is the one test that exercises the whole chain rather than a link of it:
+ * the CLI's worker bundle, the engine its runtime builds, the env published to
+ * a step, and the workflow routes the dev server mounts. Each link has a unit
+ * spec of its own, and NONE of them fails when a neighbouring one does: a run
+ * that never completes is the only symptom the chain has, and it is invisible
+ * to every layer's own suite.
  *
  * Runs are driven through the workflow HTTP API rather than through a voice
  * session — a session would add STT/LLM/TTS credentials to a test about
  * durability.
  *
- * **A block asserting the COMPILER's `workflowId` was here and is gone.** It
- * read the id off the built bundle the way `createWorkflowClient` used to, and
- * started a run with the DevKit's own `start({ workflowId })`. There is no such
- * id any more: a workflow is identified by the key it is declared under in
- * `agent({ workflows })`, which cannot go missing because the declaration IS the
- * registration. Nothing behavioural went with it — the HTTP suite below starts
- * runs, waits them out and reads their output through the routes a real caller
- * uses, which is the stronger claim.
+ * A workflow is identified by the key it is declared under in
+ * `agent({ workflows })`, so the HTTP suite below starts runs, waits them out and
+ * reads their output through the routes a real caller uses.
  */
 
 import fs from "node:fs/promises";
@@ -118,22 +105,14 @@ async function file(topic: string) {
 `;
 
 /**
- * **The webhook fixture is GONE, and its absence is now a HOLE rather than a
- * gap.**
+ * **There is no webhook fixture, and that is a HOLE in this tier.**
  *
- * It parked on `createWebhook()` and was resumed by a real HTTP delivery — the
- * one thing no unit test can reach. It was dropped while the engine's
- * equivalent, `ctx.waitFor(token)` ended by `ctx.workflows.signal(token,
- * payload)`, had no route in front of it: the note here used to say
- * `/.well-known/workflow/v1/webhook/:token` still reached the DevKit's own hook
- * table and answered `HookNotFound`, which was true when it was written.
- *
- * It is not true any more. `createWebhookHandler` (aai-runtime's
- * `workflow/webhook.ts`) answers that path from `WorkflowClient.signal`, and
- * `createServerForRuntime` mounts it — so `aai dev` serves it and this tier can reach it
- * with a plain POST. Restoring a `waitFor` fixture and delivering to that URL is
- * the missing case, and it is the ONE thing in the durable path that no cheaper
- * tier can cover.
+ * `createWebhookHandler` (aai-runtime's `workflow/webhook.ts`) answers
+ * `/.well-known/workflow/v1/webhook/:token` from `WorkflowClient.signal`, and
+ * `createServerForRuntime` mounts it — so `aai dev` serves it and this tier can
+ * reach it with a plain POST. A fixture parked on `ctx.waitFor(token)` and
+ * resumed by a delivery to that URL is the missing case, and it is the ONE thing
+ * in the durable path that no cheaper tier can cover.
  */
 
 /**
@@ -143,10 +122,8 @@ async function file(topic: string) {
  * This is the only tier that can say whether that primitive is legal at all.
  * `mapConcurrent` calls `ctx.step` from inside a helper in ANOTHER MODULE, so
  * what this checks is that the journal really sees nine distinct entries when the
- * calls are issued from a callback rather than written out in the body. Under the
- * DevKit the same fixture asked a harder question — whether the transform's
- * rewrite was declaration-side or call-site — which `ctx.step` makes unaskable:
- * a step is a call, and a call is a call wherever it is written.
+ * calls are issued from a callback rather than written out in the body: a step
+ * is a call, and a call is a call wherever it is written.
  *
  * Two things about the shape are deliberate, and both are about the CURSOR that
  * makes the window replay-safe: **more items than the width** (nine against
@@ -158,11 +135,11 @@ async function file(topic: string) {
  * **What this does NOT prove is the replay property itself**, and the distinction
  * is worth keeping: a healthy run is not a resume, so nothing here re-executes the
  * body against an existing journal. That the issue order is a pure function of the
- * list — the thing the DevKit's Nth-call-gets-the-Nth-id correlation needs — is
+ * list — the thing the engine's Nth-call-gets-the-Nth-id correlation needs — is
  * asserted directly, at every width and under reversed and shuffled settle orders,
  * in `aai/sdk/map-concurrent.test.ts`. This tier's job is the half a unit test
- * cannot reach: that these are REAL steps, dispatched through the transform from
- * inside an SDK helper.
+ * cannot reach: that these are REAL steps, issued through `ctx.step` from inside
+ * an SDK helper.
  */
 const FAN_OUT_TS = `
 import type { WorkflowContext } from "@alexkroman1/aai";
@@ -189,7 +166,7 @@ async function shout(word: string, index: number) {
  * The SDK's own two narration channels, against a real world.
  *
  * `stepReport()` and `stepEmit()` write to the same run through the same published
- * reporter, and what separates them is a DevKit namespace — which is precisely
+ * reporter, and what separates them is a stream namespace — which is precisely
  * the part a mocked `getWritable` cannot check. If the namespace did not really
  * key a distinct stream, the two would land in one and a page reading progress
  * would render `[object Object]` between its lines.

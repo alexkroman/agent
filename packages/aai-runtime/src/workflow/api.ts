@@ -41,7 +41,7 @@
  *
  * `events` reports the run's STATE — the status transitions the world records,
  * which exist for every run whether or not it was written to. `stream` reports
- * what the run itself WROTE, through `getWritable()`, which is the only way a
+ * what the run itself WROTE, through `stepReport()` / `stepEmit()`, which is the only way a
  * long run can say anything before it finishes. A dashboard usually wants both:
  * one to know the run is alive, one to know what it is doing.
  *

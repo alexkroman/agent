@@ -31,7 +31,6 @@ describe("the route tables", () => {
     // The floor. An extraction that stopped finding routes would make every
     // other test here pass over an empty list.
     expect(Object.keys(SERVER_ROUTES).length).toBeGreaterThanOrEqual(7);
-    // Two, down from four: the DevKit's `flow` and `step` callbacks went with it.
     // The floor moves with the table rather than being relaxed to zero — its job
     // is to stop an extraction that found NOTHING from making every other case
     // here pass over an empty list.

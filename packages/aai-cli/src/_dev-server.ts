@@ -182,8 +182,7 @@ export async function startDevServer(
   // back to a per-PROCESS `tmpdir()/aai-workflow-data-<pid>`. The directory
   // beside the project is what makes a restart a SAVE rather than a new
   // deployment — the same upload's bytes come back byte-identical, which that
-  // module documents as measured and which nothing had set since
-  // `configureWorkflowWorld` (which wrote this for us) went with the DevKit.
+  // module documents as measured.
   //
   // An exported value WINS, like `PUBLIC_URL` below: a developer pointing
   // several checkouts at one directory has said so deliberately.
@@ -226,8 +225,7 @@ export async function startDevServer(
   /**
    * Where a databaseless project's durable runs live for this whole `aai dev`.
    *
-   * STORAGE per PROCESS, CODE per BUILD — the split the deleted DevKit world
-   * made on our behalf. Every save rebuilds the runtime (that is what reloads a
+   * STORAGE per PROCESS, CODE per BUILD. Every save rebuilds the runtime (that is what reloads a
    * workflow BODY) and a rebuild handed no journal builds a fresh one inside the
    * engine, so a run started before a save was gone after it and
    * `GET /workflows/runs/:id` 404'd for a run the page was still polling.
@@ -263,7 +261,7 @@ export async function startDevServer(
       await io.ensureWorkflowJournalSchema({ url: env.DATABASE_URL, logger: devLogger });
     }
 
-    // What a `"use step"` body reads with `stepEnv()`. The AGENT env, not
+    // What a `ctx.step(...)` callback reads with `stepEnv()`. The AGENT env, not
     // `providerEnv` below: a step must see exactly what `.env` and
     // `aai secret put` declare, or a shell-exported key would make a workflow
     // work here and fail after a deploy with nothing having said so.
@@ -287,9 +285,9 @@ export async function startDevServer(
       journal,
       // What `ctx.workflows.publicWebhookUrl(token)` mints from. The BACKEND
       // port, not the port the developer opens: with a `client.tsx` Vite owns
-      // that one and proxies only the browser-facing surface, and the DevKit's
+      // that one and proxies only the browser-facing surface, and the
       // `/.well-known/workflow/v1/*` routes are deliberately not in that table
-      // (a queue callback is dialled on loopback, never by a page) — so a URL
+      // — so a URL
       // naming the Vite port would 404 on delivery. `PUBLIC_URL` overrides for
       // the case that actually needs one: a tunnel, when a real third party has
       // to reach a webhook on this machine.

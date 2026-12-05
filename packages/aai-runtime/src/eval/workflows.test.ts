@@ -199,9 +199,8 @@ describe("openEvalWorkflows", () => {
 
 describe("openEvalSession with a workflow client", () => {
   test("a tool that starts a run works, and the case can read what the run did", async () => {
-    // The gap this closes: without the seam the runtime builds the real DevKit
-    // client, whose `start` throws for a body the compiler never transformed —
-    // so this tool could not run in an eval at all.
+    // Without the seam the runtime builds its own durable client, and the case
+    // has no `runs()` / `settle()` to read what the run did.
     const voice: AgentDef = {
       ...agent({ name: "Digest Line", greeting: "", workflows: { digest } }),
       tools: {

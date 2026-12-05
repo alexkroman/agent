@@ -2,13 +2,11 @@
 /**
  * The PLATFORM's delivery door: `POST /workflow-queue`.
  *
- * One route now, where there were three. `flow` and `step` were the Workflow
- * DevKit's own queue callbacks and went with it — the replay engine executes a
- * step INLINE during the walk rather than as its own message, so there is nothing
- * left for a per-step callback to do. The webhook route moved to `createServerForRuntime`
- * (`workflow/webhook.ts`), which is the only place it could actually be reached.
+ * One route. The replay engine executes a step INLINE during the walk rather
+ * than as its own message, so there is no per-step callback, and the webhook
+ * route is `createServerForRuntime`'s (`workflow/webhook.ts`).
  *
- * What remains is the door a deployed guest needs and no other deployment has: a
+ * This is the door a deployed guest needs and no other deployment has: a
  * deployed guest's own timers die with a sandbox that self-exits, so the
  * platform's queue holds each run's schedule and a due message arrives here to
  * re-walk it. `workflow/queue-dispatch.ts` is the handler.

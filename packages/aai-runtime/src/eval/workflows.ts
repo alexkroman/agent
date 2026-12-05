@@ -31,10 +31,8 @@
  * ## It is NOT a durability test, and that is the load-bearing sentence
  *
  * The run really executes: the real body, the real steps, the real provider
- * calls, the real narration. It executes as an ORDINARY ASYNC FUNCTION, because
- * a `"use workflow"` body is only durable once the Workflow DevKit's builder has
- * transformed it and an eval imports it through a test runner with no bundler in
- * the path. So there is no journal, no replay, no suspension, no per-step retry.
+ * calls, the real narration. It executes as an ORDINARY ASYNC FUNCTION over a
+ * pass-through context, so there is no journal, no replay, no suspension, no per-step retry.
  * `eval/workflow-engine.ts` carries the full account, including the four
  * `WorkflowClient` methods that therefore have no honest answer. A case here may
  * not be described as covering replay, resume or retry; `aai-cli`'s

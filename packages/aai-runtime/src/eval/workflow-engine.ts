@@ -5,16 +5,11 @@
  *
  * ## What this is, and the one thing it can never be
  *
- * A `"use workflow"` body is only durable after the Workflow DevKit's builder
- * has transformed it: the transform is what turns each `"use step"` declaration
- * into a dispatcher, and the queue behind that dispatcher is what journals a
- * result, replays a resume and retries a failure. An eval imports the body
- * through a test runner with no bundler in the path, so **the body is an
- * ordinary async function and its steps are ordinary calls**. There is no
+ * A body is durable because the replay engine journals each `ctx.step(...)`
+ * result, replays a resume and retries a failure. An eval runs the body on
+ * `evalCtx` below instead, a pass-through {@link WorkflowContext}, so **the body
+ * is an ordinary async function and its steps are ordinary calls**. There is no
  * journal, no replay, no retry, no suspension, and no `ReplayDivergenceError`.
- * `def.run.workflowId` is not even set — the compiler is what attaches it, which
- * is why {@link createEvalWorkflowEngine} has to attach a synthetic one before
- * the real client will start anything.
  *
  * So what an eval written on this measures is what the body DOES: which steps
  * run, in what order, what they ask a provider, what the run returns, and what it
@@ -73,8 +68,7 @@
  * nothing here replays and a step that degrades on its last try must not be
  * measured on that branch. What makes a body like
  * `link-digest-workflow`'s drivable at all. A body's WAITS need no slot — `ctx.sleep` and
- * `ctx.waitFor` are `evalCtx`'s to answer, where the DevKit's `sleep()` looked
- * for a `Symbol.for("WORKFLOW_SLEEP")` global and threw without one. Two more are
+ * `ctx.waitFor` are `evalCtx`'s to answer. Two more are
  * filled only when a caller supplies one
  * ({@link EvalWorkflowEngineOptions.stepFetch}, `.speech`), and both are
  * unpublished on release either way — a slot this call left empty may hold a
@@ -144,13 +138,8 @@ let engines = 0;
 /**
  * Build the in-process engine, publishing what a step reads.
  *
- * **This used to stamp a synthetic `workflowId` onto every body, and the fact
- * that it no longer has to is the shape of the DevKit removal.**
- * `createWorkflowClient` read `def.run.workflowId` and refused without one,
- * because on every real path a compile-time transform had attached it — so an
- * eval, which imports a body through a test runner with no bundler in the path,
- * had to forge one and give it back on `release()`. A workflow is identified by
- * its declared key now, which an eval has for free.
+ * A workflow is identified by its declared key, which an eval has for free, so
+ * nothing is stamped onto a body.
  *
  * @see the module doc for what an eval run does NOT exercise.
  */
@@ -226,12 +215,8 @@ export function createEvalWorkflowEngine(opts: EvalWorkflowEngineOptions): EvalW
    * is a pass-through that exists so the body can be WRITTEN the way a deployed
    * body is written.
    *
-   * That is the same limitation the module doc states, moved to where it is now
-   * VISIBLE. Under the DevKit it was invisible and accidental — an untransformed
-   * `"use step"` is just a directive nobody read, so the body silently degraded
-   * to ordinary calls and only prose said so. Here the degradation is a function
-   * a reader can see the whole of, which is strictly better even though it
-   * measures exactly as much.
+   * That is the same limitation the module doc states, moved to where it is
+   * VISIBLE: the degradation is a function a reader can see the whole of.
    */
   function evalCtx(record: EvalRunRecord): WorkflowContext {
     const ctx: WorkflowContext = {
@@ -256,8 +241,7 @@ export function createEvalWorkflowEngine(opts: EvalWorkflowEngineOptions): EvalW
       now: async () => Date.now(),
       random: async () => Math.random(),
       uuid: async () => crypto.randomUUID(),
-      // RECORDED, not taken — the same treatment the DevKit's `sleep()` gets
-      // through the global slot above, and for the same reason: a suspension is
+      // RECORDED, not taken: a suspension is
       // the one thing this engine cannot reproduce, and really waiting would
       // make a case slow while proving nothing extra. `link-digest-workflow`'s ten
       // seconds and the six hours its own comment says are mechanically
@@ -280,10 +264,7 @@ export function createEvalWorkflowEngine(opts: EvalWorkflowEngineOptions): EvalW
       // cannot fake: a sleep can be skipped because the body continues either
       // way, but a `waitFor` is defined by what the SIGNALLER sends, and
       // inventing a payload would evaluate a run nobody could have produced.
-      // Under the DevKit this was the same gap arriving less legibly —
-      // `createHook()` threw from inside `@workflow/core` with a message about
-      // workflow functions — and `meeting-recap-agent`'s retention gate is still the
-      // case it costs. The seam that would close it is an
+      // `meeting-recap-agent`'s retention gate is the case it costs. The seam that would close it is an
       // `openEvalWorkflows({ hooks })` supplying payloads by token; it is not
       // built, and this message is what says so.
       // Both option bags, because a wait may carry a schema and no deadline at

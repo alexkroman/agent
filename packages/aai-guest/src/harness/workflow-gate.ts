@@ -51,14 +51,10 @@ export const GUEST_PROXY_TOKEN_HEADER = "x-aai-guest-token";
  * and the public webhook, mounted by `createServerForRuntime` and authenticated by the
  * unguessable token IN its path.
  *
- * The DevKit's `flow` and `step` were the other two, and they are why this
- * comment is worth reading rather than deleting: they were unauthenticated
- * BECAUSE loopback was meant to be the whole gate, an earlier version of this
- * very comment asserted that gate, and nothing checked — so
- * `POST <tunnel>/.well-known/workflow/v1/step` executed a tenant's registered
- * step function for anyone on the internet. Both routes are gone, so the hole is
- * closed by construction. See the module doc of
- * `aai-runtime/workflow-serve.ts`.
+ * No route under `/.well-known/workflow/v1/` executes a step: a step runs only
+ * inline during a walk, which only an authenticated delivery starts. A route
+ * that ran one on request would be a tenant's step function open to anyone on
+ * the internet, loopback gate or not.
  */
 function isWorkflowApiPath(url: string): boolean {
   return url === WORKFLOW_API_PREFIX || url.startsWith(`${WORKFLOW_API_PREFIX}/`);

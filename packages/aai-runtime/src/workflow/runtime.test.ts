@@ -284,8 +284,7 @@ describe("buildWorkflowClient", () => {
     });
 
     /**
-     * STORAGE per PROCESS, CODE per BUILD — the split the deleted DevKit world
-     * used to make for us, and the half `aai dev` lost with it.
+     * STORAGE per PROCESS, CODE per BUILD.
      *
      * Every file save rebuilds the runtime, so every save called
      * `createInProcessWorkflowEngine` with no journal and got a FRESH

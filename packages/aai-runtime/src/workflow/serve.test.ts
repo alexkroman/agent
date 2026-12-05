@@ -2,10 +2,8 @@
 /**
  * Specs for the PLATFORM's delivery door.
  *
- * This file used to be mostly about the DevKit's module loading — rewriting bare
- * specifiers so a bundle written to `/tmp` could resolve them — and that went with
- * the DevKit. What is left is one route and its gate, driven through a REAL http
- * server for the reason `serving` gives.
+ * One route and its gate, driven through a REAL http server for the reason
+ * `serving` gives.
  */
 
 import { createServer, type IncomingMessage } from "node:http";

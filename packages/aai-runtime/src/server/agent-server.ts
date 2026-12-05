@@ -414,10 +414,8 @@ export function createAgentServer(options: AgentServerOptions): AgentServer {
     // door and silently not this one.
     ...hooks,
     // `POST /workflow-queue`, the platform's delivery door — mounted exactly as
-    // `aai dev` and the guest harness mount it. It used to be the DevKit's
-    // `flow`/`step` callbacks and the sentence "without the hook a run sits
-    // `pending` forever" went with them: the replay engine executes a run in
-    // this process, so what EXECUTES a self-hosted run is the dispatcher's own
+    // `aai dev` and the guest harness mount it. The replay engine executes a run
+    // in this process, so what EXECUTES a self-hosted run is the dispatcher's own
     // timers and this door answers 401 to everything (see below).
     //
     // Composed with the caller's own hook rather than replacing it — a
@@ -452,12 +450,9 @@ export function createAgentServer(options: AgentServerOptions): AgentServer {
   /**
    * Publish what a STEP body reads with `stepEnv()`.
    *
-   * All that is left of a sequence that used to configure the DevKit's world,
-   * build a compiled surface out of two strings on the bundle, and start a
-   * queue. The replay engine needs none of it: it executes a run in this process
-   * off the agent's own `workflows` declaration, so there is no artifact to load
-   * and no world to resolve — which is also why this no longer has to happen
-   * before the port is bound.
+   * The replay engine executes a run in this process off the agent's own
+   * `workflows` declaration, so there is no artifact to load and nothing that
+   * has to happen before the port is bound.
    *
    * It publishes the AGENT env rather than `providerEnv`, so a step sees exactly
    * what `.env` declares and cannot come to depend on a shell-exported key that
@@ -487,9 +482,8 @@ export function createAgentServer(options: AgentServerOptions): AgentServer {
   // once deployed. That is the develop-one-way/deploy-another failure this
   // guide keeps recording, and construction is the one point every route in.
   //
-  // Nothing was waiting for the bind: the ordering this replaces belonged to
-  // the DevKit world, which had to be configured before a request could
-  // memoize an unconfigured one. The replay engine resolves no world.
+  // Nothing waits for the bind: the replay engine resolves nothing a request
+  // could memoize unconfigured.
   publishWorkflowStepEnv();
 
   return {

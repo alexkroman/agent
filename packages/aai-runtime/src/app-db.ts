@@ -65,8 +65,7 @@ const pools = new Map<string, PoolEntry>();
 /**
  * Take a lease on this process's pool for `url`, opening it if this is the first.
  *
- * The pool is sized at {@link APP_DB_POOL_MAX} — the app role's whole share for
- * everything that is not the DevKit's world — and connections open lazily, so a
+ * The pool is sized at {@link APP_DB_POOL_MAX} — the app role's whole share — and connections open lazily, so a
  * lease costs nothing until something queries.
  *
  * Close the lease when you are done with it, exactly as you would a handle of

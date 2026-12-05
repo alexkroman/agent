@@ -25,18 +25,15 @@
  * - **{@link platformResult} is the `{result}` envelope**, and session state and
  *   upload records are the two routes that reply in it.
  * - **{@link platformPost} is the transport under all four**, and is what the
- *   other two take because each reads a reply of its own. Storage speaks the
- *   DevKit's typed-JSON envelope in both directions (a run's `input`/`output` are
- *   `Uint8Array` at `specVersion >= 2`) and discriminates on `ok` rather than
- *   `"result" in body` — a void method encodes as `{}` and tripped the latter.
- *   The enqueue route replies `{messageId}`, and a 200 whose body will not parse
- *   has to read as "no message id" rather than as a syntax error, because the
- *   DevKit correlates on that id.
+ *   other two take because each reads a reply of its own. The enqueue route
+ *   replies `{messageId}`, and a 200 whose body will not parse has to read as
+ *   "no message id" rather than as a syntax error, because the queue correlates
+ *   on that id.
  * - **{@link PlatformCall.errorFor} is a caller's own error for a non-2xx**, and
  *   two routes have one for opposite reasons. The upload record route's 409 is
- *   `claim` refusing an id, which is that backend WORKING. Storage's 404 has to
- *   reach its caller as the DevKit's own `WorkflowRunNotFoundError`, because a
- *   plain error there became a 500 where the right answer was 404.
+ *   `claim` refusing an id, which is that backend WORKING. The journal route's
+ *   409 has to reach its caller as a `JournalConflictError`, because a conflict
+ *   is a refusal the engine answers rather than a store failure.
  * - **Only the live stream read has no deadline**, which is why it is not here at
  *   all: it is a GET whose response is MEANT to stay open, so a timeout would cut
  *   a healthy read at its own interval. It shares {@link platformBearer} and
@@ -82,7 +79,7 @@ export type PlatformCall = {
    * `storage runs.get`, `upload-records claim`, `enqueue`.
    *
    * The method is IN the label rather than a field of its own because the four
-   * routes name their methods differently (a bare verb, a dotted DevKit path, or
+   * routes name their methods differently (a bare verb, a dotted path, or
    * none at all for the enqueue route, which has one operation).
    */
   label: string;
@@ -117,8 +114,8 @@ export type PlatformCall = {
    * and guarded — so a caller that does not need the body (the upload records
    * client's 409, which is `claim` refusing an id and means the same thing
    * whatever the platform said about it) can ignore the second argument, while
-   * one that does (storage, whose 404 becomes the DevKit's own
-   * `WorkflowRunNotFoundError`) has it without reading the response twice.
+   * one that does (the journal, whose 409 becomes a `JournalConflictError`
+   * naming the platform's reason) has it without reading the response twice.
    */
   errorFor?: ((status: number, detail: string) => Error | undefined) | undefined;
 };

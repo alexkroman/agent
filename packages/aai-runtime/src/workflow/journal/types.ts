@@ -4,10 +4,8 @@
  *
  * This is the contract the replay engine runs against and the one thing each of
  * the three backends implements (memory, Postgres, the platform's HTTP proxy).
- * It replaced the Workflow DevKit's `Storage` — eleven methods over sixteen
- * event types — and the shrink is the point rather than a side effect: the
- * DevKit's log is a general event stream because it has to reconstruct an
- * arbitrary execution, where this one answers exactly two questions.
+ * It is not a general event stream reconstructing an arbitrary execution; it
+ * answers exactly two questions.
  *
  * - **"Has this step already run?"** — {@link JournalStore.readSteps}, once per
  *   replay, and the engine indexes what comes back.
@@ -15,7 +13,7 @@
  *   that actually executes.
  *
  * Everything else on the interface is run LIFECYCLE, which the run API above it
- * already needed and which the DevKit was answering through a second path.
+ * already needed.
  *
  * ## Why the journal is read whole and not queried per step
  *
@@ -53,9 +51,8 @@
  * ## Every value here crosses a wire, so it is TYPED JSON
  *
  * `input`, `output` and a failure's `error` are `unknown` and are encoded by
- * `workflow/typed-json.ts` at each backend boundary — the same codec the
- * DevKit's storage proxy used, which is why binary and `Date` survive a round
- * trip. A backend that reaches for `JSON.stringify` directly turns a
+ * `workflow/typed-json.ts` at each backend boundary, which is why binary and
+ * `Date` survive a round trip. A backend that reaches for `JSON.stringify` directly turns a
  * `Uint8Array` into an index map and the run resumes with garbage rather than
  * failing.
  */
@@ -89,11 +86,7 @@ export type {
 /**
  * Where a run is — the PUBLIC union, imported rather than restated.
  *
- * An earlier draft wrote the five members out here under a comment claiming they
- * were "pinned equal to the public `WorkflowRunStatus` by its own spec". No such
- * spec existed: `workflow-status-align.test.ts` pins the public union against the
- * DevKit's, which is a different claim, so this was a third hand-copy that
- * nothing checked. It is an alias now, which makes the question unaskable.
+ * An alias rather than a restated union, so the two cannot disagree.
  */
 export type RunStatus = WorkflowRunStatus;
 
@@ -260,8 +253,8 @@ export type JournalStore = {
    *
    * Called BEFORE the step body runs, and that order is the whole contract: a
    * process that dies mid-step has already burned the attempt, so a step whose
-   * body wedges the guest cannot be redelivered forever. It is the property the
-   * DevKit's queue had, and reproducing it is why this is a separate primitive
+   * body wedges the guest cannot be redelivered forever. That is why this is a
+   * separate primitive
    * rather than a field the settling entry carries — an entry is written when a
    * step FINISHES, which is exactly the event a crash denies us.
    *

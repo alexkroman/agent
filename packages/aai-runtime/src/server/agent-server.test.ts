@@ -214,10 +214,7 @@ describe("createAgentServer", () => {
         echo: workflow({
           description: "Echo the input back.",
           input: z.object({ text: z.string() }),
-          run: async ({ text }) => {
-            "use workflow";
-            return text;
-          },
+          run: async ({ text }) => text,
         }),
       },
     });
@@ -296,14 +293,11 @@ describe("the env this door forwards to the server", () => {
         // A declared workflow is what makes `/workflows/*` answer at all: with none,
         // every route 404s naming the reason and an auth test could not tell a closed
         // surface from an absent one. The body is never run here — nothing starts a
-        // run — so it needs no DevKit build.
+        // run.
         echo: workflow({
           description: "Echo the input back.",
           input: z.object({ text: z.string() }),
-          run: async ({ text }) => {
-            "use workflow";
-            return text;
-          },
+          run: async ({ text }) => text,
         }),
       },
     });
@@ -546,10 +540,7 @@ describe("the boot line names what this door mounts", () => {
         echo: workflow({
           description: "Echo the input back.",
           input: z.object({ text: z.string() }),
-          run: async ({ text }) => {
-            "use workflow";
-            return text;
-          },
+          run: async ({ text }) => text,
         }),
       },
     });

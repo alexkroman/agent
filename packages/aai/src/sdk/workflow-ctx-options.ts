@@ -133,10 +133,8 @@ export type StepSchemaOptions<S extends StandardSchemaV1 = StandardSchemaV1> = S
 /**
  * Attempts a step gets when {@link StepOptions.maxAttempts} says nothing.
  *
- * Three, which is what the DevKit's queue hardcoded — kept deliberately so the
- * migration changes no retry behaviour it does not have to. Note attempts ARE
- * burned by failed boots, so a step can reach its ceiling without ever having
- * run its body; that was true before this change and is unchanged by it.
+ * Three. Note attempts ARE burned by failed boots, so a step can reach its
+ * ceiling without ever having run its body.
  *
  * @public
  */

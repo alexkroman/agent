@@ -14,9 +14,8 @@
  *
  * - `POST /workflow-queue`, the platform's delivery door. It carries its OWN
  *   gate — the injected `allowRemote` predicate — and so must be claimed before
- *   anything here. It was three routes under the DevKit, two of them the world's
- *   own loopback-gated queue callbacks; the replay engine executes a step inline
- *   during the walk, so only the delivery is left.
+ *   anything here. It is the only workflow queue route: the replay engine
+ *   executes a step inline during the walk.
  * - `/workflows/*`, the run API, refused on a direct tunnel dial so the
  *   platform's rate limiters cannot be skipped.
  * - `/manage/*`: session count, drain, and this guest's own captured output.
@@ -193,12 +192,9 @@ export type WorkflowActivity = {
  * bound a step OUGHT to have is its own deadline, which is where a step's timeout
  * belongs.
  *
- * It used to notify an `onSettled` callback as each finished, which is where the
- * wake HINT was republished — a per-app timestamp the platform read to know when to
- * boot a guest. The platform reads its own queue now (`aai_platform.workflow_queue`
- * has a `slug` and an `available_at`, which the DevKit's schema did not), so there
- * is nothing to notify and the parameter is gone rather than left as a hook with no
- * caller.
+ * It notifies nothing as a walk finishes: the platform reads its own queue
+ * (`aai_platform.workflow_queue` has a `slug` and an `available_at`) to know when
+ * to boot a guest.
  */
 export function createWorkflowActivity(): WorkflowActivity {
   let inFlight = 0;

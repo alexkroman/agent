@@ -24,7 +24,7 @@ describe("run_code with no executor (the host-side guard)", () => {
   });
 
   test("run_code refuses even benign code on the host (no evaluation)", async () => {
-    // A payload that WOULD have escaped the old node:vm sandbox must never be
+    // A payload that escapes a `node:vm` context must never be
     // evaluated on the host — the guard returns before any execution.
     const result = await runCode('console.log.constructor("return process")().env');
     expect(result).toHaveProperty("error");

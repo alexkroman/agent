@@ -63,9 +63,7 @@ describe("createStepFetch", () => {
       // One request per connection: pipelining is the HTTP/1.1 shape of the head
       // -of-line blocking this fetch exists to avoid.
       pipelining: STEP_FETCH_PIPELINING,
-      // Both were `0` — OFF — justified by a step owning its own deadline
-      // "or the DevKit's step budget". There is no step budget any more, and the
-      // engine hands a step body no signal, so a user-written `stepFetch` with no
+      // Neither is `0` — OFF: the engine hands a step body no signal, so a user-written `stepFetch` with no
       // signal of its own was bounded by NOTHING and hung until the process died.
       // These are inactivity/phase timers rather than total-duration ones, which
       // is what lets one number cover a 4 KB JSON call and a 660 MiB upload alike

@@ -177,8 +177,8 @@ describe("a reply that is not 2xx", () => {
   });
 
   test("a caller's own error is handed the platform's reply, for the ones that need it", async () => {
-    // Storage's 404 becomes the DevKit's `WorkflowRunNotFoundError` and carries
-    // the platform's message; the upload records client's 409 ignores it.
+    // The journal's 409 becomes a `JournalConflictError` carrying the platform's
+    // message; the upload records client's 409 ignores it.
     const platform = recordingFetch(() => new Response("no such run", { status: 404 }));
     await expect(
       platformPost(endpoint(platform.fetch), {
