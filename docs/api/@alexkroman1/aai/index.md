@@ -1608,6 +1608,41 @@ function orderTotal(id: string): number | ToolFailure {
 
 ***
 
+### isToolRefusal()
+
+```ts
+function isToolRefusal(value: unknown): value is ToolRefusal;
+```
+
+Whether a value is a [ToolRefusal](#toolrefusal) — a [ToolFailure](#toolfailure) that also
+carries a string `reason`.
+
+Branch on `reason` rather than the sentence: a gate's wording can change, its
+discriminant does not.
+
+#### Parameters
+
+##### value
+
+`unknown`
+
+#### Returns
+
+`value is ToolRefusal`
+
+#### Example
+
+```ts
+import { isToolRefusal } from "@alexkroman1/aai/utils";
+
+const answer: unknown = { error: "That tool belongs to the billing persona.", reason: "persona" };
+if (isToolRefusal(answer) && answer.reason === "persona") {
+  // the persona gate refused, whatever its sentence says
+}
+```
+
+***
+
 ### mcpToolName()
 
 ```ts
@@ -10566,7 +10601,7 @@ id, `startedAt`, and its `messages` (the first is a preview, the count is
 its length).
 
 Rejects for a malformed client id. A backend that keeps no client log (the
-platform's) answers no sessions.
+platform's) answers no sessions with `supported: false`.
 
 ###### Parameters
 
@@ -14627,6 +14662,28 @@ it); ignored by `ctx.delegate(def, …)` in code, where the choice is made.
 Write it as the job, not the mechanism: "Researches a topic on the open web
 and reports what it found" — not "calls web_search".
 
+##### emptyAnswerComplaint?
+
+```ts
+emptyAnswerComplaint?: string;
+```
+
+The complaint a BLANK answer is sent back with.
+
+A delegated run that ends on an empty message — typically one that spent
+its whole step budget — is never accepted: the runtime sends it back with
+this complaint before any [SpeakerDef.schema](#schema) or
+[SpeakerDef.guardrail](#guardrail) is asked, and it counts against
+[SpeakerDef.maxRevisions](#maxrevisions). Set it to say what an answer from nothing
+should look like for this speaker.
+
+###### Default Value
+
+```ts
+a sentence telling the model to answer from what it has
+already found, and to say what it could not find rather than nothing.
+```
+
 ##### expectedOutput?
 
 ```ts
@@ -15416,6 +15473,32 @@ and reports what it found" — not "calls web_search".
 ###### Inherited from
 
 [`SpeakerDef`](#speakerdef).[`description`](#description-4)
+
+##### emptyAnswerComplaint?
+
+```ts
+emptyAnswerComplaint?: string;
+```
+
+The complaint a BLANK answer is sent back with.
+
+A delegated run that ends on an empty message — typically one that spent
+its whole step budget — is never accepted: the runtime sends it back with
+this complaint before any [SpeakerDef.schema](#schema) or
+[SpeakerDef.guardrail](#guardrail) is asked, and it counts against
+[SpeakerDef.maxRevisions](#maxrevisions). Set it to say what an answer from nothing
+should look like for this speaker.
+
+###### Default Value
+
+```ts
+a sentence telling the model to answer from what it has
+already found, and to say what it could not find rather than nothing.
+```
+
+###### Inherited from
+
+[`SpeakerDef`](#speakerdef).[`emptyAnswerComplaint`](#emptyanswercomplaint)
 
 ##### expectedOutput?
 
@@ -17615,9 +17698,9 @@ tokenEnv?: string;
 Name of the environment variable holding a bearer token for this server —
 the NAME, never the token. Omit it for a server that needs no credential.
 
-The deploy preflight requires every declared `tokenEnv`, so an OPT-IN
-server (a `url` resolver that may answer `undefined`) reads its credential
-in a `headers` resolver instead.
+The deploy preflight requires it when `url` is a literal. When `url` is a
+resolver the server may be opt-in, so a deploy does not ask for it; list it
+in `requiredEnv` if every deploy needs it (an always-on per-user resolver).
 
 ##### url
 
@@ -17637,9 +17720,8 @@ exists.
 
 A resolver that answers `undefined` marks the server NOT CONFIGURED for
 this connection: it is skipped quietly rather than reported unavailable,
-and its `tokenEnv` is not checked. Pair that with a `headers` resolver
-rather than `tokenEnv` for an opt-in server's credential, because a
-declared `tokenEnv` is always one a deploy asks for.
+and its `tokenEnv` is not checked — nor preflighted: a deploy never asks
+for the `tokenEnv` of a server whose `url` is a resolver.
 
 ***
 
@@ -18278,8 +18360,8 @@ type SayOnClientNotice = {
 **`Input`**
 
 What `ctx.sayOnClient` says: `stepSayOnClient`'s options (from
-`@alexkroman1/aai/step`) with the delivery `id` optional — it defaults to the
-run id — plus the step's `maxAttempts`.
+`@alexkroman1/aai/step`) with the delivery `id` optional — it defaults to
+one per call — plus the step's `maxAttempts`.
 
 Spelled out rather than derived with `Omit`, so the root surface that
 `WorkflowContext` lives on does not reach into `/step`'s types;
@@ -18317,9 +18399,11 @@ What the device should do with it, e.g. `"reminder"`.
 id?: string;
 ```
 
-Identifies the DELIVERY, so the device drops a repeat. Defaults to the run
-id — right for a run's one announcement. A run that announces twice gives
-the second its own (`${ctx.runId}:progress`), or the device drops it.
+Identifies the DELIVERY, so the device drops a repeat. Defaults to
+`${ctx.runId}:${name}#${n}`, where `n` counts this run's `sayOnClient`
+calls under that step name from 0 — so each pass of a loop is a new
+announcement, and a redelivery of the same one (a lost ack, a replay) is a
+repeat the device drops. Pass one only to dedupe across runs.
 
 ##### language?
 
@@ -19218,6 +19302,32 @@ A successful or failed Standard Schema validation.
 ##### Output
 
 `Output`
+
+***
+
+### StepName
+
+```ts
+type StepName<S extends string> = string extends S ? never : S;
+```
+
+A step name as `ctx.step` and its siblings accept it: `S` when it is a string
+LITERAL, `never` when it has widened to `string`.
+
+Write a helper that forwards a name to `ctx.step` with it, so the caller's
+literal is checked at the caller:
+
+```ts
+function announce<const N extends string>(ctx: WorkflowContext, name: N & StepName<N>) {
+  return ctx.step(name, () => …);
+}
+```
+
+#### Type Parameters
+
+##### S
+
+`S` *extends* `string`
 
 ***
 

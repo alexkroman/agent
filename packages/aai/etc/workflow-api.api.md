@@ -78,7 +78,7 @@ export function isRunOf<D extends AnyWorkflowDef>(run: WorkflowRunSnapshot | und
 export function isTerminal<R>(run: WorkflowRunSnapshot<R> | undefined): run is TerminalWorkflowRun<R>;
 
 // @internal
-type Literal<S extends string> = string extends S ? never : S;
+type Literal<S extends string> = StepName<S>;
 
 // @public @input
 export type PollFirstWait = {
@@ -177,6 +177,9 @@ export type StartOptions = {
     client?: string;
     notify?: boolean | string;
 };
+
+// @public
+type StepName<S extends string> = string extends S ? never : S;
 
 // @public @input
 export type StepOptions<S extends StandardSchemaV1 = StandardSchemaV1> = {

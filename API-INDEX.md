@@ -18,11 +18,11 @@ of it — and want the import.
 
 ## Contents
 
-- [Agent authoring](#agent-authoring) — 670 names
+- [Agent authoring](#agent-authoring) — 672 names
 - [Browser client](#browser-client) — 217 names
-- [Testing and evals](#testing-and-evals) — 290 names
+- [Testing and evals](#testing-and-evals) — 293 names
 - [Hosting and tooling](#hosting-and-tooling) — 264 names
-- [Framework internals](#framework-internals) — 558 names
+- [Framework internals](#framework-internals) — 559 names
 
 ## Agent authoring
 
@@ -267,7 +267,7 @@ What an `agent.ts`, its tools, its steps and its workflows import.
 | `STEP_FILE_READ_CONCURRENCY` | const | `@alexkroman1/aai/step-files` | `aai:step-files` | Windows `readUploadToFile` reads at once, when the file is known to be whole. |
 | `STEP_FILE_WINDOW_BYTES` | const | `@alexkroman1/aai/step-files` | `aai:step-files` | Bytes moved per store round trip, in either direction. |
 | `STEP_SPEAK_SAMPLE_RATE` | const | `@alexkroman1/aai/step` | `aai:step` | Sample rate `stepSpeak` asks for when a caller names none. |
-| `SayOnClientNotice` | type | `@alexkroman1/aai` |  | What `ctx.sayOnClient` says: `stepSayOnClient`'s options (from `@alexkroman1/aai/step`) with the delivery `id` optional — it defaults to the run id — plus the … |
+| `SayOnClientNotice` | type | `@alexkroman1/aai` |  | What `ctx.sayOnClient` says: `stepSayOnClient`'s options (from `@alexkroman1/aai/step`) with the delivery `id` optional — it defaults to one per call — plus … |
 | `SayOptions` | type | `@alexkroman1/aai` |  | Options for `SessionSpeech.say`. |
 | `SearchClientTranscriptOptions` | type | `@alexkroman1/aai/experimental` |  | What `stepSearchClientTranscript` takes. |
 | `SessionCall` | type | `@alexkroman1/aai` |  | A phone session's call identity, as the carrier's `start` frame reported it. |
@@ -323,6 +323,7 @@ What an `agent.ts`, its tools, its steps and its workflows import.
 | `StepInfo` | type | `@alexkroman1/aai/step` | `aai:step` | Which step is running, and which attempt of it. |
 | `StepMcp`, `StepMcpOptions` | type | `@alexkroman1/aai/experimental` |  | An open `stepMcp` connection. |
 | `StepMcpServer` | type | `@alexkroman1/aai/experimental` |  | What one server contributed to a `stepMcp` connection. |
+| `StepName` | type | `@alexkroman1/aai` |  | A step name as `ctx.step` and its siblings accept it: `S` when it is a string LITERAL, `never` when it has widened to `string`. |
 | `StepOptions` | type | `@alexkroman1/aai/workflow-api` (also `@alexkroman1/aai`) |  | Per-step overrides. |
 | `StepSchemaOptions` | type | `@alexkroman1/aai/workflow-api` (also `@alexkroman1/aai`) |  | `StepOptions` with the schema PRESENT — what selects the validating overload of `ctx.step`, whose result is the schema's output rather than whatever the body … |
 | `StepTextOwnerResult` | type | `@alexkroman1/aai/step` | `aai:channels` | What `stepTextOwner` resolves: sent, to whom — or not, and when there is one, a reason a person can hear. |
@@ -505,6 +506,7 @@ What an `agent.ts`, its tools, its steps and its workflows import.
 | `isSlackWorkflowTriggerUrl` | function | `@alexkroman1/aai/channels` | `aai:channels` | A workflow trigger, which takes flat variables and not Block Kit. |
 | `isTimeZone` | function | `@alexkroman1/aai/experimental` |  | Whether `tz` is an IANA time zone this runtime knows (`"America/Los_Angeles"`). |
 | `isToolFailure` | function | `@alexkroman1/aai/utils` (also `@alexkroman1/aai`) |  | Whether a value is a `ToolFailure`. |
+| `isToolRefusal` | function | `@alexkroman1/aai` |  | Whether a value is a `ToolRefusal` — a `ToolFailure` that also carries a string `reason`. |
 | `isTransientStatus` | function | `@alexkroman1/aai/step` | `aai:step` | Will another attempt plausibly answer differently? |
 | `isoDate` | function | `@alexkroman1/aai` | `aai:calendar` | A calendar date argument: `YYYY-MM-DD`, and a real date. |
 | `jsonClient` | function | `@alexkroman1/aai/utils` | `aai:utils` | Declare a JSON REST API once, and call it from tools, routes and steps. |
@@ -925,6 +927,7 @@ What an agent's specs and evals import: stubs, harnesses, the eval runner.
 | `StubClientTranscript` | type | `@alexkroman1/aai/testing` (also `@alexkroman1/aai-runtime/testing`) | `aai:testing-client` | What `stubClientTranscript` returns: the call log, and how to put the slot back. |
 | `StubClientTranscriptAnswer` | type | `@alexkroman1/aai/testing` (also `@alexkroman1/aai-runtime/testing`) | `aai:testing-client` | What `stubClientTranscript` answers each read with. |
 | `StubClientTranscriptCall` | type | `@alexkroman1/aai/testing` (also `@alexkroman1/aai-runtime/testing`) | `aai:testing-client` | One read, as `stubClientTranscript` records it. |
+| `StubClientTranscriptReply` | type | `@alexkroman1/aai/testing` (also `@alexkroman1/aai-runtime/testing`) | `aai:testing-client` | One staged read: a `ClientTranscript` whose `supported` defaults to `true` — pass `supported: false` to stand in for a backend that keeps no client log (the … |
 | `StubDelegate` | interface | `@alexkroman1/aai/testing` (also `@alexkroman1/aai-runtime/testing`) | `aai:testing` | A fake `ctx.delegate`: the function to pass, and what it was asked. |
 | `StubDelegateCall` | interface | `@alexkroman1/aai/testing` (also `@alexkroman1/aai-runtime/testing`) | `aai:testing` | One `ctx.delegate` call, as recorded by `stubDelegate`. |
 | `StubDelegateReply` | type | `@alexkroman1/aai/testing` (also `@alexkroman1/aai-runtime/testing`) | `aai:testing` | What one route answers with. |
@@ -978,6 +981,7 @@ What an agent's specs and evals import: stubs, harnesses, the eval runner.
 | `TextAgentTestToolCall` | type | `@alexkroman1/aai-runtime/testing` | `aai-runtime:testing` | One tool call the turn made, with what it was given and what it answered. |
 | `ToolBearingAgent` | type | `@alexkroman1/aai/testing` (also `@alexkroman1/aai-runtime/testing`) | `aai:testing` | The slice of an agent these helpers read: its tool table — the `tools/` files plus every toolset `agent()` attached (a roster's `handoff`, `delegate` and gated … |
 | `ToolContextOverrides` | type | `@alexkroman1/aai/testing` (also `@alexkroman1/aai-runtime/testing`) | `aai:testing` | What `createToolContext` accepts: a field per `ToolContext` field, each also taking `undefined` for one the caller does not have. |
+| `ToolFailureMatch` | type | `@alexkroman1/aai/testing` (also `@alexkroman1/aai-runtime/testing`) | `aai:testing` | What `expectToolFailure` checks beyond "it failed". |
 | `ToolRunner` | type | `@alexkroman1/aai/testing` (also `@alexkroman1/aai-runtime/testing`) | `aai:testing` | What `toolRunner` hands back: a GATED `runTool` with the agent already supplied. |
 | `TranscriptSessionInput` | type | `@alexkroman1/aai/testing` (also `@alexkroman1/aai-runtime/testing`) | `aai:testing-client` | What `createTranscriptSession` takes: the session's id, and whatever else the spec cares about. |
 | `VmRunCodeOptions` | type | `@alexkroman1/aai-runtime/eval` (also `@alexkroman1/aai-runtime/eval/vitest`, `@alexkroman1/aai-runtime/testing/vitest`) | `aai-runtime:eval` | What `createVmRunCode` takes. |
@@ -1033,6 +1037,7 @@ What an agent's specs and evals import: stubs, harnesses, the eval runner.
 | `expectPromptBuiltinsDeclared` | function | `@alexkroman1/aai/testing` (also `@alexkroman1/aai-runtime/testing`) | `aai:testing-deploy` | Every builtin the prompt commands is one `builtinTools` declares — or a throw naming the ones that are not. |
 | `expectSlotContract` | function | `@alexkroman1/aai/testing` (also `@alexkroman1/aai-runtime/testing`) | `aai:testing` | Assert the three invariants of `slot`'s declaration — see the module doc. |
 | `expectToolBeforeSpeech` | function | `@alexkroman1/aai-runtime/eval` (also `@alexkroman1/aai-runtime/eval/vitest`, `@alexkroman1/aai-runtime/testing/vitest`) | `aai-runtime:eval-assert` | The agent ACTED before it spoke: this turn's first `tool.called` precedes its first committed reply. |
+| `expectToolFailure` | function | `@alexkroman1/aai/testing` (also `@alexkroman1/aai-runtime/testing`) | `aai:testing` | Assert a tool (or a gate in front of it) answered a failure, and return it — the inverse of `expectToolOk`. |
 | `expectToolOk` | function | `@alexkroman1/aai/testing` (also `@alexkroman1/aai-runtime/testing`) | `aai:testing` | What a tool answered, minus the refusal — or a throw quoting the refusal. |
 | `fireEvent` | function | `@alexkroman1/aai/testing` (also `@alexkroman1/aai-runtime/testing`) | `aai:testing-events` | Drive the agent's dialogs and `events` handlers with one event, the way the session dispatches it: every declared dialog is offered the event FIRST … |
 | `installStubClientInbox` | function | `@alexkroman1/aai/testing/vitest` (also `@alexkroman1/aai-runtime/testing/vitest`) | `aai:testing-client` | Publish a device inbox for `stepNotifyClient`, restored when this test finishes. |
@@ -1449,6 +1454,7 @@ trace or a type error can be traced back to something.
 | `DEFAULT_CLIENT_RETRY_MS` | const | `@alexkroman1/aai/internal` |  | Default `StepNotifyClientOptions.retryAfterMs`. |
 | `DEFAULT_CONTINUATION_WINDOW_MS` | const | `@alexkroman1/aai/internal` |  | How soon after a committed user turn the caller may resume speaking and have it treated as a continuation of that turn, in ms. |
 | `DEFAULT_DEAD_AIR_COVER_MS` | const · `@internal` | `@alexkroman1/aai/host-internal` |  |  |
+| `DEFAULT_EMPTY_ANSWER_COMPLAINT` | const · `@internal` | `@alexkroman1/aai/internal` |  |  |
 | `DEFAULT_ERROR_PHRASE` | const | `@alexkroman1/aai/internal` |  | Spoken when a pipeline turn's LLM stream fails, so a provider outage is a recoverable moment in the conversation instead of a dead line. |
 | `DEFAULT_FALSE_INTERRUPTION_PROMPT` | const · `@internal` | `@alexkroman1/aai/host-internal` |  |  |
 | `DEFAULT_GREETING` | const | `@alexkroman1/aai/internal` |  | Default greeting spoken when a session starts. |

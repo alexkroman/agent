@@ -98,7 +98,8 @@ Build a [RouteContext](index.md#routecontext) for calling a route handler in iso
 
 Defaults are inert: an empty `env`, a `workflows` client whose every method
 rejects naming itself (`createStubWorkflows`), a `clientTranscript` that
-answers no sessions, a `sessionTranscript` that answers no lines, a `speech`
+answers no sessions (from a log that IS kept — override it with
+`{ sessions: [], supported: false }` to pin the platform, which keeps none), a `sessionTranscript` that answers no lines, a `speech`
 that finds no live session, and a `signal` that never aborts. Override any of
 them — most specs pass `env` and a `workflows` fake of their own.
 
@@ -877,7 +878,8 @@ Three invariants, each thrown by name:
   invites, and the studio lists a deployed agent by exactly this string.
 - **Every stage its mode needs is filled, declared or defaulted** — asserted
   per MODE so it survives a swap. A pipeline agent has an `stt`, `llm` and
-  `tts` kind, each declared stage surviving as declared and each unset one
+  `tts` kind, each declared stage surviving as declared — its `kind` and its
+  `options` — and each unset one
   filled by `defaultProviders`; a text agent has no audio stage (its `llm`
   may be absent — `createTextAgent` defaults the one stage it has); an `s2s`
   agent has an `s2s` kind and NO cascade, since speech-to-speech replaces the
@@ -1239,6 +1241,94 @@ expectSlotContract(log, {
   },
   caps: { lines: 50 },
 });
+```
+
+***
+
+### expectToolFailure()
+
+#### Call Signature
+
+```ts
+function expectToolFailure(result: unknown, match: ToolFailureMatch & {
+  reason: ToolRefusalReason;
+}): ToolRefusal;
+```
+
+Assert a tool (or a gate in front of it) answered a failure, and return it —
+the inverse of [expectToolOk](#expecttoolok).
+
+Pass `reason` to pin a runtime or gate refusal by its discriminant rather
+than its wording; the return then narrows to [ToolRefusal](index.md#toolrefusal). Throws,
+naming what came back instead, when `result` is not a failure, the reason
+differs, or the sentence does not match `error`.
+
+##### Parameters
+
+###### result
+
+`unknown`
+
+###### match
+
+[`ToolFailureMatch`](#toolfailurematch) & \{
+  `reason`: [`ToolRefusalReason`](index.md#toolrefusalreason);
+\}
+
+##### Returns
+
+[`ToolRefusal`](index.md#toolrefusal)
+
+##### Example
+
+```ts
+import { expectToolFailure } from "@alexkroman1/aai/testing";
+
+const refused = expectToolFailure(
+  { error: "That tool belongs to the billing persona.", reason: "persona" },
+  { reason: "persona" },
+);
+refused.reason; // "persona"
+```
+
+#### Call Signature
+
+```ts
+function expectToolFailure(result: unknown, match?: ToolFailureMatch): ToolFailure;
+```
+
+Assert a tool (or a gate in front of it) answered a failure, and return it —
+the inverse of [expectToolOk](#expecttoolok).
+
+Pass `reason` to pin a runtime or gate refusal by its discriminant rather
+than its wording; the return then narrows to [ToolRefusal](index.md#toolrefusal). Throws,
+naming what came back instead, when `result` is not a failure, the reason
+differs, or the sentence does not match `error`.
+
+##### Parameters
+
+###### result
+
+`unknown`
+
+###### match?
+
+[`ToolFailureMatch`](#toolfailurematch)
+
+##### Returns
+
+[`ToolFailure`](index.md#toolfailure)
+
+##### Example
+
+```ts
+import { expectToolFailure } from "@alexkroman1/aai/testing";
+
+const refused = expectToolFailure(
+  { error: "That tool belongs to the billing persona.", reason: "persona" },
+  { reason: "persona" },
+);
+refused.reason; // "persona"
 ```
 
 ***
@@ -2178,7 +2268,9 @@ function stubClientTranscript(answer?: StubClientTranscriptAnswer): StubClientTr
 
 Publish a reader that answers every `stepClientTranscript` with `answer` —
 a fixed transcript, or one computed per call (e.g. honouring the cursor).
-Omitted, every client has said nothing.
+Omitted, every client has said nothing. `supported` defaults to `true`;
+`{ sessions: [], supported: false }` pins the deployed platform, which keeps
+no client log.
 
 #### Parameters
 
@@ -4977,8 +5069,8 @@ Every read, in order.
 
 ```ts
 type StubClientTranscriptAnswer = 
-  | ClientTranscript
-  | ((call: StubClientTranscriptCall) => ClientTranscript);
+  | StubClientTranscriptReply
+  | ((call: StubClientTranscriptCall) => StubClientTranscriptReply);
 ```
 
 What [stubClientTranscript](#stubclienttranscript-1) answers each read with.
@@ -5010,6 +5102,30 @@ clientId: string;
 
 ```ts
 options: StepClientTranscriptOptions;
+```
+
+***
+
+### StubClientTranscriptReply
+
+```ts
+type StubClientTranscriptReply = Omit<ClientTranscript, "supported"> & {
+  supported?: boolean;
+};
+```
+
+**`Input`**
+
+One staged read: a [ClientTranscript](step.md#clienttranscript) whose `supported` defaults to
+`true` — pass `supported: false` to stand in for a backend that keeps no
+client log (the platform's).
+
+#### Type Declaration
+
+##### supported?
+
+```ts
+supported?: boolean;
 ```
 
 ***
@@ -6904,6 +7020,39 @@ workflows?: ToolContext["workflows"];
 ```
 
 See [ToolContext.workflows](index.md#workflows-4). Defaults to a client whose every method rejects.
+
+***
+
+### ToolFailureMatch
+
+```ts
+type ToolFailureMatch = {
+  error?: string | RegExp;
+  reason?: ToolRefusalReason;
+};
+```
+
+**`Input`**
+
+What [expectToolFailure](#expecttoolfailure) checks beyond "it failed".
+
+#### Properties
+
+##### error?
+
+```ts
+error?: string | RegExp;
+```
+
+A substring of, or a pattern on, the failure's sentence.
+
+##### reason?
+
+```ts
+reason?: ToolRefusalReason;
+```
+
+The refusal's `reason`; given, the result must be a [ToolRefusal](index.md#toolrefusal) carrying it.
 
 ***
 

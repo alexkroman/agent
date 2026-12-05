@@ -83,6 +83,7 @@ type ClientNotice = {
 // @public @sealed
 type ClientTranscript = {
     sessions: ClientTranscriptSession[];
+    supported: boolean;
 };
 
 // @public @sealed
@@ -351,6 +352,14 @@ export function expectPromptBuiltinsDeclared(def: {
 export function expectSlotContract<K extends string, T, V>(slot: SessionSlot<K, T, V>, options?: SlotContractOptions<T>): void;
 
 // @public
+export function expectToolFailure(result: unknown, match: ToolFailureMatch & {
+    reason: ToolRefusalReason;
+}): ToolRefusal;
+
+// @public (undocumented)
+export function expectToolFailure(result: unknown, match?: ToolFailureMatch): ToolFailure;
+
+// @public
 export function expectToolOk<R>(result: R): R extends DialogToolResult<infer V> ? V : Exclude<R, ToolFailure>;
 
 // @public
@@ -473,7 +482,7 @@ export function isEvent<E extends {
 }>;
 
 // @internal
-type Literal<S extends string> = string extends S ? never : S;
+type Literal<S extends string> = StepName<S>;
 
 // @public
 type LlmDescriptorOptions = {
@@ -1121,6 +1130,7 @@ interface SlotUpdateToolDef<P extends ToolInputSchema | undefined, T, R, R2 = R>
 interface SpeakerDef<N extends string = string> extends Omit<ModelTuning, "maxRetries"> {
     builtinTools?: readonly BuiltinTool[];
     description?: string;
+    emptyAnswerComplaint?: string;
     expectedOutput?: string;
     guardrail?: SpeakerGuardrail;
     interruption?: PipelineTuning["interruption"];
@@ -1207,6 +1217,9 @@ type StepClientTranscriptOptions = {
     } | undefined;
 };
 
+// @public
+type StepName<S extends string> = string extends S ? never : S;
+
 // @public @input
 type StepOptions<S extends StandardSchemaV1 = StandardSchemaV1> = {
     maxAttempts?: number;
@@ -1258,12 +1271,17 @@ export type StubClientTranscript = {
 export function stubClientTranscript(answer?: StubClientTranscriptAnswer): StubClientTranscript;
 
 // @public
-export type StubClientTranscriptAnswer = ClientTranscript | ((call: StubClientTranscriptCall) => ClientTranscript);
+export type StubClientTranscriptAnswer = StubClientTranscriptReply | ((call: StubClientTranscriptCall) => StubClientTranscriptReply);
 
 // @public @sealed
 export type StubClientTranscriptCall = {
     clientId: string;
     options: StepClientTranscriptOptions;
+};
+
+// @public @input
+export type StubClientTranscriptReply = Omit<ClientTranscript, "supported"> & {
+    supported?: boolean | undefined;
 };
 
 // @public @sealed
@@ -1683,6 +1701,12 @@ type ToolFailure = {
     error: string;
 };
 
+// @public @input
+export type ToolFailureMatch = {
+    reason?: ToolRefusalReason | undefined;
+    error?: string | RegExp | undefined;
+};
+
 // @public
 export function toolInputIssues(tool: ToolDef<ToolInputSchema>, value: unknown): Promise<readonly StandardSchemaIssue[] | undefined>;
 
@@ -1712,6 +1736,14 @@ export function toolNameOf(def: ToolDef<ToolInputSchema>): string;
 
 // @public
 export function toolOf(agent: ToolBearingAgent, name: string): ToolDef;
+
+// @public @sealed
+type ToolRefusal = ToolFailure & {
+    reason: ToolRefusalReason;
+};
+
+// @public
+type ToolRefusalReason = "unknown_tool" | "invalid_arguments" | "cancelled" | "persona" | "dialog" | "roster" | "no_client" | (string & {});
 
 // @public @sealed
 export type ToolRunner = <T extends {

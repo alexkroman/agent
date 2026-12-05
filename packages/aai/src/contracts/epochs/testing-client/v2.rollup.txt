@@ -1,0 +1,161 @@
+// @public @input
+type AnnounceOptions = {
+    onOutcome?: ((outcome: AnnounceOutcome) => void) | undefined;
+};
+
+// @public
+type AnnounceOutcome = "told" | "interrupted" | "failed" | "dropped" | (string & {});
+
+// @public @input
+type ClientNotice = {
+    id: string;
+    event: string;
+    data?: unknown;
+    audio?: Uint8Array;
+};
+
+// @public @sealed
+type ClientTranscript = {
+    sessions: ClientTranscriptSession[];
+    supported: boolean;
+};
+
+// @public @sealed
+type ClientTranscriptMessage = {
+    role: "user" | "assistant" | (string & {});
+    text: string;
+    at: number;
+};
+
+// @public @sealed
+type ClientTranscriptSession = {
+    sessionId: string;
+    startedAt: number;
+    lastEventIndex: number;
+    messages: ClientTranscriptMessage[];
+    tools: ClientTranscriptTool[];
+};
+
+// @public @sealed
+type ClientTranscriptTool = {
+    name: string | undefined;
+    args: Readonly<Record<string, unknown>> | undefined;
+    result: string;
+    at: number;
+};
+
+// @public
+type ClientUnreachableReason = "offline" | "busy" | "no-ack" | "disconnected" | (string & {});
+
+// @public
+export function createRecordingSpeech(): RecordingSpeech;
+
+// @public
+export function createTranscriptSession(input: TranscriptSessionInput): ClientTranscriptSession;
+
+// @public
+export function installStubClientInbox(options?: StubClientInboxOptions): StubClientInbox;
+
+// @public
+export function installStubClientTranscript(answer?: StubClientTranscriptAnswer): StubClientTranscript;
+
+// @public @sealed
+export interface RecordingSpeech extends SessionSpeech {
+    readonly announced: string[];
+    readonly interrupts: number;
+    readonly said: SaidLine[];
+}
+
+// @public @sealed
+interface SaidLine {
+    readonly interrupt: boolean;
+    readonly interruptible: boolean;
+    readonly record: boolean;
+    readonly text: string;
+}
+
+// @public @input
+type SayOptions = {
+    interrupt?: boolean | undefined;
+    interruptible?: boolean | undefined;
+    record?: boolean | undefined;
+};
+
+// @public @sealed
+interface SessionSpeech {
+    announce(instruction: string, options?: AnnounceOptions): boolean;
+    interrupt(): boolean;
+    say(text: string, options?: SayOptions): SpeechHandle;
+}
+
+// @public @sealed
+interface SpeechHandle {
+    readonly done: Promise<SpeechOutcome>;
+    interrupt(): void;
+}
+
+// @public
+type SpeechOutcome = "played" | "interrupted" | "dropped" | (string & {});
+
+// @public @input
+type StepClientTranscriptOptions = {
+    since?: number | undefined;
+    afterEventIndex?: {
+        sessionId: string;
+        index: number;
+    } | undefined;
+};
+
+// @public @sealed
+export type StubClientInbox = {
+    calls: StubClientInboxCall[];
+    restore(): void;
+};
+
+// @public
+export function stubClientInbox(options?: StubClientInboxOptions): StubClientInbox;
+
+// @public @sealed
+export type StubClientInboxCall = {
+    clientId: string;
+    notice: ClientNotice;
+};
+
+// @public @input
+export type StubClientInboxOptions = {
+    answer?: "acked" | ClientUnreachableReason | ((call: StubClientInboxCall) => "acked" | ClientUnreachableReason) | undefined;
+};
+
+// @public @sealed
+export type StubClientTranscript = {
+    calls: StubClientTranscriptCall[];
+    restore(): void;
+};
+
+// @public
+export function stubClientTranscript(answer?: StubClientTranscriptAnswer): StubClientTranscript;
+
+// @public
+export type StubClientTranscriptAnswer = StubClientTranscriptReply | ((call: StubClientTranscriptCall) => StubClientTranscriptReply);
+
+// @public @sealed
+export type StubClientTranscriptCall = {
+    clientId: string;
+    options: StepClientTranscriptOptions;
+};
+
+// @public @input
+export type StubClientTranscriptReply = Omit<ClientTranscript, "supported"> & {
+    supported?: boolean | undefined;
+};
+
+// @public @input
+export type TranscriptSessionInput = {
+    sessionId: string;
+    messages?: readonly (Omit<ClientTranscriptMessage, "at"> & {
+        at?: number | undefined;
+    })[] | undefined;
+    tools?: readonly ClientTranscriptTool[] | undefined;
+    startedAt?: number | undefined;
+    lastEventIndex?: number | undefined;
+};

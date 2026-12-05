@@ -286,6 +286,7 @@ export type ClientToolDef<P extends ToolInputSchema = ToolInputSchema> = Omit<To
 // @public @sealed
 type ClientTranscript = {
     sessions: ClientTranscriptSession[];
+    supported: boolean;
 };
 
 // @public @sealed
@@ -692,6 +693,9 @@ export function isRecord(value: unknown): value is Record<string, unknown>;
 // @public
 export function isToolFailure(value: unknown): value is ToolFailure;
 
+// @public
+export function isToolRefusal(value: unknown): value is ToolRefusal;
+
 // @public @sealed (undocumented)
 export type KeyedLock = ((key: string, options?: KeyedLockOptions) => Promise<() => void>) & {
     readonly size: number;
@@ -710,7 +714,7 @@ export class KeyedLockTimeoutError extends Error {
 }
 
 // @internal
-type Literal<S extends string> = string extends S ? never : S;
+type Literal<S extends string> = StepName<S>;
 
 // @public
 type LlmDescriptorOptions = {
@@ -1563,6 +1567,7 @@ export function speaker<const N extends string>(def: SpeakerDef<N>): SpeakerDef<
 export interface SpeakerDef<N extends string = string> extends Omit<ModelTuning, "maxRetries"> {
     builtinTools?: readonly BuiltinTool[];
     description?: string;
+    emptyAnswerComplaint?: string;
     expectedOutput?: string;
     guardrail?: SpeakerGuardrail;
     interruption?: PipelineTuning["interruption"];
@@ -1683,6 +1688,9 @@ type StepClientTranscriptOptions = {
         index: number;
     } | undefined;
 };
+
+// @public
+export type StepName<S extends string> = string extends S ? never : S;
 
 // @public @input
 export type StepOptions<S extends StandardSchemaV1 = StandardSchemaV1> = {

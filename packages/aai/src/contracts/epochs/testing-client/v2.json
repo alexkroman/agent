@@ -1,0 +1,25 @@
+{
+  "kind": "aai-authoring-capability-contract",
+  "capability": "testing-client",
+  "epoch": 2,
+  "rule": 3,
+  "sha256": "36caf28047e472cbe71439a236699f26c3c7bcbab384f56982b11444156f3fa8",
+  "exports": [
+    "RecordingSpeech",
+    "StubClientInbox",
+    "StubClientInboxCall",
+    "StubClientInboxOptions",
+    "StubClientTranscript",
+    "StubClientTranscriptAnswer",
+    "StubClientTranscriptCall",
+    "StubClientTranscriptReply",
+    "TranscriptSessionInput",
+    "createRecordingSpeech",
+    "createTranscriptSession",
+    "installStubClientInbox",
+    "installStubClientTranscript",
+    "stubClientInbox",
+    "stubClientTranscript"
+  ],
+  "rollup": "7e26bd90400d01309dc3c4520b00c2586732ef1ef459b4d85e858aa9bdeeb8fe"
+}

@@ -165,9 +165,11 @@
     }
   },
   "testing-client": {
-    "current": 1,
-    "supported": [1],
-    "dropped": {}
+    "current": 2,
+    "supported": [2],
+    "dropped": {
+      "1": "StubClientTranscriptAnswer's reply arm is now StubClientTranscriptReply (ClientTranscript minus a required supported, which it makes optional), so the new answer type is no longer assignable to the old one; every reply that compiled before still compiles."
+    }
   },
   "testing-deploy": {
     "current": 1,

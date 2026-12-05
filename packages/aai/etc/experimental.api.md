@@ -60,6 +60,7 @@ type ClientEventSender = <K extends keyof ClientEventMap | (string & {})>(event:
 // @public @sealed
 type ClientTranscript = {
     sessions: ClientTranscriptSession[];
+    supported: boolean;
 };
 
 // @public @sealed
@@ -532,7 +533,7 @@ interface JsonRequestInit {
 }
 
 // @internal
-type Literal<S extends string> = string extends S ? never : S;
+type Literal<S extends string> = StepName<S>;
 
 // @public
 type LlmDescriptorOptions = {
@@ -776,6 +777,7 @@ type SlotStore = {
 interface SpeakerDef<N extends string = string> extends Omit<ModelTuning, "maxRetries"> {
     builtinTools?: readonly BuiltinTool[];
     description?: string;
+    emptyAnswerComplaint?: string;
     expectedOutput?: string;
     guardrail?: SpeakerGuardrail;
     interruption?: PipelineTuning["interruption"];
@@ -893,6 +895,9 @@ export type StepMcpServer = {
     readonly key: string;
     readonly tools: readonly string[];
 };
+
+// @public
+type StepName<S extends string> = string extends S ? never : S;
 
 // @public @input
 type StepOptions<S extends StandardSchemaV1 = StandardSchemaV1> = {

@@ -70,6 +70,7 @@ export type ClientNotice = {
 // @public @sealed
 export type ClientTranscript = {
     sessions: ClientTranscriptSession[];
+    supported: boolean;
 };
 
 // @public @sealed
@@ -224,7 +225,7 @@ export function isCallOver(status: string): boolean;
 export function isTransientStatus(status: number): boolean;
 
 // @internal
-type Literal<S extends string> = string extends S ? never : S;
+type Literal<S extends string> = StepName<S>;
 
 // @public
 type LlmDescriptorOptions = {
@@ -524,6 +525,7 @@ type SlotStore = {
 interface SpeakerDef<N extends string = string> extends Omit<ModelTuning, "maxRetries"> {
     builtinTools?: readonly BuiltinTool[];
     description?: string;
+    emptyAnswerComplaint?: string;
     expectedOutput?: string;
     guardrail?: SpeakerGuardrail;
     interruption?: PipelineTuning["interruption"];
@@ -704,6 +706,9 @@ export type StepInfo = {
 
 // @public
 export function stepInfo(): StepInfo | undefined;
+
+// @public
+type StepName<S extends string> = string extends S ? never : S;
 
 // @public
 export function stepNotifyClient(clientId: string, notice: ClientNotice, options?: StepNotifyClientOptions): Promise<void>;
