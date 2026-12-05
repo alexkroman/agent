@@ -54,6 +54,27 @@ import {
 } from "./builtin-run-code.ts";
 
 /**
+ * `describeThrown(err)`, as source: the text a thrown value is answered with,
+ * and it never throws. `String(err)` itself throws for a value with no
+ * primitive form (`Object.create(null)`, a revoked proxy), and a throw there
+ * would reject the capture — Deno then wrote no result at all and the worker's
+ * handler threw again — so each step falls back to the next: the message (for
+ * an `Error`, by brand), `String`, `Object.prototype.toString`, a fixed line.
+ */
+const DESCRIBE_THROWN = `function describeThrown(err) {
+    try {
+      const isError = err instanceof Error || Object.prototype.toString.call(err) === "[object Error]";
+      return isError ? String(err.message) : String(err);
+    } catch {
+      try {
+        return Object.prototype.toString.call(err);
+      } catch {
+        return "a thrown value that cannot be printed";
+      }
+    }
+  }`;
+
+/**
  * The sandbox-side program, as the source of one function expression:
  * `(code, maxChars, truncationNote) => Promise<{ output: string[], error? }>`.
  *
@@ -75,6 +96,7 @@ import {
  *   reads the same as one from the code; anything else is `String`-ed.
  */
 export const RUN_CODE_CAPTURE_SOURCE: string = `async function runCodeCapture(code, maxChars, truncationNote) {
+  ${DESCRIBE_THROWN}
   const output = [];
   let kept = 0;
   let dropped = false;
@@ -96,8 +118,7 @@ export const RUN_CODE_CAPTURE_SOURCE: string = `async function runCodeCapture(co
     await body(sandboxConsole);
     return { output };
   } catch (err) {
-    const isError = err instanceof Error || Object.prototype.toString.call(err) === "[object Error]";
-    return { output, error: isError ? String(err.message) : String(err) };
+    return { output, error: describeThrown(err) };
   }
 }`;
 
@@ -138,7 +159,10 @@ export const RUN_CODE_WORKER_SOURCE: string = `const { parentPort, workerData } 
 ${KEEP_ALIVE}
 (${RUN_CODE_CAPTURE_SOURCE})(workerData.code, workerData.maxChars, workerData.truncationNote).then(
   (result) => parentPort.postMessage(result),
-  (err) => parentPort.postMessage({ output: [], error: String(err) }),
+  (err) => {
+    ${DESCRIBE_THROWN}
+    parentPort.postMessage({ output: [], error: describeThrown(err) });
+  },
 ).finally(() => clearInterval(keepAlive));
 `;
 
@@ -189,13 +213,18 @@ const write = out.writeSync.bind(out);
 const exit = Deno.exit.bind(Deno);
 const stringify = JSON.stringify;
 const encoder = new TextEncoder();
+const answer = (result) => {
+  const bytes = encoder.encode("\\n" + ${JSON.stringify(RUN_CODE_RESULT_MARKER)} + stringify(result) + "\\n");
+  for (let at = 0; at < bytes.length; ) at += write(bytes.subarray(at));
+  clearInterval(keepAlive);
+  exit(0);
+};
 ${KEEP_ALIVE}
 (${RUN_CODE_CAPTURE_SOURCE})(${JSON.stringify(input.code)}, ${input.maxChars}, ${JSON.stringify(input.truncationNote)}).then(
-  (result) => {
-    const bytes = encoder.encode("\\n" + ${JSON.stringify(RUN_CODE_RESULT_MARKER)} + stringify(result) + "\\n");
-    for (let at = 0; at < bytes.length; ) at += write(bytes.subarray(at));
-    clearInterval(keepAlive);
-    exit(0);
+  answer,
+  (err) => {
+    ${DESCRIBE_THROWN}
+    answer({ output: [], error: describeThrown(err) });
   },
 );
 `;
@@ -299,6 +328,11 @@ export const RUN_CODE_PARITY_CASES: readonly RunCodeParityCase[] = [
     expected: { error: "later" },
   },
   { name: "a thrown non-Error is String-ed", code: 'throw "plain"', expected: { error: "plain" } },
+  {
+    name: "a thrown value with no string form still answers",
+    code: "throw Object.create(null)",
+    expected: { error: "[object Object]" },
+  },
   {
     name: "a static import is not a function body",
     code: 'import x from "node:fs"; console.log(x)',

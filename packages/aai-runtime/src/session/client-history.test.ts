@@ -156,7 +156,23 @@ describe("bindClientSession", () => {
   /** A postgres.js-shaped connection error. */
   const dropped = (code: string): Error => Object.assign(new Error(`write ${code}`), { code });
 
-  test.each(["CONNECTION_CLOSED", "ECONNRESET", "ETIMEDOUT", "CONNECT_TIMEOUT"])(
+  test.each(["CONNECT_TIMEOUT", "ETIMEDOUT"])(
+    "a %s is not retried: the attempt already spent a whole timeout",
+    async (code) => {
+      const cause = dropped(code);
+      const bindClient = vi.fn(() => Promise.reject(cause));
+      const backend: SessionStateBackend = { ...createMemoryStateBackend(), bindClient };
+      const outcome = await bindClientSession(
+        { ...deps, backend, logger: makeLogger() },
+        "session-1",
+        CLIENT,
+      );
+      expect(outcome).toEqual({ bound: false, cause });
+      expect(bindClient).toHaveBeenCalledTimes(1);
+    },
+  );
+
+  test.each(["CONNECTION_CLOSED", "ECONNRESET"])(
     "a transient %s is retried, and a retry that lands binds the session",
     async (code) => {
       vi.useFakeTimers();

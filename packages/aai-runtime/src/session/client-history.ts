@@ -164,22 +164,27 @@ function tailWithin(
 }
 
 /**
- * The error codes of a CONNECTION that failed rather than a statement that did:
- * postgres.js's own (`CONNECTION_CLOSED`, `CONNECT_TIMEOUT`) and Node's socket
- * errors. A pooler (Supavisor) drops a connection now and then, and the same
- * statement on a fresh one succeeds — so these, and only these, are retried.
+ * The error codes of a CONNECTION that was DROPPED rather than a statement that
+ * failed: postgres.js's `CONNECTION_CLOSED` and Node's `ECONNRESET`. A pooler
+ * (Supavisor) drops a connection now and then, and the same statement on a
+ * fresh one succeeds — so these, and only these, are retried.
+ *
+ * Never a TIMEOUT (`CONNECT_TIMEOUT`, `ETIMEDOUT`): that attempt has already
+ * spent a whole connect or statement timeout (postgres.js's default connect
+ * timeout is 30 s), so retrying it would run far past the start budget while a
+ * bind kept going behind a start that had already failed.
  */
 const TRANSIENT_CONNECTION_CODES: ReadonlySet<string> = new Set([
   "CONNECTION_CLOSED",
-  "CONNECT_TIMEOUT",
   "ECONNRESET",
-  "ETIMEDOUT",
 ]);
 
 /**
- * The wait before each retry of a session-start read on a transient connection
- * error: two retries, well inside the start budget
- * (`DEFAULT_SESSION_START_TIMEOUT_MS`).
+ * The wait before each retry of a session-start read on a dropped connection:
+ * two retries. Only fast-failing codes are retried
+ * ({@link TRANSIENT_CONNECTION_CODES}), so the retries add these waits and two
+ * quick round trips to the start (`DEFAULT_SESSION_START_TIMEOUT_MS`), never
+ * another timeout.
  */
 export const SESSION_START_RETRY_DELAYS_MS: readonly number[] = [50, 200];
 
@@ -192,7 +197,7 @@ function errorCodeOf(err: unknown): string | undefined {
 
 /**
  * Run `op`, again after each of {@link SESSION_START_RETRY_DELAYS_MS} while it
- * fails with a transient connection error. Any other error, or the last
+ * fails with a dropped connection. Any other error, or the last
  * transient one, is thrown as is. Only for IDEMPOTENT operations.
  */
 async function withTransientRetries<T>(op: () => Promise<T>): Promise<T> {
