@@ -2,6 +2,7 @@ import agentDef from "virtual:aai/agent";
 import { instructionOf, isToolFailure, type ToolContext } from "@alexkroman1/aai";
 import {
   createToolContext,
+  expectDialogOk,
   expectSlotContract,
   expectToolOk,
   fireEvent,
@@ -258,6 +259,38 @@ describeAgent(agentDef, (run) => {
       const lost = await openById("zz", ctx);
       expect(isToolFailure(lost) && lost.error).toMatch(/No email matches "zz"/);
       expect(isToolFailure(lost) && lost.error).toContain("m3");
+    });
+
+    test("an email gone by the window is a refusal: nothing stored, nothing sent", async () => {
+      // `prepare` awaits the triager, and the inbox can change under that
+      // await. Here the triage call itself drops the email it was handed, so
+      // the window finds no `m6` — the miss is a `ToolFailure` the model can
+      // recover from, and `sendFrom` (which reads `result.route`) never sees
+      // it: the dialog stays at the inbox and the open thread stays unset.
+      let ctx: ToolContext | undefined;
+      ctx = createToolContext({
+        generate: {
+          routes: {
+            [TRIAGE_SYSTEM]: (call) => {
+              if (ctx) {
+                assistantSlot.update(ctx, (state) => {
+                  state.emails = state.emails.filter((email) => email.id !== "m6");
+                });
+              }
+              return { object: verdictFor(call.prompt) };
+            },
+          },
+        },
+      });
+      expect(at(ctx)).toBe(AT_INBOX);
+      const gone = await openById("m6", ctx);
+      expect(isToolFailure(gone) && gone.error).toMatch(/no longer in the inbox/);
+      expect(at(ctx)).toBe(AT_INBOX);
+      expect(stateOf(ctx).openId).toBeNull();
+      expect(stateOf(ctx).exchange).toEqual([]);
+      // The next email still opens, and moves the dialog as it should.
+      expect(expectDialogOk(await openById("m2", ctx)).state).toBe(DRAFTING);
+      expect(at(ctx)).toBe(DRAFTING);
     });
 
     test("opens the one the executive named in their own words, or by position", async () => {

@@ -19,7 +19,7 @@
  */
 
 import type { ProviderCredentialOptions, ProviderDescriptor } from "@alexkroman1/aai";
-import { agent } from "@alexkroman1/aai";
+import { agent, assemblyAIPipeline } from "@alexkroman1/aai";
 import {
   ASSEMBLYAI_LLM_DEFAULT_MODEL,
   type AssemblyAIGatewayModel,
@@ -70,6 +70,9 @@ import { describe, expect, test } from "vitest";
 
 /** The name is not the subject here — every case declares a throwaway agent. */
 const NAME = "Line";
+
+/** AssemblyAI's EU TTS host — what `assemblyAIPipeline({ region: "eu" })` sets. */
+const EU_TTS_HOST = "tts.eu.assemblyai.com";
 
 /**
  * Read any stage the same way, because every stage descriptor is one shape.
@@ -177,7 +180,7 @@ describe("the LLM stage: one factory, the provider is data", () => {
 });
 
 describe("EU residency: a shorthand, and the URL it is short for", () => {
-  test("`region` sets STT and the LLM gateway; TTS has a single endpoint", () => {
+  test("`region` sets STT and the LLM gateway; TTS moves by its `host`", () => {
     expect(assemblyAIStt({ region: "eu" }).options.region).toBe("eu");
     const stage = llm({
       provider: "assemblyai",
@@ -185,22 +188,37 @@ describe("EU residency: a shorthand, and the URL it is short for", () => {
       providerOptions: { region: "eu" },
     });
     expect(stage.options.providerOptions).toEqual({ region: "eu" });
+    // TTS has an EU host too, and it is the stage a residency choice most
+    // easily leaves behind: `assemblyAITts` takes no `region`, so declared on
+    // its own it needs the EU `host` named, or the agent's speech stays in
+    // the US (`aai build` warns about exactly that). The host survives into
+    // the config the platform runs.
+    const tts = assemblyAITts({ host: EU_TTS_HOST } satisfies AssemblyAITtsOptions);
+    expect(toAgentConfig(agent({ name: NAME, tts })).tts?.options.host).toBe(EU_TTS_HOST);
+    // The preset moves all three at once, TTS included.
+    expect(assemblyAIPipeline({ region: "eu" }).tts.options.host).toBe(EU_TTS_HOST);
   });
 
-  test("an explicit endpoint is the long form, and it WINS over `region`", () => {
+  test("the long form is a plain option the descriptor carries beside `region`", () => {
     // Naming a URL is deliberate, so the residency shorthand must not silently
-    // overwrite it — and an EU agent must also pick a model the EU gateway
-    // carries (Claude and most Gemini ids), which is the half a bare
-    // `region: "eu"` cannot do for you.
+    // overwrite it: the runtime resolves an explicit endpoint ahead of `region`
+    // (pinned in aai-runtime's `assemblyai-connect-params.test.ts`). What the
+    // descriptor promises is that it carries both untouched for that resolver
+    // to see. An EU agent must also pick a model the EU gateway carries
+    // (Claude and most Gemini ids), which is the half a bare `region: "eu"`
+    // cannot do for you.
     const stt = assemblyAIStt({
+      region: "eu",
       streamingUrl: ASSEMBLYAI_STT_EU_URL,
     } satisfies AssemblyAISttOptions);
     const stage = llm({
       provider: "assemblyai",
       model: "claude-sonnet-4-6",
       baseUrl: "https://llm-gateway.eu.assemblyai.com/v1",
+      providerOptions: { region: "eu" },
     });
-    expect(stt.options.streamingUrl).toBe(ASSEMBLYAI_STT_EU_URL);
+    expect(stt.options).toMatchObject({ region: "eu", streamingUrl: ASSEMBLYAI_STT_EU_URL });
+    expect(stage.options.providerOptions).toEqual({ region: "eu" });
     // An OpenAI-compatible base carries the version path; the client appends
     // `/chat/completions`. The streaming one is a WebSocket URL.
     expect(stage.options.baseUrl?.toString().endsWith("/v1")).toBe(true);
@@ -300,8 +318,12 @@ describe("the S2S stage: an opt-in that REPLACES the pipeline", () => {
     // The type refuses it outright: `agent({ s2s, tts })` does not compile, which
     // is why this reaches the runtime rule by spreading instead. Both halves
     // matter — the second is what catches a raw `export default {...}` that
-    // never went through `agent()`.
+    // never went through `agent()`. The spread is caught by the MODE refusal (a
+    // pipeline stage has no effect on an S2S agent), which `modes.test.ts`
+    // pins with the same message.
     const s2sAgent = agent({ name: NAME, mode: "s2s", s2s: assemblyAIS2s() });
-    expect(() => toAgentConfig({ ...s2sAgent, tts: cartesiaTts() })).toThrow();
+    expect(() => toAgentConfig({ ...s2sAgent, tts: cartesiaTts() })).toThrow(
+      /no effect on a "s2s" agent/,
+    );
   });
 });

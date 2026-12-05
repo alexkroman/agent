@@ -3,6 +3,7 @@ import {
   isToolFailure,
   type ResolveOneOptions,
   resolveOne,
+  type SlotValueOf,
   toolFailure,
   withInstruction,
 } from "@alexkroman1/aai";
@@ -15,7 +16,6 @@ import {
   ALLOWED,
   AT_INBOX,
   assistantSlot,
-  type FrozenAssistantState,
   findEmail,
   type InboxEmail,
   nextToOpen,
@@ -46,7 +46,7 @@ const BY_WHAT_IT_IS: ResolveOneOptions<DeepReadonly<InboxEmail>> = {
  * taken as read, and nothing matching and several matching are DIFFERENT
  * answers, each naming what it could have meant so the assistant can ask.
  */
-function pick(state: FrozenAssistantState, which: string) {
+function pick(state: SlotValueOf<typeof assistantSlot>, which: string) {
   const byId = findEmail(state.emails, which);
   if (byId) return byId;
   const live = state.emails.filter((email) => email.status !== "closed");
@@ -112,10 +112,11 @@ export default assistantSlot.updateTool(
     },
     execute: (_args, draft, { id, verdict }) => {
       const email = findEmail(draft.emails, id);
-      // An email never leaves the inbox and the id is this session's own, so
-      // this is a bug rather than an outcome — and not a `ToolFailure`, which
-      // the `sendFrom` below could not subtract from the result it reads.
-      if (!email) throw new Error(`Email ${id} vanished between prepare and the window.`);
+      // `prepare` awaited the triager, so the inbox it picked from is not the
+      // draft this window holds. A miss is a refusal the model can recover
+      // from: a returned `ToolFailure` stores nothing, sends nothing, and
+      // never reaches the `sendFrom` below.
+      if (!email) return toolFailure("That email is no longer in the inbox — call inbox_status.");
       const reopened = email.status === "closed";
       email.triage = verdict;
       email.status = "open";

@@ -46,9 +46,9 @@ export const nightSlot = sessionSlot(
   "night",
   { recs: [] as Rec[] },
   {
-    // What the browser sees: newest first, over a copy — the slot stays
     // Synced to the page after every tool call; the page renders
-    // `useAgentState(nightSlot.projected)` and keeps no copy.
+    // `useAgentState(nightSlot.projected)` and keeps no copy. What it sees is
+    // newest first, built over a copy, so the stored log stays oldest first.
     sync: true,
     view: (night) => ({ recs: [...night.recs].reverse() }),
     caps: { recs: MAX_RECS },

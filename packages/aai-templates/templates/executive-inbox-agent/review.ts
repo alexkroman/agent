@@ -30,6 +30,8 @@ import {
   type InferSchemaOutput,
   isoDate,
   isToolFailure,
+  type SlotDraftOf,
+  type SlotValueOf,
   spokenDate,
   spokenTime,
   type ToolFailure,
@@ -43,13 +45,11 @@ import type { MemoryType } from "./prompts.ts";
 import { threadText } from "./prompts.ts";
 import {
   ALLOWED,
-  type AssistantState,
   AWAITING,
   assistantSlot,
   closeEmail,
   DRAFTING,
   describeProposal,
-  type FrozenAssistantState,
   type HumanResponse,
   type InboxEmail,
   openEmail,
@@ -65,12 +65,14 @@ const { name } = EXECUTIVE;
 // ─── Staging ─────────────────────────────────────────────────────────────────
 
 /** The precondition every drafting tool declares as `require`: a thread is open. */
-export function requireOpenEmail(state: FrozenAssistantState): ToolFailure | undefined {
+export function requireOpenEmail(
+  state: SlotValueOf<typeof assistantSlot>,
+): ToolFailure | undefined {
   return openEmail(state) ? undefined : toolFailure("No email is open — call open_email first.");
 }
 
 /** The open thread as every prompt quotes it. Empty only where `requireOpenEmail` has not run. */
-export function openThread(state: FrozenAssistantState): string {
+export function openThread(state: SlotValueOf<typeof assistantSlot>): string {
   const email = openEmail(state);
   return email ? threadText(email) : "";
 }
@@ -101,7 +103,7 @@ export function readBackFor(proposal: DeepReadonly<Proposal>): string {
  * may emit two, and an unconditional assignment would let the second silently
  * replace the first while both read back as staged.
  */
-export function propose(state: AssistantState, proposal: Proposal) {
+export function propose(state: SlotDraftOf<typeof assistantSlot>, proposal: Proposal) {
   if (state.proposal) {
     return toolFailure(
       `Something is already waiting for ${name}'s answer: ${describeProposal(state.proposal).title}. ` +
@@ -142,7 +144,7 @@ function requireAllowed(
  * place anything leaves the building. Returns the sentence the assistant says.
  */
 export function applyProposal(
-  state: AssistantState,
+  state: SlotDraftOf<typeof assistantSlot>,
   email: DeepReadonly<InboxEmail>,
   proposal: DeepReadonly<Proposal>,
 ): string | ToolFailure {
@@ -197,7 +199,7 @@ export const REFLECTION_SCOPE: Record<
 };
 
 /** What is waiting for `response`, or the refusal: nothing staged, or an answer not offered for it. */
-function answerable(state: FrozenAssistantState, response: HumanResponse) {
+function answerable(state: SlotValueOf<typeof assistantSlot>, response: HumanResponse) {
   const email = openEmail(state);
   const proposal = state.proposal;
   if (!(email && proposal)) {
@@ -210,7 +212,7 @@ function answerable(state: FrozenAssistantState, response: HumanResponse) {
 
 /** {@link answerable} as a `require`: the refusal, or nothing. */
 function requireAnswer(response: HumanResponse) {
-  return (state: FrozenAssistantState): ToolFailure | undefined => {
+  return (state: SlotValueOf<typeof assistantSlot>): ToolFailure | undefined => {
     const it = answerable(state, response);
     return isToolFailure(it) ? it : undefined;
   };

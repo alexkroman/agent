@@ -98,15 +98,17 @@ test("the preset takes OPTIONS — one setting across the three stages at once",
   // That a bare `assemblyAIPipeline()` is exactly what an undeclared agent gets
   // filled with is `quickstart-agent`'s claim, and it stays there. This is the half that
   // template only points at: the options bag, which is the reason to reach for
-  // the preset rather than let the default fill happen. `region` applies to STT
-  // and the LLM gateway together, so a residency choice is made once instead of
-  // on two descriptors that can drift apart, and `voice` to TTS. (An EU agent
-  // also has to name a model the EU gateway carries — Claude and most Gemini
-  // ids — which is the half no shorthand can do for you.)
+  // the preset rather than let the default fill happen. `region` moves all three
+  // stages together — STT, the LLM gateway and the TTS host — so a residency
+  // choice is made once instead of on three descriptors that can drift apart,
+  // and `voice` goes to TTS. (An EU agent also has to name a model the EU
+  // gateway carries — Claude and most Gemini ids — which is the half no
+  // shorthand can do for you.)
   const options: AssemblyAIPipelineOptions = { region: "eu", voice: "aai-peter" };
   const pipeline = assemblyAIPipeline(options);
   expect(pipeline.stt.options.region).toBe("eu");
   expect(pipeline.llm.options.providerOptions).toMatchObject({ region: "eu" });
+  expect(pipeline.tts.options.host).toBe("tts.eu.assemblyai.com");
   expect(pipeline.tts.options.voice).toBe("aai-peter");
 
   // And a stage declared AFTER the spread still wins — that is the whole point

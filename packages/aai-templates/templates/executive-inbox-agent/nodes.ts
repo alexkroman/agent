@@ -12,7 +12,7 @@
  * `find_meeting_time` is a subagent rather than a generate — `meeting.ts`.
  */
 
-import type { GenerateFn } from "@alexkroman1/aai";
+import type { GenerateFn, SlotDraftOf } from "@alexkroman1/aai";
 import type { Memory } from "./inbox.ts";
 import {
   CHOOSE_MEMORY_SYSTEM,
@@ -34,7 +34,7 @@ import {
   UPDATE_MEMORY_SYSTEM,
   updateMemoryPrompt,
 } from "./prompts.ts";
-import type { AssistantState, Reflection } from "./shared.ts";
+import type { assistantSlot, Reflection } from "./shared.ts";
 
 /** Their `triage_input`, with the few-shot examples already chosen. */
 export async function triageEmail(
@@ -131,7 +131,10 @@ export async function reflect(
 }
 
 /** Write what the reflection decided, and remember that it did. */
-export function applyReflection(state: AssistantState, updates: readonly MemoryUpdate[]): void {
+export function applyReflection(
+  state: SlotDraftOf<typeof assistantSlot>,
+  updates: readonly MemoryUpdate[],
+): void {
   for (const update of updates) {
     state.memory[update.memory] = update.newPrompt;
     const reflection: Reflection = { memory: update.memory, logic: update.logic };
