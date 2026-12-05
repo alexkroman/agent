@@ -53,6 +53,7 @@
     "GatedOutput",
     "HandoffOptions",
     "INSTRUCTION_KEY",
+    "InferToolOutput",
     "InterruptionTuning",
     "KeyedLockOptions",
     "KeyedLockTimeoutError",

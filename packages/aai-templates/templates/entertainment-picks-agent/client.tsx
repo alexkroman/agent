@@ -30,8 +30,7 @@
  */
 
 import "@alexkroman1/aai-ui/styles.css";
-import type { InferToolInput, InferToolOutput } from "@alexkroman1/aai";
-import { isToolFailure } from "@alexkroman1/aai/utils";
+import { isToolFailure, type ToolFailure } from "@alexkroman1/aai/utils";
 import {
   BulletList,
   Button,
@@ -45,14 +44,16 @@ import {
   useToolResult,
 } from "@alexkroman1/aai-ui";
 import { useEffect, useState } from "react";
-import { type Category, MOODS, type Mood, nightSlot } from "./shared.ts";
-// TYPE-ONLY imports of the tools: erased from the browser bundle, they type
-// the hooks off the tools' own schemas and return values, so a changed tool
-// is a compile error here rather than a page that silently drifts.
-import type recommend from "./tools/recommend.ts";
-import type revisit from "./tools/revisit.ts";
-
-type RecommendArgs = InferToolInput<typeof recommend>;
+// `RecommendArgs` is the schema `recommend` declares (shared.ts), so a changed
+// tool input is a compile error here rather than a page that silently drifts.
+import {
+  type Category,
+  MOODS,
+  type Mood,
+  nightSlot,
+  type Rec,
+  type RecommendArgs,
+} from "./shared.ts";
 
 /**
  * The mood of the `recommend` call in flight, if one is. Module scope so the
@@ -111,7 +112,7 @@ function RecSidebar() {
   // guard is `isToolFailure` — the refusal is the model's to read, not a line
   // on this page.
   const { value: readingBack, flash } = useFlash<string>(5000);
-  useToolResult<InferToolOutput<typeof revisit>>("revisit", (rec) => {
+  useToolResult<Rec | ToolFailure>("revisit", (rec) => {
     if (!isToolFailure(rec)) flash(`${rec.mood} ${rec.category}s`);
   });
 

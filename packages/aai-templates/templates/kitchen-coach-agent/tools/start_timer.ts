@@ -1,6 +1,5 @@
 import { clientTool } from "@alexkroman1/aai";
-import { z } from "zod";
-import { MAX_TIMER_MINUTES } from "../shared.ts";
+import { timerRequestSchema } from "../timer-request.ts";
 
 /**
  * Start a kitchen timer ON THE PAGE. The countdown and the chime are the browser's: a
@@ -13,12 +12,5 @@ export default clientTool({
     "Start a kitchen timer on the cook's screen, e.g. 'set a timer for the pasta, nine " +
     "minutes'. It chimes there when it is done. Use one timer per thing being timed.",
   ui: { icon: "⏲️", label: "Starting a timer" },
-  inputSchema: z.object({
-    label: z.string().max(40).describe("What it is for, in a word or two, e.g. 'pasta'"),
-    minutes: z
-      .number()
-      .positive()
-      .max(MAX_TIMER_MINUTES)
-      .describe("How long, in minutes; 0.5 for thirty seconds"),
-  }),
+  inputSchema: timerRequestSchema,
 });

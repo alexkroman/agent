@@ -2,8 +2,7 @@
 // and the rows of the "Earlier" list. Plain functions over plain values, so the page's
 // tool handlers are tested without a browser (agent.test.ts).
 
-import type { InferToolInput } from "@alexkroman1/aai";
-import type startTimerTool from "./tools/start_timer.ts";
+import type { TimerRequest } from "./timer-request.ts";
 
 /** The diets the page offers. "anything" is no restriction. */
 export const DIETS = ["anything", "vegetarian", "vegan", "pescatarian", "gluten-free"] as const;
@@ -125,13 +124,6 @@ export const MAX_TIMERS = 6;
 
 /** One kitchen timer, as the page runs it. */
 export type Timer = { id: string; label: string; endsAt: number; rung: boolean };
-
-/**
- * What start_timer is called with: read off its `inputSchema` (tools/start_timer.ts), so
- * a field added or renamed there reaches `startTimer` and the page's handler as a type
- * error, not an `undefined`. Type-only, so nothing of the tool reaches the page's bundle.
- */
-export type TimerRequest = InferToolInput<typeof startTimerTool>;
 
 /**
  * Add a timer, or say why not. The page's start_timer handler is this plus a setState;

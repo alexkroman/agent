@@ -1,5 +1,4 @@
 import "@alexkroman1/aai-ui/styles.css";
-import type { InferToolInput } from "@alexkroman1/aai";
 import {
   ChatView,
   createStoredValue,
@@ -27,7 +26,7 @@ import {
   type Timer,
   timeLeft,
 } from "./shared.ts";
-import type startTimerTool from "./tools/start_timer.ts";
+import type { TimerRequest } from "./timer-request.ts";
 
 // The kitchen is the page's: a form remembered in this browser, timers that tick and chime
 // here, and the two client tools that let the agent read the one and start the other.
@@ -142,9 +141,9 @@ function Timers() {
     setTimers(next);
   };
 
-  // start_timer (tools/start_timer.ts): the arguments are typed off the tool's own schema
-  // (a type-only import), and what startTimer returns is what the model reads.
-  useClientTool<InferToolInput<typeof startTimerTool>>("start_timer", (request) => {
+  // start_timer: the arguments are typed off the schema the tool declares
+  // (timer-request.ts, type-only), and what startTimer returns is what the model reads.
+  useClientTool<TimerRequest>("start_timer", (request) => {
     const next = startTimer(current.current, request, Date.now(), crypto.randomUUID());
     update(next.timers);
     return next.result;

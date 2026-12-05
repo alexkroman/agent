@@ -22,6 +22,7 @@
  */
 
 import { type FeedItem, parseFeed } from "@alexkroman1/aai/html";
+import { omitUndefined } from "@alexkroman1/aai/utils";
 import {
   createWorkflowContext,
   parseSchemaInput,
@@ -976,7 +977,7 @@ describe("the body — the run that IS the schedule", () => {
         discoverEpisodes: [EPISODE_FIELDS],
         submitTranscript: SUBMITTED,
         pollTranscript: poll,
-        ...(summary === undefined ? {} : { summarizeTranscript: summary }),
+        ...omitUndefined({ summarizeTranscript: summary }),
         postDigest: "ok",
       },
       // The clock is `ctx.now()`, a journaled READ rather than a step, so it is

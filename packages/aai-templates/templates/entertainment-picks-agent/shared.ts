@@ -1,10 +1,22 @@
 import { sessionSlot } from "@alexkroman1/aai";
+import { z } from "zod";
 
 export const CATEGORIES = ["movie", "music", "book"] as const;
 export const MOODS = ["chill", "intense", "cozy", "spooky", "funny"] as const;
 
 export type Category = (typeof CATEGORIES)[number];
 export type Mood = (typeof MOODS)[number];
+
+/**
+ * What `recommend` is called with. Here rather than in tools/recommend.ts because the page
+ * types its hooks off it and nothing may import a tool file (konsistent
+ * `template-tools-not-imported`); the tool declares exactly this as its `inputSchema`.
+ */
+export const recommendInput = z.object({
+  category: z.enum(CATEGORIES),
+  mood: z.enum(MOODS),
+});
+export type RecommendArgs = z.infer<typeof recommendInput>;
 
 /** One answer from `recommend`, as the sidebar renders it. */
 export type Rec = { category: Category; mood: Mood; picks: string[] };
