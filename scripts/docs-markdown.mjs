@@ -79,6 +79,7 @@ import { cpSync, globSync, mkdtempSync, readFileSync, rmSync, statSync } from "n
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { stripVTControlCharacters } from "node:util";
+import { REGENERATE_AFTER_MERGE } from "./_api-derived.mjs";
 import { parseCheckFlag } from "./_args.mjs";
 import { ensureDistFresh } from "./_assert-dist-fresh.mjs";
 import { compareNames, parseJsonText, repoRoot } from "./_fs.mjs";
@@ -490,7 +491,7 @@ try {
     for (const f of added) console.error(`  + ${OUT_DIR}/${f}`);
     for (const f of removed) console.error(`  - ${OUT_DIR}/${f}`);
     for (const f of changed) console.error(`  M ${OUT_DIR}/${f}`);
-    console.error("");
+    console.error(`\n${REGENERATE_AFTER_MERGE}`);
     process.exit(1);
   }
 

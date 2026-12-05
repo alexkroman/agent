@@ -93,6 +93,7 @@ const NOT_SOURCE = new Set([
   "node-version",
   "example",
   "prettierignore",
+  "gitattributes",
   // sqlfluff's INI config.
   "sqlfluff",
 ]);

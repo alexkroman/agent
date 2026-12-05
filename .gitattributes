@@ -1,0 +1,10 @@
+# Derived API artifacts (#1992). `linguist-generated` collapses them in a PR's
+# diff view and keeps them out of language stats. They are regenerated, never
+# hand-merged: after a merge from main, run
+#   pnpm build && pnpm api-report && pnpm docs:md
+# (`check:api-report` and `check:docs-md` print the same on failure).
+API.md linguist-generated=true
+API-EXPORTS.json linguist-generated=true
+API-INDEX.md linguist-generated=true
+packages/*/etc/*.api.md linguist-generated=true
+docs/api/** linguist-generated=true

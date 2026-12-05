@@ -93,6 +93,7 @@ import {
   EXPORTS_FILE,
   exportsFile,
   importSpecifier,
+  REGENERATE_AFTER_MERGE,
   rollupBody,
 } from "./_api-derived.mjs";
 import { capabilityOwners, INDEX_FILE, indexFile, packageDirsOf } from "./_api-index.mjs";
@@ -294,7 +295,8 @@ if (stale.length > 0) {
     "\nThe published type surface changed. Run `pnpm api-report` and commit the\n" +
       `updated file(s) plus ${COMBINED_FILE}, so the signature change lands in the diff a\n` +
       "reviewer sees. Then check the changeset bump type actually matches: a widened\n" +
-      "parameter or a new optional field is a minor, a removed or narrowed one is a major.\n",
+      "parameter or a new optional field is a minor, a removed or narrowed one is a major.\n\n" +
+      REGENERATE_AFTER_MERGE,
   );
   process.exit(1);
 }
@@ -357,6 +359,7 @@ if (outdated.length > 0) {
         "Run `pnpm api-report` and commit it.\n",
     );
   }
+  console.error(`\n${REGENERATE_AFTER_MERGE}`);
   process.exit(1);
 }
 
