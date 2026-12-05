@@ -3,8 +3,8 @@
 "aai-templates": patch
 ---
 
-A workflow eval now runs each `ctx.step` under the step's own retry policy,
-the same decision the replay engine makes. A thrown error is retried up to
+A workflow eval now runs each `ctx.step` under the step's own retry policy, the
+same decision the replay engine makes. A thrown error is retried up to
 `maxAttempts`, a `FatalError` fails at once, and a `Retry-After` is waited out
 under `maxWaits` without spending an attempt. `stepInfo()` reports the real
 attempt, so a body is measured on its primary branch rather than always on its

@@ -519,8 +519,5 @@ test("`states` lists each state's declaration as the spec type, optional for a m
   expectTypeOf(first?.spec).toEqualTypeOf<DialogStateSpec | undefined>();
   // Read-only all the way down: the listing describes the machine, it is not a
   // way to edit one.
-  if (first) {
-    // @ts-expect-error -- `path` is readonly
-    first.path = "elsewhere";
-  }
+  expectTypeOf<DialogStateInfo>().toEqualTypeOf<Readonly<DialogStateInfo>>();
 });

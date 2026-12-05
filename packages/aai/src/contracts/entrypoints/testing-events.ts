@@ -8,7 +8,9 @@
  * answering what they did. The session's two bracketing hooks are run the same
  * way: `runSessionContext(agentDef, overrides)` and
  * `runSessionEnd(agentDef, overrides)`. So are its guardrail lists:
- * `judgeAgentGuardrails(agentDef, "input" | "output", text, { ctx })`.
+ * `judgeAgentGuardrails(agentDef, "input" | "output", text, { ctx })`. So is
+ * the audit a declared dialog owes every turn it can reach:
+ * `expectDialogInstructed(dialog)`.
  *
  * Its own member of the `testing` family rather than part of `testing` for the
  * reason the others were split off: `testing` is at its export budget, and an
@@ -28,6 +30,7 @@ export {
   // `isEvent(e, type)` and `eventsOf(events, type)`: the narrowing reads over a
   // recorded event list, declared in the same module as `sessionEvent`.
   eventsOf,
+  expectDialogInstructed,
   type FiredEvent,
   fireEvent,
   isEvent,
