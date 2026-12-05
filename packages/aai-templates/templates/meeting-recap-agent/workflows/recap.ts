@@ -49,28 +49,28 @@
  *
  * ## What is real here
  *
- * `submitRecording`, `checkTranscript` and `discardTranscript` are AssemblyAI's
- * pre-recorded API (`POST`, `GET` and `DELETE` on `/v2/transcript`), and
- * `summarize` is a real model call. The BATCH API is what makes the polling
- * port honest: it answers with a job id in milliseconds and finishes minutes
- * later. A step reads the key with `requireStepEnv`, so under `aai dev` it has
- * to be in `.env`.
+ * `submitRecording`, the `checkTranscript` poll and `discardTranscript` are
+ * AssemblyAI's pre-recorded API (`POST`, `GET` and `DELETE` on
+ * `/v2/transcript`, through `stepTranscribeSubmit`, `stepTranscribePoll` and
+ * `stepTranscribeDelete`), and `summarize` is a real model call. The BATCH API
+ * is what makes the polling port honest: it answers with a job id in
+ * milliseconds and finishes minutes later. The steps read
+ * `ASSEMBLYAI_API_KEY` from the agent env, so under `aai dev` it has to be in
+ * `.env`.
  */
 
 import { type WorkflowContext, workflow } from "@alexkroman1/aai";
 import {
-  requireStepEnv,
-  type StepFetchInit,
-  stepFetch,
   stepGenerateJson,
   stepReport,
   stepTranscribeDelete,
+  stepTranscribePoll,
   stepTranscribeSubmit,
   stepWebhookUrl,
-  TRANSCRIBE_API,
+  type Transcript,
 } from "@alexkroman1/aai/step";
-import { FatalError, orFail } from "@alexkroman1/aai/step-errors";
-import { errorMessage, omitUndefined } from "@alexkroman1/aai/utils";
+import { orFail } from "@alexkroman1/aai/step-errors";
+import { errorMessage } from "@alexkroman1/aai/utils";
 import { isTerminal } from "@alexkroman1/aai/workflow-api";
 import { z } from "zod";
 
@@ -82,12 +82,6 @@ import { z } from "zod";
  * lookup against its own recording store.
  */
 export const SAMPLE_RECORDING = "https://assembly.ai/wildfires.mp3";
-
-/** AssemblyAI's pre-recorded (batch) transcription collection, on the SDK's own base. */
-const TRANSCRIPT_ENDPOINT = `${TRANSCRIBE_API}/v2/transcript`;
-
-/** The key a step reads out of the agent env. Declared in `agent.ts`'s `requiredEnv`. */
-const API_KEY_ENV = "ASSEMBLYAI_API_KEY";
 
 /**
  * How long the run waits between polls. A durable sleep, so the wait costs
@@ -117,9 +111,6 @@ const CALLBACK_WINDOW_MS = 120_000;
  * email would write two days and nothing else would change.
  */
 const RETENTION_WINDOW_MS = 120_000;
-
-/** Every HTTP call's deadline. `fetch` has none of its own, and a hung step never ends. */
-const REQUEST_TIMEOUT_MS = 30_000;
 
 /** Transcript characters handed to the model — capped because the payload crosses the queue. */
 const MAX_TRANSCRIPT_CHARS = 24_000;
@@ -161,37 +152,6 @@ export type Retention = {
   /** False when the window elapsed with nobody answering. */
   answered: boolean;
 };
-
-/** A transcript job, as the provider's own status endpoint reports it. */
-export type TranscriptState = {
-  status: "queued" | "processing" | "completed" | "error";
-  text?: string;
-  error?: string;
-  audioDuration?: number;
-};
-
-/**
- * The poll response, as much of it as this desk reads.
- *
- * The three optional fields DEGRADE and the status does not: a field of the
- * wrong type is `undefined` (`.catch`), because the job is still one this desk
- * can act on, while a status outside the four is refused — nothing downstream
- * knows what to do with it, and polling to the bound would fail with the wrong
- * reason. `z.number()` refuses `NaN` and the infinities, which is what keeps a
- * non-finite duration out of `Math.round(… / 60)` in {@link summarize}.
- */
-const TranscriptBody = z.object({
-  status: z.enum(["queued", "processing", "completed", "error"]),
-  text: z.string().optional().catch(undefined),
-  error: z.string().optional().catch(undefined),
-  audio_duration: z.number().optional().catch(undefined),
-});
-
-/** The status to NAME when {@link TranscriptBody} refused the body, never throwing a second time. */
-const ReportedStatus = z
-  .object({ status: z.string().optional() })
-  .catch({})
-  .transform((body) => body.status);
 
 /**
  * One undo, and the name it goes by when it fails.
@@ -260,27 +220,30 @@ export async function recapFlow(input: { url: string; requestedBy: string }, ctx
  * window and nothing else. The payload is never read — the status comes from
  * the provider's own endpoint under this desk's credential, which is the
  * security argument in the module doc.
+ *
+ * Each check is `orFail(stepTranscribePoll)`, so the provider's vocabulary
+ * stays in the SDK and the poll branches on `done` alone. A job the provider
+ * gave up on (or one that transcribed no speech) is a non-retryable failure of
+ * the check step: this `await` rejects, and {@link recapFlow}'s `catch` unwinds
+ * the compensation stack exactly as it does for any other failed step.
  */
 export async function awaitTranscript(
   id: string,
   nudge: string,
   ctx: WorkflowContext,
-): Promise<TranscriptState> {
-  const polled = await ctx.poll("checkTranscript", () => checkTranscript(id), {
+): Promise<Transcript> {
+  const polled = await ctx.poll("checkTranscript", () => orFail(stepTranscribePoll)(id), {
     everyMs: POLL_INTERVAL_MS,
     maxMs: POLL_BUDGET_MS,
-    done: (state) => state.status === "completed" || state.status === "error",
+    done: (progress) => progress.done,
     first: { waitFor: nudge, timeoutMs: CALLBACK_WINDOW_MS },
     slowAfterMs: PATIENCE_MS,
     onSlow: "Still transcribing — this is a long one. I'll keep going.",
   });
-  if (polled.value.status === "error") {
-    // The provider's own terminal answer. A plain `Error`, not a `FatalError`:
-    // this is the BODY, whose throw is never retried.
-    throw new Error(`The provider could not transcribe that recording: ${polled.value.error}`);
+  if (!polled.value.done) {
+    throw new Error(`Gave up on that recording after ${polled.checks} checks.`);
   }
-  if (!polled.done) throw new Error(`Gave up on that recording after ${polled.checks} checks.`);
-  return polled.value;
+  return polled.value.transcript;
 }
 
 /**
@@ -372,37 +335,6 @@ export async function submitRecording(url: string, webhookUrl?: string): Promise
 }
 
 /**
- * Read the job's status once.
- *
- * Deliberately NOT `stepTranscribePoll`, which answers `done` and THROWS on a
- * job the provider gave up on. This desk's question is different: `status` is
- * a VALUE here, and an `error` status is the branch that unwinds the saga's
- * compensation stack rather than a failure to propagate.
- */
-export async function checkTranscript(id: string): Promise<TranscriptState> {
-  const response = await request(`${TRANSCRIPT_ENDPOINT}/${id}`);
-  const body = await response.json();
-  const parsed = TranscriptBody.safeParse(body);
-  if (!parsed.success) {
-    throw new Error(
-      `The provider reported an unknown transcript status: ${String(ReportedStatus.parse(body))}`,
-    );
-  }
-
-  await stepReport(`Transcript ${parsed.data.status}.`);
-  return {
-    status: parsed.data.status,
-    // A field `.catch`-ed to `undefined` is PRESENT in zod's output, and this
-    // result crosses a queue where such a key does not survive the trip.
-    ...omitUndefined({
-      text: parsed.data.text,
-      error: parsed.data.error,
-      audioDuration: parsed.data.audio_duration,
-    }),
-  };
-}
-
-/**
  * Delete the transcript this run created — the compensation, and a real one.
  *
  * `stepTranscribeDelete` answers a `404` as `{ deleted: false }` rather than
@@ -423,16 +355,11 @@ export async function discardTranscript(id: string): Promise<void> {
  * twenty minutes of provider time, already paid for — out of the journal
  * instead of submitting the recording again.
  */
-export async function summarize(url: string, transcript: TranscriptState): Promise<Recap> {
+export async function summarize(url: string, transcript: Transcript): Promise<Recap> {
   await stepReport("Writing the recap.");
 
-  const text = (transcript.text ?? "").slice(0, MAX_TRANSCRIPT_CHARS);
-  if (text.trim() === "") {
-    // Not transient: the same completed transcript holds the same nothing on
-    // every attempt. Silence, or an audio file with no speech in it.
-    throw new FatalError("That recording came back with no speech in it.");
-  }
-
+  // Never empty: `stepTranscribePoll` refuses a transcript with no speech in it.
+  const text = transcript.text.slice(0, MAX_TRANSCRIPT_CHARS);
   const parsed = await orFail(stepGenerateJson)(text, {
     schema: RecapReply,
     system: "You write up recordings for someone who will hear the result on a phone call.",
@@ -443,33 +370,8 @@ export async function summarize(url: string, transcript: TranscriptState): Promi
     headline: parsed.headline,
     points: parsed.points,
     spoken: parsed.spoken,
-    minutes: Math.round((transcript.audioDuration ?? 0) / 60),
+    minutes: Math.round(transcript.durationMs / 60_000),
   };
-}
-
-// ---- HTTP -------------------------------------------------------------------
-
-/**
- * The credential and the deadline every call to the pre-recorded API carries.
- * A bare key — AssemblyAI's `authorization` takes no `Bearer` prefix — read
- * HERE rather than at module scope, because `requireStepEnv` must run inside
- * the step that needs it. Spreading `extra` first lets a caller add a method
- * or a content type and never quietly drop the credential.
- */
-function apiInit(extra: StepFetchInit = {}): StepFetchInit {
-  return {
-    ...extra,
-    headers: { authorization: requireStepEnv(API_KEY_ENV), ...extra.headers },
-    signal: AbortSignal.timeout(REQUEST_TIMEOUT_MS),
-  };
-}
-
-/** One authenticated request to the pre-recorded API, with this desk's retry policy on it. */
-async function request(url: string): Promise<Response> {
-  // `orFail(stepFetch)` makes the three-way retry decision: a 401 burns the
-  // step, a 429 or a 5xx retries, and a `Retry-After` the provider named is
-  // waited out rather than replaced by the engine's default.
-  return await orFail(stepFetch)(url, apiInit({ headers: { "content-type": "application/json" } }));
 }
 
 // ---- The declaration --------------------------------------------------------

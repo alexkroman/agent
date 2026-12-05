@@ -278,7 +278,7 @@ describeEval(
       );
 
       expect(run?.status).toBe("failed");
-      expect(run?.error).toMatch(/could not transcribe/);
+      expect(run?.error).toMatch(/could not be transcribed/);
       const narration = run?.reported.join("\n") ?? "";
       expect(narration).toMatch(/undoing 1 step/);
       expect(narration).toMatch(`Discarding transcript ${TRANSCRIPT_ID}.`);

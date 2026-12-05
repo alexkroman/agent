@@ -16,6 +16,7 @@
 
 import agentDef from "virtual:aai/agent";
 import { describeRun } from "@alexkroman1/aai";
+import type { Transcript } from "@alexkroman1/aai/step";
 import type {
   WorkflowTestRun,
   WorkflowTestStep,
@@ -43,13 +44,11 @@ import requestRecap from "./tools/request_recap.ts";
 import recap, {
   askWhetherToKeep,
   awaitTranscript,
-  checkTranscript,
   compensate,
   discardTranscript,
   SAMPLE_RECORDING,
   submitRecording,
   summarize,
-  type TranscriptState,
 } from "./workflows/recap.ts";
 
 /** A finished recap, as the workflow's output reaches the status line. */
@@ -78,7 +77,7 @@ describeAgent(agentDef, (run) => {
     expect(
       await schemaInputIssues(recap.input, { url: "not a url", requestedBy: "s" }),
     ).toBeDefined();
-    // The steps reach the key with `requireStepEnv`, which nothing else in the
+    // The SDK's steps read the key from the step env, which nothing else in the
     // agent config would mention.
     expect(agentDef.requiredEnv).toContain("ASSEMBLYAI_API_KEY");
   });
@@ -276,56 +275,6 @@ describe("the steps", () => {
     });
   });
 
-  describe("checkTranscript", () => {
-    test("reports a completed job with its text and duration", async () => {
-      stubProvider({ status: "completed", text: "Hello there.", audio_duration: 254 });
-      expect(await checkTranscript("t_1")).toEqual({
-        status: "completed",
-        text: "Hello there.",
-        audioDuration: 254,
-      });
-    });
-
-    test("carries the credential and asks for JSON", async () => {
-      const calls = stubProvider({ status: "processing" });
-      await checkTranscript("t_1");
-      expect(calls[0]?.headers).toMatchObject({
-        authorization: API_KEY,
-        "content-type": "application/json",
-      });
-    });
-
-    test("carries the provider's own failure message, and omits absent fields", async () => {
-      stubProvider({ status: "error", error: "Transcoding failed" });
-      expect(await checkTranscript("t_1")).toEqual({
-        status: "error",
-        error: "Transcoding failed",
-      });
-      // A key set to `undefined` does not survive the queue.
-      stubProvider({ status: "processing" });
-      expect(Object.keys(await checkTranscript("t_1"))).toEqual(["status"]);
-    });
-
-    test("refuses a status it does not recognise instead of polling forever", async () => {
-      stubProvider({ status: "transcribing" });
-      await expect(checkTranscript("t_1")).rejects.toThrow(/unknown transcript status/);
-      // Valid JSON that is not this endpoint's object: no status to report, so
-      // the sentence says exactly that rather than throwing a second time.
-      stubProvider([{ status: "completed" }]);
-      await expect(checkTranscript("t_1")).rejects.toThrow(/unknown transcript status: undefined/);
-    });
-
-    test("drops a field of the wrong type rather than failing the poll", async () => {
-      // The job is running and `status` says so; a `text` the provider sent as
-      // a number is one unusable field, not a reason to end a run that has
-      // already paid for the transcription.
-      stubProvider({ status: "processing", text: 42, error: [], audio_duration: "254" });
-      expect(await checkTranscript("t_1")).toEqual({ status: "processing" });
-      stubProvider({ status: "completed", text: "Hello.", audio_duration: null });
-      expect(await checkTranscript("t_1")).toEqual({ status: "completed", text: "Hello." });
-    });
-  });
-
   describe("discardTranscript — the compensation", () => {
     // The wire (the DELETE, the raw key, 404-is-success, the retry verdict) is
     // `stepTranscribeDelete`'s contract and the SDK's specs. What is this
@@ -344,8 +293,8 @@ describe("the steps", () => {
   });
 
   describe("summarize", () => {
-    function transcript(over: Partial<TranscriptState> = {}): TranscriptState {
-      return { status: "completed", text: "We talked about smoke.", audioDuration: 254, ...over };
+    function transcript(over: Partial<Transcript> = {}): Transcript {
+      return { id: "t_1", text: "We talked about smoke.", durationMs: 254_000, ...over };
     }
 
     test("returns the recap the model produced, with the recording's length in minutes", async () => {
@@ -372,13 +321,6 @@ describe("the steps", () => {
     test("rejects a reply missing the spoken sentence as firmly as no JSON at all", async () => {
       installStubWorld({ model: '{"headline":"H","points":["a"]}' });
       await expect(summarize("https://x/a.mp3", transcript())).rejects.toThrow(/did not match/);
-    });
-
-    test("fails FATALLY on a transcript with no speech in it", async () => {
-      installStubWorld({ model: '{"headline":"H","points":["a"],"spoken":"S."}' });
-      await expect(summarize("https://x/a.mp3", transcript({ text: "   " }))).rejects.toThrow(
-        /no speech/,
-      );
     });
 
     test("fails FATALLY with no API key rather than retrying", async () => {
@@ -434,9 +376,9 @@ describe("awaitTranscript — the polling port, and the callback over it", () =>
     const polls = slowJob(2);
     const ctx = recapCtx();
 
-    const state = await awaitTranscript("t_1", NUDGE, ctx);
+    const transcript = await awaitTranscript("t_1", NUDGE, ctx);
 
-    expect(state).toMatchObject({ status: "completed", text: "Done." });
+    expect(transcript).toEqual({ id: "t_1", text: "Done.", durationMs: 60_000 });
     expect(polls()).toBe(3);
     expect(ctx.waited).toEqual([NUDGE]);
     expect(ctx.slept.map((one) => one.until)).toEqual([15_000, 15_000]);
@@ -454,9 +396,9 @@ describe("awaitTranscript — the polling port, and the callback over it", () =>
       hooks: { [NUDGE]: { transcript_id: "t_1", status: "completed", text: "A LIE." } },
     });
 
-    const state = await awaitTranscript("t_1", NUDGE, ctx);
+    const transcript = await awaitTranscript("t_1", NUDGE, ctx);
 
-    expect(state).toMatchObject({ status: "completed", text: "The real transcript." });
+    expect(transcript).toMatchObject({ text: "The real transcript." });
     expect(polls()).toBe(2);
     expect(ctx.waited).toEqual([NUDGE]);
   });
@@ -467,6 +409,15 @@ describe("awaitTranscript — the polling port, and the callback over it", () =>
       /Transcoding failed/,
     );
     expect(polls()).toBe(1);
+  });
+
+  test("refuses a completed job with no speech in it instead of summarizing nothing", async () => {
+    // `stepTranscribePoll`'s own refusal: the same empty transcript comes back
+    // on every read, so the check fails rather than handing the model silence.
+    stubStatuses([{ status: "completed", text: "   ", audio_duration: 30 }]);
+    await expect(awaitTranscript("t_1", NUDGE, createWorkflowContext())).rejects.toThrow(
+      /no speech/,
+    );
   });
 
   test("gives up at the bound rather than polling a stuck job forever", async () => {

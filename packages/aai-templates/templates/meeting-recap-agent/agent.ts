@@ -60,7 +60,8 @@ export default agent({
   listing: "Transcribes meeting recordings and reads the write-up back when it lands",
   greeting: "Recap desk. Want me to write up a recording?",
   builtinTools: ["workflow_status", "workflow_progress", "workflow_cancel"],
-  // Checked at deploy time: the steps read this key with `requireStepEnv`, and a
-  // missing one should fail the deploy rather than the first run.
+  // Checked at deploy time: the SDK's transcribe and model steps read this key
+  // from the step env, and a missing one should fail the deploy rather than the
+  // first run.
   requiredEnv: ["ASSEMBLYAI_API_KEY"],
 });
