@@ -197,7 +197,9 @@ export async function dial(to: string, callRef: string): Promise<string> {
 
 Credentials: env `TWILIO_ACCOUNT_SID`/`TWILIO_AUTH_TOKEN`, or `credentials`.
 Poll `stepCallStatus({ carrier, callId })` between `ctx.sleep`s until
-`completed`/`busy`/`no-answer`/`failed`/`canceled`. Failures are
+`completed`/`busy`/`no-answer`/`failed`/`canceled`. A body that gives up first
+hangs up with `stepEndCall({ carrier, callId })` (a no-op on a call already
+over). Failures are
 `PlaceCallError` (`retryable` only on 429/5xx/no answer; advice for common
 Twilio codes; never the token; a loopback `agentUrl` is refused). A lost answer
 can ring twice: keep the dial step's `maxAttempts` small. `timeLimitS`

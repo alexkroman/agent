@@ -1,6 +1,7 @@
 // Copyright 2026 the AAI authors. MIT license.
 /**
- * `stepPlaceCall()` / `stepCallStatus()` — the OUTBOUND half of telephony.
+ * `stepPlaceCall()` / `stepCallStatus()` / `stepEndCall()` — the OUTBOUND half
+ * of telephony.
  *
  * The SDK has always ANSWERED calls: `WS /phone?carrier=twilio|telnyx` runs a
  * carrier's media stream as an ordinary session, and `sessionContext` receives
@@ -27,6 +28,9 @@
  *    the stream URL is not secret (see `SessionCall`).
  * 3. The step polls {@link stepCallStatus} (between `ctx.sleep`s) until the
  *    status is one of the five that are over, and the body reports how it went.
+ * 4. A body that stops following a call before it is over — the ring budget
+ *    spent, a transcript that never arrived — hangs it up with
+ *    {@link stepEndCall} first, so no call outlives the run that placed it.
  *
  * ## What it refuses, and how
  *
@@ -70,7 +74,10 @@ import {
   basicCredential,
   callStatusRequest,
   dialRequest,
+  endCallRequest,
+  type HangUpStatus,
   normalizeCallStatus,
+  TWILIO_CALL_NOT_LIVE,
   type TwilioRequest,
   twilioAdvice,
 } from "./_twilio-calls.ts";
@@ -83,7 +90,7 @@ import {
   MAX_CALL_BRIEF_PROMPT_CHARS,
   signCallBrief,
 } from "./call-brief.ts";
-import type { PlacedCallStatus } from "./call-status.ts";
+import { isCallOver, type PlacedCallStatus } from "./call-status.ts";
 import { redactCredentials } from "./channels/shared/outbox.ts";
 import { isRecord } from "./is-record.ts";
 import { MAX_CALL_PARAMETERS } from "./phone-webhook.ts";
@@ -187,7 +194,7 @@ export type PlaceCallOptions = {
 export type PlacedCall = { callId: string };
 
 /**
- * What {@link stepCallStatus} takes.
+ * What {@link stepCallStatus} and {@link stepEndCall} take.
  *
  * @input
  */
@@ -401,6 +408,57 @@ export async function stepCallStatus(options: CallStatusOptions): Promise<Placed
     );
   }
   return status;
+}
+
+/**
+ * Hang up a placed call and resolve where it ended up. A call still `queued`
+ * or `ringing` is CANCELED (it never rings through); one `in-progress` is
+ * COMPLETED (the line drops). A call that is already over is left alone and
+ * its status resolved — a no-op, not an error — so a step that hangs up is
+ * safe to retry and to replay.
+ *
+ * The call is read first, then Twilio's call update is posted with the
+ * `Status` that ends it from there. A call answered in between is still live
+ * after a `canceled` (Twilio leaves an answered call alone), so the step then
+ * posts `completed`; a call that ended in between (Twilio's error 21220) is
+ * read again and its status resolved.
+ *
+ * @example Give up on a phone nobody picks up, and stop it ringing
+ * ```ts
+ * import type { WorkflowContext } from "@alexkroman1/aai";
+ * import { stepEndCall } from "@alexkroman1/aai/step";
+ *
+ * export async function giveUp(callId: string, ctx: WorkflowContext) {
+ *   return await ctx.step("hang-up", () => stepEndCall({ carrier: "twilio", callId }));
+ * }
+ * ```
+ *
+ * @throws {PlaceCallError} On every failure, retryable for a `429`, a `5xx`, or
+ *   no answer — as {@link stepCallStatus}.
+ */
+export async function stepEndCall(options: CallStatusOptions): Promise<PlacedCallStatus> {
+  const credentials = resolveCredentials(options.carrier, options.credentials);
+  const read = async (): Promise<PlacedCallStatus> =>
+    await stepCallStatus({ ...options, credentials });
+  const update = async (status: HangUpStatus): Promise<PlacedCallStatus> => {
+    try {
+      const body = await send(
+        credentials,
+        endCallRequest(credentials, options.callId, status),
+        options.signal,
+      );
+      return normalizeCallStatus(body.status) ?? (await read());
+    } catch (err: unknown) {
+      if (!(err instanceof PlaceCallError) || err.code !== TWILIO_CALL_NOT_LIVE) throw err;
+      // Over before the update landed: whatever it ended as is the answer.
+      return await read();
+    }
+  };
+  const before = await read();
+  if (isCallOver(before)) return before;
+  const after = await update(before === "in-progress" ? "completed" : "canceled");
+  // Answered between the read and the cancel: `canceled` left it live.
+  return after === "in-progress" ? await update("completed") : after;
 }
 
 /** The most `<Parameter>`s a brief takes: `call`, `sig`, and a chunk per `CALL_BRIEF_CHUNK_CHARS`. */

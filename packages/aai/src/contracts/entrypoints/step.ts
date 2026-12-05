@@ -39,7 +39,7 @@
  * `ctx.workflows.publicWebhookUrl` mints for a tool. A signature change here
  * breaks a body that had no other way to be woken — see `sdk/step-webhook.ts`.
  *
- * `stepPlaceCall`/`stepCallStatus` and what they take, answer and throw are the
+ * `stepPlaceCall`/`stepCallStatus`/`stepEndCall` and what they take, answer and throw are the
  * OUTBOUND half of telephony (the inbound half is `WS /phone` and
  * `SessionCall`): a signature change here breaks a body that dials, and the
  * `PlaceCallError.retryable` verdict is what such a body branches on to say a
@@ -95,6 +95,7 @@ export {
   stepCallStatus,
   stepDelegate,
   stepEmit,
+  stepEndCall,
   stepEnv,
   stepEnvContext,
   stepFetch,
