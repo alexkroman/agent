@@ -1,5 +1,49 @@
 # aai-studio-client
 
+## 0.7.35
+
+### Patch Changes
+
+- e707327: Studio front-end: every font size is a step of the @theme type scale instead of
+  an arbitrary text-[Npx], so identical text gets identical leading. New steps:
+  text-2xs, text-step, text-lede, text-md, text-title, text-headline, text-hero;
+  guard-invariants rule 40 bans text-[Npx] in aai-studio-client/src.
+- Updated dependencies [79c00a0]
+- Updated dependencies [cccdb13]
+- Updated dependencies [e707327]
+- Updated dependencies [d25636e]
+- Updated dependencies [e707327]
+- Updated dependencies [d25636e]
+- Updated dependencies [d9c27a1]
+- Updated dependencies [d25636e]
+- Updated dependencies [d25636e]
+- Updated dependencies [af5ec08]
+- Updated dependencies [e707327]
+- Updated dependencies [18a3880]
+- Updated dependencies [18a3880]
+- Updated dependencies [18a3880]
+- Updated dependencies [18a3880]
+- Updated dependencies [18a3880]
+- Updated dependencies [18a3880]
+- Updated dependencies [18a3880]
+- Updated dependencies [a5a38d8]
+- Updated dependencies [d25636e]
+- Updated dependencies [e707327]
+- Updated dependencies [e707327]
+- Updated dependencies [e707327]
+- Updated dependencies [79c00a0]
+- Updated dependencies [aebf5d1]
+- Updated dependencies [e321ddf]
+- Updated dependencies [d25636e]
+- Updated dependencies [79c00a0]
+- Updated dependencies [01919cf]
+- Updated dependencies [4ac432c]
+- Updated dependencies [79c00a0]
+- Updated dependencies [e3d117d]
+- Updated dependencies [aebf5d1]
+  - @alexkroman1/aai-ui@0.29.0
+  - @alexkroman1/aai@0.29.0
+
 ## 0.7.34
 
 ### Patch Changes
