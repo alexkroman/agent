@@ -534,6 +534,8 @@
     "GeolocationStub",
     "StubGeolocationOptions",
     "StubPermission",
+    "TestInbox",
+    "TestInboxNotice",
     "TestSession",
     "TestSessionCall",
     "TestSessionOptions",

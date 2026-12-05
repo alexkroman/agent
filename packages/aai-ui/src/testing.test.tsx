@@ -5,7 +5,8 @@
  * rendered under a `createTestSession()`'s own `wrapper`.
  */
 
-import { act, renderHook } from "@testing-library/react";
+import { act, render, renderHook } from "@testing-library/react";
+import { createElement, useState } from "react";
 import { afterEach, describe, expect, test, vi } from "vitest";
 import { browserLocation } from "./browser-location.ts";
 import { useSession } from "./context.ts";
@@ -16,7 +17,7 @@ import {
   stubGeolocation,
   type TestSession,
 } from "./testing.ts";
-import { useInbox } from "./use-inbox.ts";
+import { type UseInboxOptions, useInbox } from "./use-inbox.ts";
 import { useSessionId } from "./use-session-id.ts";
 
 function wrapperFor(session: TestSession) {
@@ -96,7 +97,128 @@ describe("createTestSession", () => {
       wrapper: wrapperFor(createTestSession()),
     });
     expect(result.current.connected).toBe(false);
+    expect(() => createTestSession().inbox.deliver({ event: "x" })).toThrow(/no useInbox/);
     unmount();
+  });
+});
+
+describe("createTestSession's inbox", () => {
+  const identity = { clientId: () => "kitchen" };
+
+  /** A page that shows each notice it hears, and whether its inbox is open. */
+  function ReminderBanner() {
+    const [heard, setHeard] = useState<string[]>([]);
+    const { connected } = useInbox({
+      onNotice: (notice) => setHeard((prev) => [...prev, String(notice.data?.text)]),
+    });
+    return createElement("p", null, `${connected ? "on" : "off"}: ${heard.join(", ") || "none"}`);
+  }
+
+  test("delivers through the real useInbox: acked and shown while idle", () => {
+    const session = createTestSession({ identity });
+    const page = render(createElement(ReminderBanner), { wrapper: session.wrapper });
+    expect(page.container.textContent).toBe("on: none");
+    let reply: string | undefined;
+    act(() => {
+      reply = session.inbox.deliver({ event: "reminder", data: { text: "plumber" } });
+    });
+    expect(reply).toBe("ack");
+    expect(page.container.textContent).toBe("on: plumber");
+    page.unmount();
+  });
+
+  test("busy while the session runs, so a reminder never talks over a reply", () => {
+    const session = createTestSession({ identity, snapshot: { running: true } });
+    const onNotice = vi.fn();
+    renderHook(() => useInbox({ onNotice }), { wrapper: session.wrapper });
+    expect(session.inbox.deliver({ id: "r1", event: "reminder" })).toBe("busy");
+    expect(onNotice).not.toHaveBeenCalled();
+    act(() => session.end());
+    expect(session.inbox.deliver({ id: "r1", event: "reminder" })).toBe("ack");
+    expect(onNotice).toHaveBeenCalledOnce();
+  });
+
+  test("a repeat is acked without reaching onNotice twice, even while busy", () => {
+    const session = createTestSession({ identity });
+    const onNotice = vi.fn();
+    renderHook(() => useInbox({ onNotice }), { wrapper: session.wrapper });
+    const pcm = new Uint8Array([1, 0, 2, 0]);
+    expect(session.inbox.deliver({ id: "r1", event: "reminder", pcm })).toBe("ack");
+    act(() => session.start());
+    expect(session.inbox.deliver({ id: "r1", event: "reminder", pcm })).toBe("ack");
+    expect(onNotice).toHaveBeenCalledOnce();
+    expect(onNotice.mock.calls[0]?.[0]).toMatchObject({ id: "r1", event: "reminder", pcm });
+  });
+
+  test("the hook's own busy wins over the default", () => {
+    const session = createTestSession({ identity, snapshot: { running: true } });
+    renderHook(() => useInbox({ busy: () => false }), { wrapper: session.wrapper });
+    expect(session.inbox.deliver({ event: "reminder" })).toBe("ack");
+  });
+
+  test("connected can be dropped and restored, and a dropped inbox receives nothing", () => {
+    const session = createTestSession({ identity });
+    const { result } = renderHook(() => useInbox(), { wrapper: session.wrapper });
+    expect(result.current.connected).toBe(true);
+    act(() => {
+      session.inbox.connected = false;
+    });
+    expect(result.current.connected).toBe(false);
+    expect(() => session.inbox.deliver({ event: "reminder" })).toThrow(/not connected/);
+    act(() => {
+      session.inbox.connected = true;
+    });
+    expect(result.current.connected).toBe(true);
+  });
+
+  test("options holds the last render's UseInboxOptions", () => {
+    const session = createTestSession({ identity });
+    expect(session.inbox.options).toBeUndefined();
+    const initialProps: UseInboxOptions = { play: false };
+    const { rerender } = renderHook((props: UseInboxOptions) => useInbox(props), {
+      wrapper: session.wrapper,
+      initialProps,
+    });
+    expect(session.inbox.options).toEqual({ play: false });
+    rerender({ play: true, events: false });
+    expect(session.inbox.options).toEqual({ play: true, events: false });
+  });
+
+  test("refuses audio a real inbox would refuse", () => {
+    const session = createTestSession({ identity });
+    renderHook(() => useInbox(), { wrapper: session.wrapper });
+    expect(() => session.inbox.deliver({ event: "x", pcm: new Uint8Array([1, 2, 3]) })).toThrow(
+      RangeError,
+    );
+    expect(session.inbox.deliver({ event: "x" })).toBe("ack");
+  });
+
+  test("inbox: false leaves useInbox on its real socket", () => {
+    const sockets: string[] = [];
+    vi.stubGlobal(
+      "WebSocket",
+      class {
+        binaryType = "";
+        constructor(url: string) {
+          sockets.push(url);
+        }
+        addEventListener() {
+          /* never opens */
+        }
+        close() {
+          /* nothing to close */
+        }
+      },
+    );
+    try {
+      const session = createTestSession({ identity, inbox: false });
+      const { unmount } = renderHook(() => useInbox(), { wrapper: session.wrapper });
+      expect(sockets).toEqual(["ws://localhost/inbox?client=kitchen&holder=holder-test"]);
+      expect(() => session.inbox.deliver({ event: "x" })).toThrow(/inbox: false/);
+      unmount();
+    } finally {
+      vi.unstubAllGlobals();
+    }
   });
 });
 
